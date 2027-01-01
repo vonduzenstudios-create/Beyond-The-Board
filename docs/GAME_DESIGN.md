@@ -57,6 +57,10 @@ straight to the first free square. Check the price and press G to request
 that move. Normal reactions still apply. To choose a detour, return to
 the board with F.
 
+**Long range** means the nearest clear shot with this weapon is beyond
+normal range. You can still attack. This adds a source of Disadvantage
+which Advantage can cancel. Half Cover affects Armor Class separately.
+
 Choose a weapon in initiative or Spellbook before picking a target. When
 available, Slow, Graze and the two-handed grip of a Versatile weapon are
 choices for the next attack. A worn shield occupies a hand. Stow it in

@@ -285,6 +285,7 @@ function content(
     adventure?: Record<string, unknown>;
     rat?: Record<string, unknown>;
     initiativeName?: string;
+    bowRange?: { normal: number; long: number };
     creatures?: Record<string, unknown>[];
   } = {},
 ): ContentBundle {
@@ -343,7 +344,19 @@ function content(
       club,
       longsword,
       greatsword,
-      shortbow,
+      options.bowRange
+        ? {
+            ...shortbow,
+            provenance: 'homebrew',
+            weapon: {
+              ...shortbow.weapon,
+              properties: {
+                ...shortbow.weapon.properties,
+                ammunition: { ...shortbow.weapon.properties.ammunition, range: options.bowRange },
+              },
+            },
+          }
+        : shortbow,
       dagger,
       shortsword,
       holyWater,
@@ -376,11 +389,17 @@ function table(seed = 1, bundle = CONTENT): Table {
 describe('one clear path within range (#272)', () => {
   // Caster at (1,2). Only (2,3) of the four large target squares is adjacent.
   // Closing (1,3) blocks that diagonal but leaves a longer line east to (3,3).
-  function corner(blocked: boolean, foe = false) {
+  function corner(blocked: boolean, foe = false, bowRange?: { normal: number; long: number }) {
     const caster = {
       ...wizard,
       id: 'hero',
-      character: { ...wizard.character, equipment: [{ item: 'club' }] },
+      character: {
+        ...wizard.character,
+        equipment: [
+          { item: 'club' },
+          ...(bowRange ? [{ item: 'shortbow' }, { item: 'arrows' }] : []),
+        ],
+      },
     };
     const ally = { ...HERO, id: 'fighter', size: foe ? 'medium' : 'large' };
     const places = [
@@ -440,11 +459,51 @@ describe('one clear path within range (#272)', () => {
     });
     const t = table(
       1,
-      content({ adventure, creatures: [caster, ally], rat: foe ? { ...RAT, size: 'large' } : RAT }),
+      content({
+        adventure,
+        creatures: [caster, ally],
+        rat: foe ? { ...RAT, size: 'large' } : RAT,
+        ...(bowRange ? { bowRange } : {}),
+      }),
     );
     startFight(t);
     return t;
   }
+  it.each([true, false])(
+    'projects the shortest open shot, including long range around a corner, wall=%s',
+    (blocked) => {
+      const t = corner(blocked, true, { normal: 5, long: 10 });
+      const view = PlayerViewSchema.parse(t.session.projectFor('host')).encounter!;
+      const bow = view.attacks.find((a) => a.attackId === 'shortbow')!;
+      expect(bow.longRangeTargets).toEqual(blocked ? ['rat-1'] : undefined);
+      expect(bow.targetIssues).toEqual([{ targetId: 'rat-2', reason: 'distance' }]);
+      expect(view.attacks.find((a) => a.attackId === 'club')?.longRangeTargets).toBeUndefined();
+      expect(t.session.projectFor('guest').encounter!.attacks).toEqual([]);
+      t.ok(
+        t.player('host', {
+          type: 'CombatAttack',
+          payload: {
+            characterId: 'hero-1',
+            turnId: view.turn!.turnId,
+            attackId: 'shortbow',
+            targetId: 'rat-1',
+          },
+        }),
+      );
+      const edges = t.state.encounter!.roll!.request.edges ?? [];
+      expect(
+        edges.some((e) => e.label === 'Beyond normal range' && e.effect === 'disadvantage'),
+      ).toBe(blocked);
+    },
+  );
+  it('keeps a blocked shot out of the long-range hints', () => {
+    const t = corner(true, true, { normal: 5, long: 5 });
+    const bow = t.session
+      .projectFor('host')
+      .encounter!.attacks.find((a) => a.attackId === 'shortbow')!;
+    expect(bow.longRangeTargets).toBeUndefined();
+    expect(bow.targetIssues).toContainEqual({ targetId: 'rat-1', reason: 'blocked' });
+  });
   it.each([true, false])(
     'checks the same squares in the Touch preview and command, wall=%s',
     (blocked) => {
