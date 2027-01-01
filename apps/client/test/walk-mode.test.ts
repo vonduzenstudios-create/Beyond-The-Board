@@ -218,6 +218,52 @@ function table(combat = false, requestPointerLock?: () => Promise<void>, takeSte
       receive(JSON.stringify({ type: 'command-result', commandId: sent[0]!.id, outcome })),
   };
 }
+it('places the walking camera with one fresh world transform per update (#647)', () => {
+  const t = table(false, undefined, false);
+  const { camera, board } = t.scene;
+  const frame = board.mapFrame;
+  t.walk.exit();
+  camera.position.set(-1, 3, 6);
+  camera.rotation.set(-0.3, 0.2, 0);
+  camera.near = 0.012;
+  camera.far = 75;
+  camera.fov = 54;
+  camera.updateProjectionMatrix();
+  const tabletop = camera.clone();
+  t.walk.enter();
+  t.frames(1);
+  const local = camera.position.clone(),
+    initial = camera.quaternion.clone();
+  const parent = new Group();
+  parent.add(frame);
+  frame.position.set(1, 0, -2);
+  frame.rotation.y = Math.PI / 4;
+  const refresh = vi.spyOn(frame, 'updateWorldMatrix');
+  for (const scale of [2, 0.35, 1]) {
+    parent.scale.setScalar(scale);
+    parent.rotation.set(0.15, scale, 0);
+    parent.position.set(-3, 2, scale + 1);
+    refresh.mockClear();
+    t.frames(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    const expected = local.clone().applyMatrix4(frame.matrix).applyMatrix4(parent.matrix);
+    expect(camera.position.distanceTo(expected)).toBeLessThan(1e-6);
+    const turn = parent.quaternion.clone().multiply(frame.quaternion).multiply(initial);
+    expect(camera.quaternion.angleTo(turn)).toBeLessThan(1e-6);
+    expect(camera.near).toBeCloseTo(0.05 * scale);
+    expect(camera.far).toBeCloseTo(400 * scale);
+  }
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+  expect(camera.position.toArray()).toEqual(tabletop.position.toArray());
+  expect(camera.quaternion.toArray()).toEqual(tabletop.quaternion.toArray());
+  expect(camera.near).toBe(tabletop.near);
+  expect(camera.far).toBe(tabletop.far);
+  expect(camera.fov).toBe(tabletop.fov);
+  expect(camera.projectionMatrix.elements).toEqual(tabletop.projectionMatrix.elements);
+  expect(t.sent).toEqual([]);
+});
+
 it('reuses walking footprints only for one unchanged view and actor (#554)', () => {
   const t = table(false, undefined, false);
   const view = t.ui.view.value!,

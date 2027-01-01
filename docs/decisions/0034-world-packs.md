@@ -126,6 +126,11 @@ the current camera, focus region and disclosed regions. A replacement
 snapshot with the same sequence can hide a room again. No discovery
 state is carried by the node list.
 
+Refresh the map frame and its ancestors once when placing the walking
+camera (#647). Use that matrix for position, rotation and clipping scale
+in the same update. Reuse the local vectors and rotations across frames.
+Read the transform anew for every placement, including familiar senses.
+
 The default adventure continues to ship its approved pack. Connected play still requests
 only authorized geometry, discards stale replies and clears revoked scenes. Locations
 without a pack retain the procedural tabletop, orbit controls, projected interactions
