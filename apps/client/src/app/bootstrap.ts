@@ -754,15 +754,14 @@ export async function bootstrap({
         : source;
     const recovery = {
       spentAmmo: gear?.map((e) => e.spent ?? 0),
+      carriedGear: gear,
       spellSupplies: current?.spellSupplies,
       exhaustion: current?.exhaustion,
       dice: template?.character
         ? remainingHitDice(template.character.classes, current?.hitDiceUsed)
         : undefined,
     };
-    const key = own
-      ? `${own.entityId}|${own.templateId}|${JSON.stringify([prep, recovery, gear])}`
-      : '';
+    const key = own ? `${own.entityId}|${own.templateId}|${JSON.stringify([prep, recovery])}` : '';
     if (sheet?.key !== key) {
       sheet = {
         key,

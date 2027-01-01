@@ -130,6 +130,13 @@ rolls and combat, updates, places or narration. The list uses completed entries
 already visible to that player. Private exchanges are excluded. This view cannot
 change history, and its reach is limited to the entries retained in the current view.
 
+## First aid
+
+Nora starts with a Healer’s Kit. When an ally is dying within reach, open
+**First aid**. Spend a kit use for guaranteed stabilization or try a DC 10
+Medicine check. In combat either choice takes an action. The ally stays at
+zero HP until healed or recovered. Equipment shows the remaining kit uses.
+
 ## First-person interactions
 
 During exploration the walking hint names the nearby door in front of you.

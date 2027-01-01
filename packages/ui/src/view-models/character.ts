@@ -23,6 +23,7 @@ import {
   abilitySummary,
   AbilitySchema,
   armorCheckEdges,
+  healerKitUses,
   checkAdvantageEdges,
   checkBonusModifiers,
   COIN_DENOMINATIONS,
@@ -234,6 +235,7 @@ export function characterSheet(
   catalog?: OriginCatalog,
   recovery?: {
     spentAmmo?: readonly number[] | undefined;
+    carriedGear?: CreatureView['gear'];
     spellSupplies?: CreatureView['spellSupplies'];
     exhaustion?: number | undefined;
     dice?: readonly { die: number; left: number; count: number }[] | undefined;
@@ -246,14 +248,17 @@ export function characterSheet(
     ? characterDetails(template, catalog, recovery?.spentAmmo, recovery?.spellSupplies)
     : undefined;
   const base =
-    printed && recovery?.spentAmmo
+    printed && (recovery?.spentAmmo || recovery?.carriedGear)
       ? {
           ...printed,
-          equipment: printed.equipment.map((e, i) =>
-            e.bundleOf
+          equipment: printed.equipment.map((e, i) => {
+            const stack = recovery.carriedGear?.[i];
+            const uses = stack && healerKitUses(stack);
+            if (uses !== undefined) return { ...e, contents: uses + ' kit uses remaining' };
+            return e.bundleOf
               ? { ...e, remaining: e.quantity * e.bundleOf - (recovery.spentAmmo?.[i] ?? 0) }
-              : e,
-          ),
+              : e;
+          }),
         }
       : printed;
   const details =

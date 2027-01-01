@@ -39,6 +39,7 @@ import type { CommandOf, ExtendedChoice } from '@btb/protocol';
 import incense from '../../../content/items/incense.json';
 import spellbookItem from '../../../content/items/spellbook.json';
 import holyWater from '../../../content/items/holy-water.json';
+import healersKit from '../../../content/items/healers-kit.json';
 import holySymbol from '../../../content/items/holy-symbol-amulet.json';
 import { shortRecovery } from '../src/handlers/rest';
 import {
@@ -360,6 +361,7 @@ function content(
         : shortbow,
       dagger,
       shortsword,
+      healersKit,
       holyWater,
       {
         ...holyWater,
@@ -4156,6 +4158,103 @@ describe('a character at 0 Hit Points (review round 1)', () => {
       payload: { characterId: 'hero-2', resource: { kind: 'hit-points' }, expended },
     });
 
+  describe('Healer’s Kit (#421)', () => {
+    const hero = {
+      ...FIGHTER,
+      id: 'hero',
+      character: {
+        ...(FIGHTER['character'] as object),
+        equipment: [{ item: 'longsword' }, { item: 'healers-kit' }],
+      },
+    };
+    const bundle = content({ creatures: [hero] });
+    const id = 'hero-1',
+      patient = 'hero-2';
+    const use = (t: Table, who = 'host', seq = t.state.lastSeq) =>
+      t.player(who, {
+        type: 'SurvivalAction',
+        payload: { characterId: id, action: 'use-kit', targetId: patient, seq },
+      });
+    it('takes the action, spends one use and rolls only recovery time. Gear remains private on replay', () => {
+      const t = table(1, bundle);
+      startFight(t);
+      t.ok(zero(t));
+      const before = t.state;
+      t.rejected(use(t, 'guest'), 'not-authorized');
+      t.rejected(use(t, 'host', t.state.lastSeq - 1), 'not-now');
+      expect(t.state).toEqual(before);
+      expect(before.creatures[id]!.gear).toBeUndefined();
+      const back = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!back.ok) throw Error(back.problems.join(', '));
+      const result = t.ok(use(t));
+      for (const batch of result.batches) back.session.replay(batch);
+      expect(back.session.getState()).toEqual(t.state);
+      expect(t.eventTypes(result).filter((e) => e === 'RngAdvanced')).toHaveLength(1);
+      expect(t.state.encounter!.turn?.actionUsed).toBe(true);
+      expect(t.state.encounter!.turn?.bonusUsed).toBeFalsy();
+      expect(t.state.creatures[patient]?.survival?.status).toBe('stable');
+      expect(t.state.creatures[patient]?.expended?.hitPointsLost).toBe(12);
+      const view = (who: string) =>
+        PlayerViewSchema.parse(t.session.projectFor(who)).creatures.find((c) => c.entityId === id);
+      expect(view('host')?.gear?.[1]).toMatchObject({ kitSpent: 1, quantity: 1 });
+      expect(view('guest')?.gear).toBeUndefined();
+      expect(JSON.stringify(t.session.eventsFor('guest', before.lastSeq))).not.toContain(
+        'kitSpent',
+      );
+      t.rejected(use(t), 'not-now');
+      t.ok(zero(t, 0));
+      t.ok(zero(t));
+      t.rejected(use(t), 'not-now');
+      expect(view('host')?.gear?.[1]?.kitSpent).toBe(1);
+    });
+    it('allows ten uses between encounters, leaves Medicine available and checks the saved stack', () => {
+      const t = table(1, bundle);
+      for (let i = 1; i <= 10; i++) {
+        t.ok(zero(t));
+        t.ok(use(t));
+        expect(t.state.creatures[id]!.gear![1]?.kitSpent).toBe(i);
+        expect(t.state.creatures[patient]?.survival?.status).toBe('stable');
+        t.ok(zero(t, 0));
+      }
+      t.ok(zero(t));
+      const before = t.state;
+      t.rejected(use(t), 'not-now');
+      expect(t.state).toEqual(before);
+      const saved = createSaveFile(t.session);
+      expect(restoreSession(saved, bundle).ok).toBe(true);
+      for (const index of [0, 1]) {
+        const changed = JSON.parse(JSON.stringify(saved)) as { state: SessionState };
+        changed.state.creatures[id]!.gear![index]!.kitSpent = index === 0 ? 1 : 11;
+        expect(restoreSession(changed, bundle).ok).toBe(false);
+      }
+      t.ok(
+        t.player('host', {
+          type: 'SurvivalAction',
+          payload: {
+            characterId: id,
+            action: 'stabilize',
+            targetId: patient,
+            seq: t.state.lastSeq,
+          },
+        }),
+      );
+    });
+    it('refuses a rescuer without a kit or with a distant patient', () => {
+      const unarmed = table();
+      unarmed.ok(zero(unarmed));
+      unarmed.rejected(use(unarmed), 'not-now');
+      const t = table(1, bundle);
+      t.ok(zero(t));
+      t.ok(
+        t.player('host', {
+          type: 'MoveCharacter',
+          payload: { characterId: id, destination: { col: 3, row: 2 } },
+        }),
+      );
+      t.rejected(use(t), 'not-now');
+      expect(t.state.creatures[id]!.gear).toBeUndefined();
+    });
+  });
   it('refuses first aid from beyond reach without spending a roll', () => {
     const t = table();
     t.ok(zero(t));

@@ -749,6 +749,10 @@ damage at zero and critical hits are checked after damage reduction. Ordinary he
 is for living targets. A positive HP correction stays available under ADR 0032.
 
 An adjacent ally can spend Help on a DC 10 Wisdom (Medicine) check through a clear path.
+Alternatively, one use of a carried Healer’s Kit stabilizes the same ally without a
+check. It takes the Utilize action in combat. A kit has ten uses (#421,
+[SRD 5.2.1 p. 97](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=97)).
+This covers directly carried kits. Fast Hands and healing feats remain separate.
 Once stable, the character is unconscious until healing or recovery after 1d4 hours.
 
 Implementation choices follow the existing encounter and time model. Only player-controlled
