@@ -2390,7 +2390,7 @@ it('limits Fighter practice, clears a draft and submits only the weapon choices 
     choices: ['greatsword', 'flail', 'javelin', 'club', 'quarterstaff'].map((id, i) => ({
       id,
       name: id,
-      mastery: ['graze', 'sap', 'slow', 'slow', 'topple'][i]!,
+      mastery: (['graze', 'sap', 'slow', 'slow', 'topple'] as const)[i]!,
     })),
   };
   const camp = {

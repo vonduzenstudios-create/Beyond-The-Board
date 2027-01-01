@@ -1,4 +1,5 @@
 import { ContentIdSchema } from '@btb/core';
+import { WeaponMasterySchema } from '@btb/rules';
 import { z } from 'zod';
 import { CombatSpellSchema } from './combat';
 
@@ -88,7 +89,9 @@ export const CampSchema = z.object({
     .object({
       ids: MasteryWeaponsSchema,
       limit: z.number().int().min(1).max(2),
-      choices: z.array(z.object({ id: ContentIdSchema, name: z.string(), mastery: z.string() })),
+      choices: z.array(
+        z.object({ id: ContentIdSchema, name: z.string(), mastery: WeaponMasterySchema }),
+      ),
     })
     .optional(),
   preparation: PreparationSchema.extend({
