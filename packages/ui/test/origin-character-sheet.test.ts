@@ -43,6 +43,58 @@ describe('desktop character card for a character built from origins', () => {
     expect(card(20)).toMatchObject({ equipment: [{ remaining: 0 }], load: { carriedLb: 0.1 } });
   });
 
+  it('weighs remaining flasks once and preserves the original pack and loose stack', () => {
+    const holy = {
+      schemaVersion: 1,
+      id: 'holy-water',
+      name: 'Holy Water',
+      kind: 'gear',
+      provenance: 'homebrew',
+      weightLb: 1,
+      costCp: 2500,
+    };
+    const pack = {
+      ...holy,
+      id: 'supply-pack',
+      name: 'Supply pack',
+      kind: 'pack',
+      contents: [{ item: 'holy-water', quantity: 1 }],
+    };
+    const incense = { ...holy, id: 'incense', name: 'Incense', weightLb: 0, costCp: 1000 };
+    const data = criminalRogueData('carer', { equipment: [{ item: pack.id }, { item: holy.id }] });
+    const result = loadContent({
+      gameMasters: [],
+      comparisonScenarios: [],
+      adventures: [],
+      creatures: [{ path: 'creatures/carer.json', data }],
+      items: [holy, pack, incense].map((item) => ({
+        path: 'items/' + item.id + '.json',
+        data: item,
+      })),
+      ...originFiles(),
+    });
+    if (!result.ok) throw new Error(result.problems.map((p) => p.message).join(' '));
+    const actor = result.bundle.creatures.get('carer')!;
+    expect(characterSheet('hero', actor, result.bundle).details?.load?.carriedLb).toBe(2);
+    const read = (remaining: number) =>
+      characterSheet('hero', actor, result.bundle, {
+        spentAmmo: [0, 0],
+        spellSupplies: [
+          { item: 'holy-water', index: 0, remaining: 0 },
+          { item: 'holy-water', index: 1, remaining },
+          { item: 'incense', remaining: 1 },
+        ],
+      }).details!;
+    expect(read(1).equipment).toMatchObject([
+      { name: 'Supply pack', contents: 'In pack · Holy Water × 0' },
+      { name: 'Holy Water', remaining: 1 },
+      { name: 'Incense', remaining: 1 },
+    ]);
+    expect(read(1).load?.carriedLb).toBe(1);
+    expect(read(0).load?.carriedLb).toBe(0);
+    expect(read(0).equipment[1]?.remaining).toBe(0);
+    expect(characterSheet('hero', actor, result.bundle).details?.load?.carriedLb).toBe(2);
+  });
   it('shows final scores and background skills', () => {
     const result = loadContent({
       gameMasters: [],

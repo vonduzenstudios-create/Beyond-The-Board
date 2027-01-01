@@ -79,6 +79,16 @@ export const CreatureViewSchema = z.object({
     .array(EquipmentRecordSchema.extend({ cost: z.string().optional() }))
     .max(100)
     .optional(),
+  /** Owner-only spell supplies. No stack index for separately acquired incense. */
+  spellSupplies: z
+    .array(
+      z.object({
+        item: z.enum(['holy-water', 'incense']),
+        index: z.number().int().nonnegative().optional(),
+        remaining: z.number().int().nonnegative(),
+      }),
+    )
+    .optional(),
   canEquip: z.literal(true).optional(),
   recoverableAmmo: z.number().int().positive().optional(),
   survival: SurvivalSchema.optional(),

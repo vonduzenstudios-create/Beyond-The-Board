@@ -15,6 +15,29 @@ export function gearOf(world: SessionWorld, actor: CreatureRecord): EquipmentRec
   return actor.gear ?? startingGear(actor, requireTemplate(world, actor.templateId));
 }
 
+/** Spell consumption predates equipment instances. Read those counters once
+ * in the same order as the sheet. Loose supplies and contents of packs
+ * retain their original stack index, even after the last piece is spent. */
+export function spellSupplies(world: SessionWorld, actor: CreatureRecord) {
+  const spent = { 'holy-water': actor.holyWaterSpent ?? 0, incense: actor.incenseSpent ?? 0 };
+  type Supply = { item: keyof typeof spent; index?: number; remaining: number };
+  const supplies: Supply[] = [];
+  const collect = (item: string, count: number, index?: number) => {
+    if (item !== 'holy-water' && item !== 'incense') return;
+    const consumed = Math.min(count, spent[item]);
+    spent[item] -= consumed;
+    supplies.push({ item, remaining: count - consumed, ...(index !== undefined ? { index } : {}) });
+  };
+  for (const [index, g] of gearOf(world, actor).entries()) {
+    const item = world.content.items.get(g.item);
+    if (item?.kind === 'pack')
+      for (const inner of item.contents) collect(inner.item, inner.quantity * g.quantity, index);
+    else if (item) collect(g.item, g.quantity, index);
+  }
+  if (actor.incenseAcquired) collect('incense', actor.incenseAcquired);
+  return supplies;
+}
+
 /** Apply session-owned equipment without altering the bundled definition. */
 export function equippedTemplate(world: SessionWorld, actor: CreatureRecord): CreatureTemplate {
   const source = requireTemplate(world, actor.templateId);

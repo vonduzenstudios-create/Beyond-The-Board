@@ -331,6 +331,7 @@ function Rest({ details }: { readonly details: CharacterDetails }) {
                     ? ` (bundles of ${e.bundleOf}: ${e.quantity * e.bundleOf} in all)`
                     : ` (bundle of ${e.bundleOf})`)}
               {e.equipped && ' (equipped)'}
+              {e.contents && <small> · {e.contents}</small>}
             </li>
           ))}
         </ul>

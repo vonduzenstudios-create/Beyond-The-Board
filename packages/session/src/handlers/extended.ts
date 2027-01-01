@@ -1,6 +1,5 @@
 import { appearance } from './familiar';
 import { shortRecovery } from './rest';
-import { startingCarriedEntries } from '@btb/content';
 import type { ExtendedBook, ExtendedChoice, CombatSpell } from '@btb/protocol';
 import { combatLoadout } from '../combat-magic';
 import { clearPath } from '../combat';
@@ -9,7 +8,7 @@ import { isCreatureVisibleToParty } from '../knowledge';
 import { isConscious } from '../vitality';
 import { resourceLimitsOf, expendedOf, withExpended } from '../resources';
 import { requireTemplate, type SessionWorld } from '../world';
-import { equippedTemplate } from '../gear';
+import { spellSupplies } from '../gear';
 import type { SessionState, CreatureRecord } from '../state';
 import { accept, reject, type CommandDefinition, type PendingEvent } from './types';
 
@@ -50,12 +49,9 @@ export function extendedBook(
       return [{ ...option, targets, limit: 5, ...(unavailable ? { unavailable } : {}) }];
     }
     if (option.id === 'find-familiar') {
-      const entries = startingCarriedEntries(equippedTemplate(world, actor), world.content.items);
-      const incense =
-        entries?.reduce((n, e) => n + (e.itemId === 'incense' ? e.quantity : 0), 0) ?? 0;
       if (
         (world.content.items.get('incense')?.costCp ?? 0) < 1000 ||
-        incense + (actor.incenseAcquired ?? 0) <= (actor.incenseSpent ?? 0)
+        !spellSupplies(world, actor).some((s) => s.item === 'incense' && s.remaining > 0)
       )
         return [
           {

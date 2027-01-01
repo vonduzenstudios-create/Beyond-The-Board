@@ -146,6 +146,18 @@ implementation choice. Whole bundles, contents of packs and unspent starting
 equipment retain their catalog values. Recovery changes the same counters.
 No save, protocol or capacity changes are needed.
 
+## Spell supplies (#413)
+
+The session already records spent Holy Water and incense, plus portions of
+incense acquired at the table. Derive balances from these counters in
+equipment order, including supplies inside a pack. Use separately acquired
+incense last. This order is an implementation convention for identical
+items. Only the controller receives the optional balances. Use the same
+numbers for spell availability, the sheet, Gear and weight. A zero balance
+leaves a pack intact and prevents using an empty loose stack. Existing saves
+need no changes. Record a new portion only after the previous supply runs
+out, matching the existing Spells control. There is no new source of items.
+
 ## Original consequences
 
 - No change to protocol, saves, session state, GM context or existing adventure content. Wren and
