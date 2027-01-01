@@ -7613,7 +7613,7 @@ describe('SRD combat actions', () => {
     expect([6, 14]).toContain(t.state.creatures[id]!.expended?.hitPointsLost);
     expect(t.state.creatures[id]!.temporaryHp).toBe(8);
   });
-  function fireball(wall = false) {
+  function sphereFight(wall = false, shatter?: 3 | 5) {
     const adventure = arena();
     const room = (adventure.locations as { map: { layout: string[] } }[])[0]!;
     if (wall) room.map.layout[2] = '#AAAA#ABB#';
@@ -7621,16 +7621,40 @@ describe('SRD combat actions', () => {
     placements[1]!.cell = [3, 2];
     placements[2]!.cell = [4, 2];
     placements[3]!.cell = [6, 2];
+    const hero = shatter === 3 ? wizard : wizardFive;
+    function prepare<T extends typeof wizard | typeof wizardFive>(template: T) {
+      const choices = template.character.choices;
+      return {
+        ...template,
+        character: {
+          ...template.character,
+          choices: {
+            ...choices,
+            'wizard.prepared': choices['wizard.prepared'].map((s) =>
+              s === 'shield' ? 'shatter' : s,
+            ),
+          },
+        },
+      };
+    }
     const { t, bundle, turn } = magic(
-      wizardFive,
+      shatter ? prepare(hero) : hero,
       false,
       1,
       false,
-      { ...RAT, combat: { ...(RAT['combat'] as object), hitPoints: 50 } },
+      {
+        ...RAT,
+        ...(shatter ? { creatureType: 'construct' } : {}),
+        combat: {
+          ...(RAT['combat'] as object),
+          hitPoints: 50,
+          ...(shatter ? { damageDefenses: { resistances: ['thunder'] } } : {}),
+        },
+      },
       adventure,
     );
     const option = PlayerViewSchema.parse(t.session.projectFor('host')).encounter!.spells!.find(
-      (s) => s.id === 'fireball',
+      (s) => s.id === (shatter ? 'shatter' : 'fireball'),
     )!;
     const blast = option.areas!.find((a) => a.direction === 'at 4, 2')!;
     const cast = (detail: string, level = 3) =>
@@ -7648,8 +7672,87 @@ describe('SRD combat actions', () => {
       });
     return { t, bundle, blast, option, cast };
   }
+  it('restricts Shatter centers and the blast to clear paths (#490)', () => {
+    const { t, blast, option, cast } = sphereFight(true, 3);
+    expect(option).toMatchObject({ kind: 'sphere', rangeFeet: 60, level: 2 });
+    expect(blast.cells).not.toContainEqual({ col: 6, row: 2 });
+    expect(blast.targets).not.toContain('rat-2');
+    expect(option.areas?.some((a) => a.direction === 'at 6, 2')).toBe(false);
+    const before = t.state;
+    t.rejected(cast('at 6, 2', 2), 'unknown-target');
+    t.rejected(cast('at 4, 2', 1), 'not-now');
+    expect(t.state).toBe(before);
+  });
+  it.each([3, 5] as const)(
+    'resolves Shatter at Wizard level %i and keeps Construct penalties specific to this save (#490)',
+    (level) => {
+      const { t, blast, bundle, option, cast } = sphereFight(false, level);
+      const slot = level === 5 ? 3 : 2,
+        count = slot + 1;
+      expect([...blast.targets].sort()).toEqual(['hero-2', 'rat-1', 'rat-2']);
+      expect(blast.cells).toContainEqual({ col: 2, row: 2 });
+      expect(blast.cells).not.toContainEqual({ col: 2, row: 1 });
+      expect(blast.halfCoverTargets).toBeUndefined();
+      expect(blast.threeQuartersCoverTargets).toBeUndefined();
+      const near = option.areas!.find((a) => a.direction === 'at 3, 2')!;
+      expect([...near.targets].sort()).toEqual(['hero-1', 'hero-2', 'rat-1']);
+      expect(near.halfCoverTargets).toBeUndefined();
+      const before = t.state,
+        enemy = before.creatures['rat-1']!;
+      const request = (id: string, spell?: string) =>
+        savingThrowRequest(
+          t.session.world,
+          before,
+          before.creatures[id]!,
+          'constitution',
+          0,
+          spell,
+        );
+      expect(request(enemy.entityId, 'shatter')).toMatchObject({
+        terms: [{ sides: 20, count: 2, keep: { which: 'lowest' } }],
+        edges: [
+          { effect: 'disadvantage', label: 'Shatter against a Construct', provenance: 'srd-5.2.1' },
+        ],
+      });
+      for (const r of [
+        request(enemy.entityId),
+        request(enemy.entityId, 'thunderwave'),
+        request('hero-2', 'shatter'),
+      ])
+        expect(r).toMatchObject({ terms: [{ count: 1, sides: 20 }] });
+      t.ok(cast('at 4, 2', slot));
+      expect(t.state.creatures['hero-1']!.expended?.spellSlots[String(slot)]).toBe(1);
+      expect(t.state.encounter!.roll!.request.terms).toEqual([{ sides: 8, count }]);
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!saved.ok) throw Error(saved.problems.join(', '));
+      const result = rollPending(t, manual(8, count, 3));
+      for (const batch of result.batches) saved.session.replay(batch);
+      expect(saved.session.getState()).toEqual(t.state);
+      const events = result.batches.flatMap((b) =>
+        b.events.map((e) => GameEventSchema.parse(e.event)),
+      );
+      const saves = events.flatMap((e) =>
+        e.type === 'CombatActionTaken' && e.payload.label.includes('Constitution save')
+          ? [e.payload]
+          : [],
+      );
+      const damage = events.flatMap((e) => (e.type === 'DamageDealt' ? [e.payload] : []));
+      expect(saves).toHaveLength(3);
+      expect(damage).toHaveLength(3);
+      for (const id of blast.targets) {
+        const hit = damage.find((d) => d.targetId === id)!;
+        const record = saves.find((s) => s.creatureId === id)!;
+        expect(record.label).not.toContain('Cover');
+        expect(hit.damageType).toBe('thunder');
+        expect(hit.dice?.total).toBe(3 * count);
+        const amount = record.label.includes('succeeds') ? Math.floor((3 * count) / 2) : 3 * count;
+        expect(hit.amount).toBe(id === 'hero-2' ? amount : Math.floor(amount / 2));
+        expect(t.state.creatures[id]!.position).toEqual(before.creatures[id]!.position);
+      }
+    },
+  );
   it('limits Fireball centers and rays to the known map and includes the point of origin (#396)', () => {
-    const { t, blast, option, cast } = fireball(true);
+    const { t, blast, option, cast } = sphereFight(true);
     expect(option.kind).toBe('sphere');
     expect(blast.cells).toContainEqual({ col: 4, row: 2 });
     expect(blast.cells).not.toContainEqual({ col: 6, row: 2 });
@@ -7661,7 +7764,7 @@ describe('SRD combat actions', () => {
     expect(t.state).toBe(before);
   });
   it('saves the exposed caster, ally and foes against the same Fireball from the chosen point (#396)', () => {
-    const { t, bundle, blast, option, cast } = fireball();
+    const { t, bundle, blast, option, cast } = sphereFight();
     expect([...blast.targets].sort()).toEqual(['hero-1', 'hero-2', 'rat-1', 'rat-2']);
     expect(blast.halfCoverTargets).toEqual(['hero-1']);
     const distant = option.areas!.find((a) => a.direction === 'at 6, 2')!;

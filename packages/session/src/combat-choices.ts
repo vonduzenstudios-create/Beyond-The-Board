@@ -231,13 +231,21 @@ function areaAt(
   return { direction, cells, targets, ...groups.result() };
 }
 
-/** SRD pp. 131 and 188. On this board a sphere includes cell centers
+/** SRD pp. 131, 161 and 188. On this board a sphere includes cell centers
  * inside the radius. Aim at the anchor of a known combatant. This keeps
  * the view bounded by the encounter rather than the size of the map. */
-export function fireballAreas(world: SessionWorld, state: SessionState, actor: CreatureRecord) {
+function sphereAreas(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  rangeFeet: number,
+  shatter: boolean,
+) {
+  const radius = shatter ? 2 : 4;
   const from = creatureFootprint(world, actor);
   const map = partyKnownMap(world, state, actor.locationId);
-  const blocks = coverBlockers(world, state, actor, map, true);
+  // Shatter uses a Constitution save. Cover improves Dexterity saves only.
+  const blocks = shatter ? null : coverBlockers(world, state, actor, map, true);
   const centers = new Set<string>();
   return state.encounter!.combatants.flatMap((c) => {
     const target = state.creatures[c.creatureId];
@@ -253,14 +261,16 @@ export function fireballAreas(world: SessionWorld, state: SessionState, actor: C
     if (
       centers.has(direction) ||
       !isFloor(map, center) ||
-      !from.some((cell) => distanceFeet([cell], [center]) <= 150 && clearLine(map, cell, center))
+      !from.some(
+        (cell) => distanceFeet([cell], [center]) <= rangeFeet && clearLine(map, cell, center),
+      )
     )
       return [];
     centers.add(direction);
     const cells: GridCell[] = [];
-    for (let y = -4; y <= 4; y++) {
-      for (let x = -4; x <= 4; x++) {
-        if (x * x + y * y > 16) continue;
+    for (let y = -radius; y <= radius; y++) {
+      for (let x = -radius; x <= radius; x++) {
+        if (x * x + y * y > radius * radius) continue;
         const cell = { col: center.col + x, row: center.row + y };
         if (isFloor(map, cell) && clearLine(map, center, cell)) cells.push(cell);
       }
@@ -372,7 +382,11 @@ export function spellChoices(
         unavailable: 'Requires a flask of Holy Water worth at least 25 GP. Casting consumes it.',
       };
   }
-  if (option.kind === 'sphere') return { ...option, areas: fireballAreas(world, state, actor) };
+  if (option.kind === 'sphere')
+    return {
+      ...option,
+      areas: sphereAreas(world, state, actor, option.rangeFeet, option.id === 'shatter'),
+    };
   if (option.kind === 'teleport')
     return {
       ...option,

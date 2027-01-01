@@ -114,6 +114,18 @@ export function combatSpellRule(
       });
     case 'misty-step':
       return effect(30, 'Teleport to a visible empty space', { kind: 'teleport', bonus: true });
+    case 'shatter':
+      return {
+        kind: 'sphere',
+        mode: 'area',
+        type: 'thunder',
+        rangeFeet: 60,
+        dice: { count: level + 1, die: 8 },
+        summary:
+          '10 ft radius · ' +
+          (level + 1) +
+          'd8 thunder · Con save for half · Constructs have Disadvantage · creatures only',
+      };
     case 'fireball':
       return {
         kind: 'sphere',

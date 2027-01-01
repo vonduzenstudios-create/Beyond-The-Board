@@ -324,6 +324,14 @@ enemy AC. The tactical tie break prefers the lower cover bonus after
 comparing sight. A shield with a second inner outline distinguishes this
 tier independently of color. Protocol 59 retains old Half Cover data.
 
+### Shatter (#490)
+
+Use the same bounded center picker and known lines as Fireball. Measure
+a 10 ft radius and do not push creatures or apply Dexterity cover. Resolve
+one shared Thunder roll and a Constitution save per creature, including
+allies and the caster. Constructs roll with Disadvantage. Nonmagical object
+damage needs object durability and is outside this implementation.
+
 ### Fireball (#396)
 
 Apply the sphere in [SRD pp. 131, 188](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=131)
