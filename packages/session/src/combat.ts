@@ -22,6 +22,7 @@ import {
   save,
 } from './combat-tools';
 import { combatLoadout } from './combat-magic';
+import { retreatPath } from './retreat';
 import type {
   AttackOption,
   CombatDice,
@@ -3317,20 +3318,13 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     const size = footprintCells(requireTemplate(world, mover.templateId).size);
     const start = anchorCellAt(mover.position, size);
     const { impassable, noStopping } = moverObstacles(world, current, mover);
-    let best: PathResult | undefined;
-    for (let row = 0; row < map.height; row += 1) {
-      for (let col = map.minCol; col < map.minCol + map.width; col += 1) {
-        if (regionIndexAt(map, { col, row }) !== index) continue;
-        const path = findPath(
-          map,
-          start,
-          { col, row },
-          { footprint: size, impassable, noStopping, combatCostFactor },
-        );
-        if (path && (!best || path.costFeet < best.costFeet)) best = path;
-      }
-    }
-    if (best !== undefined) {
+    const best = retreatPath(map, start, index, {
+      footprint: size,
+      impassable,
+      noStopping,
+      combatCostFactor,
+    });
+    if (best) {
       // Retreating foes Disengage before moving.
       const arrived = walk(best);
       const moved = current.creatures[mover.entityId]!;

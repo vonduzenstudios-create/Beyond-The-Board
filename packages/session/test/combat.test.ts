@@ -5386,15 +5386,34 @@ describe('enemy tactics and the end of the fight', () => {
       )?.down,
     ).toBe(true);
     // End hero-2's turn; hero-1 next, then rat-2 flees on its turn.
+    const copy = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), CONTENT);
+    if (!copy.ok) throw Error(copy.problems.join(', '));
+    const before = t.state.lastSeq;
     for (let i = 0; i < 4 && t.state.encounter; i += 1) {
       const turn = t.state.encounter.turn!;
-      t.ok(
+      const result = t.ok(
         t.player(PLAYER_OF[turn.creatureId]!, {
           type: 'EndTurn',
           payload: { characterId: turn.creatureId, turnId: t.state.encounter.turn!.turnId },
         }),
       );
+      for (const batch of result.batches) copy.session.replay(batch);
     }
+    expect(copy.session.getState()).toEqual(t.state);
+    const events = t.session
+      .getEventLog()
+      .map(({ event }) => event)
+      .filter((event) => event.seq > before);
+    const move = events.find(
+      (event) => event.type === 'CreatureMoved' && event.payload.entityId === 'rat-2',
+    );
+    expect(move?.payload).toMatchObject({ distanceFeet: 15, toRegions: ['tunnel'] });
+    expect(move?.type === 'CreatureMoved' && move.payload.path.at(-1)).toEqual({ col: 7, row: 1 });
+    expect(
+      events.findIndex(
+        (event) => event.type === 'CombatantFled' && event.payload.creatureId === 'rat-2',
+      ),
+    ).toBeGreaterThan(events.indexOf(move!));
     expect(t.state.encounter).toBeNull();
     expect(t.state.encountersEnded).toEqual([{ encounterId: 'rats', outcome: 'foes-fled' }]);
     expect(t.state.adventureState['pit-rats']?.value).toBe('gone');
