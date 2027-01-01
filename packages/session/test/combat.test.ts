@@ -2587,7 +2587,10 @@ describe('Barbarian Rage (#531)', () => {
     ['bludgeoning', 2],
     ['fire', 5],
   ] as const)('settles a %s opportunity hit through the full damage path', (type, amount) => {
-    const hero = barbarianData(5, [{ item: 'longsword' }]);
+    const hero = barbarianData(5, [{ item: 'longsword' }], {
+      'barbarian.weapon-mastery': ['dagger', 'greatsword'],
+      'barbarian.weapon-mastery-4': ['club'],
+    });
     const rat = {
       ...RAT,
       combat: {
