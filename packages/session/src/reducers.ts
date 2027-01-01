@@ -33,6 +33,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
     active?.criticalMoveId &&
     ((event.type === 'CreatureMoved' && event.payload.entityId === active.creatureId) ||
       (event.type === 'CombatActionTaken' && event.payload.creatureId === active.creatureId) ||
+      (event.type === 'CombatDashed' && event.payload.creatureId === active.creatureId) ||
       (event.type === 'CombatRollRequested' && event.payload.creatureId === active.creatureId) ||
       (event.type === 'IntentDeclared' && event.payload.actorId === active.creatureId))
   ) {

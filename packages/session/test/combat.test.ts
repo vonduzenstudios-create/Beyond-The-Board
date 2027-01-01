@@ -2503,6 +2503,21 @@ describe('Extra Attack and Tactical Shift (#285, #328)', () => {
     t.ok(athlete(game, offer.id, 2, 2));
     expect(view().turn!.movementLeftFeet).toBe(30);
   });
+  it('declines a critical move on a standalone Dash after Surge and Extra Attack (#462)', () => {
+    const game = ready();
+    const { t, view, turn, surge } = game;
+    strikeFace(game, 1, 'shortbow');
+    t.ok(surge());
+    strikeFace(game, 20, 'shortbow');
+    dealMinimum(game);
+    expect(view().turn!.actionUsed).toBe(false);
+    const offer = view().turn!.criticalMove!;
+    expect(offer.feet).toBe(15);
+    t.ok(t.player('guest', { type: 'CombatDash', payload: turn }));
+    expect(view().turn!.movementLeftFeet).toBe(60);
+    expect(view().turn!.criticalMove).toBeUndefined();
+    t.rejected(athlete(game, offer.id, 2, 1), 'not-now');
+  });
   it.each(['miss', 'ordinary', 'move', 'surge', 'new hit'] as const)(
     'cannot bank a critical move across %s',
     (kind) => {
