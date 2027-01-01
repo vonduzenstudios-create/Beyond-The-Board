@@ -8308,7 +8308,10 @@ describe('SRD combat actions', () => {
     (adventure.locations as { map: Record<string, unknown> }[])[0]!.map.threeQuartersCover = [
       [3, 1],
     ];
-    const { t, cast } = magic(cleric, false, 1, false, RAT, adventure);
+    // Keep the target in the tested line until the caster's turn.
+    const rat = { ...RAT, combat: { ...(RAT['combat'] as object), initiative: -10 } };
+    const { t, cast } = magic(cleric, false, 1, false, rat, adventure);
+    expect(t.state.creatures['rat-1']!.position).toMatchObject({ x: 2700, z: 900 });
     const options = PlayerViewSchema.parse(t.session.projectFor('host')).encounter!.spells!;
     expect(options.find((s) => s.id === 'guiding-bolt')?.threeQuartersCoverTargets).toContain(
       'rat-1',
