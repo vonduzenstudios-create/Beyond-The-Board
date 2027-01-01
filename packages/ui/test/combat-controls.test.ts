@@ -4444,7 +4444,10 @@ it('limits Fighter practice, clears a draft and submits only the weapon choices 
   expect(pick(2).querySelector<HTMLOptionElement>('[value="greatsword"]')!.disabled).toBe(true);
   for (const weapon of ['greataxe', 'halberd']) {
     await drill(weapon);
-    expect(pick(1).selectedOptions[0]?.textContent).toBe(weapon + ' · cleave');
+    expect(pick(1).value).toBe(weapon);
+    expect(pick(1).querySelector('option[value="' + weapon + '"]')?.textContent).toBe(
+      weapon + ' · cleave',
+    );
     expect(note(1)).toContain('Missing from your equipment.');
     expect(note(1)).toContain('Before a direct attack, choose a second foe');
     await act(() => button('Keep current training').click());
