@@ -154,6 +154,8 @@ export function HelpPanel({
           route to a free square beyond them. In combat, check the cost beside G · Move. Opportunity
           Attacks still apply.
         </dd>
+        <dt>I · Inspect surroundings</dt>
+        <dd>Open Nearby to review known people, objects and exits. Press I again to close.</dd>
         <dt>E · Doors and hatches</dt>
         <dd>
           Face a door to open or close it. Step onto open stairs or a hatch to change floors. You

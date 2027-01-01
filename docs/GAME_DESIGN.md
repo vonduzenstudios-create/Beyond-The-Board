@@ -175,6 +175,14 @@ A Thief with a kit can also choose **Fast Hands** to spend a Bonus Action.
 This works even after taking a regular action. Medicine still uses the
 regular action. The Thief must already have a kit.
 
+## Inspecting the area
+
+Choose **Nearby** or press **I** from either camera. Expand a name to read
+what you already know about a person, object or exit in your current area.
+The list updates when you change characters or rooms. In first person this
+also releases the cursor. Looking here leaves doors, action drafts and
+targets alone. Press **I** again to close.
+
 ## First-person interactions
 
 During exploration the walking hint names the nearby door in front of you.

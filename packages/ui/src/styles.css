@@ -579,6 +579,18 @@ summary:focus-visible {
   padding: 0.35rem 0;
   border-top: 1px solid #ffffff1a;
 }
+.nearby details {
+  padding: 0.35rem 0;
+  overflow-wrap: anywhere;
+  border-top: 1px solid #ffffff1a;
+}
+.nearby summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.nearby summary:focus-visible {
+  outline: 2px solid var(--accent);
+}
 .pack-contents {
   flex: 1 0 100%;
   min-width: 0;

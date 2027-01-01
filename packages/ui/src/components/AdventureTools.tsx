@@ -19,7 +19,7 @@ import {
   type CombatModel,
 } from '../view-models/combat';
 import type { HandoutReader } from '../view-models/adventure';
-import { currentRegion, groundByRegion, type PlayModel } from '../view-models/play';
+import { currentRegion, groundByRegion, objectsHere, type PlayModel } from '../view-models/play';
 import { ResourceTrackerView } from './ResourceTrackerView';
 import { EventReview } from './EventReview';
 import { PackContents } from './PackContents';
@@ -30,17 +30,29 @@ interface Props {
   character: CharacterSheet | undefined;
   combat: CombatModel | undefined;
   handouts: HandoutReader;
+  shortcutsPaused?: boolean;
 }
 
-export function AdventureTools({ view, play, character, handouts, combat }: Props) {
+export function AdventureTools({
+  view,
+  play,
+  character,
+  handouts,
+  combat,
+  shortcutsPaused,
+}: Props) {
   const [tab, setTab] = useState('');
   const fighting = !!view.encounter;
   const roll = view.encounter?.roll?.rollId;
   useEffect(() => setTab(''), [fighting, roll]);
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
       if (
-        event.key.toLowerCase() !== 'm' ||
+        (key !== 'm' && key !== 'i') ||
+        shortcutsPaused ||
+        handouts.current.value ||
+        event.isComposing ||
         event.repeat ||
         event.ctrlKey ||
         event.altKey ||
@@ -50,11 +62,12 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
           (event.target.isContentEditable || event.target.matches('input,textarea,select')))
       )
         return;
-      setTab((old) => (old === 'Travel' ? '' : 'Travel'));
+      const next = key === 'm' ? 'Travel' : 'Nearby';
+      setTab((old) => (old === next ? '' : next));
     };
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
-  }, []);
+  }, [shortcutsPaused, handouts]);
   const [search, setSearch] = useState('');
   const [review, setReview] = useState<'notes' | 'dice' | 'events'>('notes');
   useEffect(() => {
@@ -104,6 +117,7 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
       ? ['Rest']
       : []),
     'Journal',
+    'Nearby',
     'Travel',
   ];
   return (
@@ -385,6 +399,14 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
               )}
             </>
           )}
+          {tab === 'Nearby' && (
+            <Nearby
+              key={JSON.stringify([view.sessionId, actor, view.location.id, here])}
+              view={view}
+              actor={actor}
+              here={here}
+            />
+          )}
           {tab === 'Travel' && (
             <>
               <h3>Known places</h3>
@@ -440,6 +462,51 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
           )}
         </div>
       )}
+    </section>
+  );
+}
+
+/** Use the same disclosed names as inspection. No template or room catalog lookup. */
+function Nearby({
+  view,
+  actor,
+  here,
+}: {
+  view: PlayerView;
+  actor: string | undefined;
+  here: string | undefined;
+}) {
+  const area = here && view.location.map.regions.find((r) => r.id === here);
+  if (!area || !actor) return <p>No known area for this character.</p>;
+  const creatures = view.creatures.filter(
+    (c) => c.entityId !== actor && currentRegion(view, c.entityId) === here,
+  );
+  const objects = objectsHere(view, actor).filter((o) => !o.carriedBy);
+  return (
+    <section class="nearby" aria-label="Known surroundings">
+      <h3>{area.name}</h3>
+      <small>Known in this area. Inspecting a description takes no action.</small>
+      {creatures.length > 0 && <h4>People and creatures</h4>}
+      {creatures.map((c) => (
+        <details key={'person-' + c.entityId}>
+          <summary>
+            {c.name}
+            {c.down ? ' · Down' : ''}
+          </summary>
+          <p>{c.description || 'No further description.'}</p>
+        </details>
+      ))}
+      {objects.length > 0 && <h4>Objects and exits</h4>}
+      {objects.map((o) => (
+        <details key={'object-' + o.id}>
+          <summary>
+            {o.name}
+            {o.kind === 'door' && o.use !== 'passage' ? ' · ' + o.state : ''}
+          </summary>
+          <p>{o.description || 'No further description.'}</p>
+        </details>
+      ))}
+      {!creatures.length && !objects.length && <p>No other creatures or objects listed here.</p>}
     </section>
   );
 }
