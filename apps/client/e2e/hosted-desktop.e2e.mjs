@@ -869,6 +869,24 @@ async function exercise(browser, base) {
   await startTurn();
   await applyToFoes('Eli', 'paralyzed');
   await page.getByRole('button', { name: 'Spellbook', exact: true }).first().click();
+  const ray = spells.getByRole('button', { name: 'Scorching Ray', exact: true });
+  await ray.click();
+  const rays = spells.getByRole('group', { name: 'Scorching Ray targets' });
+  await rays.getByRole('button', { name: 'Split rays', exact: true }).click();
+  const rayTarget = rays.locator('button[aria-label^="Select Scorching Ray on "]:enabled').first();
+  const castRays = rays.getByRole('button', { name: 'Cast Scorching Ray', exact: true });
+  for (let i = 1; i <= 3; i++) {
+    assert.equal(await castRays.isDisabled(), true);
+    await rayTarget.click();
+    assert.ok((await rays.innerText()).includes('Ray ' + i + ' → '));
+  }
+  const assigned = rays.locator('small[aria-live="polite"]');
+  assert.equal((await assigned.innerText()).match(/Paralyzed target/g)?.length, 3);
+  assert.equal(await castRays.isEnabled(), true);
+  await rays.getByRole('button', { name: 'Undo', exact: true }).click();
+  assert.doesNotMatch(await assigned.innerText(), /Ray 3 →/);
+  assert.equal(await castRays.isDisabled(), true);
+  await ray.click();
   await spells.getByRole('button', { name: 'Burning Hands', exact: true }).click();
   const cone = spells.getByRole('group', { name: 'Burning Hands targets' });
   const risk = cone.getByRole('button', { name: /Paralyzed · Automatic Dex save failure/ }).first();
@@ -884,6 +902,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
+    'ordered split rays and undo,',
     'Sacred Flame restrained save preview,',
     'Burning Hands automatic save warning and Thunderwave comparison,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',

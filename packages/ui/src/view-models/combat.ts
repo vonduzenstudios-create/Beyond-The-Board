@@ -319,6 +319,37 @@ export function foesOnlyArea(spell: CombatSpell, fight: EncounterView) {
   return best;
 }
 
+/** Use the assignment order, including repeated targets. A dart never rolls to hit. */
+export function splitCastText(
+  view: PlayerView,
+  spell: CombatSpell,
+  kind: 'Ray' | 'Dart',
+  ids: readonly string[],
+) {
+  const fight = view.encounter;
+  if (!fight) return '';
+  const actor = view.creatures.find((c) => c.entityId === fight.turn?.creatureId);
+  return ids
+    .map((id, i) => {
+      const prefix = kind + ' ' + (i + 1) + ' → ';
+      const index = fight.combatants.findIndex((c) => c.creatureId === id);
+      const row = fight.combatants[index];
+      const target = view.creatures.find((c) => c.entityId === id);
+      if (!target || row?.status !== 'fighting' || (spell.targets && !spell.targets.includes(id)))
+        return prefix + 'Target unavailable';
+      const hint =
+        kind === 'Ray'
+          ? attackTargetHint(spell, {
+              creatureId: id,
+              conditions: row.conditions,
+              feet: separation(actor, target, row.footprintDistanceFeet),
+            })
+          : '';
+      return prefix + target.name + ' · ' + (index + 1) + hint;
+    })
+    .join(', ');
+}
+
 /** Healing can replace lost HP only. Initiative already includes active
  * changes to maximum HP and keeps temporary HP in a separate balance. */
 export function healingHint(view: PlayerView | undefined, spell: CombatSpell, id: string) {
@@ -686,6 +717,14 @@ function specialOrder(
     const groupProblem = spellGroupProblem(rule, ids);
     if (groupProblem) return wait(groupProblem);
     const order = send('cast', { ...first.payload, targets: ids });
+    if (rule.rays || rule.extra) {
+      const spell = fight.spells?.find(
+        (s) => s.id === spellId && s.source === first.payload.source,
+      );
+      if (!spell) return wait('Check your prepared spells.');
+      const assignments = splitCastText(view, spell, rule.rays ? 'Ray' : 'Dart', ids);
+      return { ...order, label: spell.name + ' · Level ' + level + ' · ' + assignments };
+    }
     return group[1] === 'aid' || group[1] === 'mass healing word'
       ? { ...order, label: orders.map((o) => o!.label).join(' · ') }
       : order;
