@@ -9581,7 +9581,7 @@ describe('SRD combat actions', () => {
     const guard = encounterView(world, state, 'guest')?.combatants.find(
       (c) => c.creatureId === 'hero-2',
     );
-    expect(guard?.conditions.filter((l) => l.includes('Shield of Faith'))).toEqual([
+    expect(guard?.conditions?.filter((l) => l.includes('Shield of Faith'))).toEqual([
       'Shield of Faith · +2 AC',
     ]);
     const bite = findAttack(world, rat, 'bite', state)!;
