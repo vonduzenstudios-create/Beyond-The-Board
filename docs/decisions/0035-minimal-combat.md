@@ -167,9 +167,14 @@ behavior still come first.
 For an automated ranged approach (#471), consider the positions tied for
 least movement cost within this turn. Prefer sight of the chosen target,
 then a line without Half Cover, then the existing search order. Score
-from the proposed square and keep the same movement search. Do not alter
-the weapon or target tie break, extend the route, or skip the checks at
-the actual endpoint after reactions.
+from the proposed square and keep the same movement search. Preserve
+weapon order, route cost and the checks at the actual endpoint after
+reactions.
+
+The same ranking now breaks ties across targets (#477). For the same
+weapon and least cost within this turn's budget, compare the two planned
+firing positions before falling back to target identifier order. Leave the
+selection of more expensive or out-of-budget routes unchanged.
 
 A weapon must have a clear path within reach or range from the same pair of
 footprint cells. The host checks this on planned approaches, when authorizing

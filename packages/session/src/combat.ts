@@ -2777,11 +2777,25 @@ function planAttack(
   // No clear normal attack now. Improve a long shot only when a better
   // attack is reachable this turn. Never sacrifice the shot for a partial move.
   let closest: AttackPlan | undefined;
+  const endpointRank = (plan: AttackPlan) => {
+    const anchor = plan.path.cells.at(-1);
+    return anchor ? firingRank(world, state, map, mover, plan.target, plan.attack, anchor) : 0;
+  };
   for (const attack of attacks) {
     for (const { target } of targets) {
       const path = approach(world, state, map, mover, target, attack, budget);
-      if (path && (!closest || path.costFeet < closest.path.costFeet))
-        closest = { target, attack, path };
+      if (!path) continue;
+      const candidate = { target, attack, path };
+      if (
+        !closest ||
+        path.costFeet < closest.path.costFeet ||
+        (attack.type === 'ranged' &&
+          closest.attack === attack &&
+          path.costFeet === closest.path.costFeet &&
+          path.costFeet <= budget &&
+          endpointRank(candidate) < endpointRank(closest))
+      )
+        closest = candidate;
     }
   }
   if (immediate && (!closest || closest.path.costFeet > budget)) return immediate;
