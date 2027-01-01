@@ -426,6 +426,16 @@ Losing one caster's concentration leaves other sources in place.
 Use the same Armor Class helper for initiative, attacks and the
 Shield reaction. The sheet still shows equipment and base defenses.
 
+### Protection from Energy (#566)
+
+Protocol 76. Reuse the party Touch routes, including familiar delivery,
+and the damage type picker with the five choices from the spell.
+Keep the effect distinct from the Resistance cantrip, which rolls a d4.
+A ward contributes a resistance to the damage calculation after flat
+reductions. The most recent overlapping ward applies. Keep each caster's
+concentration record so an earlier ward can resume. The duration ends
+after 600 rounds, on losing concentration or at encounter end.
+
 ### Mass Healing Word (#547)
 
 Protocol 73 uses the existing spell group picker, distinct-target

@@ -109,6 +109,7 @@ import wizard from '../../../content/creatures/demo-wizard-3.json';
 import wizardFive from '../../../content/creatures/demo-wizard.json';
 import detectPoison from '../../../content/spells/detect-poison-and-disease.json';
 import shockingGrasp from '../../../content/spells/shocking-grasp.json';
+import protectionEnergy from '../../../content/spells/protection-from-energy.json';
 import clericFive from '../../../content/creatures/demo-cleric.json';
 import cleric from '../../../content/creatures/demo-cleric-3.json';
 import extra0 from '../../../content/spells/minor-illusion.json';
@@ -326,7 +327,16 @@ function content(
     species: origins.species,
     spells: [
       ...origins.spells,
-      ...[extra0, extra1, extra2, extra3, extra5, shockingGrasp, detectPoison].map((data) => ({
+      ...[
+        extra0,
+        extra1,
+        extra2,
+        extra3,
+        extra5,
+        shockingGrasp,
+        detectPoison,
+        protectionEnergy,
+      ].map((data) => ({
         path: 'spells/' + data.id + '.json',
         data,
       })),
@@ -9609,6 +9619,137 @@ describe('SRD combat actions', () => {
       round: fight.round,
     });
     expect(armorClassOf(world, state, target)).toBe(base + 7);
+  });
+  describe('Protection from Energy (#566)', () => {
+    const id = 'protection-from-energy',
+      actor = 'hero-1';
+    function setup(allyDown = false) {
+      const choices = clericFive.character.choices;
+      const caster = {
+        ...clericFive,
+        character: {
+          ...clericFive.character,
+          choices: {
+            ...choices,
+            'cleric.prepared': choices['cleric.prepared'].map((spell) =>
+              spell === 'command' ? id : spell,
+            ),
+          },
+        },
+      };
+      const rat = {
+        ...RAT,
+        combat: {
+          armorClass: 10,
+          hitPoints: 8,
+          initiative: -10,
+          attacks: [
+            {
+              id: 'bite',
+              name: 'Bite',
+              type: 'melee',
+              bonus: 4,
+              damage: { type: 'fire', average: 9 },
+            },
+          ],
+        },
+      };
+      const adventure = arena();
+      (adventure.placements as { cell: number[] }[])[2]!.cell = [2, 2];
+      const { t, bundle, turn } = magic(caster, allyDown, 1, false, rat, adventure);
+      const option = PlayerViewSchema.parse(t.session.projectFor('host')).encounter!.spells!.find(
+        (s) => s.id === id,
+      )!;
+      const cast = (detail: string, targetId = actor) =>
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            action: 'cast',
+            characterId: actor,
+            turnId: turn.turnId,
+            spellId: id,
+            targetId,
+            level: 3,
+            detail,
+            source: option.source,
+          },
+        });
+      return { t, option, cast, bundle };
+    }
+    it('checks the type and willingness before spending, then replays the chosen protection', () => {
+      const { t, cast, bundle, option } = setup(true);
+      expect(option).toMatchObject({
+        level: 3,
+        rangeFeet: 5,
+        concentration: true,
+        bonus: false,
+        targets: [actor],
+      });
+      const before = t.state;
+      t.rejected(cast('piercing'), 'not-now');
+      t.rejected(cast('poison'), 'not-now');
+      t.rejected(cast('fire', 'hero-2'), 'unknown-target');
+      t.rejected(cast('fire', 'rat-1'), 'unknown-target');
+      expect(t.state).toEqual(before);
+      const copy = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!copy.ok) throw Error(copy.problems.join(', '));
+      const result = t.ok(cast('fire'));
+      expect(t.state.creatures[actor]!.expended!.spellSlots).toEqual({ '3': 1 });
+      expect(t.state.encounter!.turn).toMatchObject({ actionUsed: true, slotUsed: true });
+      expect(t.state.encounter!.turn!.bonusUsed).toBeFalsy();
+      const ward = t.state.encounter!.effects!.find((e) => e.kind === id)!;
+      expect(ward).toMatchObject({
+        detail: 'fire',
+        duration: 600,
+        concentration: true,
+        targetId: actor,
+      });
+      expect(effectsAtTurn(t.state.encounter!, actor, ward.round + 599)).toContainEqual(ward);
+      expect(effectsAtTurn(t.state.encounter!, actor, ward.round + 600)).not.toContainEqual(ward);
+      for (const batch of result.batches) copy.session.replay(batch);
+      expect(copy.session.getState()).toEqual(t.state);
+    });
+    it.each(['acid', 'cold', 'fire', 'lightning', 'thunder'])(
+      'uses the newest choice once (%s) and restores the older one on expiration',
+      (type) => {
+        const { t, cast, option } = setup();
+        expect(option.targets).toContain('hero-2');
+        t.ok(cast(type));
+        const world = t.session.world,
+          state = SessionStateSchema.parse(t.state),
+          fight = state.encounter!;
+        const target = state.creatures[actor]!,
+          foe = state.creatures['rat-1']!,
+          weapon = findAttack(world, foe, 'bite', state)!;
+        fight.roll = {
+          rollId: state.lastSeq,
+          kind: 'attack',
+          targetId: actor,
+          creatureId: foe.entityId,
+          attackId: weapon.id,
+          attackName: weapon.name,
+          deadlineAt: null,
+          request: attackRollRequest(world, state, foe, target, weapon),
+        };
+        const hit = () => {
+          const events = resolveCombatRoll(world, state, d20(16), 'system', 0);
+          if (!Array.isArray(events)) throw Error(events.problem);
+          return events.find((e) => e.type === 'DamageDealt')?.payload.amount;
+        };
+        const status = () =>
+          encounterView(world, state, 'host')
+            .combatants.find((c) => c.creatureId === actor)!
+            .conditions?.filter((c) => c.startsWith('Protection from Energy'));
+        const original = fight.effects!.find((e) => e.kind === id)!;
+        expect(status()).toEqual(['Protection from Energy · ' + type + ' resistance']);
+        expect(hit()).toBe(type === 'fire' ? 4 : 9);
+        fight.effects!.push({ ...original, creatureId: 'hero-2', detail: 'fire' });
+        expect(status()).toEqual(['Protection from Energy · fire resistance']);
+        expect(hit()).toBe(4);
+        fight.effects!.pop();
+        expect(hit()).toBe(type === 'fire' ? 4 : 9);
+      },
+    );
   });
   it('validates Command before paying and ends Sanctuary when casting', () => {
     const { t, cast, turn } = magic(cleric);

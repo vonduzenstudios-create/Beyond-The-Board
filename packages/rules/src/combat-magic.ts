@@ -1,5 +1,14 @@
 import type { DamageDice, DamageType } from './weapons';
 
+/** SRD 5.2.1 p. 157. One chosen type for Protection from Energy. */
+export const ENERGY_TYPES = [
+  'acid',
+  'cold',
+  'fire',
+  'lightning',
+  'thunder',
+] as const satisfies readonly DamageType[];
+
 /** SRD 5.2.1, Spells, individual entries. */
 export interface SpellRule {
   readonly mode:
@@ -115,6 +124,12 @@ export function combatSpellRule(
         kind: 'command',
         limit: level,
       });
+    case 'protection-from-energy':
+      return effect(
+        5,
+        'Touch a willing ally · Resistance to one energy type · Concentration up to 1 hour in combat',
+        { kind: 'resistance', concentration: true },
+      );
     case 'resistance':
       return effect(5, 'Reduce one damage type by 1d4 once per turn', {
         kind: 'resistance',

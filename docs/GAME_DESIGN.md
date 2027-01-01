@@ -210,6 +210,12 @@ The initiative list shows the extra 2 AC. The spell lasts up to ten
 minutes during the fight and ends early if Ava loses concentration.
 It starts prepared at level 5. At level 3, prepare it after a Long Rest.
 
+At level 5, Ava can prepare **Protection from Energy** after a Long Rest.
+In combat, choose Acid, Cold, Fire, Lightning or Thunder. Touch a conscious
+party member or choose yourself. The spell gives Resistance to the chosen
+damage type while you concentrate, up to an hour in combat. If two people
+cast it on you, only the latest applies while both last.
+
 At level 5, Ava always has **Mass Healing Word** available. In the
 Spellbook, select up to six visible party members within 60 feet,
 including yourself. Confirm the group and roll once. The same total

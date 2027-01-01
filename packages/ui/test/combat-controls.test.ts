@@ -2149,6 +2149,55 @@ it('casts Shield of Faith through Spellbook and by name without enabling the Shi
   });
 });
 
+it('offers only the five Protection from Energy types in Spellbook and typed actions (#566)', async () => {
+  const sent = await mountFight((fight) => {
+    fight.spells!.push({
+      ...fight.spells![0]!,
+      id: 'protection-from-energy',
+      name: 'Protection from Energy',
+      level: 3,
+      slots: [3],
+      kind: 'resistance',
+      rangeFeet: 5,
+      concentration: true,
+      targets: ['c0'],
+    });
+  });
+  await draft('I cast Protection from Energy poison on myself.');
+  expect(root.textContent).toContain('Choose Acid, Cold, Fire, Lightning or Thunder');
+  expect(sent).toEqual([]);
+  await draft('I cast Protection from Energy lightning on myself.');
+  await act(() => button('Cast').click());
+  await act(() => button('Spellbook').click());
+  await act(() => button('Protection from Energy').click());
+  const select = root.querySelector<HTMLSelectElement>('[aria-label="Damage type"]')!;
+  expect([...select.options].map((o) => o.value)).toEqual([
+    'acid',
+    'cold',
+    'fire',
+    'lightning',
+    'thunder',
+  ]);
+  expect(select.value).toBe('fire');
+  await act(() => {
+    select.value = 'lightning';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await act(() => button('Cast Protection from Energy on Hero · 1').click());
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).toEqual(sent[1]);
+  expect(sent[0]).toMatchObject({
+    type: 'CombatAction',
+    payload: {
+      action: 'cast',
+      spellId: 'protection-from-energy',
+      level: 3,
+      targetId: 'c0',
+      detail: 'lightning',
+    },
+  });
+});
+
 it('casts Guidance on the same ally with the same skill by name or Spellbook', async () => {
   const sent = await mountFight((fight) => {
     fight.spells!.push({

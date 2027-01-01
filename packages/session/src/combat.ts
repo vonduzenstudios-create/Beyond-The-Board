@@ -15,6 +15,7 @@ import {
   hasNimbleness,
   statsOf,
   effectOn,
+  energyWard,
   unarmed,
   virtualDice,
   save,
@@ -2315,7 +2316,7 @@ function pendingDamage(
   const hp = hitPointsOf(world, target, profile)!;
   // Graze permits damage reductions, but only the attack ability may
   // increase its damage (SRD 5.2.1 p. 90).
-  const defenses = rageDefenses(
+  const baseDefenses = rageDefenses(
     state,
     targetId,
     mastery === 'graze'
@@ -2323,6 +2324,13 @@ function pendingDamage(
       : profile.damageDefenses,
   );
   const type = attack.damage.type;
+  const defenses =
+    energyWard(state, targetId)?.detail === type
+      ? {
+          ...baseDefenses,
+          resistances: [...(baseDefenses?.resistances ?? []), type],
+        }
+      : baseDefenses;
   // A creature immune to this damage does not spend its once-per-turn Resistance spell roll.
   let reduction = 0;
   const resist = effectOn(state, targetId, 'resistance');

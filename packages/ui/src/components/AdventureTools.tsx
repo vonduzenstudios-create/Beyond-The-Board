@@ -1,4 +1,4 @@
-import { combatSpellRule, SkillSchema, skillName } from '@btb/rules';
+import { combatSpellRule, ENERGY_TYPES, SkillSchema, skillName } from '@btb/rules';
 import type { PlayerView, CombatSpell } from '@btb/protocol';
 import { RestPanel, CompanionPanel } from './Camp';
 import { ExhaustionPanel } from './Recovery';
@@ -690,7 +690,9 @@ function SpellRow({
         ? 'perception'
         : spell.kind === 'command'
           ? 'halt'
-          : 'piercing',
+          : spell.id === 'protection-from-energy'
+            ? 'fire'
+            : 'piercing',
   );
   const choices =
     spell.id === 'blindness-deafness'
@@ -699,21 +701,23 @@ function SpellRow({
         ? SkillSchema.options
         : spell.kind === 'command'
           ? ['halt', 'grovel', 'flee', 'approach', 'drop']
-          : spell.kind === 'resistance'
-            ? [
-                'piercing',
-                'bludgeoning',
-                'slashing',
-                'acid',
-                'cold',
-                'fire',
-                'lightning',
-                'necrotic',
-                'poison',
-                'radiant',
-                'thunder',
-              ]
-            : [];
+          : spell.id === 'protection-from-energy'
+            ? ENERGY_TYPES
+            : spell.kind === 'resistance'
+              ? [
+                  'piercing',
+                  'bludgeoning',
+                  'slashing',
+                  'acid',
+                  'cold',
+                  'fire',
+                  'lightning',
+                  'necrotic',
+                  'poison',
+                  'radiant',
+                  'thunder',
+                ]
+              : [];
   const rule = combatSpellRule(spell.id, level, 1);
   const count = rule?.rays ?? rule?.extra;
   const max = split && count ? count : (rule?.limit ?? 1);

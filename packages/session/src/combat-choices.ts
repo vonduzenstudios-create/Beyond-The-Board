@@ -427,7 +427,9 @@ export function spellChoices(
     )
       return [];
     if (
-      (option.id === 'guidance' || option.id === 'protection-from-evil-and-good') &&
+      (option.id === 'guidance' ||
+        option.id === 'protection-from-evil-and-good' ||
+        option.id === 'protection-from-energy') &&
       !isConscious(world, target)
     )
       return [];
