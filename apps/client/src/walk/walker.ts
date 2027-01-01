@@ -67,7 +67,7 @@ function contacts(
   return result;
 }
 
-/** G crosses occupied cells without predicting movement. Trace from the
+/** G moves to the next free square without predicting movement. Trace from the
  * real eye to each square centre using the same substeps, walls and body
  * radius as WASD. The grid preview already checked the intervening occupants. */
 export function passageClear(

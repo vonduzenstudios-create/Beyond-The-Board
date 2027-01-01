@@ -75,9 +75,9 @@ export function walkBearing(yaw: number): string {
   return bearings[((eighth % 8) + 8) % 8]!;
 }
 
-/** A deliberate grid move in a direction where a one-square step could
- * never land. Offer only a straight route through known, passable occupants.
- * A cheaper detour or stair crossing belongs on the board. */
+/** A deliberate combat step or a straight route past passable occupants.
+ * Keep free walking continuous outside combat. Detours and stairs use
+ * the board or ordinary walking. */
 function passageAhead(view: PlayerView, mover: CreatureView, grid: GridMap, bearing: string) {
   if (footprintCells(mover.size) !== 1) return;
   const angle = (bearings.indexOf(bearing) * Math.PI) / 4;
@@ -98,7 +98,7 @@ function passageAhead(view: PlayerView, mover: CreatureView, grid: GridMap, bear
       return;
     line.push(cell);
     if (noStopping.has(key)) continue;
-    if (i === 1) return;
+    if (i === 1 && !view.encounter?.turn) return;
     const path = pathTo(cell);
     if (!path || path.cells.length !== i || !path.cells.every((c, j) => cellsEqual(c, line[j]!)))
       return;
@@ -770,11 +770,17 @@ export class WalkMode {
       if (route)
         hint += !turn
           ? ' · G · Walk past · ' + route.steps + ' squares ' + bearing
-          : route.feet <= turn.movementLeftFeet
-            ? ' · G · Move ' + route.steps + ' squares ' + bearing + ' · ' + route.feet + ' ft'
-            : ' · Moving past requires ' + route.feet + ' ft';
+          : route.steps === 1
+            ? route.feet <= turn.movementLeftFeet
+              ? ' · G · Step ' + bearing + ' · ' + route.feet + ' ft'
+              : ' · Step ' + bearing + ' requires ' + route.feet + ' ft'
+            : route.feet <= turn.movementLeftFeet
+              ? ' · G · Move ' + route.steps + ' squares ' + bearing + ' · ' + route.feet + ' ft'
+              : ' · Moving past requires ' + route.feet + ' ft';
       if (
         route &&
+        // The ordinary first-step warning already includes single steps.
+        route.steps > 1 &&
         turn &&
         route.feet <= turn.movementLeftFeet &&
         !turn.disengaged &&

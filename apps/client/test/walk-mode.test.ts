@@ -710,6 +710,135 @@ it('stores a personal turning preference independently of walking pace', () => {
   expect(prefs.get('btb.walkPercent')).toBe('50');
   end();
 });
+function singleStep(feet = 30, factor = 1, rough = false, diagonal = false) {
+  const t = table(true, undefined, false);
+  const view = t.ui.view.value!,
+    turn = view.encounter!.turn!,
+    hero = view.creatures.find((c) => c.entityId === 'hero-1')!;
+  const dest = { col: 2, row: diagonal ? 1 : 2 };
+  t.ui.view.value = {
+    ...view,
+    creatures: [hero],
+    location: {
+      ...view.location,
+      map: {
+        ...view.location.map,
+        ...(rough ? { difficultTerrain: [[dest.col, dest.row] as [number, number]] } : {}),
+      },
+    },
+    encounter: {
+      ...view.encounter!,
+      turn: { ...turn, movementLeftFeet: feet, movementCostFactor: factor, departureRisks: [dest] },
+    },
+  };
+  t.ui.snapTurn.value = true;
+  const key = (key: string, repeat = false) =>
+    t.target.dispatchEvent(Object.assign(new Event('keydown'), { key, repeat }));
+  key('ArrowRight');
+  if (!diagonal) key('ArrowRight');
+  t.frames(1);
+  return { ...t, key, dest };
+}
+it.each([
+  [1, false, false, 5],
+  [1, true, true, 10],
+  [2, true, false, 15],
+  [3, false, true, 15],
+] as const)(
+  'G confirms one step at factor %i, rough %s, diagonal %s, cost %i (#476)',
+  (factor, rough, diagonal, feet) => {
+    const t = singleStep(feet, factor, rough, diagonal);
+    const bearing = diagonal ? 'northeast' : 'east';
+    expect(t.hint.textContent).toContain('G · Step ' + bearing + ' · ' + feet + ' ft');
+    expect(t.hint.textContent).toContain('Opportunity Attack risk on first step ' + bearing);
+    expect(t.hint.textContent).not.toContain('G may provoke');
+    t.key('g', true);
+    expect(t.sent).toEqual([]);
+    t.key('g');
+    t.frames(1);
+    t.key('g');
+    expect(t.sent).toHaveLength(1);
+    expect(t.sent[0]).toMatchObject({
+      type: 'MoveCharacter',
+      payload: { characterId: 'hero-1', destination: t.dest, turnId: 10, immediateOnly: true },
+    });
+    expect(t.scene.camera.position.x).toBeCloseTo(t.start);
+    const view = t.ui.view.value!,
+      hero = view.creatures[0]!;
+    t.ui.view.value = {
+      ...view,
+      creatures: [{ ...hero, position: { ...hero.position, x: 1500, z: 600 * t.dest.row + 300 } }],
+      encounter: { ...view.encounter!, turn: { ...view.encounter!.turn!, movementLeftFeet: 0 } },
+    };
+    t.frames(1);
+    expect(t.scene.camera.position.x).toBeCloseTo(1500 * METERS_PER_UNIT);
+    expect(t.hint.textContent).not.toContain('G · Step');
+    t.walk.exit();
+  },
+);
+it('keeps an unaffordable step at the source and rejects a stale view or bearing (#476)', () => {
+  const t = singleStep(5, 1, true);
+  expect(t.hint.textContent).toContain('Step east requires 10 ft');
+  expect(t.hint.textContent).not.toContain('G · Step');
+  t.key('g');
+  const view = t.ui.view.value!;
+  t.ui.view.value = {
+    ...view,
+    encounter: { ...view.encounter!, turn: { ...view.encounter!.turn!, movementLeftFeet: 10 } },
+  };
+  t.key('g');
+  t.frames(1);
+  expect(t.hint.textContent).toContain('G · Step east · 10 ft');
+  t.key('ArrowLeft');
+  t.key('g');
+  t.key('ArrowRight');
+  const encounter = view.encounter!;
+  t.ui.view.value = {
+    ...view,
+    encounter: { ...encounter, roll: { rollId: 4 } as NonNullable<typeof encounter.roll> },
+  };
+  t.key('g');
+  t.frames(1);
+  t.key('g');
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
+it.each(['prop', 'stairs', 'exploration'] as const)(
+  'never offers G to step onto %s (#476)',
+  (kind) => {
+    const t = singleStep();
+    const view = t.ui.view.value!;
+    expect(t.hint.textContent).toContain('G · Step east');
+    if (kind === 'prop')
+      Object.assign(t.scene.board, {
+        walkFixtures: [
+          {
+            x: 1500 * METERS_PER_UNIT,
+            z: 1500 * METERS_PER_UNIT,
+            halfX: 0.02,
+            halfZ: 0.25,
+            radius: 0.01,
+          },
+        ],
+      });
+    t.ui.view.value = {
+      ...view,
+      ...(kind === 'stairs'
+        ? {
+            location: { ...view.location, stairs: [{ from: 'study', via: 'hall', label: 'Down' }] },
+          }
+        : kind === 'exploration'
+          ? { encounter: null }
+          : {}),
+    };
+    t.frames(1);
+    expect(t.hint.textContent).not.toContain('G · Step');
+    t.key('g');
+    expect(t.sent).toEqual([]);
+    t.walk.exit();
+  },
+);
+
 function passage(condition: 'ally' | 'blocked' | 'down' | 'tiny' = 'ally', feet = 15) {
   const t = table(true, undefined, false);
   const view = t.ui.view.value!;
