@@ -214,6 +214,14 @@ A readied approach responds to movement from outside visible reach to
 inside it. The distinct trigger for being attacked still uses that attack.
 No new knowledge, events or costs for a missed trigger (SRD 5.2.1 pp. 185–187).
 
+## Ranged weapon warning (#428)
+
+A nearby enemy can interfere even when the player aims at a different
+target (SRD 5.2.1 p. 15). Show this source of Disadvantage only for a
+visible enemy with a known open step who qualifies under the existing
+sight check. The controller sees a flag, with no creature identifiers.
+The warning never disables a shot or predicts the final dice.
+
 ## Weapon reach feedback (#266)
 
 For the active controller, each weapon can carry optional reach problems against

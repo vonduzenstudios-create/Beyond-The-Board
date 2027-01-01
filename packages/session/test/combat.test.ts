@@ -487,6 +487,8 @@ describe('one clear path within range (#272)', () => {
       const t = corner(blocked, true, { normal: 5, long: 10 });
       const view = PlayerViewSchema.parse(t.session.projectFor('host')).encounter!;
       const bow = view.attacks.find((a) => a.attackId === 'shortbow')!;
+      expect(bow.enemyClose).toBe(blocked ? undefined : true);
+      expect(view.attacks.find((a) => a.attackId === 'club')?.enemyClose).toBeUndefined();
       expect(bow.longRangeTargets).toEqual(blocked ? ['rat-1'] : undefined);
       expect(bow.targetIssues).toEqual([{ targetId: 'rat-2', reason: 'distance' }]);
       expect(view.attacks.find((a) => a.attackId === 'club')?.longRangeTargets).toBeUndefined();
@@ -506,6 +508,9 @@ describe('one clear path within range (#272)', () => {
       expect(
         edges.some((e) => e.label === 'Beyond normal range' && e.effect === 'disadvantage'),
       ).toBe(blocked);
+      expect(edges.some((e) => e.label === 'Ranged attack with an enemy within 5 ft')).toBe(
+        !blocked,
+      );
     },
   );
   it('keeps a blocked shot out of the long-range hints', () => {
@@ -8093,6 +8098,35 @@ describe('SRD combat actions', () => {
     const edges = attackEdges(world, state, actor, target, findAttack(world, actor, 'shortbow')!);
     expect(edges.map((e) => e.label)).toEqual(['Unseen target']);
     expect(edgeOf(edges)).toBe('disadvantage');
+  });
+  it('warns only the shooter about a different enemy close enough to interfere (#428)', () => {
+    const t = table();
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    const id = 'hero-2';
+    const bow = () =>
+      PlayerViewSchema.parse(t.session.projectFor('guest')).encounter!.attacks.find(
+        (a) => a.attackId === 'shortbow',
+      )!;
+    expect(bow().enemyClose).toBeUndefined();
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { characterId: id, ...turnOf(t, id), destination: { col: 3, row: 1 } },
+      }),
+    );
+    expect(bow().enemyClose).toBe(true);
+    expect(t.session.projectFor('host').encounter!.attacks).toEqual([]);
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: { characterId: id, ...turnOf(t, id), attackId: 'shortbow', targetId: 'rat-2' },
+      }),
+    );
+    expect(t.state.encounter!.roll!.request.edges).toContainEqual({
+      label: 'Ranged attack with an enemy within 5 ft',
+      effect: 'disadvantage',
+      provenance: 'srd-5.2.1',
+    });
   });
   it('only applies Dodge and close interference if the enemy can see the attacker (#321)', () => {
     const t = table();

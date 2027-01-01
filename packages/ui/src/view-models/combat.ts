@@ -87,7 +87,8 @@ export function coverText(weapon: Pick<AttackOption, 'halfCoverTargets'>, id: st
 
 export function shotText(weapon: AttackOption, id: string) {
   const range = weapon.longRangeTargets?.includes(id) ? ' · Long range (Disadvantage)' : '';
-  return range + coverText(weapon, id);
+  const close = weapon.enemyClose ? ' · Enemy within 5 ft (Disadvantage)' : '';
+  return close + range + coverText(weapon, id);
 }
 
 export function sneakText(weapon: AttackOption, id: string, tripId: string | undefined) {

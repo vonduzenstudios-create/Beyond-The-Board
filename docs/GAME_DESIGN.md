@@ -60,6 +60,10 @@ On a combat turn, **G · Move** shows the cost of crossing passable
 creatures. Check the price before pressing G. Normal reactions still
 apply. To choose a detour, return to the board with F.
 
+**Enemy within 5 ft** warns of Disadvantage on a ranged weapon attack.
+A nearby foe who can see you can interfere even if you aim at someone
+else. You can still take the shot.
+
 **Long range** means the nearest clear shot with this weapon is beyond
 normal range. You can still attack. This adds a source of Disadvantage
 which Advantage can cancel. Half Cover affects Armor Class separately.
