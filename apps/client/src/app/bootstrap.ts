@@ -50,7 +50,12 @@ import { installXrEmulatorIfRequested } from '../dev/xr-emulator';
 import { startLocalGame } from '../local/local-game';
 import { GameClient } from '../net/game-client';
 import { PortalControls } from '../interaction/portal-controls';
-import { WalkMode, rememberWalkingSpeed, rememberSnapTurn } from '../walk/walk-mode';
+import {
+  WalkMode,
+  rememberWalkingSpeed,
+  rememberSnapTurn,
+  rememberPointerLook,
+} from '../walk/walk-mode';
 import { Arrival } from './arrival';
 import { SpeechDirector } from '../speech/director';
 import { browserEngine } from '../speech/engine';
@@ -137,6 +142,7 @@ export async function bootstrap({
   const ui = createUiState();
   rememberWalkingSpeed(ui.walkPercent);
   rememberSnapTurn(ui.snapTurn);
+  rememberPointerLook(ui);
   const content = loadBundledContent(preview ? [preview.adventure] : []);
 
   // Spoken narration (interim playtesting aid, ADR 0022): client-side only, never sent anywhere.

@@ -166,12 +166,22 @@ async function exercise(browser, base) {
   const turning = page.getByRole('combobox', { name: 'First-person arrow keys' });
   assert.equal(await turning.inputValue(), 'smooth');
   await turning.selectOption('snap');
+  const sensitivity = page.getByRole('combobox', { name: 'First-person look sensitivity' });
+  const invert = page.getByRole('checkbox', { name: 'Invert vertical look' });
+  assert.equal(await sensitivity.inputValue(), '100');
+  assert.equal(await invert.isChecked(), false);
+  await sensitivity.selectOption('75');
+  await invert.check();
   await pace.selectOption('50');
   await help.click();
   await pace.waitFor({ state: 'hidden' });
   await help.click();
   assert.equal(await pace.inputValue(), '50');
   assert.equal(await turning.inputValue(), 'snap');
+  assert.equal(await sensitivity.inputValue(), '75');
+  assert.equal(await invert.isChecked(), true);
+  await sensitivity.selectOption('100');
+  await invert.uncheck();
   assert.equal(await watch.isChecked(), true);
   await watch.uncheck();
   await pace.selectOption('75');
@@ -276,7 +286,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings',
   );
 }
 

@@ -108,6 +108,8 @@ export function App({
           bindings={keyBindings}
           walkPercent={ui.walkPercent}
           snapTurn={ui.snapTurn}
+          lookPercent={ui.lookPercent}
+          invertLook={ui.invertLook}
           watchRolls={ui.watchRolls}
           onClose={actions.toggleHelp}
         />

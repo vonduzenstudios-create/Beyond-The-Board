@@ -447,6 +447,7 @@ summary:focus-visible {
   justify-content: space-between;
   gap: 0.4rem;
 }
+#walk-look-info,
 #walk-turn-info,
 #walk-pace-info {
   margin: 0.4rem 0 0.9rem;

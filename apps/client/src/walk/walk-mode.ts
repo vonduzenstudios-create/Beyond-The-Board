@@ -50,7 +50,7 @@ function rememberControl<T extends number | boolean>(
   });
 }
 
-/** Independent desktop preferences. Neither is part of a campaign save. */
+/** Independent desktop preferences. These stay outside campaign saves. */
 export function rememberWalkingSpeed(
   percent: UiState['walkPercent'],
   storage: WalkStorage = () => localStorage,
@@ -62,6 +62,23 @@ export function rememberSnapTurn(
   storage: WalkStorage = () => localStorage,
 ) {
   return rememberControl(snap, storage, 'btb.snapTurn', [false, true]);
+}
+
+export function rememberPointerLook(
+  ui: Pick<UiState, 'lookPercent' | 'invertLook'>,
+  storage: WalkStorage = () => localStorage,
+) {
+  const speed = rememberControl(
+    ui.lookPercent,
+    storage,
+    'btb.lookPercent',
+    [50, 75, 100, 125, 150],
+  );
+  const invert = rememberControl(ui.invertLook, storage, 'btb.invertLook', [false, true]);
+  return () => {
+    speed();
+    invert();
+  };
 }
 
 const LOOK_RADIANS_PER_PIXEL = 0.00356;
@@ -1110,6 +1127,8 @@ export class WalkMode {
   };
 
   private lookBy(dx: number, dy: number): void {
-    this.walker.look(-dx * LOOK_RADIANS_PER_PIXEL, -dy * LOOK_RADIANS_PER_PIXEL);
+    const ui = this.deps.ui;
+    const rate = LOOK_RADIANS_PER_PIXEL * (ui.lookPercent.value / 100);
+    this.walker.look(-dx * rate, (ui.invertLook.value ? dy : -dy) * rate);
   }
 }
