@@ -873,6 +873,7 @@ export function cleaveTarget(
     distanceFeet(cellsOf(world, first), cellsOf(world, second)) <= 5
   )
     return second;
+  return undefined;
 }
 
 /** Reuse the command's weapon and geometry checks for an already visible opponent. */
