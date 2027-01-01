@@ -103,6 +103,7 @@ import wizard from '../../../content/creatures/demo-wizard-3.json';
 import wizardFive from '../../../content/creatures/demo-wizard.json';
 import detectPoison from '../../../content/spells/detect-poison-and-disease.json';
 import shockingGrasp from '../../../content/spells/shocking-grasp.json';
+import clericFive from '../../../content/creatures/demo-cleric.json';
 import cleric from '../../../content/creatures/demo-cleric-3.json';
 import extra0 from '../../../content/spells/minor-illusion.json';
 import extra1 from '../../../content/spells/find-familiar.json';
@@ -7809,6 +7810,140 @@ describe('Lay On Hands (#415)', () => {
     expect(next.encounter?.effects?.map((e) => e.kind)).toEqual(['prone']);
     expect(next.creatures[id]?.expended?.hitPointsLost ?? 0).toBe(heal ? 6 - heal : 0);
     expect(next.creatures[id]?.expended?.uses?.['lay-on-hands']).toBe(23 + heal);
+  });
+});
+
+describe('Mass Healing Word (#547)', () => {
+  const id = 'hero-1',
+    ally = 'hero-2',
+    spellId = 'mass-healing-word';
+  function setup(bard = false) {
+    const hero = bard
+      ? bardData(5)
+      : {
+          ...clericFive,
+          id: 'hero',
+          character: {
+            ...clericFive.character,
+            equipment: [{ item: 'club' }, { item: 'holy-symbol-amulet' }],
+          },
+        };
+    const bundle = content({ creatures: [hero] });
+    const t = table(1, bundle);
+    for (const [characterId, expended] of [
+      [id, 2],
+      [ally, 12],
+    ] as const)
+      t.ok(
+        t.player(PLAYER_OF[characterId]!, {
+          type: 'CorrectCharacterResource',
+          payload: { characterId, resource: { kind: 'hit-points' }, expended },
+        }),
+      );
+    startFight(t);
+    const choice = PlayerViewSchema.parse(t.session.projectFor('host')).encounter!.spells!.find(
+      (s) => s.id === spellId,
+    )!;
+    const cast = (targets: string[], level = 3) =>
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          characterId: id,
+          turnId: t.state.encounter!.turn!.turnId,
+          action: 'cast',
+          spellId,
+          source: choice.source,
+          level,
+          targets,
+        },
+      });
+    return { bundle, t, choice, cast };
+  }
+  it('charges once and shares the uncapped total with a dying ally, including Disciple of Life', () => {
+    const { t, bundle, choice, cast } = setup();
+    expect(choice).toMatchObject({
+      bonus: true,
+      healing: true,
+      limit: 6,
+      rangeFeet: 60,
+      slots: [3],
+    });
+    expect(choice.targets?.sort()).toEqual([id, ally]);
+    t.rejected(cast([id, id]), 'not-now');
+    t.rejected(cast([id, 'rat-1']), 'unknown-target');
+    t.rejected(cast([]), 'unknown-target');
+    t.rejected(cast([id, ally], 2), 'not-now');
+    expect(t.state.encounter!.turn?.bonusUsed).toBeFalsy();
+    t.ok(cast([id, ally]));
+    expect(t.state.encounter!.turn).toMatchObject({
+      actionUsed: false,
+      bonusUsed: true,
+      slotUsed: true,
+    });
+    expect(t.state.encounter!.roll).toMatchObject({
+      kind: 'healing',
+      attackId: spellId,
+      spell: { targets: [id, ally] },
+      request: {
+        purpose: 'healing',
+        terms: [{ count: 2, sides: 4 }],
+        modifiers: [{ value: 4 }, { value: 5, label: 'Disciple of Life' }],
+      },
+    });
+    const copy = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!copy.ok) throw Error(copy.problems.join(', '));
+    const result = rollPending(t, {
+      method: 'manual',
+      dice: [
+        { sides: 4, value: 1 },
+        { sides: 4, value: 1 },
+      ],
+    });
+    const events = result.batches.flatMap((b) =>
+      b.events.map((e) => GameEventSchema.parse(e.event)),
+    );
+    expect(events.filter((e) => e.type === 'CombatHealing')).toMatchObject([
+      { payload: { targetId: id, total: 11, amount: 2 } },
+    ]);
+    expect(
+      events.some(
+        (e) =>
+          e.type === 'CombatActionTaken' &&
+          e.payload.targetId === ally &&
+          e.payload.restoredHP === 11 &&
+          e.payload.cost === 'free',
+      ),
+    ).toBe(true);
+    expect(t.state.creatures[id]?.expended?.spellSlots['3']).toBe(1);
+    expect(t.state.creatures[ally]?.expended?.hitPointsLost).toBe(1);
+    expect(t.state.creatures[ally]?.survival).toBeUndefined();
+    expect(t.state.encounter?.roll ?? null).toBeNull();
+    t.rejected(cast([id]), 'not-your-turn');
+    for (const batch of result.batches) copy.session.replay(batch);
+    expect(copy.session.getState()).toEqual(t.state);
+    expect(checkInvariants(t.session.world, t.state, t.session.getCommandLedger())).toEqual([]);
+  });
+  it('supports one recipient and a virtual roll without a Life Domain bonus', () => {
+    const { t, cast } = setup(true);
+    t.ok(cast([ally]));
+    // The Bard has Charisma 17 after the level-four increase.
+    expect(t.state.encounter!.roll!.request.modifiers).toMatchObject([{ value: 3 }]);
+    rollPending(t);
+    expect(t.state.creatures[id]?.expended?.hitPointsLost).toBe(2);
+    expect(t.state.creatures[ally]?.expended?.hitPointsLost ?? 0).toBeLessThan(12);
+  });
+  it('validates sight and excludes a dead ally even when the party knows their position', () => {
+    const { t } = setup();
+    const state = SessionStateSchema.parse(t.state);
+    const projected = () =>
+      createGameSession(t.session.world, state)
+        .projectFor('host')
+        .encounter!.spells!.find((s) => s.id === spellId)!;
+    state.creatures[ally]!.exhaustion = 6;
+    expect(projected().targets).toEqual([id]);
+    state.encounter!.effects = [{ kind: 'blinded', creatureId: 'rat-1', targetId: id, round: 1 }];
+    expect(projected().targets).toEqual([]);
+    expect(projected().unavailable).toContain('requires sight');
   });
 });
 

@@ -358,6 +358,7 @@ export function spellChoices(
     'hold-person',
     'command',
     'healing-word',
+    'mass-healing-word',
     'magic-missile',
     'misty-step',
     'sacred-flame',
