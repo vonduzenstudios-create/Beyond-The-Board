@@ -520,11 +520,13 @@ function ActionEntry({
               {target.feet !== undefined && ' · ' + target.feet + ' ft'}
               {target.emptyWeapon
                 ? ' · No ammo'
-                : target.blockedPath
-                  ? ' · Blocked'
-                  : target.problem
-                    ? ' · Out of reach'
-                    : target.cover}
+                : target.tooLarge
+                  ? ' · Too large'
+                  : target.blockedPath
+                    ? ' · Blocked'
+                    : target.problem
+                      ? ' · Out of reach'
+                      : target.cover}
             </button>
           ))}
         </div>

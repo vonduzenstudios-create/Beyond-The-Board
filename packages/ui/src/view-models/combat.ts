@@ -19,6 +19,7 @@ import {
   SkillSchema,
   ENERGY_TYPES,
   skillName,
+  canManeuverAgainst,
   footprintCells,
   GRID_STEP_COST_FEET,
   HALF_COVER_BONUS,
@@ -43,6 +44,7 @@ export interface TargetChoice {
   readonly slot: number;
   readonly feet: number | undefined;
   readonly problem: string | undefined;
+  readonly tooLarge?: boolean;
   readonly blockedPath?: boolean;
   readonly cover?: string;
   readonly emptyWeapon?: boolean;
@@ -72,6 +74,13 @@ export interface CombatOrder {
         | 'FamiliarOrder';
     }
   >;
+}
+
+export const RELEASE_FIRST = 'Release your grapple before starting another.';
+function sizeProblem(actor?: CreatureView, target?: CreatureView) {
+  return actor && target && !canManeuverAgainst(actor.size, target.size)
+    ? 'More than one size larger. Cannot Shove, Trip or Grapple.'
+    : undefined;
 }
 
 // Visible single-cell creatures only. The session still checks reach, walls
@@ -680,6 +689,7 @@ function actionOrder(
       ? 'Action spent.'
       : undefined;
   if (problem) return wait(problem);
+  if (strike?.[1] === 'grapple' && turn.grappling) return wait(RELEASE_FIRST);
   const subject = help?.[2] ?? cast?.[3],
     nearest = help?.[1] ?? cast?.[2];
   const slot = subject && /^(?:(.+?) (?:in )?)??(?:slot |#|· ?)?(\d+)$/.exec(subject);
@@ -705,14 +715,21 @@ function actionOrder(
         return [];
     }
     const feet = separation(actor, target);
+    const maneuverProblem = strike ? sizeProblem(actor, target) : undefined;
     return [
       {
         name: target.name,
         slot: i + 1,
         feet,
+        ...(maneuverProblem
+          ? { tooLarge: true }
+          : !spell && turn.blockedAdjacentTargets?.includes(target.entityId)
+            ? { blockedPath: true }
+            : {}),
         ...(spell ? { cover: shotText(spell, target.entityId) } : {}),
         problem:
-          !spell && turn.blockedAdjacentTargets?.includes(target.entityId)
+          maneuverProblem ??
+          (!spell && turn.blockedAdjacentTargets?.includes(target.entityId)
             ? 'No clear path within reach.'
             : via && !spell?.familiarTargets?.includes(target.entityId)
               ? 'Your familiar cannot touch that target.'
@@ -729,7 +746,7 @@ function actionOrder(
                         ? !spell.cures[target.entityId]?.includes(cure)
                         : spell.cures[target.entityId]?.length !== 1)
                     ? 'Choose one condition to cure in the Spellbook.'
-                    : undefined,
+                    : undefined),
         command: spell
           ? castCommand(turn, spell, level, target.entityId, {
               ...(via ? { viaFamiliar: true } : {}),
@@ -1130,6 +1147,7 @@ export function combatRollLabel(roll: PendingCombatRoll, view: PlayerView | unde
 }
 
 export interface CombatantRow {
+  readonly maneuverProblem: string | undefined;
   readonly creatureId: string;
   readonly name: string;
   readonly side: 'party' | 'foes';
@@ -1299,27 +1317,28 @@ export function createCombatModel(deps: {
     if (!current) return [];
     const creatures = view()?.creatures;
     const actor = creatures?.find((c) => c.entityId === current.turn?.creatureId);
-    return current.combatants.map((c) => ({
-      feet:
+    return current.combatants.map((c) => {
+      const target =
         current.turn?.yours && current.turn.creatureId !== c.creatureId
-          ? separation(
-              actor,
-              creatures?.find((t) => t.entityId === c.creatureId),
-            )
-          : undefined,
-      creatureId: c.creatureId,
-      name: nameOf(c.creatureId),
-      side: c.side,
-      initiative: c.initiative,
-      status: c.status,
-      health: c.health,
-      hitPoints: c.hitPoints,
-      armorClass: c.armorClass,
-      conditions: c.conditions,
-      reactionSpent: c.reactionSpent,
-      active: current.turn?.creatureId === c.creatureId,
-      yours: mine(c.creatureId),
-    }));
+          ? creatures?.find((t) => t.entityId === c.creatureId)
+          : undefined;
+      return {
+        feet: separation(actor, target),
+        maneuverProblem: c.side === 'foes' ? sizeProblem(actor, target) : undefined,
+        creatureId: c.creatureId,
+        name: nameOf(c.creatureId),
+        side: c.side,
+        initiative: c.initiative,
+        status: c.status,
+        health: c.health,
+        hitPoints: c.hitPoints,
+        armorClass: c.armorClass,
+        conditions: c.conditions,
+        reactionSpent: c.reactionSpent,
+        active: current.turn?.creatureId === c.creatureId,
+        yours: mine(c.creatureId),
+      };
+    });
   });
 
   const yourTurn = computed(() => {

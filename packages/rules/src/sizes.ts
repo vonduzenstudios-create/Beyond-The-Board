@@ -29,6 +29,13 @@ export function largerSize(size: CreatureSize, steps: number): CreatureSize {
   return sizes[Math.min(sizes.length - 1, sizes.indexOf(size) + steps)]!;
 }
 
+/** SRD 5.2.1 p. 190, Unarmed Strike. Shove (including Trip) and Grapple
+ * use creature size, even when the grid footprints match. */
+export function canManeuverAgainst(actor: CreatureSize, target: CreatureSize): boolean {
+  const sizes = CreatureSizeSchema.options;
+  return sizes.indexOf(target) <= sizes.indexOf(actor) + 1;
+}
+
 /** SRD 5.2.1 pp. 87 and 182. Compare size categories, not grid
  * footprints. Small and Medium both occupy a single square. */
 export function grappleCostsExtra(
