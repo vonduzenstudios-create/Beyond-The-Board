@@ -11,7 +11,7 @@ import {
   Raycaster,
   Vector3,
 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BoardView } from '../src/board/board-view';
 import { createSharedMaterials } from '../src/materials';
 import { WorldPresentation } from '../src/world/world-presentation';
@@ -53,6 +53,7 @@ const manifest = WorldPackManifestSchema.parse({
       walkFixtures: [{ region: 'vault', center: [1, 2], halfSize: [0.4, 0.8] }],
       revealedWith: { 'V wall': 'vault', 'C ceiling': 'cellar' },
       tableHidden: ['C ceiling'],
+      walkHidden: ['C floor'],
       hiddenWhileIn: { 'V wall': ['hall'] },
     },
   ],
@@ -142,6 +143,50 @@ function setup() {
 }
 
 describe('world pack presentation (ADR 0034)', () => {
+  it('reuses only this pack’s nodes while following mode, focus and discovery on each sync (#646)', () => {
+    const { world, scenes, board } = setup();
+    const other = setup();
+    const below = scenes.get('downstairs')!;
+    const wall = below.getObjectByName('V_wall')!;
+    const ceiling = below.getObjectByName('C_ceiling')!;
+    const floor = below.getObjectByName('C_floor')!;
+    const hinge = scenes.get('upstairs')!.getObjectByName('door:front-door')!;
+    const otherWall = other.scenes.get('downstairs')!.getObjectByName('V_wall')!;
+    const searches = [...scenes.values()].map((root) => vi.spyOn(root, 'getObjectByName'));
+    const hidden = { ...view({ row: 1 }), seq: 42 },
+      revealed = { ...view({ row: 1, vaultKnown: true }), seq: 42 };
+    other.world.sync(hidden);
+    world.sync(hidden);
+    expect(floor.visible).toBe(true);
+    world.setWalking(true);
+    for (let frame = 0; frame < 5; frame++) world.sync(hidden);
+    expect(wall.visible).toBe(false);
+    expect(ceiling.visible).toBe(true);
+    expect(floor.visible).toBe(false);
+    world.sync(revealed);
+    expect(board.walkFixtures).toHaveLength(1);
+    expect(wall.visible).toBe(true);
+    expect(otherWall.visible).toBe(false);
+    world.setWalking(false);
+    expect(ceiling.visible).toBe(false);
+    expect(floor.visible).toBe(true);
+    world.sync({ ...view({ row: 0, vaultKnown: true, door: 'open' }), seq: 42 });
+    world.update(1);
+    expect(hinge.rotation.y).toBeCloseTo(1.5);
+    expect(wall.visible).toBe(false);
+    world.sync(revealed);
+    world.update(1);
+    expect(hinge.rotation.y).toBe(0);
+    expect(wall.visible).toBe(true);
+    world.sync(hidden);
+    expect(wall.visible).toBe(false);
+    expect(board.walkFixtures).toEqual([]);
+    for (const search of searches) expect(search).not.toHaveBeenCalled();
+    world.dispose();
+    other.world.sync(revealed);
+    expect(otherWall.visible).toBe(true);
+    other.world.dispose();
+  });
   it('shows the scene where your character stands and fits the board to the portal', () => {
     const { world, scenes, board } = setup();
     world.sync(view({ row: 0 }));
