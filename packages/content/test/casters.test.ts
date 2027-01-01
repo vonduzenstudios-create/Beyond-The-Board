@@ -388,6 +388,7 @@ describe('Pact Magic (#341, SRD 5.2.1 pp. 70–76)', () => {
       const actor = bundle.creatures.get('hero')!;
       const limits = characterResourceLimits(actor, bundle)!;
       const build = characterBuild(actor, bundle)!;
+      expect(build.combatFeatures.has('dark-ones-blessing')).toBe(level >= 3);
       const caster = build.spellcasting.find((s) => s.key === 'warlock')!;
       expect(build.problems).toEqual([]);
       expect(caster).toMatchObject({

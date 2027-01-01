@@ -287,7 +287,14 @@ the rest keeps them spent. Ordinary spell slots keep their own recovery.
 Magical Cunning (#348, p. 72) works once per Long Rest at level two or
 higher. Between fights and rests the controller confirms the one-minute
 rite. The host restores spent Pact Magic slots up to half the maximum,
-rounded up. Eldritch Invocations and Dark One’s Blessing remain unavailable.
+rounded up. Eldritch Invocations remain unavailable.
+
+Dark One’s Blessing (#474, p. 76) applies to the neutral Fiend Patron from
+level three. Defeating an enemy personally at any distance, or being within
+10 ft of a foe another creature defeats, grants temporary HP equal to Warlock
+level plus Charisma modifier (minimum one). Only confirmed public combat
+damage counts. A nonlethal knockout leaves the target at one HP. The benefit
+replaces a smaller balance after simultaneous damage. It never heals or stacks.
 No new selectable character.
 
 ## Ranger and Hunter build checks (#366)

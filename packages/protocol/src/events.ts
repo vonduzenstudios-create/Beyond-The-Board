@@ -703,6 +703,8 @@ export const CombatActionTakenEventSchema = event(
     label: z.string(),
     cost: z.enum(['action', 'bonus', 'reaction', 'free']),
     offerCriticalMove: z.literal(true).optional(),
+    /** Replace a lower temporary HP balance without healing (SRD p. 76). */
+    blessingHp: z.number().int().positive().max(EXPENDED_MAX).optional(),
     attackAction: AttackActionSchema.optional(),
     effects: z.array(CombatEffectSchema).optional(),
     remove: z.array(CombatEffectSchema.shape.kind).optional(),

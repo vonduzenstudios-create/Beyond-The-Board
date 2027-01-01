@@ -32,7 +32,9 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
   if (
     active?.criticalMoveId &&
     ((event.type === 'CreatureMoved' && event.payload.entityId === active.creatureId) ||
-      (event.type === 'CombatActionTaken' && event.payload.creatureId === active.creatureId) ||
+      (event.type === 'CombatActionTaken' &&
+        !event.payload.blessingHp &&
+        event.payload.creatureId === active.creatureId) ||
       (event.type === 'CombatDashed' && event.payload.creatureId === active.creatureId) ||
       (event.type === 'CombatRollRequested' && event.payload.creatureId === active.creatureId) ||
       (event.type === 'IntentDeclared' && event.payload.actorId === active.creatureId))
@@ -799,6 +801,13 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           ...c,
           holyWaterSpent: (c.holyWaterSpent ?? 0) + 1,
         }));
+      if (p.blessingHp) {
+        const balance = p.blessingHp;
+        paid = updateCreature(paid, p.creatureId, (c) => ({
+          ...c,
+          temporaryHp: Math.max(c.temporaryHp ?? 0, balance),
+        }));
+      }
       if (p.targetId && p.restoredHP) {
         const amount = p.restoredHP;
         paid = updateCreature(paid, p.targetId, (c) => {
