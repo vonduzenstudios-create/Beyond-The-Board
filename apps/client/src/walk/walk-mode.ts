@@ -20,7 +20,7 @@ import {
   type GridCell,
   type GridMap,
 } from '@btb/spatial';
-import { doorAction, heldKeys, type UiState } from '@btb/ui';
+import { adventureShortcut, doorAction, heldKeys, type UiState } from '@btb/ui';
 import { rememberControl, type PreferenceStore as WalkStorage } from '../app/desktop-preferences';
 import { Color, Euler, Quaternion, Vector3 } from 'three';
 import type { GameClient } from '../net/game-client';
@@ -1103,13 +1103,13 @@ export class WalkMode {
       return;
     }
     if (
-      key === 'i' &&
+      adventureShortcut(key) &&
       !event.repeat &&
       !event.defaultPrevented &&
       !event.isComposing &&
       !this.deps.ui.helpOpen.value
     ) {
-      // Let the same Nearby shortcut open the panel in both views.
+      // Leave the shortcut for the panel, which works in either camera.
       this.clearInput();
       this.releaseMouse();
       return;
