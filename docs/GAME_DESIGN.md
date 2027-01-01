@@ -46,6 +46,11 @@ and combat movement costs stay the same. Choose 100% to restore the default.
 and a 45° snap on each press of Left or Right. The camera can still look up
 and down smoothly. Mouse look stays continuous in both modes.
 
+Use **First-person look sensitivity** in Help to slow or speed up mouse
+look and dragging. **Invert vertical look** makes a downward motion look
+up. Both settings stay in this browser when storage is available. They
+leave arrow keys, walking speed and the tabletop camera alone.
+
 A typical combat step costs 5 feet, or 10 feet to enter difficult terrain.
 Crawling or dragging can change the price. Normal exploration has no
 movement budget. Travel lists the number of known difficult squares in

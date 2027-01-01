@@ -59,6 +59,8 @@ export interface UiState {
   readonly notices: Signal<readonly Notice[]>;
   readonly helpOpen: Signal<boolean>;
   readonly snapTurn: Signal<boolean>;
+  readonly lookPercent: Signal<50 | 75 | 100 | 125 | 150>;
+  readonly invertLook: Signal<boolean>;
   readonly watchRolls: Signal<boolean>;
   /** Personal camera travel speed. Never changes a character's Speed. */
   readonly walkPercent: Signal<50 | 75 | 100>;
@@ -94,6 +96,8 @@ export function createUiState(): UiState {
     notices,
     helpOpen: signal(false),
     snapTurn: signal(false),
+    lookPercent: signal<50 | 75 | 100 | 125 | 150>(100),
+    invertLook: signal(false),
     watchRolls: signal(false),
     walkPercent: signal<50 | 75 | 100>(100),
     arriving: signal(false),

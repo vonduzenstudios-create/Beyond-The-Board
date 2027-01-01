@@ -10,12 +10,16 @@ export function HelpPanel({
   bindings,
   walkPercent,
   snapTurn,
+  lookPercent,
+  invertLook,
   watchRolls,
   onClose,
 }: {
   readonly bindings: readonly KeyBinding[];
   readonly walkPercent: UiState['walkPercent'];
   readonly snapTurn: UiState['snapTurn'];
+  readonly lookPercent: UiState['lookPercent'];
+  readonly invertLook: UiState['invertLook'];
   readonly watchRolls: UiState['watchRolls'];
   readonly onClose: () => void;
 }) {
@@ -40,6 +44,45 @@ export function HelpPanel({
       <p id="walk-turn-info">
         In Snap mode, each press of Left or Right turns the camera 45°. Mouse look and vertical
         arrows stay smooth.
+      </p>
+      <label class="help__pace">
+        First-person look sensitivity
+        <select
+          aria-label="First-person look sensitivity"
+          aria-describedby="walk-look-info"
+          class="hud__select"
+          value={String(lookPercent.value)}
+          onChange={(event) => {
+            const percent = Number(event.currentTarget.value);
+            if (
+              percent === 50 ||
+              percent === 75 ||
+              percent === 100 ||
+              percent === 125 ||
+              percent === 150
+            )
+              lookPercent.value = percent;
+          }}
+        >
+          <option value="50">50%</option>
+          <option value="75">75%</option>
+          <option value="100">100% · Default</option>
+          <option value="125">125%</option>
+          <option value="150">150%</option>
+        </select>
+      </label>
+      <label class="help__pace">
+        <input
+          type="checkbox"
+          checked={invertLook.value}
+          onChange={(event) => {
+            invertLook.value = event.currentTarget.checked;
+          }}
+        />
+        Invert vertical look
+      </label>
+      <p id="walk-look-info">
+        Applies to mouse look and dragging in first person. Invert to look up when you move down.
       </p>
       <label class="help__pace">
         First-person walking speed

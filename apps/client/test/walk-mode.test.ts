@@ -1,7 +1,7 @@
 import { walkPosition } from '../src/walk/walk-position';
 import { METERS_PER_UNIT } from '@btb/core';
 import { BoardInteraction } from '../src/interaction/board-interaction';
-import { Ray } from 'three';
+import { Ray, Vector3 } from 'three';
 import { WorldRequest } from '../src/app/world-request';
 import { loadContent } from '@btb/content';
 import { roomsRawContent } from '@btb/content/testing';
@@ -28,6 +28,7 @@ import {
   walkBearing,
   rememberWalkingSpeed,
   rememberSnapTurn,
+  rememberPointerLook,
 } from '../src/walk/walk-mode';
 it('chooses only nearby doors ahead of the eye', () => {
   const door = {
@@ -347,6 +348,86 @@ function moveMouse(t: ReturnType<typeof table>) {
   return t.scene.camera.quaternion.angleTo(q);
 }
 
+it('applies mouse sensitivity to yaw and inverts pitch without changing keyboard movement (#438)', () => {
+  const t = table(false, undefined, false);
+  const ui = t.ui;
+  ui.lookPercent.value = 50;
+  expect(moveMouse(t)).toBeCloseTo(25 * 0.00356);
+  ui.lookPercent.value = 150;
+  expect(moveMouse(t)).toBeCloseTo(75 * 0.00356);
+  const vertical = (dy: number) => {
+    t.target.dispatchEvent(Object.assign(new Event('mousemove'), { movementX: 0, movementY: dy }));
+    t.frames(1);
+    return t.scene.camera.getWorldDirection(new Vector3()).y;
+  };
+  expect(vertical(50)).toBeCloseTo(-Math.sin(75 * 0.00356));
+  ui.invertLook.value = true;
+  expect(vertical(50)).toBeCloseTo(0);
+  expect(vertical(9999)).toBeCloseTo(Math.sin(1.46));
+  expect(vertical(-9999)).toBeCloseTo(-Math.sin(1.46));
+  expect(vertical(0)).toBeCloseTo(-Math.sin(1.46));
+  t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'ArrowUp' }));
+  t.frames(1);
+  expect(t.scene.camera.getWorldDirection(new Vector3()).y).toBeGreaterThan(-Math.sin(1.46));
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
+it('uses the same preferences when dragging in combat while ignoring hover (#438)', () => {
+  const t = table(true, undefined, false);
+  t.ui.lookPercent.value = 75;
+  t.ui.invertLook.value = true;
+  expect(moveMouse(t)).toBeCloseTo(0);
+  const point = (type: string, y: number) =>
+    t.target.dispatchEvent(
+      Object.assign(new Event(type), {
+        pointerId: 7,
+        button: 0,
+        pointerType: 'mouse',
+        clientX: 200,
+        clientY: y,
+      }),
+    );
+  point('pointerdown', 100);
+  point('pointermove', 140);
+  point('pointerup', 140);
+  t.frames(1);
+  expect(t.scene.camera.getWorldDirection(new Vector3()).y).toBeCloseTo(Math.sin(30 * 0.00356));
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
+it('remembers both look settings separately and tolerates unavailable storage (#438)', () => {
+  const prefs = new Map([
+    ['btb.lookPercent', '-1'],
+    ['btb.invertLook', 'yes'],
+    ['btb.walkPercent', '50'],
+  ]);
+  const get = () => ({
+    getItem: (key: string) => prefs.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      prefs.set(key, value);
+    },
+  });
+  const ui = createUiState(),
+    stop = rememberPointerLook(ui, get);
+  expect(ui.lookPercent.value).toBe(100);
+  expect(ui.invertLook.value).toBe(false);
+  ui.lookPercent.value = 125;
+  ui.invertLook.value = true;
+  stop();
+  const next = createUiState(),
+    done = rememberPointerLook(next, get);
+  expect(next.lookPercent.value).toBe(125);
+  expect(next.invertLook.value).toBe(true);
+  expect(prefs.get('btb.walkPercent')).toBe('50');
+  done();
+  const off = rememberPointerLook(ui, () => {
+    throw Error('Storage blocked');
+  });
+  ui.lookPercent.value = 75;
+  ui.invertLook.value = false;
+  expect(prefs.get('btb.lookPercent')).toBe('125');
+  off();
+});
 it('looks without a press even if capture is denied, then frees the pointer on Escape', async () => {
   const request = vi.fn().mockRejectedValue(new Error('denied'));
   const t = table(false, request);
