@@ -10093,6 +10093,40 @@ describe('casting between fights', () => {
     expect(actor().expended?.uses['favored-enemy']).toBeUndefined();
     expect(actor().expended?.spellSlots['2']).toBeUndefined();
   });
+  it('uses the same Jack of All Trades modifier in combat and prompted checks (#472)', () => {
+    const t = table(1, content({ creatures: [bardData(5)] }));
+    const parts = combatSkillCheck(
+      t.session.world,
+      t.state,
+      t.state.creatures[id]!,
+      'medicine',
+    ).modifiers;
+    expect(parts.at(-1)).toEqual({
+      label: 'Jack of All Trades',
+      value: 1,
+      provenance: 'srd-5.2.1',
+    });
+    const check = t.declare('host', id, 'improvise', [])!;
+    t.ok(
+      t.commit(check, {
+        ability: 'wisdom',
+        skill: 'medicine',
+        dc: 11,
+        permitted: [],
+        outcomes: { failure: [], success: [] },
+      }),
+    );
+    expect(t.session.projectFor('host').adjudication?.roll?.request.modifiers).toEqual(parts);
+    t.ok(t.roll('host', check, d20(10)));
+    expect(t.record(check).roll).toMatchObject({ success: true, total: 11 });
+    const item = t.session.projectFor('guest').transcript.find((e) => e.item.kind === 'roll')!.item;
+    expect(item).toMatchObject({
+      kind: 'roll',
+      modifiers: [{ value: 0 }, { label: 'Jack of All Trades', value: 1 }],
+      total: 11,
+    });
+  });
+
   it.each([4, 5])(
     'restores Inspiration at level %i without converting spell slots (#371)',
     (level) => {

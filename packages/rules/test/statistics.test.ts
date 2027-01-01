@@ -42,6 +42,33 @@ const ROGUE: CreatureStatistics = {
   savingThrowProficiencies: ['dexterity', 'intelligence'],
 };
 
+it('adds Jack of All Trades only to untrained skills without other proficiency (#472)', () => {
+  const stats = { ...ROGUE, jackOfAllTrades: true };
+  const extra = { value: 1, label: 'Jack of All Trades', provenance: 'srd-5.2.1' };
+  const base = { ability: 'strength', skill: 'arcana' } as const;
+  expect(abilityCheckModifiers(stats, base)).toEqual([
+    ...abilityCheckModifiers(ROGUE, base),
+    extra,
+  ]);
+  expect(skillModifiers({ ...stats, proficiencyBonus: 4 }, 'arcana').at(-1)).toEqual({
+    ...extra,
+    value: 2,
+  });
+  expect(skillProficiency(stats, 'arcana')).toBe('none');
+  expect(toolAndSkillAdvantage(stats, { ...base, tool: 'thieves-tools' })).toBe(false);
+  for (const check of [
+    { ability: 'strength' },
+    { ability: 'strength', tool: 'thieves-tools' },
+    { ...base, tool: 'thieves-tools' },
+    { ability: 'wisdom', skill: 'perception' },
+    { ability: 'dexterity', skill: 'stealth' },
+  ] as const)
+    expect(abilityCheckModifiers(stats, check)).toEqual(abilityCheckModifiers(ROGUE, check));
+  expect(initiativeModifiers(stats)).toEqual(initiativeModifiers(ROGUE));
+  expect(savingThrowModifiers(stats, 'strength')).toEqual(savingThrowModifiers(ROGUE, 'strength'));
+  expect(passivePerception({ ...stats, skillProficiencies: [] }).total).toBe(12);
+});
+
 describe('ability modifiers (Playing the Game, Ability Modifiers table)', () => {
   it('matches the table for every score from 1 to 30', () => {
     const table: [number, number, number][] = [

@@ -90,10 +90,9 @@
     {
       "level": 2,
       "name": "Jack of All Trades",
-      "summary": "Adding half the proficiency bonus on eligible checks remains pending.",
-      "automation": {
-        "status": "described"
-      }
+      "summary": "Add half your Proficiency Bonus, rounded down, on an untrained skill check that does not already use that bonus.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "jack-of-all-trades" }]
     },
     {
       "level": 3,

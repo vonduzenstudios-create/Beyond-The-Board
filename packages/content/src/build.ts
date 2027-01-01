@@ -134,6 +134,7 @@ export interface CharacterBuild {
   readonly languages: ReadonlyMap<Language, readonly GrantSource[]>;
   /** Skills with Expertise (C3d), each with the feature that gave it. */
   readonly expertise: ReadonlyMap<Skill, GrantSource>;
+  readonly jackOfAllTrades: boolean;
   /**
    * Weapon proficiencies and armour training from features (Protector Divine Order, C3e), each with
    * its source; the initial class's core traits are added by `creature.ts`.
@@ -251,6 +252,7 @@ class Builder {
   /** Every answer read for a choice point, by key, with fixed (preset) answers included. */
   readonly chosen = new Map<string, unknown>();
   readonly expertise = new Map<Skill, GrantSource>();
+  jackOfAllTrades = false;
   readonly combatFeatures = new Set<Extract<Grant, { kind: 'combat-feature' }>['feature']>();
   readonly spellFeatures = new Set<Extract<Grant, { kind: 'spell-feature' }>['feature']>();
   readonly weaponMasteries = new Map<string, GrantSource>();
@@ -800,6 +802,9 @@ class Builder {
       case 'spell-feature':
         this.spellFeatures.add(grant.feature);
         return;
+      case 'jack-of-all-trades':
+        this.jackOfAllTrades = true;
+        return;
       case 'combat-feature':
         this.combatFeatures.add(grant.feature);
         return;
@@ -1161,6 +1166,7 @@ export function characterBuild(
     tools: builder.tools,
     languages: builder.languages,
     expertise: builder.expertise,
+    jackOfAllTrades: builder.jackOfAllTrades,
     weaponProficiencies: builder.weaponProficiencies,
     armorTraining: builder.armorTraining,
     combatFeatures: builder.combatFeatures,

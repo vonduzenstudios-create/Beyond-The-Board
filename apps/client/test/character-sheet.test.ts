@@ -1,3 +1,5 @@
+import { loadContent } from '@btb/content';
+import { bardData, classFiles, originFiles } from '@btb/content/testing';
 import { characterSheet, type CharacterSheet } from '@btb/ui';
 import { describe, expect, it } from 'vitest';
 import { loadBundledContent } from '../src/app/content';
@@ -9,6 +11,37 @@ import { loadBundledContent } from '../src/app/content';
  * derive and nothing of its own.
  */
 const content = loadBundledContent();
+
+it('labels a neutral Bard’s half bonus without marking a skill proficient (#472)', () => {
+  const origins = originFiles(),
+    classes = classFiles();
+  const loaded = loadContent({
+    gameMasters: [],
+    comparisonScenarios: [],
+    adventures: [],
+    creatures: [{ path: 'creatures/hero.json', data: bardData(5) }],
+    backgrounds: origins.backgrounds,
+    feats: [...origins.feats, ...classes.feats],
+    species: origins.species,
+    spells: origins.spells,
+    classes: classes.classes,
+    subclasses: classes.subclasses,
+    items: ['chain-mail', 'dagger', 'longsword', 'mace', 'spellbook'].map((id) => ({
+      path: 'items/' + id + '.json',
+      data: content.items.get(id),
+    })),
+  });
+  if (!loaded.ok) throw Error(loaded.problems.map((p) => p.message).join(', '));
+  const hero = loaded.bundle.creatures.get('hero')!;
+  const sheet = characterSheet(hero.id, hero, loaded.bundle);
+  const check = sheet.details!.skillChecks.find((c) => c.skill === 'medicine')!;
+  expect(check).toMatchObject({ total: 1, proficiency: 'none' });
+  expect(check.parts.at(-1)).toMatchObject({ label: 'Jack of All Trades', value: 1 });
+  expect(sheet.skills.find((s) => s.skill === 'medicine')).toMatchObject({
+    total: 1,
+    proficient: false,
+  });
+});
 
 function sheetOf(id: string): CharacterSheet {
   const template = content.creatures.get(id);
