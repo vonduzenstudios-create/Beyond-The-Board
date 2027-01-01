@@ -767,6 +767,9 @@ async function exercise(browser, base) {
   assert.match(await statusLine.innerText(), /Action ready/);
   const checkArmor = async (expectedAC) => {
     assert.ok((await activeHealth.innerText()).includes('AC ' + expectedAC));
+    const defense = 'Shield of Faith · +2 AC · ends by round 101';
+    const initiative = page.locator('.combat__row--party[aria-current="true"]').first();
+    assert.equal((await initiative.innerText()).includes(defense), expectedAC !== armor);
     await partyToggle.click();
     const ava = page
       .getByRole('region', { name: 'Party on this map' })
@@ -775,7 +778,7 @@ async function exercise(browser, base) {
       .first();
     await ava.waitFor({ state: 'visible' });
     assert.ok((await ava.innerText()).includes('Armor Class ' + expectedAC));
-    assert.equal((await ava.innerText()).includes('Shield of Faith · +2 AC'), expectedAC !== armor);
+    assert.equal((await ava.innerText()).includes(defense), expectedAC !== armor);
     await partyToggle.click();
   };
   await checkArmor(armor + 2);
@@ -787,7 +790,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry',
   );
 }
 

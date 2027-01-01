@@ -10068,7 +10068,8 @@ describe('SRD combat actions', () => {
     expect(t.state).toEqual(before);
     t.ok(cast(id, ally));
     expect(row().armorClass).toBe(base + 2);
-    expect(row().conditions).toContain('Shield of Faith · +2 AC');
+    const label = 'Shield of Faith · +2 AC · ends by round 101';
+    expect(row().conditions).toContain(label);
     expect(t.state.creatures['hero-1']!.expended!.spellSlots).toEqual({ '1': 1 });
     expect(t.state.encounter!.turn).toMatchObject({
       actionUsed: false,
@@ -10078,6 +10079,10 @@ describe('SRD combat actions', () => {
     const copy = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
     if (!copy.ok) throw Error(copy.problems.join(', '));
     expect(copy.session.getState()).toEqual(t.state);
+    expect(
+      copy.session.projectFor('host').encounter?.combatants.find((c) => c.creatureId === ally)
+        ?.conditions,
+    ).toContain(label);
     const guidance = view().spells!.find((s) => s.id === 'guidance')!;
     const replacement = t.ok(
       t.player('host', {
@@ -10095,9 +10100,27 @@ describe('SRD combat actions', () => {
       }),
     );
     expect(row().armorClass).toBe(base);
-    expect(row().conditions).not.toContain('Shield of Faith · +2 AC');
+    expect(row().conditions?.some((c) => c.startsWith('Shield of Faith'))).toBe(false);
     for (const batch of replacement.batches) copy.session.replay(batch);
     expect(copy.session.getState()).toEqual(t.state);
+  });
+  it('shows the last active defense expiry including the partial final round (#625)', () => {
+    const { t, cast } = magic(clericFive);
+    t.ok(cast('shield-of-faith', 'hero-2'));
+    const state = SessionStateSchema.parse(t.state);
+    const fight = state.encounter!;
+    const original = fight.effects!.find((e) => e.kind === 'shield-of-faith')!;
+    const labels = () =>
+      encounterView(t.session.world, state, 'guest')
+        .combatants.find((c) => c.creatureId === 'hero-2')!
+        .conditions?.filter((l) => l.includes('Shield of Faith'));
+    fight.round = 4;
+    fight.effects!.push({ ...original, creatureId: 'hero-2', round: 4 });
+    expect(labels()).toEqual(['Shield of Faith · +2 AC · ends by round 104']);
+    fight.effects!.pop();
+    expect(labels()).toEqual(['Shield of Faith · +2 AC · ends by round 101']);
+    fight.round = 101;
+    expect(labels()).toEqual(['Shield of Faith · +2 AC · ends this round']);
   });
   it('checks the actual hit against +2 once, combines with Shield and respects 100 rounds (#564)', () => {
     const { t, cast } = magic(clericFive);
@@ -10123,7 +10146,7 @@ describe('SRD combat actions', () => {
       (c) => c.creatureId === 'hero-2',
     );
     expect(guard?.conditions?.filter((l) => l.includes('Shield of Faith'))).toEqual([
-      'Shield of Faith · +2 AC',
+      'Shield of Faith · +2 AC · ends by round 101',
     ]);
     const bite = findAttack(world, rat, 'bite', state)!;
     fight.roll = {
@@ -10272,13 +10295,19 @@ describe('SRD combat actions', () => {
             .combatants.find((c) => c.creatureId === actor)!
             .conditions?.filter((c) => c.startsWith('Protection from Energy'));
         const original = fight.effects!.find((e) => e.kind === id)!;
-        expect(status()).toEqual(['Protection from Energy · ' + type + ' resistance']);
+        expect(status()).toEqual([
+          'Protection from Energy · ' + type + ' resistance · ends by round 601',
+        ]);
         expect(hit()).toBe(type === 'fire' ? 4 : 9);
-        fight.effects!.push({ ...original, creatureId: 'hero-2', detail: 'fire' });
-        expect(status()).toEqual(['Protection from Energy · fire resistance']);
+        fight.round = 2;
+        fight.effects!.push({ ...original, creatureId: 'hero-2', detail: 'fire', round: 2 });
+        expect(status()).toEqual(['Protection from Energy · fire resistance · ends by round 602']);
         expect(hit()).toBe(4);
         fight.effects!.pop();
         expect(hit()).toBe(type === 'fire' ? 4 : 9);
+        expect(status()).toEqual([
+          'Protection from Energy · ' + type + ' resistance · ends by round 601',
+        ]);
       },
     );
   });
@@ -10739,7 +10768,9 @@ describe('SRD combat actions', () => {
         const status = encounterView(world, state, 'host').combatants.find(
           (c) => c.creatureId === actor,
         )!.conditions;
-        expect(status?.filter((l) => l.startsWith('Protection from Poison'))).toHaveLength(1);
+        expect(status?.filter((l) => l.startsWith('Protection from Poison'))).toEqual([
+          'Protection from Poison · Poison resistance and save Advantage · ends by round 601',
+        ]);
         const target = state.creatures[actor]!,
           foe = state.creatures['rat-1']!,
           bite = findAttack(world, foe, 'bite', state)!;
