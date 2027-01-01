@@ -5816,7 +5816,7 @@ describe('Preserve Life (#330)', () => {
 });
 describe('SRD combat actions', () => {
   function magic(
-    which: typeof wizard | typeof cleric = wizard,
+    which: typeof wizard | typeof wizardFive | typeof cleric = wizard,
     allyDown = false,
     seed = 1,
     water = false,
@@ -6380,6 +6380,111 @@ describe('SRD combat actions', () => {
       successes: 1,
       failures: 1,
     });
+  });
+  function lightningLine(obstruction = false) {
+    const adventure = arena();
+    const room = (adventure['locations'] as { map: { layout: string[]; edges: unknown[] } }[])[0]!;
+    // Twenty-two open squares from the caster, with the rear foe just
+    // beyond the maximum. Row two can be interrupted after two steps.
+    const aisle = '#' + 'A'.repeat(23) + 'BB#';
+    const wall = '#'.repeat(aisle.length);
+    room.map.layout = [wall, aisle, obstruction ? '#AAA#' + aisle.slice(5) : aisle, aisle, wall];
+    room.map.edges = [1, 2, 3].map((row) => ({
+      between: [
+        [23, row],
+        [24, row],
+      ],
+      kind: 'doorway',
+    }));
+    const placements = adventure.placements as { cell: number[] }[];
+    placements[1]!.cell = [2, 2];
+    placements[2]!.cell = [21, 2];
+    placements[3]!.cell = [22, 2];
+    const choices = wizardFive.character.choices;
+    const prepared = {
+      ...wizardFive,
+      character: {
+        ...wizardFive.character,
+        choices: {
+          ...choices,
+          'wizard.prepared': choices['wizard.prepared'].map((id) =>
+            id === 'fireball' ? 'lightning-bolt' : id,
+          ),
+        },
+      },
+    };
+    const { t, bundle, turn } = magic(
+      prepared,
+      false,
+      1,
+      false,
+      { ...RAT, combat: { ...(RAT['combat'] as object), hitPoints: 50 } },
+      adventure,
+    );
+    const spell = PlayerViewSchema.parse(t.session.projectFor('host')).encounter!.spells!.find(
+      (s) => s.id === 'lightning-bolt',
+    )!;
+    const east = spell.areas!.find((a) => a.direction === 'east')!;
+    const cast = (detail: string, level = 3) =>
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          characterId: 'hero-1',
+          turnId: turn.turnId,
+          action: 'cast',
+          source: spell.source,
+          spellId: spell.id,
+          detail,
+          level,
+        },
+      });
+    return { t, bundle, east, spell, cast };
+  }
+  it('ends the lightning line at a wall and traces a single diagonal without spilling sideways (#390)', () => {
+    const { east, spell } = lightningLine(true);
+    expect(east.cells).toEqual([
+      { col: 2, row: 2 },
+      { col: 3, row: 2 },
+    ]);
+    expect(east.targets).toEqual(['hero-2']);
+    expect(spell.areas).toHaveLength(8);
+    const diagonal = spell.areas!.find((a) => a.direction === 'northeast')!;
+    expect(diagonal.cells).toEqual([{ col: 2, row: 1 }]);
+    expect(diagonal.targets).toEqual([]);
+  });
+  it('checks the entire lightning line, slot and saves, then restores without pushing (#390)', () => {
+    const { t, bundle, east, spell, cast } = lightningLine();
+    expect(spell.kind).toBe('line');
+    expect(east.cells).toHaveLength(20);
+    expect(east.cells?.at(-1)).toEqual({ col: 21, row: 2 });
+    expect([...east.targets].sort()).toEqual(['hero-2', 'rat-1']);
+    expect(east.halfCoverTargets).toEqual(['rat-1']);
+    const before = t.state;
+    t.rejected(cast('east', 2), 'not-now');
+    t.rejected(cast('northwest'), 'unknown-target');
+    expect(t.state).toBe(before);
+    t.ok(cast('east'));
+    expect(t.state.encounter!.roll!.request.terms).toEqual([{ sides: 6, count: 8 }]);
+    expect(t.state.creatures['hero-1']!.expended?.spellSlots['3']).toBe(1);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    const result = rollPending(t, manual(6, 8, 1));
+    for (const batch of result.batches) saved.session.replay(batch);
+    expect(saved.session.getState()).toEqual(t.state);
+    const events = result.batches.flatMap((b) => b.events.map((e) => e.event));
+    const damage = events.flatMap((e) => (e.type === 'DamageDealt' ? [e.payload] : []));
+    expect(damage).toHaveLength(2);
+    expect(
+      events.filter(
+        (e) => e.type === 'CombatActionTaken' && e.payload.label.includes('Dexterity save'),
+      ),
+    ).toHaveLength(2);
+    for (const targetId of east.targets) {
+      expect(damage.find((d) => d.targetId === targetId)?.damageType).toBe('lightning');
+      expect([4, 8]).toContain(t.state.creatures[targetId]!.expended?.hitPointsLost);
+      expect(t.state.creatures[targetId]!.position).toEqual(before.creatures[targetId]!.position);
+    }
+    expect(t.state.creatures['rat-2']!.expended?.hitPointsLost).toBeUndefined();
   });
   function fireCone(blocked = false, cover = false) {
     const adventure = arena();

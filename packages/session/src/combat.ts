@@ -1407,9 +1407,11 @@ export function resolveCombatRoll(
         : committedAttack(world, actor, roll.attackId!)!;
       if (
         roll.spell?.targets &&
-        (roll.attackId === 'thunderwave' || roll.attackId === 'burning-hands')
+        (roll.attackId === 'thunderwave' ||
+          roll.attackId === 'burning-hands' ||
+          roll.attackId === 'lightning-bolt')
       ) {
-        const fire = roll.attackId === 'burning-hands';
+        const wave = roll.attackId === 'thunderwave';
         const prepared = combatLoadout(world, actor).spells.find(
           (s) => s.option.id === roll.attackId && s.option.source === roll.spell!.source,
         )!;
@@ -1419,12 +1421,12 @@ export function resolveCombatRoll(
         // Resolve farthest first so a row of creatures can be pushed together.
         for (const id of [...roll.spell.targets].sort((a, b) => distance(b) - distance(a))) {
           const target = now.creatures[id]!;
-          const covered = fire && !!roll.spell.halfCoverTargets?.includes(id);
+          const covered = !wave && !!roll.spell.halfCoverTargets?.includes(id);
           const check = save(
             world,
             now,
             target,
-            fire ? 'dexterity' : 'constitution',
+            wave ? 'constitution' : 'dexterity',
             dc,
             events,
             covered,
@@ -1433,7 +1435,7 @@ export function resolveCombatRoll(
             activity(
               now,
               id,
-              (fire ? 'makes a Dexterity save' : 'makes a Constitution save') +
+              (wave ? 'makes a Constitution save' : 'makes a Dexterity save') +
                 (covered && typeof check.total === 'number'
                   ? ' · Half Cover (+' + HALF_COVER_BONUS + ')'
                   : '') +
@@ -1456,7 +1458,7 @@ export function resolveCombatRoll(
               false,
             ),
           );
-          if (!fire && !check.success)
+          if (wave && !check.success)
             events.push(...forcedMove(world, after([]), actor, target, 2));
         }
         // Check final positions only. A wave can move both ends together.
