@@ -2728,7 +2728,7 @@ describe('Berserker Frenzy (#534)', () => {
     });
     const t = table(1, bundle);
     startFight(t);
-    const base = { characterId: id, ...turnOf(t, id) };
+    const base = { characterId: id, turnId: t.state.encounter!.turn!.turnId };
     const rage = () =>
       t.ok(t.player('host', { type: 'CombatAction', payload: { ...base, action: 'rage' } }));
     const approach = () =>
