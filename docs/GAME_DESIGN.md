@@ -39,6 +39,11 @@ Open **Help** to jump to Display, Walking, Dice or Shortcuts. Each button
 moves keyboard focus to its section. Press Tab to reach the next setting.
 The Close button stays above the scrolling reference.
 
+**Help → Reading size** enlarges the play log, journal entries, party
+list and opening subtitles. Choose 125% or 150% for larger text or
+100% to restore the default. This browser remembers your choice.
+The board and controls keep their usual size.
+
 **Help → Desktop frame limit** sets a target of 30 or 60 frames per
 second for drawing the 3D scene. Choose 30 to reduce graphics work on
 a busy PC. The default follows the display. Controls and walking use

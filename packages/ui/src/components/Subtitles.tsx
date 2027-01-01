@@ -8,7 +8,12 @@ export function Subtitles({ ui }: { readonly ui: UiState }) {
   const subtitle = ui.subtitle.value;
   if (!subtitle) return null;
   return (
-    <div class="subtitles" role="status" aria-live="polite">
+    <div
+      class="subtitles"
+      role="status"
+      aria-live="polite"
+      style={{ '--reading-scale': String(ui.readingPercent.value / 100) }}
+    >
       <div class="subtitles__speaker">{subtitle.speaker}</div>
       {subtitle.text
         .split(/\n\s*\n/)

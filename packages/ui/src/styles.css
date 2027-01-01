@@ -720,6 +720,12 @@ summary:focus-visible {
   text-transform: uppercase;
   color: var(--accent);
 }
+.play__log,
+.event-review__entries,
+.play__journal {
+  font-size: calc(1em * var(--reading-scale, 1));
+  overflow-wrap: anywhere;
+}
 .play__log {
   flex: 1 1 12rem;
   min-height: 8rem;
@@ -785,6 +791,9 @@ summary:focus-visible {
 .play__hint {
   color: var(--ink-dim);
   font-size: 0.84rem;
+}
+.play__empty {
+  font-size: calc(0.84rem * var(--reading-scale, 1));
 }
 .play__skip {
   align-self: flex-end;
@@ -1407,14 +1416,15 @@ summary:focus-visible {
   background: rgba(16, 11, 7, 0.82);
   border: 1px solid rgba(214, 170, 92, 0.45);
   color: #f3e6cf;
-  font-size: 17px;
+  font-size: calc(17px * var(--reading-scale, 1));
+  overflow-wrap: anywhere;
   line-height: 1.45;
   z-index: 30;
 }
 .subtitles__speaker {
   color: #e2b85c;
   font-weight: 700;
-  font-size: 14px;
+  font-size: calc(14px * var(--reading-scale, 1));
   letter-spacing: 0.04em;
   text-transform: uppercase;
   margin-bottom: 4px;

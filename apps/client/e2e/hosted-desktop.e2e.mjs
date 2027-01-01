@@ -233,6 +233,21 @@ async function exercise(browser, base) {
     await fps.selectOption(rate);
     assert.equal(await fps.inputValue(), rate);
   }
+  const reading = controls.getByRole('combobox', { name: 'Reading size' });
+  assert.equal(await reading.inputValue(), '100');
+  const fontSize = (locator) =>
+    locator.evaluate((el) =>
+      parseFloat(el.ownerDocument.defaultView.getComputedStyle(el).fontSize),
+    );
+  const logList = page.locator('.play__log');
+  const normalText = await fontSize(logList),
+    normalControl = await fontSize(closeHelp);
+  for (const size of [125, 150, 100]) {
+    await reading.selectOption(String(size));
+    assert.ok(Math.abs((await fontSize(logList)) - (normalText * size) / 100) < 0.05);
+    assert.equal(await fontSize(closeHelp), normalControl);
+    assert.ok(await logList.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  }
   const resolution = page.getByRole('combobox', { name: 'Desktop 3D resolution' });
   assert.equal(await resolution.inputValue(), '100');
   const canvas = page.locator('canvas#scene');
@@ -583,7 +598,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size',
   );
 }
 
