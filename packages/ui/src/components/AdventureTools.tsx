@@ -31,6 +31,7 @@ import { EventReview } from './EventReview';
 import { ConversationHistory } from './ConversationHistory';
 import { PackContents } from './PackContents';
 import { PartyPanel } from './PartyPanel';
+import { JournalNotes } from './JournalNotes';
 
 interface Props {
   view: PlayerView;
@@ -76,10 +77,9 @@ export function AdventureTools({
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
   }, [shortcutsPaused, handouts]);
-  const [search, setSearch] = useState('');
-  const [review, setReview] = useState<'notes' | 'dice' | 'combat' | 'conversation' | 'events'>(
-    'notes',
-  );
+  const [review, setReview] = useState<
+    'notes' | 'personal' | 'dice' | 'combat' | 'conversation' | 'events'
+  >('notes');
   useEffect(() => {
     if (tab !== 'Journal' || (!view.you.isHost && review === 'events')) setReview('notes');
   }, [tab, view.you.isHost, review]);
@@ -94,9 +94,6 @@ export function AdventureTools({
   const tracker = play.tracker.value;
   const here = currentRegion(view, actor);
   const carried = view.objects.filter((o) => actor && o.carriedBy === actor);
-  const entries = view.journal.filter((e) =>
-    (e.title + ' ' + e.text).toLowerCase().includes(search.trim().toLowerCase()),
-  );
   const prepare = (action: string, target?: string) => {
     if (!play.prepareAction(action, target)) return;
     setTab('');
@@ -353,6 +350,14 @@ export function AdventureTools({
                 <button
                   type="button"
                   class="chip"
+                  aria-pressed={review === 'personal'}
+                  onClick={() => setReview('personal')}
+                >
+                  Only you
+                </button>
+                <button
+                  type="button"
+                  class="chip"
                   aria-pressed={review === 'dice'}
                   onClick={() => setReview('dice')}
                 >
@@ -399,43 +404,17 @@ export function AdventureTools({
                   mode={review}
                 />
               ) : (
-                <>
-                  <h3>Journal · {view.journal.length}</h3>
-                  <input
-                    type="search"
-                    value={search}
-                    aria-label="Search journal"
-                    placeholder="Search discoveries"
-                    onInput={(e) => setSearch(e.currentTarget.value)}
-                  />
-                  {entries.length === 0 && (
-                    <p>{view.journal.length ? 'No matching entries.' : 'Nothing learned yet.'}</p>
-                  )}
-                  <ul class="play__journal">
-                    {entries.map((entry, i) => (
-                      <li key={i}>
-                        <strong>{entry.title}</strong>
-                        {entry.private && <span class="badge">Only you</span>}
-                        <p>{entry.text}</p>
-                      </li>
-                    ))}
-                  </ul>
-                  {view.handouts.length > 0 && <h4>Handouts</h4>}
-                  {view.handouts.map((h) => (
-                    <div class="adventure-row" key={h.id}>
-                      {h.title}
-                      {h.private && <span class="badge">Only you</span>}
-                      <button
-                        type="button"
-                        class="chip"
-                        aria-label={'Read ' + h.title}
-                        onClick={() => handouts.show(h.id)}
-                      >
-                        Read
-                      </button>
-                    </div>
-                  ))}
-                </>
+                <JournalNotes
+                  key={JSON.stringify([
+                    view.sessionId,
+                    view.adventureId,
+                    view.you.playerId,
+                    review,
+                  ])}
+                  view={view}
+                  handouts={handouts}
+                  personal={review === 'personal'}
+                />
               )}
             </>
           )}

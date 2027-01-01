@@ -173,6 +173,11 @@ Open **Journal → Conversation history** to find a character or a phrase
 in a shared declaration or reply. Each match shows both sides when
 available. Whispers and unfinished narration stay out of the list.
 
+Use **Journal → Only you** for personal notes, whispers, handouts and
+recent private narration. **Discoveries** shows shared notes and handouts.
+Both views can search by title or text. Leaving a view clears its search.
+The live log and incoming handouts still appear as they arrive.
+
 A host can open **Journal → Event review** to look up recent shared actions,
 rolls and combat, updates, places or narration. The list uses completed entries
 already visible to that player. Private exchanges are excluded. This view cannot

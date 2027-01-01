@@ -16,6 +16,113 @@ const click = async (host: HTMLElement, name: string) => {
   await act(() => button!.click());
 };
 
+it.each([true, false])(
+  'separates personal notes by recipient and clears private search on switch, host %s (#467)',
+  async (isHost) => {
+    const ui = createUiState(),
+      sent: CommandInput[] = [];
+    const play = createPlayModel({
+      ui,
+      submit: (cmd: CommandInput) => sent.push(cmd),
+      hostNow: () => 0,
+    });
+    const host = document.createElement('div'),
+      handouts = createHandoutReader();
+    document.body.append(host);
+    const draw = async (playerId = 'first', empty = false) => {
+      const view = {
+        sessionId: 'session',
+        adventureId: 'field',
+        seq: 8,
+        gameMasterId: 'aldric',
+        you: { playerId, isHost, characterIds: [] },
+        creatures: [],
+        location: { id: 'arch' },
+        objects: [],
+        journal: empty
+          ? []
+          : [
+              { kind: 'fact', title: 'Camp', text: 'Lanterns', private: false },
+              { kind: 'told', title: 'Guard', text: 'Whisper for ' + playerId, private: true },
+              { kind: 'discovery', title: 'Sign', text: 'Chalk mark', private: true },
+            ],
+        handouts: empty
+          ? []
+          : [
+              { id: 'a', title: 'Announcement', text: 'Public page', private: false },
+              { id: 'b', title: 'Letter', text: 'Handwritten clue', private: true },
+            ],
+        chronicle: empty
+          ? []
+          : [
+              { seq: 2, adjudicationId: 1, text: 'Quiet reply', private: true },
+              { seq: 5, adjudicationId: 3, text: 'Spoken aloud', private: false },
+              { seq: 8, adjudicationId: 6, text: 'Latest reply', private: true },
+            ],
+        transcript: [],
+        queue: [],
+        objectives: [],
+        adventureState: [],
+        encounter: null,
+      } as unknown as PlayerView;
+      await act(() => {
+        ui.view.value = view;
+        handouts.receive(view);
+        render(
+          h(AdventureTools, { view, play, character: undefined, combat: undefined, handouts }),
+          host,
+        );
+      });
+    };
+    const field = () => host.querySelector<HTMLInputElement>('input[type=search]')!;
+    const search = async (value: string) =>
+      act(() => {
+        field().value = value;
+        field().dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    try {
+      await draw();
+      await act(() => {
+        play.draft.value = 'Waiting.';
+      });
+      await click(host, 'Journal');
+      expect(host.textContent).toContain('Lanterns');
+      expect(host.textContent).toContain('Announcement');
+      expect(host.textContent).not.toMatch(/Letter|Whisper|Chalk|Quiet reply/);
+      await click(host, 'Only you');
+      expect(host.textContent).toContain('Whisper for first');
+      expect(host.textContent).toContain('Chalk mark');
+      expect(host.textContent).not.toMatch(/Lanterns|Announcement|Spoken aloud/);
+      const replies = Array.from(host.querySelectorAll('li')).map((el) => el.textContent);
+      expect(replies.slice(0, 2)).toEqual(['Latest reply', 'Quiet reply']);
+      await search(' HANDwritten ');
+      expect(host.textContent).toContain('Letter');
+      expect(host.textContent).not.toMatch(/Guard|reply/);
+      await click(host, 'Read');
+      expect(handouts.current.value?.id).toBe('b');
+      handouts.close();
+      await click(host, 'Discoveries');
+      expect(field().value).toBe('');
+      expect(host.textContent).not.toContain('Letter');
+      await click(host, 'Only you');
+      expect(field().value).toBe('');
+      await search('first');
+      await draw('second');
+      expect(field().value).toBe('');
+      expect(host.textContent).toContain('Whisper for second');
+      expect(host.textContent).not.toContain('Whisper for first');
+      await draw('second', true);
+      expect(host.textContent).not.toMatch(/Letter|Whisper|Chalk|Quiet reply/);
+      expect(host.textContent).toContain('No personal entries yet.');
+      expect(play.draft.value).toBe('Waiting.');
+      expect(sent).toEqual([]);
+    } finally {
+      await act(() => render(null, host));
+      host.remove();
+    }
+  },
+);
+
 it('reviews the public record without sending a command, changing the draft or exposing private entries on reconnect', async () => {
   const ui = createUiState(),
     sent: CommandInput[] = [];
