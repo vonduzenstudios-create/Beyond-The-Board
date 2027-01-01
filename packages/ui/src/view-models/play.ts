@@ -23,6 +23,8 @@ import {
   splitRoomRequest,
   roomRequestDetails,
   TERMS,
+  UNITS_PER_CELL as CELL_UNITS,
+  FEET_PER_CELL,
 } from '@btb/core';
 import type { ResourceLimits } from '@btb/content';
 import type { Command, GameEvent, PlayerView, ResourceRef, TranscriptItem } from '@btb/protocol';
@@ -332,8 +334,6 @@ function verbOf(lower: string): IntentType | undefined {
 /** Social range, in position units (120 per foot). */
 const EARSHOT_UNITS = 60 * 120;
 
-/** Position units per grid cell (five feet at 120 units per foot). */
-const CELL_UNITS = 5 * 120;
 /** Close enough to keep talking to someone in the next room, in position units. */
 const NEARBY_UNITS = 30 * 120;
 
@@ -1008,6 +1008,48 @@ export function currentRegion(view: PlayerView, actor: string | undefined) {
 }
 
 type VisibleObject = PlayerView['objects'][number];
+
+const compass = [
+  'north',
+  'northeast',
+  'east',
+  'southeast',
+  'south',
+  'southwest',
+  'west',
+  'northwest',
+] as const;
+type LocalPoint = { readonly col: number; readonly row: number };
+const localCell = (position: { x: number; z: number }) => ({
+  col: Math.floor(position.x / CELL_UNITS),
+  row: Math.floor(position.z / CELL_UNITS),
+});
+
+/** A reference to a known square, independent of tactical movement.
+ * A wide door may have cells on two sides of an area boundary. */
+export function nearbyGuide(view: PlayerView, actor: string) {
+  const me = view.creatures.find((c) => c.entityId === actor);
+  const here = me && regionAt(view, me.position);
+  if (!me || !here) return;
+  const origin = localCell(me.position);
+  return (other: VisibleObject | PlayerView['creatures'][number]) => {
+    if ('cells' in other && other.carriedBy) return;
+    const points: readonly LocalPoint[] =
+      'cells' in other ? other.cells : [localCell(other.position)];
+    let best: { distance: number; heading: string } | undefined;
+    for (const cell of points) {
+      if (regionAt(view, { x: cell.col * CELL_UNITS, z: cell.row * CELL_UNITS }) !== here) continue;
+      const x = cell.col - origin.col,
+        y = cell.row - origin.row;
+      if (x === 0 && y === 0) return 'Here';
+      const distance = Math.max(Math.abs(x), Math.abs(y)) * FEET_PER_CELL;
+      if (best && best.distance <= distance) continue;
+      const octant = Math.round((Math.atan2(x, -y) * 4) / Math.PI);
+      best = { distance, heading: compass[(octant + 8) % 8]! };
+    }
+    return best ? best.distance + ' ft ' + best.heading : undefined;
+  };
+}
 
 export function doorDestination(view: PlayerView, actor: string | undefined, door: VisibleObject) {
   const here = currentRegion(view, actor);
