@@ -7,8 +7,10 @@ export function Tooltip({ ui }: { readonly ui: UiState }) {
   // within that half and the pointer stays clear of the text.
   const width = window.innerWidth,
     height = window.innerHeight;
-  const horizontal = tip.x > width / 2 ? { right: width - tip.x + 14 } : { left: tip.x + 14 };
-  const vertical = tip.y > height / 2 ? { bottom: height - tip.y + 14 } : { top: tip.y + 14 };
+  const horizontal =
+    tip.x > width / 2 ? { right: width - tip.x + 14 + 'px' } : { left: tip.x + 14 + 'px' };
+  const vertical =
+    tip.y > height / 2 ? { bottom: height - tip.y + 14 + 'px' } : { top: tip.y + 14 + 'px' };
   return (
     <div class="tooltip" style={{ ...horizontal, ...vertical }}>
       {tip.text}

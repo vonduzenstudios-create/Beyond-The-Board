@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { Tooltip } from '../src/components/Tooltip';
 import { createUiState } from '../src/view-models/ui-state';
 
@@ -11,6 +11,8 @@ it('keeps a combat price on the inward side as the pointer crosses the viewport 
   const text =
     'Difficult terrain · 2 squares · 25 ft to move · +10 ft crawling or dragging · +5 ft difficult ground · 20 ft available · 5 ft short';
   try {
+    vi.stubGlobal('innerWidth', 1280);
+    vi.stubGlobal('innerHeight', 720);
     ui.tooltip.value = { x: 1, y: 2, text };
     await act(() => render(h(Tooltip, { ui }), root));
     const tip = root.querySelector<HTMLElement>('.tooltip')!;
@@ -29,6 +31,7 @@ it('keeps a combat price on the inward side as the pointer crosses the viewport 
     });
     expect(root.children).toHaveLength(0);
   } finally {
+    vi.unstubAllGlobals();
     await act(() => render(null, root));
   }
 });
