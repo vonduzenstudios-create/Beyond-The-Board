@@ -174,6 +174,7 @@ async function exercise(browser, base) {
     .first();
   await member.waitFor({ state: 'visible' });
   assert.match(await member.innerText(), /Your position/);
+  assert.doesNotMatch(await member.innerText(), /Armor Class/);
   assert.equal(await member.getByRole('button', { name: /Pin direction/ }).count(), 0);
   assert.ok((await member.innerText()).includes(current + '/' + maximum + ' HP'));
   await partyToggle.click();
@@ -572,6 +573,16 @@ async function exercise(browser, base) {
   assert.ok(initial, 'Expected movement on the player turn');
   const startFeet = Number(initial[1]);
   assert.ok(startFeet >= 15);
+  const activeHealth = page
+    .locator('.combat__row--party[aria-current="true"] .combat__health')
+    .first();
+  const combatArmor = (await activeHealth.innerText()).match(/AC (\d+)/);
+  assert.ok(combatArmor, 'Expected initiative to show Armor Class');
+  await partyToggle.click();
+  await member.waitFor({ state: 'visible' });
+  assert.ok((await member.innerText()).includes('Armor Class ' + combatArmor[1]));
+  await partyToggle.click();
+  assert.equal((await allowance.innerText()).trim(), startFeet + ' ft left');
   await page.keyboard.press('f');
   await walking.filter({ hasText: startFeet + ' ft left' }).waitFor();
   assert.match(await walking.innerText(), /Finish combat before changing maps\./);
@@ -615,7 +626,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses',
   );
 }
 

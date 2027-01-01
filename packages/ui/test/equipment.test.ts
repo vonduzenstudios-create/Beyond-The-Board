@@ -5,6 +5,7 @@ import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { expect, it } from 'vitest';
 import { AdventureTools } from '../src/components/AdventureTools';
+import { PartyPanel } from '../src/components/PartyPanel';
 import { createHandoutReader } from '../src/view-models/adventure';
 import type { CharacterSheet } from '../src/view-models/character';
 import { createCombatModel } from '../src/view-models/combat';
@@ -380,6 +381,68 @@ it('finds and pins a nearby ally from Party without pointing through an area bou
   } finally {
     await act(() => render(null, root));
     root.remove();
+  }
+});
+
+it('uses only the projected party AC and current effects during a fight (#568)', async () => {
+  const root = document.createElement('div');
+  const draw = async (armorClass?: number, conditions?: string[]) => {
+    const view = {
+      you: { playerId: 'reader', characterIds: [] },
+      players: [],
+      location: { map: { rows: ['A'], regions: [{ key: 'A', id: 'camp', name: 'Camp' }] } },
+      creatures: [
+        {
+          entityId: 'guard',
+          name: 'Scout',
+          faction: 'party',
+          exhaustion: 1,
+          position: { x: 300, z: 300, y: 0 },
+        },
+      ],
+      encounter:
+        armorClass === undefined
+          ? null
+          : {
+              combatants: [
+                { creatureId: 'foe', side: 'foes', armorClass: 44, conditions: ['Hidden sentry'] },
+                { creatureId: 'other', side: 'party', armorClass: 55, conditions: ['Off board'] },
+                { creatureId: 'guard', side: 'party', armorClass, conditions },
+              ],
+            },
+    } as unknown as PlayerView;
+    await act(() => {
+      render(
+        h(PartyPanel, {
+          view,
+          hp: new Map(),
+          actor: undefined,
+          facing: undefined,
+          pinControl: () => null,
+        }),
+        root,
+      );
+    });
+  };
+  try {
+    await draw(19, [
+      'Shield of Faith · +2 AC',
+      'Protection from Energy · fire resistance',
+      'Exhaustion 1',
+    ]);
+    expect(root.textContent).toContain('Armor Class 19');
+    expect(root.textContent).toContain('Shield of Faith · +2 AC');
+    expect(root.textContent).toContain('fire resistance');
+    expect(root.textContent?.match(/Exhaustion 1/g)).toHaveLength(1);
+    expect(root.textContent).not.toMatch(/Hidden sentry|Off board|44|55/);
+    await draw(17);
+    expect(root.textContent).toContain('Armor Class 17');
+    expect(root.textContent).not.toMatch(/Shield of Faith|fire resistance|19/);
+    await draw();
+    expect(root.textContent).not.toMatch(/Armor Class|17/);
+    expect(root.textContent).toContain('Scout');
+  } finally {
+    await act(() => render(null, root));
   }
 });
 
