@@ -443,6 +443,12 @@ regular action. The Thief must already have a kit.
 
 ## Party
 
+If you control characters on different maps, **Play as** shows a notice
+when one of them has a turn or a pending combat roll on another map.
+A roll takes priority. The notice leaves your current map and draft
+alone. Finish or copy any draft before choosing another character.
+Switching characters clears your draft and targets.
+
 Open **Party** for the characters on the map you are viewing. Check
 their known area, controller, tracked HP, temporary HP, exhaustion and
 death saves. The list updates as the party moves. Use the character
