@@ -2,8 +2,36 @@ import { hitDieHealing } from '@btb/rules';
 import { virtualDice } from '../combat-tools';
 import { requireTemplate } from '../world';
 import { expendedOf, withExpended } from '../resources';
+import type { CreatureRecord } from '../state';
 import { campFor, shortRecovery } from './rest';
 import { accept, reject, type PendingEvent, type CommandDefinition } from './types';
+
+/** Both commands validate the actor and state before reaching this
+ * atomic exchange. No action, spell cast, or turn reset (SRD p. 32). */
+export function exchangeInspiration(
+  actor: CreatureRecord,
+  options: readonly number[] | undefined,
+  level: number | undefined,
+) {
+  if (!level || !options?.includes(level))
+    return reject('not-now', 'Font of Inspiration needs an available slot and a spent use.');
+  const slot = { kind: 'spell-slot', level } as const;
+  const use = { kind: 'uses', resourceId: 'bardic-inspiration' } as const;
+  const spent = withExpended(actor.expended, slot, expendedOf(actor.expended, slot) + 1);
+  return accept({
+    type: 'RecoveryChanged',
+    audience: { kind: 'party' },
+    payload: {
+      characterId: actor.entityId,
+      action: 'font-of-inspiration',
+      label:
+        'uses Font of Inspiration · spends a level ' +
+        level +
+        ' slot to restore one Bardic Inspiration',
+      expended: withExpended(spent, use, expendedOf(spent, use) - 1),
+    },
+  });
+}
 
 // SRD 5.2.1 pp. 22, 25, 187. The table confirms the hour. Each die is a
 // separate decision, with the server resolving the result before the next.
@@ -52,6 +80,11 @@ export const recover: CommandDefinition<'Recover'> = {
       out.preparation = { key: list.key, ids: list.ids.map((id) => (id === from ? to : id)) };
       out.label = 'finishes Short Rest recovery · changes one prepared Wizard spell';
       return accept(event);
+    }
+    if (action === 'font-of-inspiration') {
+      if (die !== undefined || manual !== undefined || p.slots?.length !== 1)
+        return reject('out-of-bounds', 'Choose one slot for Font of Inspiration.');
+      return exchangeInspiration(actor, info.fontSlots, p.slots[0]);
     }
     if (action === 'arcane') {
       if (info.short !== 'spending' || !info.arcane || info.arcane.unavailable)

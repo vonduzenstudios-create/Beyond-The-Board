@@ -13370,6 +13370,141 @@ describe('casting between fights', () => {
     expect(actor().expended?.uses['favored-enemy']).toBeUndefined();
     expect(actor().expended?.spellSlots['2']).toBeUndefined();
   });
+  describe('Font of Inspiration (#590)', () => {
+    function bard(level = 5) {
+      const bundle = content({
+        creatures: [bardData(level)],
+        rat: { ...RAT, combat: { ...(RAT['combat'] as object), initiative: -10 } },
+      });
+      const t = table(1, bundle);
+      const usage = () => t.state.creatures[id]!.expended;
+      const spend = (expended: number, slot?: number) =>
+        t.ok(
+          t.player('host', {
+            type: 'CorrectCharacterResource',
+            payload: {
+              characterId: id,
+              expended,
+              resource: slot
+                ? { kind: 'spell-slot', level: slot }
+                : { kind: 'uses', resourceId: 'bardic-inspiration' },
+            },
+          }),
+        );
+      const info = () =>
+        PlayerViewSchema.parse(t.session.projectFor('host')).camps?.find(
+          (c) => c.characterId === id,
+        )?.recovery?.fontSlots;
+      const exchange = (slots: number[], seq = t.state.lastSeq, who = 'host') =>
+        t.player(who, {
+          type: 'Recover',
+          payload: { characterId: id, seq, slots, action: 'font-of-inspiration' },
+        });
+      return { t, bundle, usage, spend, info, exchange };
+    }
+    it('uses one current slot to restore exactly one spent use and replays both balances', () => {
+      const { t, bundle, usage, spend, info, exchange } = bard();
+      expect(info()).toBeUndefined();
+      t.rejected(exchange([1]), 'not-now');
+      spend(2);
+      expect(info()).toEqual([1, 2, 3]);
+      spend(3, 2);
+      expect(info()).toEqual([1, 3]);
+      expect(t.session.projectFor('guest').camps?.some((c) => c.characterId === id)).toBe(false);
+      const before = t.state;
+      t.rejected(exchange([3], before.lastSeq, 'guest'), 'not-authorized');
+      t.rejected(exchange([1, 3]), 'out-of-bounds');
+      t.rejected(exchange([2]), 'not-now');
+      t.rejected(exchange([4]), 'not-now');
+      expect(t.state).toBe(before);
+      const result = t.ok(exchange([3]));
+      expect(usage()).toMatchObject({
+        spellSlots: { '2': 3, '3': 1 },
+        uses: { 'bardic-inspiration': 1 },
+      });
+      expect(
+        result.batches
+          .flatMap((b) => b.events)
+          .map((r) => r.event)
+          .reduce(applyEvent, before),
+      ).toEqual(t.state);
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!saved.ok) throw Error(saved.problems.join(', '));
+      expect(saved.session.getState()).toEqual(t.state);
+      const record = t.session
+        .getEventLog()
+        .find(
+          (r) =>
+            r.event.type === 'RecoveryChanged' && r.event.payload.action === 'font-of-inspiration',
+        )!;
+      expect(projectEventFor(t.session.world, t.state, record, 'host')?.payload).toHaveProperty(
+        'expended',
+      );
+      expect(
+        projectEventFor(t.session.world, t.state, record, 'guest')?.payload,
+      ).not.toHaveProperty('expended');
+      t.rejected(exchange([3], before.lastSeq), 'not-now');
+      t.ok(exchange([1]));
+      expect(usage()?.uses['bardic-inspiration']).toBeUndefined();
+      expect(usage()?.spellSlots).toEqual({ '1': 1, '2': 3, '3': 1 });
+      t.rejected(exchange([3]), 'not-now');
+      expect(info()).toBeUndefined();
+      t.ok(rest(t, 'begin'));
+      t.ok(rest(t, 'finish'));
+      expect(usage()?.spellSlots['3']).toBeUndefined();
+    });
+    it('requires the class feature, an available slot and no rest underway', () => {
+      const early = bard(4);
+      early.spend(1);
+      expect(early.info()).toBeUndefined();
+      early.t.rejected(early.exchange([1]), 'not-now');
+      const { t, spend, info, exchange } = bard();
+      spend(1);
+      spend(4, 1);
+      spend(3, 2);
+      spend(2, 3);
+      expect(info()).toBeUndefined();
+      t.rejected(exchange([1]), 'not-now');
+      spend(1, 3);
+      expect(info()).toEqual([3]);
+      t.ok(rest(t, 'begin'));
+      expect(info()).toBeUndefined();
+      t.rejected(exchange([3]), 'not-now');
+    });
+    it('requires the current clear turn and preserves its resources and casting allowance', () => {
+      const { t, spend, exchange, usage, bundle } = bard();
+      spend(2);
+      startFight(t);
+      const turn = t.state.encounter!.turn!;
+      expect(turn.creatureId).toBe(id);
+      const use = (level: number, fontSeq = t.state.lastSeq, who = 'host', turnId = turn.turnId) =>
+        t.player(who, {
+          type: 'CombatAction',
+          payload: { action: 'font-of-inspiration', characterId: id, level, fontSeq, turnId },
+        });
+      const read = (who = 'host') =>
+        PlayerViewSchema.parse(t.session.projectFor(who)).encounter?.turn?.fontSlots;
+      expect(read()).toEqual([1, 2, 3]);
+      expect(read('guest')).toBeUndefined();
+      const before = t.state;
+      t.rejected(exchange([1]), 'not-now');
+      t.rejected(use(2, before.lastSeq, 'guest'), 'not-authorized');
+      t.rejected(use(2, before.lastSeq, 'host', turn.turnId + 1), 'not-your-turn');
+      t.rejected(use(4), 'not-now');
+      expect(t.state).toBe(before);
+      t.ok(use(2));
+      t.rejected(use(2, before.lastSeq), 'not-now');
+      expect(t.state.encounter!.turn).toEqual(turn);
+      expect(usage()).toMatchObject({ spellSlots: { '2': 1 }, uses: { 'bardic-inspiration': 1 } });
+      t.ok(use(2));
+      expect(t.state.encounter!.turn).toEqual(turn);
+      expect(read()).toBeUndefined();
+      t.rejected(use(1), 'not-now');
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      expect(saved.ok && saved.session.getState()).toEqual(t.state);
+    });
+  });
+
   it('uses the same Jack of All Trades modifier in combat and prompted checks (#472)', () => {
     const t = table(1, content({ creatures: [bardData(5)] }));
     const parts = combatSkillCheck(

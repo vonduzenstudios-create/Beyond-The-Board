@@ -326,8 +326,12 @@ down to an untrained skill check that does not otherwise add proficiency
 skill checks share the calculation. It grants no training and has no
 effect on saves or Initiative.
 
-No new roster entry. Granting Inspiration, exchanging slots and using
-Cutting Words remain separate work.
+At level five, Font of Inspiration (#590, p. 32) lets the neutral Bard
+spend a spell slot to restore one expended use of Bardic Inspiration.
+Choose a level in Rest between rests or on your own turn in initiative.
+This costs no action and does not count as casting a spell. Granting
+Inspiration dice to allies and Cutting Words remain separate work.
+The campaign roster has not changed.
 
 ## Paladin and Oath of Devotion build checks (#374)
 

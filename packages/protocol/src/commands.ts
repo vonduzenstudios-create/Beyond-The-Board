@@ -387,6 +387,7 @@ export const CombatActionCommandSchema = command(
       'rage',
       'extend-rage',
       'innate-sorcery',
+      'font-of-inspiration',
       'second-wind',
       'remarkable-athlete',
       'withdraw',
@@ -401,6 +402,8 @@ export const CombatActionCommandSchema = command(
       'escape',
       'ready-counter',
     ]),
+    /** Prevent a stale repeat exchange on the same turn. */
+    fontSeq: z.number().int().nonnegative().optional(),
     /** Choose Strength on Hide or an Acrobatics grapple escape during Rage. */
     primalKnowledge: z.literal(true).optional(),
     /** A new critical hit on the same turn cannot reuse an earlier selection. */
@@ -502,8 +505,9 @@ export const RecoverCommandSchema = command(
       'arcane',
       'cunning',
       'restore-sorcery',
+      'font-of-inspiration',
     ]),
-    /** Levels of individual slots to restore together in one use. */
+    /** Slots to recover together, or a single level to spend on Font of Inspiration. */
     slots: z.array(z.number().int().min(1).max(5)).min(1).max(10).optional(),
     die: z.union([z.literal(6), z.literal(8), z.literal(10), z.literal(12)]).optional(),
     manual: z.number().int().positive().max(12).optional(),

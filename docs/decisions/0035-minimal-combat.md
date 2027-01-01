@@ -442,6 +442,16 @@ uses the same combat check builder as resolution, without a roll,
 a DC, or an action commitment. The session rebuilds the check when
 it validates the submitted action.
 
+### Font of Inspiration (#590)
+
+Protocol 82 shows available exchange levels to the controller. The Rest
+panel uses Recover with a single slot. In initiative, CombatAction binds
+the exchange to the current turn and view sequence. Both handlers rebuild
+the available levels. One RecoveryChanged event records the resulting
+balances together. Other players see the exchange in the log without
+the resource snapshot. This is not a spell cast, so action, bonus action
+and spellcasting restrictions remain unchanged.
+
 ### Concentration time (#574)
 
 Protocol 79 adds a display name and remaining rounds for the current

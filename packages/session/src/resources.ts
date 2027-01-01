@@ -45,6 +45,21 @@ export function resourceLimitsOf(
   return undefined;
 }
 
+/** SRD 5.2.1 p. 32. Exchanging a slot is not casting a spell. Offer
+ * exactly the levels the Bard can currently pay for (levels 1–5 in scope). */
+export function fontSlots(world: SessionWorld, actor: CreatureRecord, enabled: boolean) {
+  const pool = { kind: 'uses', resourceId: 'bardic-inspiration' } as const;
+  if (!enabled || !expendedOf(actor.expended, pool) || actor.shortRest || actor.resting) return;
+  const limits = resourceLimitsOf(world, actor);
+  if (!limits || !limitOf(limits, pool)) return;
+  const levels = limits.spellSlots
+    .slice(0, 5)
+    .flatMap((max, i) =>
+      expendedOf(actor.expended, { kind: 'spell-slot', level: i + 1 }) < max ? [i + 1] : [],
+    );
+  return levels.length ? levels : undefined;
+}
+
 /** The limit of one resource, or undefined when the character does not have it. */
 export function limitOf(limits: ResourceLimits, resource: ResourceRef): number | undefined {
   switch (resource.kind) {
