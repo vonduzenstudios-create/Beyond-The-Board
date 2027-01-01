@@ -165,8 +165,13 @@ up to half your Speed without provoking Opportunity Attacks. After dealing
 damage, choose Withdraw in initiative and click a square or drag the
 miniature. You can also type “I withdraw to -2, 1.” A different action or
 normal movement ends the offer. Steady Aim sets Speed to zero, so it
-prevents Withdraw. Poison and Cunning Strike on reactions remain unavailable.
-Unarmed Trip remains a different action.
+prevents Withdraw.
+
+With a **Poisoner’s Kit**, choose **Poison** to spend the die on a
+Constitution save after damage. On failure the target is Poisoned for up
+to ten rounds. The target can recover at the end of each of its turns.
+Finn starts without that kit. Cunning Strike applies to direct attacks
+only. Unarmed Trip remains a different action.
 
 Eli can prepare Burning Hands from his spellbook after a Long Rest. In combat
 select a direction to check the cone, including allies and targets with Half

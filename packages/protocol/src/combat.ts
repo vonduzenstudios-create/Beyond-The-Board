@@ -177,6 +177,7 @@ export const PendingCombatRollSchema = z.object({
   sneakDice: z.number().int().positive().optional(),
   /** Host-derived Cunning Strike DC, kept across attack and damage rolls. */
   tripDc: z.number().int().positive().optional(),
+  poisonDc: z.number().int().positive().optional(),
   cunningWithdraw: z.literal(true).optional(),
   nick: z.boolean().optional(),
   bonusAttack: z.boolean().optional(),
@@ -243,6 +244,7 @@ export const AttackOptionSchema = z.object({
       dice: z.number().int(),
       targets: z.array(ContentIdSchema),
       withdrawFeet: z.number().int().positive().optional(),
+      poisonDc: z.number().int().positive().optional(),
       trip: z
         .object({ dc: z.number().int().positive(), targets: z.array(ContentIdSchema) })
         .optional(),

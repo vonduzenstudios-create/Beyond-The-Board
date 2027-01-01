@@ -16,6 +16,7 @@ import {
   combatSpeed,
   hasAttackAlly,
   sneakDice,
+  cunningPoisonDc,
   cunningTripDc,
   masteryPushDirection,
   lightAttack,
@@ -235,6 +236,17 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
       : [];
     const committed = declarations.length ? applyPending(state, declarations) : state;
     const eligible = sneak === false ? 0 : sneakDice(world, committed, attacker, target, attack);
+    const poisonDc = command.payload.cunningPoison
+      ? cunningPoisonDc(world, attacker, attack, eligible)
+      : undefined;
+    if (
+      command.payload.cunningPoison &&
+      (command.payload.cunningTrip || command.payload.cunningWithdraw || !poisonDc)
+    )
+      return reject(
+        'not-now',
+        'Poison requires a Poisoner’s Kit and an eligible Sneak Attack without another Cunning Strike.',
+      );
     const tripDc = command.payload.cunningTrip
       ? cunningTripDc(world, attacker, target, attack, eligible)
       : undefined;
@@ -256,7 +268,7 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         'not-now',
         'Withdraw needs an eligible Sneak Attack, no Trip and at least 10 ft of Speed.',
       );
-    const extra = eligible - (tripDc || withdraw ? 1 : 0);
+    const extra = eligible - (tripDc || poisonDc || withdraw ? 1 : 0);
     if (sneak && !extra)
       return reject(
         'not-now',
@@ -274,7 +286,14 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         attackName:
           (grip ?? attack).name +
           (extra ? ' + Sneak Attack (' + extra + 'd6)' : '') +
-          (tripDc ? ' · Cunning Strike · Trip' : withdraw ? ' · Cunning Strike · Withdraw' : ''),
+          (poisonDc
+            ? ' · Cunning Strike · Poison'
+            : tripDc
+              ? ' · Cunning Strike · Trip'
+              : withdraw
+                ? ' · Cunning Strike · Withdraw'
+                : ''),
+        ...(poisonDc ? { poisonDc } : {}),
         ...(withdraw ? { cunningWithdraw: true as const } : {}),
         ...(tripDc ? { tripDc } : {}),
         ...(grip ? { twoHanded: true as const } : {}),

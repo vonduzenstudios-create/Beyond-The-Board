@@ -869,7 +869,10 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
                 (a) =>
                   a.kind === e.kind &&
                   a.targetId === e.targetId &&
-                  (a.creatureId === e.creatureId ||
+                  // Distinct poisons from the same attacker have separate durations
+                  // and saves. A new dose from that source refreshes only its own timer.
+                  ((a.creatureId === e.creatureId &&
+                    (a.kind !== 'poisoned' || a.source === e.source)) ||
                     ['prone', 'sanctuary', 'command', 'grapple'].includes(e.kind)),
               );
             }),

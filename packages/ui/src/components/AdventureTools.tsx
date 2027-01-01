@@ -1151,6 +1151,7 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
                       row.creatureId,
                       combat.tripId.value,
                       combat.withdrawId.value,
+                      combat.poisonId.value,
                     )}
                     {hint}
                   </button>

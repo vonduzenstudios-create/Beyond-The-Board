@@ -43,6 +43,7 @@ import {
   combatSpeed,
   hasAttackAlly,
   sneakDice,
+  cunningPoisonDc,
   cunningTripDc,
   masteryPushDirection,
   lightAttack,
@@ -604,7 +605,10 @@ export function encounterView(
             )
             .filter(
               (e, i, all) =>
-                (e.kind !== 'sap' && e.kind !== 'slow' && e.kind !== 'shocking-grasp') ||
+                (e.kind !== 'sap' &&
+                  e.kind !== 'slow' &&
+                  e.kind !== 'shocking-grasp' &&
+                  e.kind !== 'poisoned') ||
                 i === all.findIndex((v) => v.kind === e.kind),
             )
             .map((e) =>
@@ -802,6 +806,7 @@ export function encounterView(
               dice = count;
               return [c.creatureId];
             });
+            const poisonDc = cunningPoisonDc(world, turnCreature, weapon, dice);
             const grip = offhand ? undefined : versatileAttack(state, turnCreature, weapon);
             return {
               ...option,
@@ -823,6 +828,7 @@ export function encounterView(
                       targets,
                       dice,
                       ...(tripDc ? { trip: { dc: tripDc, targets: tripTargets } } : {}),
+                      ...(poisonDc ? { poisonDc } : {}),
                       ...(withdrawFeet >= 5 && dice >= 2 && weapon.damage.kind === 'dice'
                         ? { withdrawFeet }
                         : {}),

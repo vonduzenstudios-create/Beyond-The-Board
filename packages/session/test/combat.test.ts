@@ -41,6 +41,7 @@ import incense from '../../../content/items/incense.json';
 import spellbookItem from '../../../content/items/spellbook.json';
 import holyWater from '../../../content/items/holy-water.json';
 import healersKit from '../../../content/items/healers-kit.json';
+import poisonersKit from '../../../content/items/poisoners-kit.json';
 import holySymbol from '../../../content/items/holy-symbol-amulet.json';
 import { shortRecovery } from '../src/handlers/rest';
 import {
@@ -367,6 +368,16 @@ function content(
       dagger,
       shortsword,
       healersKit,
+      poisonersKit,
+      {
+        ...holyWater,
+        id: 'toxin-pack',
+        name: 'Tool pack',
+        kind: 'pack',
+        provenance: 'homebrew',
+        weightLb: poisonersKit.weightLb,
+        contents: [{ item: 'poisoners-kit', quantity: 1 }],
+      },
       holyWater,
       {
         ...holyWater,
@@ -9840,6 +9851,177 @@ describe('SRD rogue combat and actions', () => {
         method: 'manual',
         dice: Array.from({ length: count }, () => ({ sides: 6 as const, value: 1 })),
       });
+    function toxinBundle(kit = 'poisoners-kit', immune = false) {
+      return content({
+        creatures: [
+          {
+            ...hero,
+            character: {
+              ...hero.character,
+              equipment: [...hero.character.equipment, { item: kit }],
+            },
+          },
+        ],
+        rat: {
+          ...RAT,
+          combat: {
+            ...(RAT['combat'] as object),
+            hitPoints: 50,
+            initiative: -10,
+            ...(immune ? { damageDefenses: { immunities: ['piercing'] } } : {}),
+          },
+        },
+      });
+    }
+    const poison = (
+      t: Table,
+      options: { cunningWithdraw?: true; cunningTrip?: true; sneak?: boolean } = {},
+    ) =>
+      t.player('host', {
+        type: 'CombatAttack',
+        payload: {
+          characterId: 'hero-1',
+          turnId: t.state.encounter!.turn!.turnId,
+          attackId: 'shortbow',
+          targetId: 'rat-1',
+          cunningPoison: true,
+          ...options,
+        },
+      });
+    it('requires the kit and one eligible direct Sneak Attack for Poison (#524)', () => {
+      const noKit = archer();
+      noKit.aim();
+      expect(noKit.bow().sneak?.poisonDc).toBeUndefined();
+      noKit.t.rejected(poison(noKit.t), 'not-now');
+      const { t, bow, aim } = archer(1, toxinBundle('toxin-pack'));
+      t.rejected(poison(t), 'not-now');
+      aim();
+      expect(bow().sneak?.poisonDc).toBe(15);
+      expect(t.session.projectFor('guest').encounter!.attacks.some((w) => w.sneak?.poisonDc)).toBe(
+        false,
+      );
+      const before = t.state;
+      t.rejected(poison(t, { cunningTrip: true }), 'not-now');
+      t.rejected(poison(t, { cunningWithdraw: true }), 'not-now');
+      t.rejected(poison(t, { sneak: false }), 'not-now');
+      expect(t.state).toEqual(before);
+      t.ok(poison(t));
+      hit(t, 1);
+      expect(t.state.encounter!.roll).toBeNull();
+      expect(t.state.encounter!.effects?.some((e) => e.kind === 'poisoned')).toBeFalsy();
+    });
+    it.each([false, true])(
+      'skips Poison on an ordinary attack or immunity (immune %s) (#524)',
+      (immune) => {
+        const { t, aim } = archer(1, toxinBundle('poisoners-kit', immune));
+        aim();
+        if (immune) t.ok(poison(t));
+        else
+          t.ok(
+            t.player('host', {
+              type: 'CombatAttack',
+              payload: {
+                characterId: 'hero-1',
+                turnId: t.state.encounter!.turn!.turnId,
+                attackId: 'shortbow',
+                targetId: 'rat-1',
+              },
+            }),
+          );
+        hit(t, 16);
+        const events = damage(t, immune ? 3 : 4).batches.flatMap((b) =>
+          b.events.map((e) => e.event),
+        );
+        expect(
+          events.some(
+            (e) =>
+              e.type === 'CombatActionTaken' &&
+              e.payload.label.includes('Poison · Constitution save'),
+          ),
+        ).toBe(false);
+        expect(t.state.encounter?.effects?.some((e) => e.kind === 'poisoned')).toBeFalsy();
+      },
+    );
+    it('binds Poison to damage through restore and replay, then repeats a failed save each turn (#524)', () => {
+      const scenario = toxinBundle(),
+        outcomes = new Set<boolean>();
+      for (let seed = 1; seed <= 24 && outcomes.size < 2; seed++) {
+        const { t, aim } = archer(seed, scenario);
+        aim();
+        t.ok(poison(t));
+        expect(t.state.encounter!.roll).toMatchObject({ poisonDc: 15, sneakDice: 2 });
+        hit(t, 20);
+        const roll = t.state.encounter!.roll!;
+        expect(roll.poisonDc).toBe(15);
+        expect(roll.request.terms).toEqual([
+          { sides: 6, count: 2 },
+          { sides: 6, count: 4 },
+        ]);
+        const back = restoreSession(
+          JSON.parse(JSON.stringify(createSaveFile(t.session))),
+          scenario,
+        );
+        if (!back.ok) throw Error(back.problems.join(', '));
+        const result = damage(t, 6);
+        for (const batch of result.batches) back.session.replay(batch);
+        expect(back.session.getState()).toEqual(t.state);
+        const events = result.batches.flatMap((b) => b.events.map((e) => e.event));
+        const dealt = events.findIndex((e) => e.type === 'DamageDealt');
+        const idx = events.findIndex(
+          (e) =>
+            e.type === 'CombatActionTaken' &&
+            e.payload.label.includes('Poison · Constitution save'),
+        );
+        expect(dealt).toBeGreaterThanOrEqual(0);
+        expect(idx).toBeGreaterThan(dealt);
+        const action = events[idx]!;
+        if (action.type !== 'CombatActionTaken') throw Error('Missing save');
+        const failed = action.payload.label.includes('vs DC 15 fails');
+        outcomes.add(failed);
+        const effect = t.state.encounter?.effects?.find((e) => e.source === 'cunning-poison');
+        expect(!!effect).toBe(failed);
+        if (!failed) continue;
+        expect(effect).toMatchObject({
+          kind: 'poisoned',
+          creatureId: 'hero-1',
+          targetId: 'rat-1',
+          dc: 15,
+          duration: 10,
+        });
+        const state = SessionStateSchema.parse(t.state),
+          fight = state.encounter!;
+        expect(effectsAtTurn(fight, 'hero-1', fight.round + 9)).toContainEqual(effect);
+        expect(effectsAtTurn(fight, 'hero-1', fight.round + 10)).not.toContainEqual(effect);
+        fight.turn!.creatureId = 'rat-1';
+        fight.effects!.push({
+          kind: 'poisoned',
+          creatureId: 'hero-1',
+          targetId: 'rat-1',
+          round: fight.round,
+        });
+        const refreshed = applyPending(state, [
+          { type: 'CombatActionTaken', payload: action.payload, audience: { kind: 'party' } },
+        ]);
+        expect(refreshed.encounter!.effects!.filter((e) => e.kind === 'poisoned')).toHaveLength(2);
+        for (const dc of [99, -1]) {
+          const current = SessionStateSchema.parse(refreshed);
+          current.encounter!.effects!.find((e) => e.source === 'cunning-poison')!.dc = dc;
+          const end = nextTurnEvents(t.session.world, current);
+          expect(
+            end.filter(
+              (e) =>
+                e.type === 'CombatActionTaken' && e.payload.label.includes('constitution save'),
+            ),
+          ).toHaveLength(1);
+          const remaining = applyPending(current, end).encounter!.effects!.filter(
+            (e) => e.kind === 'poisoned',
+          );
+          expect(remaining.some((e) => !e.source)).toBe(true);
+          expect(remaining.some((e) => e.source === 'cunning-poison')).toBe(dc === 99);
+        }
+      }
+      expect(outcomes.size).toBe(2);
+    });
     function withdrawFight(immune = false) {
       const adventure = arena();
       const places = adventure.placements as { cell: number[] }[];

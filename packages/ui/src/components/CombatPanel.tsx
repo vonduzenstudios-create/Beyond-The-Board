@@ -30,6 +30,7 @@ export function WeaponChoices({
     !weapon.savageAttacker &&
     !weapon.greatWeaponFighting &&
     !weapon.sneak?.trip &&
+    !weapon.sneak?.poisonDc &&
     !weapon.sneak?.withdrawFeet
   )
     return null;
@@ -120,6 +121,27 @@ export function WeaponChoices({
           <span>
             Cunning Strike · Trade 1d6 for Trip on a marked Sneak Attack. Dexterity save DC{' '}
             {weapon.sneak.trip.dc} or Prone.
+          </span>
+        </label>
+      )}
+      {!!weapon.sneak?.poisonDc && (
+        <label class={style}>
+          <input
+            type="checkbox"
+            aria-label={
+              (book
+                ? 'Use Cunning Strike Poison with '
+                : 'Next attack · Cunning Strike Poison with ') + weapon.name
+            }
+            checked={combat.poisonId.value === weapon.attackId}
+            onChange={(e) =>
+              combat.choosePoison(e.currentTarget.checked ? weapon.attackId : undefined)
+            }
+          />
+          <span>
+            Cunning Strike · Trade 1d6 for Poison on a Sneak Attack. Constitution save DC{' '}
+            {weapon.sneak.poisonDc} or Poisoned for up to 1 minute. Repeat the save at the end of
+            each turn.
           </span>
         </label>
       )}
@@ -734,6 +756,7 @@ export function CombatPanel({
                         row.creatureId,
                         combat.tripId.value,
                         combat.withdrawId.value,
+                        combat.poisonId.value,
                       )}
                     </strong>
                   )}

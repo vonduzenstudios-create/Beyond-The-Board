@@ -1057,6 +1057,53 @@ it.each([false, true])('sets the reaction from a Rogue turn (enabled %s)', async
     { type: 'CombatAction', payload: { characterId: 'c0', turnId: 45, action: 'uncanny-auto' } },
   ]);
 });
+it('chooses only Poison on a marked Sneak Attack and clears it after submission (#524)', async () => {
+  const sent = await mountFight((f) => {
+    f.attacks[1]!.sneak = {
+      dice: 3,
+      targets: ['c2'],
+      trip: { dc: 15, targets: ['c2'] },
+      withdrawFeet: 15,
+      poisonDc: 15,
+    };
+  });
+  const choice = (name: string, prefix = 'Use') =>
+    root.querySelector<HTMLInputElement>(
+      'input[aria-label="' + prefix + ' Cunning Strike ' + name + ' with Shortbow"]',
+    )!;
+  await act(() => button('Spellbook').click());
+  expect(root.textContent).toContain('Constitution save DC 15 or Poisoned');
+  await act(() => choice('Poison').click());
+  await act(() => choice('Trip').click());
+  expect(choice('Poison').checked).toBe(false);
+  await act(() => choice('Poison').click());
+  expect(choice('Trip').checked).toBe(false);
+  await act(() => choice('Withdraw').click());
+  expect(choice('Poison').checked).toBe(false);
+  await act(() => choice('Poison').click());
+  expect(choice('Withdraw').checked).toBe(false);
+  expect(root.textContent).toContain('Sneak Attack +2d6 · Poison');
+  await act(() => button('Spellbook').click());
+  expect(choice('Poison', 'Next attack ·').checked).toBe(true);
+  await draft('I am shooting the wolf.');
+  const targets = root.querySelectorAll<HTMLButtonElement>(
+    '[aria-label="Choose attack target"] button',
+  );
+  await act(() => targets[1]!.click());
+  expect(sent).toEqual([
+    {
+      type: 'CombatAttack',
+      payload: {
+        turnId: 45,
+        characterId: 'c0',
+        attackId: 'bow',
+        targetId: 'c2',
+        cunningPoison: true,
+      },
+    },
+  ]);
+  expect(choice('Poison', 'Next attack ·').checked).toBe(false);
+});
 it('keeps Withdraw exclusive with Trip in initiative and the Spellbook (#484)', async () => {
   const sent = await mountFight((f) => {
     f.attacks[1]!.sneak = {
