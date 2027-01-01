@@ -102,6 +102,7 @@ export const CombatEffectSchema = z.object({
     'reaction',
     'familiar-senses',
     'bless',
+    'bane',
     'sanctuary',
     'longstrider',
     'mirror-image',
@@ -167,6 +168,8 @@ export const CombatDiceSchema = z.object({
   initiatedBy: z.enum(['player', 'system']),
   rawDice: z.array(RawDieSchema),
   kept: z.array(z.number().int()),
+  /** The last kept face is the Bane d4. Keep the physical value positive. */
+  bane: z.literal(true).optional(),
   /** Each of the two Savage Attacker weapon sets uses this many raw dice. */
   savageSetSize: z.number().int().min(1).max(20).optional(),
   greatWeaponFighting: z.literal(true).optional(),

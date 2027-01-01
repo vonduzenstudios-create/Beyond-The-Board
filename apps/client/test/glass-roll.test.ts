@@ -555,6 +555,26 @@ describe('the visible tabletop faces', () => {
       planThrow({ ...dice, kept: [3, 4] }, cosmeticRandom(123)).every((d) => !d.kept && !d.set),
     ).toBe(true);
   });
+  it('keeps the positive d4 separate from the Bane penalty on glass and floor (#623)', () => {
+    const dice: CombatDice = {
+      ...roll,
+      bane: true,
+      rawDice: [
+        { sides: 20, value: 10 },
+        { sides: 20, value: 12 },
+        { sides: 4, value: 3 },
+        { sides: 4, value: 3 },
+      ],
+      kept: [12, 3, 3],
+      total: 12 + roll.modifierTotal,
+    };
+    for (const floor of [undefined, { x: 0, z: 0, side: 4 * CELL }]) {
+      const plan = planThrow(dice, cosmeticRandom(117), floor);
+      expect(plan[2]?.caption).toBe('BONUS ' + plan[2]!.shape.name);
+      expect(plan[3]?.caption).toBe('BANE −d4');
+      expect(plan.map((d) => d.target)).toEqual([10, 12, 3, 3]);
+    }
+  });
   it('uses the gesture to shape a drop or bounded flick and lands both committed faces', () => {
     const flick = [
       { t: 0, x: 0, z: 0 },

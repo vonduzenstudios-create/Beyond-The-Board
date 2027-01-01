@@ -9,7 +9,7 @@ import {
   combatSpeed,
   halfSpeedFeet,
   armorClassOf,
-  blessRoll,
+  attackOrSaveModifiers,
   combatSkillCheck,
   movementCostFactor,
   hasNimbleness,
@@ -276,6 +276,7 @@ function diceOf(
     initiatedBy,
     rawDice: rawDice.map((die) => ({ ...die })),
     kept: resolved.terms.flatMap((term) => [...term.kept]),
+    ...(request.bane ? { bane: true as const } : {}),
     ...(request.savageAttacker ? { savageSetSize: request.terms[0]!.count } : {}),
     ...(request.greatWeaponFighting ? { greatWeaponFighting: true as const } : {}),
     modifierTotal: resolved.modifierTotal,
@@ -1456,7 +1457,11 @@ export function attackRollRequest(
   const edges = attackEdges(world, state, attacker, target, attack);
   if (innateSorcery(state, attacker.entityId, spellSource))
     edges.push({ effect: 'advantage', label: 'Innate Sorcery', provenance: 'srd-5.2.1' });
-  return blessRoll(state, attacker.entityId, attackRequest(attack.attackBonus.parts, edges));
+  return attackOrSaveModifiers(
+    state,
+    attacker.entityId,
+    attackRequest(attack.attackBonus.parts, edges),
+  );
 }
 
 // Resolving rolls.

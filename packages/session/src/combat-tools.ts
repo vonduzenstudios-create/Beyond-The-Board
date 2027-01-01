@@ -196,9 +196,14 @@ export function virtualDice(
   });
   return dice;
 }
-export function blessRoll(state: SessionState, id: string, request: DiceRequest) {
+export function attackOrSaveModifiers(state: SessionState, id: string, request: DiceRequest) {
   request.modifiers = [...request.modifiers, ...exhaustionPenalty(state.creatures[id])];
   if (effectOn(state, id, 'bless')) request.terms.push({ count: 1, sides: 4 });
+  // Roll each distinct spell once. Bane is always the last face.
+  if (effectOn(state, id, 'bane')) {
+    request.terms.push({ count: 1, sides: 4 });
+    request.bane = true;
+  }
   return request;
 }
 /** SRD 5.2.1 pp. 48–49, 63. Tactical Shift, Remarkable Athlete and Withdraw
@@ -301,7 +306,7 @@ export function savingThrowRequest(
   const parts = [...savingThrowModifiers(statsOf(world, target), ability)];
   if (cover && ability === 'dexterity')
     parts.push({ value: cover, label: coverLabel(cover), provenance: 'srd-5.2.1' });
-  return blessRoll(state, target.entityId, {
+  return attackOrSaveModifiers(state, target.entityId, {
     ...attackRequest(parts, edges),
     purpose: 'saving-throw',
   });

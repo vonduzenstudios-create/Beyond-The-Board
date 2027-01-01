@@ -471,6 +471,19 @@ Speed after removal with other restrictions intact. Handle attack
 edges and Dexterity saves normally. No effect on consciousness or
 concentration. Use only for a table ruling within an encounter.
 
+### Bane (#623)
+
+Protocol 88 records a final d4 penalty on attack and saving throw requests
+and the corresponding combat dice. Keep physical faces positive. Apply
+the sign only to the term's contribution and the displayed expression.
+Preserve the kept d20, including for natural 1 and 20. The last d4
+follows Bless when both effects apply. No penalty on checks or damage.
+
+SRD 5.2.1 p. 112. Check visibility, group, range and slot before spending.
+Drop prior concentration before the new Charisma saves. Each failed
+target receives one effect for ten rounds, with no end-of-turn save.
+Separate casters keep separate durations but impose only one penalty.
+
 ### Concentration time (#574)
 
 Protocol 79 adds a display name and remaining rounds for the current

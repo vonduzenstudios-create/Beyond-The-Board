@@ -572,7 +572,7 @@ function specialOrder(
       : wait('Choose an available Misty Step square in your Spellbook.');
   }
   const group =
-    /^cast (bless|aid|longstrider|mass healing word|hold person|blindness|deafness|command (?:halt|grovel|approach|flee|drop)|magic missile|scorching ray) (?:on|at) (.+ and .+?)(?: at level (\d))?$/.exec(
+    /^cast (bless|bane|aid|longstrider|mass healing word|hold person|blindness|deafness|command (?:halt|grovel|approach|flee|drop)|magic missile|scorching ray) (?:on|at) (.+ and .+?)(?: at level (\d))?$/.exec(
       line,
     );
   if (group && turn?.yours && !fight.roll) {
@@ -1131,9 +1131,10 @@ const OUTCOMES: Readonly<Record<EncounterOutcome, string>> = {
 };
 
 function diceText(dice: CombatDice): string {
-  const kept = dice.kept
+  const kept = (dice.bane ? dice.kept.slice(0, -1) : dice.kept)
     .map((face) => (dice.greatWeaponFighting && face < 3 ? face + '→3' : String(face)))
     .join(' + ');
+  const penalty = dice.bane ? ' − ' + dice.kept.at(-1) + ' (Bane)' : '';
   const mod =
     dice.modifierTotal === 0
       ? ''
@@ -1153,7 +1154,7 @@ function diceText(dice: CombatDice): string {
         ? ' (rolled ' + faces.join(', ') + ')'
         : '';
   const how = dice.method === 'manual' ? ', own dice' : dice.initiatedBy === 'system' ? '' : '';
-  return `${kept}${mod} = ${dice.total}${rolled}${how}`;
+  return `${kept}${penalty}${mod} = ${dice.total}${rolled}${how}`;
 }
 
 /** One line of the table's record for a combat transcript item. */

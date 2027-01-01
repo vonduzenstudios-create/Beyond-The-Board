@@ -654,6 +654,12 @@ The following entries extend the initial combat slice. Combat spells shows prepa
 | Command                               | `srd-5.2.1` | partial     | Wisdom saves. Halt and Grovel, approach and flight on the grid. Drop ends the target’s turn. Held gear is not simulated.                                                                                                                                                                                                                |
 | Bless, Resistance, Spiritual Weapon   | `srd-5.2.1` | partial     | Concentration for up to ten rounds in the encounter. Constitution saves on damage. Choose a damage type for Resistance. The force moves toward the chosen target on a repeat Bonus Action.                                                                                                                                              |
 
+**Bane (#623).** [SRD 5.2.1 p. 112](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=112).
+After a Charisma save, each affected foe subtracts a d4 on attack rolls
+and saving throws. Up to ten rounds of concentration. This implementation
+uses the combat spell system's visible hostile targets. Upcasting raises
+the group limit. Bless and Bane each supply one separate die.
+
 **Choosing a mastery (#335).** Use the checkbox above initiative or in
 Spellbook. Choose a target on the board, in the list or with an attack
 command. The choice applies to one matching attack. Changing weapons or

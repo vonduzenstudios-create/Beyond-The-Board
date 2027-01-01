@@ -675,6 +675,7 @@ export function encounterView(
             .filter(
               (e, i, all) =>
                 (e.kind !== 'sap' &&
+                  e.kind !== 'bane' &&
                   e.kind !== 'slow' &&
                   e.kind !== 'shocking-grasp' &&
                   e.kind !== 'longstrider' &&

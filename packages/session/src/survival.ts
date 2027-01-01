@@ -6,7 +6,7 @@ import {
   resolveRoll,
   type Survival,
 } from '@btb/rules';
-import { blessRoll, virtualDice } from './combat-tools';
+import { attackOrSaveModifiers, virtualDice } from './combat-tools';
 import type { PendingEvent } from './handlers/types';
 import type { CreatureRecord, SessionState } from './state';
 import { hitPointsOf } from './vitality';
@@ -61,7 +61,7 @@ export function rollDeathSave(
   track: Extract<Survival, { status: 'dying' }>,
   events: PendingEvent[],
 ) {
-  const request = blessRoll(state, target.entityId, {
+  const request = attackOrSaveModifiers(state, target.entityId, {
     ...attackRequest([]),
     purpose: 'saving-throw',
   });

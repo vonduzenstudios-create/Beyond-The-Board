@@ -2771,6 +2771,95 @@ it('casts Mirror Image only on the acting character with an available slot (#607
   expect(sent).toEqual([self]);
 });
 
+it('selects distinct Bane targets in the Spellbook or by initiative slot (#623)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.spells!.push({
+      ...f.spells![0]!,
+      id: 'bane',
+      name: 'Bane',
+      source: 'cleric',
+      kind: 'condition',
+      slots: [1, 2],
+      level: 1,
+      targets: ['c1', 'c2'],
+      rangeFeet: 30,
+      limit: 3,
+      healing: false,
+      bonus: false,
+      concentration: true,
+    });
+  }, ui);
+  await act(() => button('Spellbook').click());
+  await act(() => button('Bane').click());
+  await act(() => button('Select Bane on Wolf · 2 · 5 ft').click());
+  expect(button('Select Bane on Wolf · 2 · 5 ft').disabled).toBe(true);
+  await act(() => button('Select Bane on Wolf · 3 · 10 ft').click());
+  expect(sent).toEqual([]);
+  await act(() => button('Cast Bane').click());
+  expect(sent).toEqual([combatOrder('I cast Bane on slot 2 and slot 3.', ui.view.value!)?.command]);
+  expect(sent[0]).toMatchObject({ payload: { spellId: 'bane', level: 1, targets: ['c1', 'c2'] } });
+  expect(combatOrder('cast Bane on slot 2 and slot 2', ui.view.value!)?.command).toBeUndefined();
+  expect(
+    combatOrder('cast Bane on slot 2 and slot 3 at level 2', ui.view.value!)?.command,
+  ).toMatchObject({ payload: { level: 2 } });
+});
+it('labels the final Bane die in both the manual prompt and the attack log (#623)', async () => {
+  await mountFight((f) => {
+    f.roll = {
+      kind: 'attack',
+      creatureId: 'c0',
+      targetId: 'c1',
+      attackName: 'Club',
+      rollId: 75,
+      deadlineAt: null,
+      yours: true,
+      request: {
+        purpose: 'attack',
+        bane: true,
+        terms: [
+          { count: 1, sides: 20 },
+          { count: 1, sides: 4 },
+          { count: 1, sides: 4 },
+        ],
+        modifiers: [],
+      },
+    };
+  });
+  await act(() => button('Enter my own dice').click());
+  expect(root.textContent).toContain('1d20 + 1d4 − 1d4 (Bane)');
+  expect(
+    [...root.querySelectorAll('.roll__slot input')].map((s) => s.getAttribute('aria-label')),
+  ).toEqual(['Die 1, a d20', 'Die 2, a d4', 'Bane, die 3, a d4']);
+  expect(
+    combatLogText(
+      {
+        kind: 'attack',
+        attackerId: 'player',
+        targetId: 'wolf',
+        attackName: 'Club',
+        hit: true,
+        critical: false,
+        edge: 'none',
+        dice: {
+          method: 'manual',
+          initiatedBy: 'player',
+          rawDice: [
+            { sides: 20, value: 13 },
+            { sides: 4, value: 2 },
+            { sides: 4, value: 4 },
+          ],
+          kept: [13, 2, 4],
+          modifierTotal: 3,
+          total: 14,
+          bane: true,
+        },
+      },
+      (id) => id,
+    ),
+  ).toContain('13 + 2 − 4 (Bane) + 3 = 14');
+});
+
 it('can split darts and only commits the completed assignment', async () => {
   const sent = await mountFight();
   await act(() => button('Spellbook').click());

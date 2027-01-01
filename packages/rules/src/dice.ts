@@ -120,12 +120,28 @@ export const DiceRequestSchema = z
      * when there are none, and in requests recorded before C2c.
      */
     edges: z.array(RollEdgeSchema).max(ROLL_EDGES_MAX).optional(),
+    /** SRD 5.2.1 p. 112. A final penalty die follows any positive dice. */
+    bane: z.literal(true).optional(),
     /** SRD 5.2.1 p. 87. The player elects to use the higher weapon set.
      * The first two terms are the alternatives. Remaining dice apply once. */
     savageAttacker: z.literal(true).optional(),
     /** SRD 5.2.1 p. 88. Raw and kept arrays retain the physical faces. */
     greatWeaponFighting: z.literal(true).optional(),
   })
+  .refine(
+    (r) => {
+      if (!r.bane) return true;
+      const last = r.terms.at(-1);
+      return (
+        (r.purpose === 'attack' || r.purpose === 'saving-throw') &&
+        r.terms[0]?.sides === 20 &&
+        last?.sides === 4 &&
+        last.count === 1 &&
+        !last.keep
+      );
+    },
+    { message: 'Bane requires a final d4 on an attack roll or saving throw.' },
+  )
   .refine((r) => !r.greatWeaponFighting || r.purpose === 'damage', {
     message: 'Great Weapon Fighting applies to damage only.',
   })
@@ -229,14 +245,22 @@ export function resolveRoll(request: DiceRequest, dice: readonly RawDie[]): Reso
     const ignored = sum(terms[0]!) >= sum(terms[1]!) ? 1 : 0;
     terms[ignored] = { ...terms[ignored]!, kept: [] };
   }
-  const diceTotal = terms.reduce((total, term) => total + sum(term), 0);
+  const diceTotal = terms.reduce(
+    (total, term, index) =>
+      total + (request.bane && index === terms.length - 1 ? -sum(term) : sum(term)),
+    0,
+  );
   const modifierTotal = request.modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
   return { terms, modifierTotal, total: diceTotal + modifierTotal };
 }
 
 /** "2d20 (keep highest 1) + 1d4", for prompts and errors. */
 export function describeDice(request: DiceRequest): string {
-  const terms = request.savageAttacker ? request.terms.slice(1) : request.terms;
+  const terms = request.savageAttacker
+    ? request.terms.slice(1)
+    : request.bane
+      ? request.terms.slice(0, -1)
+      : request.terms;
   const description = terms
     .map((term, index) => {
       const base = `${term.count}d${term.sides}`;
@@ -244,6 +268,7 @@ export function describeDice(request: DiceRequest): string {
       return term.keep ? `${base} (keep ${term.keep.which} ${term.keep.count})` : base;
     })
     .join(' + ');
+  if (request.bane) return description + ' − 1d4 (Bane)';
   return request.greatWeaponFighting
     ? description + ' (Great Weapon Fighting · count 1s and 2s as 3s)'
     : description;
