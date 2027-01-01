@@ -297,7 +297,12 @@ the existing bonus is equal or stronger.
 
 For spells that affect a group, name each target once and give the
 slot level at the end. For example, “I cast Command Halt on slot 2 and
-slot 3 at level 2.” For Magic Missile or Scorching Ray, name one target
+slot 3 at level 2.” Before casting, check the command word, spell level,
+names and initiative slots. A creature can leave while the Spellbook
+is open. If a pick says **Target unavailable**, use **Undo** to remove
+the most recent pick until the list is valid again.
+
+For Magic Missile or Scorching Ray, name one target
 for every hit or list each hit separately. “I cast Magic Missile on
 slot 2, slot 3 and slot 2” sends two darts to the first foe and one
 to the second. Check the numbered rays or darts and the initiative
@@ -632,11 +637,11 @@ the 5 ft and 10 ft prices with the actual movement spent and verifies that
 the table agrees with first person. In combat, it opens Journal → Quests,
 compares the number of objectives to the exploration drawer, searches,
 clears the filters and verifies the movement budget stays the same.
-The same page reloads for Ava. She prepares Shield of Faith and
+The same page reloads for Ava. She prepares Shield of Faith, Bane and
 Protection from Poison at a Long Rest, descends and starts combat.
 The browser checks the Sacred Flame preview against a restrained foe,
-checks both prepared spells in her Spellbook, casts Shield of Faith
-and compares Armor Class in initiative and Party before and after
+checks the name and slot of a Bane recipient and undoes the selection.
+It casts Shield of Faith and compares Armor Class in initiative and Party before and after
 ending concentration. A third game prepares Burning Hands for Eli.
 The browser applies paralysis to visible foes and compares the warning
 on Burning Hands with the Constitution save on Thunderwave. It also
