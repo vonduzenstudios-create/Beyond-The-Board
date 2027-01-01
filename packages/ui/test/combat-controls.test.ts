@@ -781,6 +781,35 @@ it.each([false, true])('sets the reaction from a Rogue turn (enabled %s)', async
     { type: 'CombatAction', payload: { characterId: 'c0', turnId: 45, action: 'uncanny-auto' } },
   ]);
 });
+it('keeps the immediate Champion move separate from spending Second Wind (#462)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.turn!.criticalMove = { id: 66, feet: 15 };
+    f.turn!.secondWind = 2;
+    f.turn!.tacticalShiftFeet = 15;
+  }, ui);
+  await act(() => button('Remarkable Athlete · 15 ft').click());
+  expect(button('Cancel Remarkable Athlete').getAttribute('aria-pressed')).toBe('true');
+  expect(button('Tactical Shift · 15 ft').getAttribute('aria-pressed')).toBe('false');
+  await act(() => button('Tactical Shift · 15 ft').click());
+  expect(button('Remarkable Athlete · 15 ft').getAttribute('aria-pressed')).toBe('false');
+  await act(() => button('Cancel Tactical Shift').click());
+  expect(sent).toEqual([]);
+  await draft('I use Remarkable Athlete to -1, 2.');
+  await act(() => button('Act').click());
+  expect(sent).toEqual([
+    {
+      type: 'CombatAction',
+      payload: {
+        characterId: 'c0',
+        turnId: 45,
+        action: 'remarkable-athlete',
+        criticalMoveId: 66,
+        destination: { col: -1, row: 2 },
+      },
+    },
+  ]);
+});
 it('arms Tactical Shift for this view only and accepts an explicit destination', async () => {
   const ui = createUiState();
   const sent = await mountFight((f) => {

@@ -97,6 +97,7 @@ export const CreatureMovedEventSchema = event(
     distanceFeet: z.number().nonnegative(),
     /** The cost counts against the shift only. Ordinary movement is preserved. */
     tacticalShift: z.literal(true).optional(),
+    athleteMove: z.literal(true).optional(),
     /** Regions occupied before and after, for presence revisions. */
     fromRegions: z.array(ContentIdSchema).default([]),
     toRegions: z.array(ContentIdSchema).default([]),
@@ -695,6 +696,7 @@ export const CombatActionTakenEventSchema = event(
     targetId: ContentIdSchema.optional(),
     label: z.string(),
     cost: z.enum(['action', 'bonus', 'reaction', 'free']),
+    offerCriticalMove: z.literal(true).optional(),
     attackAction: AttackActionSchema.optional(),
     effects: z.array(CombatEffectSchema).optional(),
     remove: z.array(CombatEffectSchema.shape.kind).optional(),

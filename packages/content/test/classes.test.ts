@@ -295,13 +295,14 @@ describe('Fighter and Champion (C3d)', () => {
       'Improved Critical@3:applied',
       'Remarkable Athlete@3:applied',
       'Remarkable Athlete (Initiative)@3:applied',
-      'Remarkable Athlete (after a Critical Hit)@3:unavailable',
+      'Remarkable Athlete (after a Critical Hit)@3:applied',
       'Ability Score Improvement@4:applied',
       'Weapon Mastery@4:applied',
       'Extra Attack@5:applied',
       'Tactical Shift@5:applied',
     ]);
     expect(build.combatFeatures.has('tactical-shift')).toBe(true);
+    expect(build.combatFeatures.has('remarkable-athlete')).toBe(true);
     expectLevelOrder(build.features, 'Champion (Fighter)', 4);
     // Str 15 + 2 (Soldier) + 2 (Ability Score Improvement): each increase once.
     const stats = creatureStatistics(champion, bundle);

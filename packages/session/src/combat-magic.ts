@@ -151,6 +151,7 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
         : undefined,
     secondWind: useCount('second-wind'),
     tacticalShift: !!build?.combatFeatures.has('tactical-shift'),
+    remarkableAthlete: !!build?.combatFeatures.has('remarkable-athlete'),
     actionSurge: useCount('action-surge'),
     spells,
     bookRitual,

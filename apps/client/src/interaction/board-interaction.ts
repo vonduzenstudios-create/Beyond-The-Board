@@ -35,7 +35,7 @@ export class BoardInteraction implements PointerIntentHandlers {
         x: number;
         z: number;
         turn: number | undefined;
-        shifting: boolean;
+        shifting: CombatModel['shifting']['value'];
       }
     | undefined;
   private mapKey = '';
@@ -83,7 +83,7 @@ export class BoardInteraction implements PointerIntentHandlers {
       x: actor.position.x,
       z: actor.position.z,
       turn: view.encounter?.turn?.turnId,
-      shifting: !!this.shift?.shifting.value,
+      shifting: this.shift?.shifting.value ?? false,
     };
     return true;
   }
@@ -105,7 +105,7 @@ export class BoardInteraction implements PointerIntentHandlers {
       view.attention ||
       view.sessionId !== drag.session ||
       view.location.id !== drag.board ||
-      drag.shifting !== !!this.shift?.shifting.value ||
+      drag.shifting !== (this.shift?.shifting.value ?? false) ||
       view.encounter?.turn?.turnId !== drag.turn
     )
       return;
@@ -165,7 +165,11 @@ export class BoardInteraction implements PointerIntentHandlers {
         turn.departureRisks?.some((c) => cellsEqual(c, path.cells[0]!));
       this.ui.tooltip.value = {
         text:
-          (this.shift?.shifting.value ? 'Tactical Shift · ' : '') +
+          (this.shift?.shifting.value === 'remarkable-athlete'
+            ? 'Remarkable Athlete · '
+            : this.shift?.shifting.value
+              ? 'Tactical Shift · '
+              : '') +
           (slow ? 'Difficult terrain · ' : '') +
           path.costFeet +
           ' ft to move · ' +
@@ -184,7 +188,7 @@ export class BoardInteraction implements PointerIntentHandlers {
     if (!view || !pick || (source === 'aim' && pick.kind === 'cell')) return;
     this.ui.inspectedCreatureId.value = null;
     if (this.shift?.shifting.value && pick.kind !== 'cell') {
-      this.ui.notify('Choose an open space for Tactical Shift or cancel the move.');
+      this.ui.notify('Choose an open space on the board or cancel the move.');
       return;
     }
     if (pick.kind === 'object') {
@@ -242,13 +246,15 @@ export class BoardInteraction implements PointerIntentHandlers {
     const turn = view.encounter?.turn;
     this.ui.inspectedCreatureId.value = null;
     if (this.shift?.shifting.value) {
+      const action = this.shift.shifting.value;
+      const critical = action === 'remarkable-athlete' ? turn?.criticalMove : undefined;
       if (
         !turn?.yours ||
         turn.creatureId !== selected.entityId ||
-        !turn.tacticalShiftFeet ||
+        !(action === 'remarkable-athlete' ? critical : turn.tacticalShiftFeet) ||
         !this.previewPath(view, selected, destination)?.withinBudget
       ) {
-        this.ui.notify('Choose an open space within Tactical Shift range.');
+        this.ui.notify('Choose an open space within half your Speed.');
         return;
       }
       this.shift.chooseShift(false);
@@ -258,7 +264,8 @@ export class BoardInteraction implements PointerIntentHandlers {
         payload: {
           characterId: selected.entityId,
           turnId: turn.turnId,
-          action: 'second-wind',
+          action,
+          ...(critical ? { criticalMoveId: critical.id } : {}),
           destination,
         },
       });
@@ -316,6 +323,7 @@ export class BoardInteraction implements PointerIntentHandlers {
   }
 
   private budget(turn: NonNullable<NonNullable<PlayerView['encounter']>['turn']>): number {
+    if (this.shift?.shifting.value === 'remarkable-athlete') return turn.criticalMove?.feet ?? 0;
     return this.shift?.shifting.value ? (turn.tacticalShiftFeet ?? 0) : turn.movementLeftFeet;
   }
 

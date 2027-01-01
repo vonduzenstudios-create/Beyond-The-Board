@@ -227,6 +227,19 @@ applies to ranged spell attack rolls (#440). A save, an automatic hit
 or a melee spell attack does not use it. Keep the warning and Half Cover
 on the final typed choice when a player names a single target.
 
+## Remarkable Athlete (#462)
+
+[SRD 5.2.1 p. 49](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=49).
+After a controlled Champion finishes a direct critical hit on their turn,
+record a free combat activity offering a move. Its event sequence identifies
+the offer, including when a second critical hit occurs on the same turn.
+The acting player alone receives the option and current half-Speed budget.
+A new action, attack or movement expires the offer. Recalculate eligibility
+and the route before committing. Use the same protected movement handler
+as Tactical Shift with a distinct event marker. Keep ordinary movement,
+Second Wind charges and Bonus Action available. Out-of-turn interruptions
+and moving between rays of a spell remain outside this implementation.
+
 ## First step out of reach (#445)
 
 The acting player can receive up to eight adjacent anchors with an

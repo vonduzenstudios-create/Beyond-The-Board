@@ -234,6 +234,14 @@ function specialOrder(
             payload: { characterId: turn.creatureId, turnId: turn.turnId, action, ...extra },
           },
         };
+  const athlete = /^(?:use )?remarkable athlete to (-?\d{1,6})\s*,\s*(-?\d{1,6})$/.exec(line);
+  if (athlete)
+    return turn?.criticalMove
+      ? send('remarkable-athlete', {
+          destination: { col: Number(athlete[1]), row: Number(athlete[2]) },
+          criticalMoveId: turn.criticalMove.id,
+        })
+      : wait('Remarkable Athlete needs a new critical hit on your turn.');
   const shift = /^(?:use )?(?:second wind|tactical shift) to (-?\d{1,6})\s*,\s*(-?\d{1,6})$/.exec(
     line,
   );
@@ -994,6 +1002,8 @@ export interface CombatantRow {
   readonly yours: boolean;
 }
 
+type ShiftAction = false | 'second-wind' | 'remarkable-athlete';
+
 export interface CombatModel {
   readonly encounter: ReadonlySignal<EncounterView | undefined>;
   readonly rows: ReadonlySignal<readonly CombatantRow[]>;
@@ -1046,8 +1056,8 @@ export interface CombatModel {
     choice?: string | { col: number; row: number },
   ) => void;
   /** Choose the destination on the board. Any change of view cancels this choice. */
-  readonly shifting: ReadonlySignal<boolean>;
-  readonly chooseShift: (active: boolean) => void;
+  readonly shifting: ReadonlySignal<ShiftAction>;
+  readonly chooseShift: (active: ShiftAction) => void;
   readonly rest: (payload: CommandOf<'LongRest'>['payload']) => void;
   readonly recoverAmmo: (payload: CommandOf<'RecoverAmmunition'>['payload']) => void;
   readonly equip: (payload: CommandOf<'EquipItem'>['payload']) => void;
@@ -1079,10 +1089,11 @@ export function createCombatModel(deps: {
     );
   };
   const chosenAttack = signal<string | undefined>(undefined);
-  const shiftFrom = signal<PlayerView | undefined>(undefined);
-  const shifting = computed(
-    () => !!view()?.encounter?.turn?.tacticalShiftFeet && view() === shiftFrom.value,
-  );
+  const shiftFrom = signal<{ view: PlayerView; action: ShiftAction } | undefined>(undefined);
+  const shifting = computed<ShiftAction>(() => {
+    const step = shiftFrom.value;
+    return step && step.view === view() ? step.action : false;
+  });
   const selectedArea = signal<
     | { spell: CombatSpell; choice: string | { col: number; row: number }; view: PlayerView }
     | undefined
@@ -1399,12 +1410,12 @@ export function createCombatModel(deps: {
         active &&
         current &&
         turn?.yours &&
-        turn.tacticalShiftFeet &&
+        (active === 'remarkable-athlete' ? turn.criticalMove : turn.tacticalShiftFeet) &&
         !current.encounter?.roll &&
         !current.attention
       ) {
         deps.ui.selectedCreatureId.value = turn.creatureId;
-        shiftFrom.value = current;
+        shiftFrom.value = { view: current, action: active };
       } else shiftFrom.value = undefined;
     },
     areaPreview,

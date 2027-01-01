@@ -16,7 +16,7 @@ import {
   armorClassOf,
   effectOn,
   movementCostFactor,
-  tacticalShiftFeet,
+  halfSpeedFeet,
   hasNimbleness,
 } from './combat-tools';
 import { footprintCells, isBloodied, combatSpellRule } from '@btb/rules';
@@ -492,6 +492,14 @@ export function encounterView(
     turnCreature && !paralyzed && controls(turnCreature.entityId)
       ? combatLoadout(world, turnCreature)
       : undefined;
+  const athleteFeet =
+    turnCreature &&
+    turn?.criticalMoveId &&
+    loadout?.remarkableAthlete &&
+    !encounter.roll &&
+    !state.attention
+      ? halfSpeedFeet(world, state, turnCreature)
+      : 0;
   const shiftFeet =
     turnCreature &&
     turn &&
@@ -500,7 +508,7 @@ export function encounterView(
     !turn.bonusUsed &&
     !encounter.roll &&
     !state.attention
-      ? tacticalShiftFeet(world, state, turnCreature)
+      ? halfSpeedFeet(world, state, turnCreature)
       : 0;
   // A foe out of the party's sight is left out, and so is its turn (ADR 0035).
   const unseen = (id: string) => involvesUnseenFoe(world, state, id);
@@ -657,6 +665,9 @@ export function encounterView(
               : {}),
             ...(loadout?.secondWind ? { secondWind: loadout.secondWind } : {}),
             ...(shiftFeet >= 5 ? { tacticalShiftFeet: shiftFeet } : {}),
+            ...(turn.criticalMoveId && athleteFeet >= 5
+              ? { criticalMove: { id: turn.criticalMoveId, feet: athleteFeet } }
+              : {}),
             ...(loadout?.actionSurge ? { actionSurge: loadout.actionSurge } : {}),
             surged: turn.surged,
             canAim: !!loadout?.steadyAim && !turn.moved && !turn.bonusUsed,

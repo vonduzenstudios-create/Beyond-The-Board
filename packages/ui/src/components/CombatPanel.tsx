@@ -813,20 +813,49 @@ export function CombatPanel({
                   Second Wind · {turn.secondWind}
                 </button>
               )}
+              {turn.criticalMove && (
+                <div>
+                  <button
+                    class="chip"
+                    type="button"
+                    aria-pressed={combat.shifting.value === 'remarkable-athlete'}
+                    onClick={() =>
+                      combat.chooseShift(
+                        combat.shifting.value === 'remarkable-athlete'
+                          ? false
+                          : 'remarkable-athlete',
+                      )
+                    }
+                  >
+                    {combat.shifting.value === 'remarkable-athlete'
+                      ? 'Cancel Remarkable Athlete'
+                      : 'Remarkable Athlete · ' + turn.criticalMove.feet + ' ft'}
+                  </button>
+                  <p class="play__small">
+                    {combat.shifting.value === 'remarkable-athlete'
+                      ? 'Click a space or drag your miniature now. No Opportunity Attacks or Second Wind cost.'
+                      : 'Move now without spending movement. Moving normally or taking another action ends this choice.'}
+                  </p>
+                </div>
+              )}
               {!!turn.tacticalShiftFeet && (
                 <div>
                   <button
                     type="button"
                     class="chip"
-                    aria-pressed={combat.shifting.value}
-                    onClick={() => combat.chooseShift(!combat.shifting.value)}
+                    aria-pressed={combat.shifting.value === 'second-wind'}
+                    onClick={() =>
+                      combat.chooseShift(
+                        combat.shifting.value === 'second-wind' ? false : 'second-wind',
+                      )
+                    }
                   >
-                    {combat.shifting.value
+                    {combat.shifting.value === 'second-wind'
                       ? 'Cancel Tactical Shift'
                       : 'Tactical Shift · ' + turn.tacticalShiftFeet + ' ft'}
                   </button>
                   <p class="play__small">
-                    {combat.shifting.value
+                    {combat.shifting.value === 'second-wind'
                       ? 'Click a space or drag your miniature on the board to spend Second Wind. No Opportunity Attacks.'
                       : 'Move with Second Wind without spending regular movement.'}
                   </p>

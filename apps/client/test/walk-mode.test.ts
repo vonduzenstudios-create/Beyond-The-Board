@@ -1265,13 +1265,19 @@ it('clears predicted steps and held input for the whole ruling, including presen
   t.walk.exit();
 });
 
-it.each([false, true])(
-  'uses the shift budget for the selected board move only (drag %s)',
-  (drag) => {
+it.each([
+  [false, false],
+  [true, false],
+  [false, true],
+  [true, true],
+] as const)(
+  'uses the shift budget for the selected board move only (drag %s, critical %s)',
+  (drag, critical) => {
     const { ui } = table(true);
     const turn = ui.view.value!.encounter!.turn!;
     turn.movementLeftFeet = 0;
     turn.tacticalShiftFeet = 15;
+    if (critical) turn.criticalMove = { id: 44, feet: 10 };
     turn.departureRisks = [{ col: 2, row: 2 }];
     turn.secondWind = 2;
     const submit = vi.fn();
@@ -1296,12 +1302,13 @@ it.each([false, true])(
       combat,
     );
     const ray = new Ray();
-    combat.chooseShift(true);
+    combat.chooseShift(critical ? 'remarkable-athlete' : 'second-wind');
     if (drag) expect(interaction.beginDrag(ray)).toBe(true);
     piece = false;
     interaction.hover(ray, 'mouse');
     expect(board.setPathPreview).toHaveBeenLastCalledWith([floor.cell], true);
-    expect(ui.tooltip.value?.text).toContain('15 ft available');
+    expect(ui.tooltip.value?.text).toContain(critical ? '10 ft available' : '15 ft available');
+    expect(ui.tooltip.value?.text).toContain(critical ? 'Remarkable Athlete' : 'Tactical Shift');
     expect(ui.tooltip.value?.text).not.toContain('Opportunity Attack');
     expect(submit).not.toHaveBeenCalled();
     if (drag) interaction.drop(ray);
@@ -1312,7 +1319,8 @@ it.each([false, true])(
       payload: {
         turnId: 10,
         characterId: 'hero-1',
-        action: 'second-wind',
+        action: critical ? 'remarkable-athlete' : 'second-wind',
+        ...(critical ? { criticalMoveId: 44 } : {}),
         destination: floor.cell,
       },
     });

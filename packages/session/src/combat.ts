@@ -1624,6 +1624,35 @@ export function resolveCombatRoll(
       });
     }
   }
+  // SRD p. 49. Wait for damage and its riders. Do not interrupt someone
+  // else's turn, an unfinished attack, or an automatic reaction.
+  if (
+    (roll.kind === 'attack' || roll.kind === 'damage') &&
+    now.encounter?.turn?.creatureId === roll.creatureId &&
+    !events.some((e) => e.type === 'CombatRollRequested') &&
+    events.some(
+      (e) =>
+        e.type === 'DamageDealt' &&
+        e.payload.attackerId === roll.creatureId &&
+        e.payload.critical &&
+        !e.payload.unseen,
+    )
+  ) {
+    const actor = now.creatures[roll.creatureId]!;
+    if (
+      actor.controlledBy &&
+      isConscious(world, actor) &&
+      characterBuild(requireTemplate(world, actor.templateId), world.content)?.combatFeatures.has(
+        'remarkable-athlete',
+      )
+    ) {
+      events.push(
+        activity(now, actor.entityId, 'scores a Critical Hit · Remarkable Athlete', {
+          offerCriticalMove: true,
+        }),
+      );
+    }
+  }
   return [...events, ...continueCombat(world, after([]), at)];
 }
 
