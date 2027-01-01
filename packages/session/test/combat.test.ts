@@ -4261,6 +4261,108 @@ describe('a character at 0 Hit Points (review round 1)', () => {
       expect(t.state.creatures[id]!.gear).toBeUndefined();
     });
   });
+  describe('Fast Hands and first aid (#434)', () => {
+    function rescue(thief = true, kit = true) {
+      const base = thief ? rogue : FIGHTER;
+      const hero = {
+        ...base,
+        id: 'hero',
+        character: {
+          ...(base['character'] as object),
+          equipment: [{ item: 'club' }, ...(kit ? [{ item: 'healers-kit' }] : [])],
+        },
+      };
+      const bundle = content({ creatures: [hero] });
+      const t = table(1, bundle);
+      const id = 'hero-1',
+        patient = 'hero-2';
+      const aid = (
+        action: 'use-kit' | 'fast-kit' | 'stabilize' = 'fast-kit',
+        who = 'host',
+        seq = t.state.lastSeq,
+      ) =>
+        t.player(who, {
+          type: 'SurvivalAction',
+          payload: { characterId: id, targetId: patient, action, seq },
+        });
+      const view = (who = 'host') =>
+        PlayerViewSchema.parse(t.session.projectFor(who)).creatures.find(
+          (c) => c.entityId === patient,
+        )!;
+      const act = (bonus: boolean) =>
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            characterId: id,
+            turnId: t.state.encounter!.turn!.turnId,
+            ...(bonus ? { action: 'dash' as const, bonus: true } : { action: 'dodge' as const }),
+          },
+        });
+      return { t, bundle, aid, view, act };
+    }
+    it('offers Fast Hands after a regular action and spends only the Bonus Action and one kit use', () => {
+      const { t, bundle, aid, view, act } = rescue();
+      startFight(t);
+      t.ok(zero(t));
+      expect(view().fastKitRescuers).toEqual(['hero-1']);
+      expect(view('guest').fastKitRescuers).toBeUndefined();
+      t.ok(act(false));
+      expect(view().rescuers).toBeUndefined();
+      expect(view().fastKitRescuers).toEqual(['hero-1']);
+      t.rejected(aid('use-kit'), 'not-now');
+      t.rejected(aid('stabilize'), 'not-now');
+      t.rejected(aid('fast-kit', 'guest'), 'not-authorized');
+      t.rejected(aid('fast-kit', 'host', 0), 'not-now');
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!saved.ok) throw Error(saved.problems.join(', '));
+      const result = t.ok(aid());
+      for (const batch of result.batches) saved.session.replay(batch);
+      expect(saved.session.getState()).toEqual(t.state);
+      expect(t.state.encounter!.turn).toMatchObject({ actionUsed: true, bonusUsed: true });
+      expect(t.state.creatures['hero-1']?.gear?.[1]?.kitSpent).toBe(1);
+      expect(view().survival?.status).toBe('stable');
+      t.ok(zero(t, 0));
+      t.ok(zero(t));
+      t.rejected(aid(), 'not-now');
+    });
+    it('keeps the two action budgets separate', () => {
+      const fast = rescue();
+      startFight(fast.t);
+      fast.t.ok(zero(fast.t));
+      fast.t.ok(fast.aid());
+      expect(fast.t.state.encounter!.turn?.actionUsed).toBeFalsy();
+      fast.t.ok(fast.act(false));
+      const normal = rescue();
+      startFight(normal.t);
+      normal.t.ok(zero(normal.t));
+      normal.t.ok(normal.act(true));
+      expect(normal.view().fastKitRescuers).toBeUndefined();
+      normal.t.rejected(normal.aid(), 'not-now');
+      normal.t.ok(normal.aid('use-kit'));
+    });
+    it('requires a Thief on the current turn with a kit and usable stock', () => {
+      for (const example of [rescue(false), rescue(true, false)]) {
+        const { t, view, aid } = example;
+        startFight(t);
+        t.ok(zero(t));
+        expect(view().fastKitRescuers).toBeUndefined();
+        t.rejected(aid(), 'not-now');
+      }
+      const { t, aid, view } = rescue();
+      for (let i = 0; i < 10; i++) {
+        t.ok(zero(t));
+        expect(view().fastKitRescuers).toBeUndefined();
+        t.rejected(aid(), 'not-now');
+        t.ok(aid('use-kit'));
+        t.ok(zero(t, 0));
+      }
+      startFight(t);
+      t.ok(zero(t));
+      expect(view().fastKitRescuers).toBeUndefined();
+      t.rejected(aid(), 'not-now');
+      expect(t.state.encounter!.turn?.bonusUsed).toBeFalsy();
+    });
+  });
   it('refuses first aid from beyond reach without spending a roll', () => {
     const t = table();
     t.ok(zero(t));

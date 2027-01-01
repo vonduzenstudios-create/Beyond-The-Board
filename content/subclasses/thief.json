@@ -13,8 +13,15 @@
   "featuresThroughLevel": 5,
   "features": [
     {
-      "name": "Fast Hands",
-      "summary": "Bonus Action: a Sleight of Hand check (lock, trap, pocket), the Utilize action, or the Magic action for a magic item.",
+      "name": "Fast Hands: Healer’s Kit",
+      "summary": "With a Healer’s Kit, you can stabilize a dying ally within reach as a Bonus Action.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "fast-hands-kit" }],
+      "level": 3
+    },
+    {
+      "name": "Fast Hands: Other uses",
+      "summary": "Other uses of Utilize, Sleight of Hand and magic items with Fast Hands still need a ruling.",
       "automation": {
         "status": "unavailable",
         "needs": ["action-economy"]

@@ -57,26 +57,33 @@ export function SurvivalPanel({
                     Roll next death save
                   </button>
                 )}
-                {c.rescuers?.map((id) => {
+                {[
+                  ...(c.rescuers ?? []).map((id) => ({ id, fast: false })),
+                  ...(c.fastKitRescuers ?? []).map((id) => ({ id, fast: true })),
+                ].map(({ id, fast }) => {
                   const helper = view.creatures.find((other) => other.entityId === id);
                   const uses =
                     helper?.gear?.reduce((sum, e) => sum + (healerKitUses(e) ?? 0), 0) ?? 0;
                   return uses > 0 ? (
                     <button
-                      key={'kit-' + id}
+                      key={(fast ? 'fast-' : 'kit-') + id}
                       class="button button--small"
                       type="button"
                       onClick={() =>
                         combat.survival({
                           seq,
                           characterId: id,
-                          action: 'use-kit',
+                          action: fast ? 'fast-kit' : 'use-kit',
                           targetId: characterId,
                         })
                       }
                     >
                       {helper?.name} · Stabilize · Healer’s Kit ({uses} left) · No check
-                      {view.encounter ? ' · Utilize action' : ''}
+                      {fast
+                        ? ' · Fast Hands · Bonus Action'
+                        : view.encounter
+                          ? ' · Utilize action'
+                          : ''}
                     </button>
                   ) : null;
                 })}

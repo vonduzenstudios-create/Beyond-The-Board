@@ -435,7 +435,7 @@ Verified against the SRD 5.2.1 PDF: Fighter (pp. 47 to 48), Champion (p. 49), Ro
 | Champion Improved Critical                                                                                        | `srd-5.2.1`      | implemented | Champion (p. 49), Critical Hit (pp. 16, 179). A kept 19 or 20 on a weapon attack or Unarmed Strike scores a critical. Double the dice only. Spell attacks keep the ordinary threshold.                                          |
 | Uncanny Dodge                                                                                                     | `srd-5.2.1`      | implemented | Rogue 5 (p. 63). During the Rogue’s turn, enable the Reaction on the first eligible visible attack hit while a Reaction is free (#325). Default off. Halve the total, rounding down, before typed defenses.                     |
 | Cunning Strike                                                                                                    | `srd-5.2.1`      | partial     | #409. Trip on a direct Sneak Attack only. [Rogue, p. 63](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=63). Poison, Withdraw and reactions remain separate.                                      |
-| Fast Hands                                                                                                        | `srd-5.2.1`      | unavailable | Thief, p. 64.                                                                                                                                                                                                                   |
+| Fast Hands                                                                                                        | `srd-5.2.1`      | partial     | Thief, p. 64. A usable Healer’s Kit can stabilize an adjacent ally as a Bonus Action. Other uses still require a ruling.                                                                                                        |
 | Features above level 5; classes without a definition                                                              | `implementation` | planned     | A coverage note, never a rejection (owner amendment to C3). Cleric and Wizard: C3e.                                                                                                                                             |
 
 ## Cleric and Wizard features (C3e, ADR 0031)
@@ -755,7 +755,9 @@ An adjacent ally can spend Help on a DC 10 Wisdom (Medicine) check through a cle
 Alternatively, one use of a carried Healer’s Kit stabilizes the same ally without a
 check. It takes the Utilize action in combat. A kit has ten uses (#421,
 [SRD 5.2.1 p. 97](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=97)).
-This covers directly carried kits. Fast Hands and healing feats remain separate.
+This covers directly carried kits. A Thief with Fast Hands and a kit can
+choose a Bonus Action on their own turn (#434, protocol 53). Other Fast Hands
+uses and healing feats remain separate. No character gains free equipment.
 Once stable, the character is unconscious until healing or recovery after 1d4 hours.
 
 Implementation choices follow the existing encounter and time model. Only player-controlled

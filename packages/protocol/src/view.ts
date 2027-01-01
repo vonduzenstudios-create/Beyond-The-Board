@@ -94,6 +94,7 @@ export const CreatureViewSchema = z.object({
   survival: SurvivalSchema.optional(),
   /** Characters controlled by the recipient who can help this ally right now. */
   rescuers: z.array(ContentIdSchema).optional(),
+  fastKitRescuers: z.array(ContentIdSchema).optional(),
   canResolveSurvival: z.literal(true).optional(),
   hitDiceUsed: z.array(z.number().int()).optional(),
   exhaustion: z.number().int().min(0).max(6).optional(),
