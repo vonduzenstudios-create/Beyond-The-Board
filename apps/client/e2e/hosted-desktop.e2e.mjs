@@ -253,6 +253,9 @@ async function exercise(browser, base) {
   assert.equal(await turning.inputValue(), 'smooth');
   const fov = page.getByRole('combobox', { name: 'First-person field of view' });
   assert.equal(await fov.inputValue(), '71');
+  const eyeHeight = page.getByRole('combobox', { name: 'First-person eye level' });
+  assert.equal(await eyeHeight.inputValue(), 'scene');
+  await eyeHeight.selectOption('character');
   await fov.selectOption('60');
   assert.equal(await fov.inputValue(), '60');
   await fov.selectOption('85');
@@ -273,6 +276,7 @@ async function exercise(browser, base) {
   assert.equal(await fps.inputValue(), '30');
   assert.equal(await turning.inputValue(), 'snap');
   assert.equal(await fov.inputValue(), '85');
+  assert.equal(await eyeHeight.inputValue(), 'character');
   assert.equal(await sensitivity.inputValue(), '75');
   assert.equal(await invert.isChecked(), true);
   await sensitivity.selectOption('100');
@@ -513,7 +517,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level',
   );
 }
 

@@ -12,7 +12,12 @@ export {
   MIN_ZOOM,
   type BoardTransform,
 } from './board/board-transform';
-export { buildFigure, type BuiltFigure, type FigurePose } from './figures/figure-builder';
+export {
+  buildFigure,
+  standingEyeHeight,
+  type BuiltFigure,
+  type FigurePose,
+} from './figures/figure-builder';
 export { PerfMonitor, type PerfSnapshot } from './perf/perf-monitor';
 export { XrSessionController, type XrAvailability } from './xr/xr-session';
 export { cellCenterMeters, metersToCell, positionToMeters } from './coords';

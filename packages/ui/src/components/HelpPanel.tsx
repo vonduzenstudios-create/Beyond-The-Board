@@ -14,6 +14,7 @@ export function HelpPanel({
   walkPercent,
   snapTurn,
   walkFov,
+  characterEyeLevel,
   lookPercent,
   invertLook,
   watchRolls,
@@ -25,6 +26,7 @@ export function HelpPanel({
   readonly walkPercent: UiState['walkPercent'];
   readonly snapTurn: UiState['snapTurn'];
   readonly walkFov: UiState['walkFov'];
+  readonly characterEyeLevel: UiState['characterEyeLevel'];
   readonly lookPercent: UiState['lookPercent'];
   readonly invertLook: UiState['invertLook'];
   readonly watchRolls: UiState['watchRolls'];
@@ -138,6 +140,25 @@ export function HelpPanel({
         </label>
         <p id="walk-fov-info">
           A wider view shows more of your surroundings. This angle is measured vertically.
+        </p>
+        <label class="help__pace">
+          First-person eye level
+          <select
+            class="hud__select"
+            aria-label="First-person eye level"
+            aria-describedby="walk-height-info"
+            value={characterEyeLevel.value ? 'character' : 'scene'}
+            onChange={(e) => {
+              characterEyeLevel.value = e.currentTarget.value === 'character';
+            }}
+          >
+            <option value="scene">Scene · Default</option>
+            <option value="character">Character</option>
+          </select>
+        </label>
+        <p id="walk-height-info">
+          Character lowers the view to your miniature’s eyes when they sit below the scene’s usual
+          eye level. This has no effect on reach or cover.
         </p>
         <label class="help__pace">
           First-person arrow keys

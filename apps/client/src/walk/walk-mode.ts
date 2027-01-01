@@ -1,7 +1,12 @@
 import { footprintCells, GRID_STEP_COST_FEET } from '@btb/rules';
 import { METERS_PER_CELL, METERS_PER_UNIT, type Position } from '@btb/core';
 import type { CreatureView, PlayerView } from '@btb/protocol';
-import { fitStandingPoint, type TabletopScene, type WorldPresentation } from '@btb/rendering';
+import {
+  fitStandingPoint,
+  standingEyeHeight,
+  type TabletopScene,
+  type WorldPresentation,
+} from '@btb/rendering';
 import {
   anchorCellAt,
   canFootprintStep,
@@ -43,6 +48,13 @@ export function rememberFieldOfView(
   storage: WalkStorage = () => localStorage,
 ) {
   return rememberControl(value, storage, 'btb.walkFov', [60, 71, 85]);
+}
+
+export function rememberEyeLevel(
+  value: UiState['characterEyeLevel'],
+  storage: WalkStorage = () => localStorage,
+) {
+  return rememberControl(value, storage, 'btb.characterEyeLevel', [false, true]);
 }
 
 export function rememberPointerLook(
@@ -582,7 +594,7 @@ export class WalkMode {
       );
       this.held.clear();
       this.applySky(world);
-      this.placeCamera(world, eye);
+      this.placeCamera(world, character, eye);
       return;
     }
     this.paused = !!view.attention;
@@ -598,7 +610,7 @@ export class WalkMode {
       );
       fitStandingPoint(this.walker, scene.board.walkFixtures);
       this.applySky(world);
-      this.placeCamera(world);
+      this.placeCamera(world, character);
       return;
     }
     const grid = this.gridFor(view);
@@ -723,7 +735,7 @@ export class WalkMode {
         this.walker.z + (target.z - this.walker.z) * t,
       );
       this.applySky(world);
-      this.placeCamera(world);
+      this.placeCamera(world, character);
       return;
     }
     const input = {
@@ -853,7 +865,7 @@ export class WalkMode {
       }
     }
     this.applySky(world);
-    this.placeCamera(world);
+    this.placeCamera(world, character);
   }
 
   private clearPassage(view: PlayerView, actor: CreatureView, grid: GridMap, bearing: string) {
@@ -902,14 +914,19 @@ export class WalkMode {
     );
   }
 
-  private placeCamera(world: WorldPresentation, eye?: CreatureView): void {
+  private placeCamera(world: WorldPresentation, character: CreatureView, eye?: CreatureView): void {
     const { scene } = this.deps;
     const frame = scene.board.mapFrame;
     frame.updateWorldMatrix(true, false);
+    const sceneHeight = world.manifest.eyeHeight;
+    const height =
+      this.deps.ui.characterEyeLevel.value && character.miniature && !eye
+        ? Math.min(sceneHeight, standingEyeHeight(character.miniature) ?? sceneHeight)
+        : sceneHeight;
     const point = frame.localToWorld(
       eye
         ? new Vector3(eye.position.x * METERS_PER_UNIT, 0.5, eye.position.z * METERS_PER_UNIT)
-        : new Vector3(this.walker.x, world.manifest.eyeHeight, this.walker.z),
+        : new Vector3(this.walker.x, height, this.walker.z),
     );
     const scale = frame.getWorldScale(new Vector3()).x;
     const frameTurn = frame.getWorldQuaternion(new Quaternion());

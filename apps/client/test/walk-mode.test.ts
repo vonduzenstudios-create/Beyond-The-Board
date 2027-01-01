@@ -1,5 +1,7 @@
 import { walkPosition } from '../src/walk/walk-position';
-import { METERS_PER_UNIT } from '@btb/core';
+import { FigureSchema, METERS_PER_UNIT } from '@btb/core';
+import finn from '../../../content/creatures/demo-rogue-3.json';
+import nora from '../../../content/creatures/demo-fighter-3.json';
 import { BoardInteraction } from '../src/interaction/board-interaction';
 import { Ray, Vector3 } from 'three';
 import { WorldRequest } from '../src/app/world-request';
@@ -29,6 +31,7 @@ import {
   rememberWalkingSpeed,
   rememberSnapTurn,
   rememberFieldOfView,
+  rememberEyeLevel,
   rememberPointerLook,
 } from '../src/walk/walk-mode';
 it('chooses only nearby doors ahead of the eye', () => {
@@ -562,6 +565,82 @@ it('only shows the acting hero’s movement and keeps the compass usable when mo
   t.walk.exit();
 });
 
+it.each([false, true])(
+  'uses the active miniature’s standing eyes without changing the horizontal camera or game, combat %s (#521)',
+  (combat) => {
+    const t = table(combat, undefined, false);
+    const camera = t.scene.camera,
+      original = camera.position.clone(),
+      rotation = camera.quaternion.clone(),
+      fov = camera.fov;
+    const view = t.ui.view.value!;
+    const change = (miniature: unknown) => {
+      t.ui.view.value = {
+        ...view,
+        creatures: view.creatures.map((c) =>
+          c.entityId === 'hero-1'
+            ? { ...c, miniature: FigureSchema.optional().parse(miniature) }
+            : c,
+        ),
+      };
+      t.frames(1);
+    };
+    change(finn.miniature);
+    expect(camera.position.y).toBe(1.6);
+    t.ui.characterEyeLevel.value = true;
+    t.frames(1);
+    expect(camera.position.y).toBeCloseTo(0.95 * (0.81 + 1.25 * 0.075 * 1.45), 6);
+    Object.assign(t.scene.worldPresentation!, { activeSceneId: 'below' });
+    t.frames(1);
+    expect(camera.position.y).toBeCloseTo(0.95 * (0.81 + 1.25 * 0.075 * 1.45), 6);
+    change(nora.miniature);
+    expect(camera.position.y).toBeCloseTo(1.35 * (0.81 + 1.25 * 0.075 * 1.05), 6);
+    expect(camera.position.x).toBe(original.x);
+    expect(camera.position.z).toBe(original.z);
+    expect(camera.quaternion.angleTo(rotation)).toBeCloseTo(0);
+    expect(camera.fov).toBe(fov);
+    for (const form of [
+      undefined,
+      { ...nora.miniature, heightMeters: 3 },
+      { ...finn.miniature, form: 'rat' },
+      { ...finn.miniature, form: 'spirit' },
+    ]) {
+      change(form);
+      expect(camera.position.y).toBe(1.6);
+    }
+    change(finn.miniature);
+    t.ui.characterEyeLevel.value = false;
+    t.frames(1);
+    expect(camera.position.equals(original)).toBe(true);
+    t.walk.exit();
+    expect(camera.position.toArray()).toEqual([0, 0, 0]);
+    expect(t.sent).toEqual([]);
+  },
+);
+it('stores the character eye preference locally and tolerates unavailable storage (#521)', () => {
+  const settings = new Map([['btb.characterEyeLevel', 'bad']]);
+  const storage = () => ({
+    getItem: (key: string) => settings.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      settings.set(key, value);
+    },
+  });
+  const ui = createUiState(),
+    stop = rememberEyeLevel(ui.characterEyeLevel, storage);
+  expect(ui.characterEyeLevel.value).toBe(false);
+  ui.characterEyeLevel.value = true;
+  stop();
+  const other = createUiState(),
+    finish = rememberEyeLevel(other.characterEyeLevel, storage);
+  expect(other.characterEyeLevel.value).toBe(true);
+  finish();
+  const blocked = rememberEyeLevel(other.characterEyeLevel, () => {
+    throw Error('blocked');
+  });
+  other.characterEyeLevel.value = false;
+  expect(settings.get('btb.characterEyeLevel')).toBe('true');
+  blocked();
+});
 it('updates the walking lens in place, keeps it across a landing and restores the table on pause (#482)', () => {
   const t = table(false, undefined, false),
     camera = t.scene.camera;
@@ -1437,6 +1516,7 @@ it('accepts recovery and familiar controls and refuses an earlier host', () => {
 });
 it('looks from the linked familiar without walking the summoner, then returns to the character', () => {
   const t = table();
+  t.ui.characterEyeLevel.value = true;
   const view = t.ui.view.value!;
   const actor = view.creatures.find((c) => c.entityId === 'hero-1')!;
   const spirit = {
@@ -1473,6 +1553,7 @@ it('looks from the linked familiar without walking the summoner, then returns to
   t.frames(20);
   expect(t.sent).toHaveLength(1);
   expect(t.scene.camera.position.x).toBe(start);
+  t.ui.characterEyeLevel.value = false;
   t.ui.view.value = view;
   t.frames(1);
   expect(t.setCreatureHidden).toHaveBeenLastCalledWith('hero-1');
