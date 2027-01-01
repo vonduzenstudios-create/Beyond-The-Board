@@ -239,7 +239,7 @@ export function cast(
         );
         continue;
       }
-      if (id !== 'resistance' && id !== 'sanctuary' && id !== 'bless')
+      if (id !== 'resistance' && id !== 'sanctuary' && id !== 'bless' && id !== 'shield-of-faith')
         return invalid('No automatic resolution for this spell.');
       if (
         id === 'resistance' &&
@@ -264,8 +264,8 @@ export function cast(
         targetId: tid,
         kind: id,
         concentration: !!rule.concentration,
-        duration: 10,
-        dc,
+        duration: id === 'shield-of-faith' ? 100 : 10,
+        ...(id === 'shield-of-faith' ? {} : { dc }),
         ...(id === 'resistance' ? { detail: p.detail } : {}),
       };
       events.push(

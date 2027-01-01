@@ -50,6 +50,7 @@ import {
   guidedCheck,
   save,
   savingThrowRequest,
+  armorClassOf,
   virtualDice,
 } from '../src/combat-tools';
 import { waveAreas } from '../src/combat-choices';
@@ -58,6 +59,7 @@ import { companionFor } from '../src/handlers/familiar';
 import { playerIssuer } from '../src';
 import {
   attackEdges,
+  attackRollRequest,
   opportunityAttacks,
   masteryPushDirection,
   readiedAttacks,
@@ -8237,7 +8239,7 @@ describe('Preserve Life (#330)', () => {
 });
 describe('SRD combat actions', () => {
   function magic(
-    which: typeof wizard | typeof wizardFive | typeof cleric = wizard,
+    which: typeof wizard | typeof wizardFive | typeof cleric | typeof clericFive = wizard,
     allyDown = false,
     seed = 1,
     water: boolean | 'packed' = false,
@@ -9503,6 +9505,110 @@ describe('SRD combat actions', () => {
         ?.repeat,
     ).toBe(true);
     t.ok(cast('sacred-flame'));
+  });
+  it('spends one Bonus Action and slot on Shield of Faith until concentration changes (#564)', () => {
+    const { t, cast, bundle, turn } = magic(clericFive);
+    const id = 'shield-of-faith',
+      ally = 'hero-2';
+    const view = () => PlayerViewSchema.parse(t.session.projectFor('host')).encounter!;
+    const row = () => view().combatants.find((c) => c.creatureId === ally)!;
+    const base = row().armorClass!;
+    const spell = view().spells!.find((s) => s.id === id)!;
+    expect(spell).toMatchObject({
+      level: 1,
+      bonus: true,
+      rangeFeet: 60,
+      concentration: true,
+      kind: 'party',
+    });
+    expect(spell.targets?.slice().sort()).toEqual(['hero-1', ally]);
+    const before = t.state;
+    t.rejected(cast(id, 'rat-1'), 'unknown-target');
+    expect(t.state).toEqual(before);
+    t.ok(cast(id, ally));
+    expect(row().armorClass).toBe(base + 2);
+    expect(row().conditions).toContain('Shield of Faith · +2 AC');
+    expect(t.state.creatures['hero-1']!.expended!.spellSlots).toEqual({ '1': 1 });
+    expect(t.state.encounter!.turn).toMatchObject({
+      actionUsed: false,
+      bonusUsed: true,
+      slotUsed: true,
+    });
+    const copy = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!copy.ok) throw Error(copy.problems.join(', '));
+    expect(copy.session.getState()).toEqual(t.state);
+    const guidance = view().spells!.find((s) => s.id === 'guidance')!;
+    const replacement = t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          action: 'cast',
+          characterId: 'hero-1',
+          turnId: turn.turnId,
+          spellId: guidance.id,
+          source: guidance.source,
+          level: 0,
+          targetId: 'hero-1',
+          detail: 'athletics',
+        },
+      }),
+    );
+    expect(row().armorClass).toBe(base);
+    expect(row().conditions).not.toContain('Shield of Faith · +2 AC');
+    for (const batch of replacement.batches) copy.session.replay(batch);
+    expect(copy.session.getState()).toEqual(t.state);
+  });
+  it('checks the actual hit against +2 once, combines with Shield and respects 100 rounds (#564)', () => {
+    const { t, cast } = magic(clericFive);
+    t.ok(cast('shield-of-faith', 'hero-2'));
+    const world = t.session.world,
+      state = SessionStateSchema.parse(t.state),
+      fight = state.encounter!;
+    const first = fight.effects!.find((e) => e.kind === 'shield-of-faith')!;
+    expect(first).toMatchObject({
+      concentration: true,
+      duration: 100,
+      creatureId: 'hero-1',
+      targetId: 'hero-2',
+    });
+    expect(effectsAtTurn(fight, 'hero-1', fight.round + 99)).toContainEqual(first);
+    expect(effectsAtTurn(fight, 'hero-1', fight.round + 100)).not.toContainEqual(first);
+    const target = state.creatures['hero-2']!,
+      rat = state.creatures['rat-1']!,
+      base = profileOf(world, target)!.armorClass;
+    fight.effects!.push({ ...first, creatureId: 'hero-2' });
+    expect(armorClassOf(world, state, target)).toBe(base + 2);
+    const guard = encounterView(world, state, 'guest')?.combatants.find(
+      (c) => c.creatureId === 'hero-2',
+    );
+    expect(guard?.conditions.filter((l) => l.includes('Shield of Faith'))).toEqual([
+      'Shield of Faith · +2 AC',
+    ]);
+    const bite = findAttack(world, rat, 'bite', state)!;
+    fight.roll = {
+      kind: 'attack',
+      rollId: state.lastSeq,
+      creatureId: rat.entityId,
+      targetId: target.entityId,
+      attackId: bite.id,
+      attackName: bite.name,
+      deadlineAt: null,
+      request: attackRollRequest(world, state, rat, target, bite),
+    };
+    const events = resolveCombatRoll(world, state, d20(base - 4), 'system', 0);
+    if (!Array.isArray(events)) throw Error(events.problem);
+    expect(events.find((e) => e.type === 'AttackRolled')?.payload).toMatchObject({
+      total: base,
+      armorClass: base + 2,
+      hit: false,
+    });
+    fight.effects!.push({
+      kind: 'shield',
+      creatureId: 'hero-2',
+      targetId: 'hero-2',
+      round: fight.round,
+    });
+    expect(armorClassOf(world, state, target)).toBe(base + 7);
   });
   it('validates Command before paying and ends Sanctuary when casting', () => {
     const { t, cast, turn } = magic(cleric);

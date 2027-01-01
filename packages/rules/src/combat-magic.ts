@@ -103,6 +103,11 @@ export function combatSpellRule(
       return effect(0, 'Automatically spend the lowest slot and Reaction when +5 AC blocks a hit', {
         kind: 'shield',
       });
+    case 'shield-of-faith':
+      return effect(60, 'One ally gains +2 AC · Concentration up to 10 minutes in combat', {
+        bonus: true,
+        concentration: true,
+      });
     case 'sanctuary':
       return effect(30, 'Attackers must pass a Wisdom save · 1 minute', { bonus: true });
     case 'command':

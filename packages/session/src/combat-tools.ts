@@ -133,7 +133,13 @@ export function statsOf(world: SessionWorld, actor: CreatureRecord) {
   return creatureStatistics(requireTemplate(world, actor.templateId), world.content);
 }
 export function armorClassOf(world: SessionWorld, state: SessionState, actor: CreatureRecord) {
-  return profileOf(world, actor)!.armorClass + (effectOn(state, actor.entityId, 'shield') ? 5 : 0);
+  // SRD 5.2.1 pp. 106 and 162. Count each spell once even if two
+  // casters maintain separate instances of Shield of Faith.
+  return (
+    profileOf(world, actor)!.armorClass +
+    (effectOn(state, actor.entityId, 'shield') ? 5 : 0) +
+    (effectOn(state, actor.entityId, 'shield-of-faith') ? 2 : 0)
+  );
 }
 export function unarmed(world: SessionWorld, actor: CreatureRecord): CombatAttack {
   const stats = statsOf(world, actor),
