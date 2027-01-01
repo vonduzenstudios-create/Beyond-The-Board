@@ -93,7 +93,7 @@
     },
     {
       "name": "Tactical Mind",
-      "summary": "For a prompted ability check with a success or failure result, opt in before rolling. On a failure, add 1d10. Spend one Second Wind only if it turns the check into a success. Automatic and open-ended checks are excluded.",
+      "summary": "Opt in on an eligible ability check. On failure add 1d10, spending a Second Wind use only if you then succeed. Skips automatic rolls and open-ended checks.",
       "automation": { "status": "applied" },
       "grants": [{ "kind": "combat-feature", "feature": "tactical-mind" }],
       "level": 2
