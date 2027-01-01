@@ -60,6 +60,8 @@ export interface UiState {
   readonly helpOpen: Signal<boolean>;
   readonly snapTurn: Signal<boolean>;
   readonly dragLookOnly: Signal<boolean>;
+  /** Current first-person compass for the hero's own senses. Never serialized. */
+  readonly walkFacing: Signal<{ actor: string; heading: string } | undefined>;
   readonly walkFov: Signal<60 | 71 | 85>;
   readonly characterEyeLevel: Signal<boolean>;
   readonly lookPercent: Signal<50 | 75 | 100 | 125 | 150>;
@@ -103,6 +105,7 @@ export function createUiState(): UiState {
     helpOpen: signal(false),
     snapTurn: signal(false),
     dragLookOnly: signal(false),
+    walkFacing: signal<{ actor: string; heading: string } | undefined>(undefined),
     walkFov: signal<60 | 71 | 85>(71),
     characterEyeLevel: signal(false),
     lookPercent: signal<50 | 75 | 100 | 125 | 150>(100),

@@ -96,6 +96,7 @@ export function PlayPanel({
         <CharacterCard key={play.actorId.value} ui={ui} sheet={character} play={play} />
       )}
       <AdventureTools
+        facing={ui.walkFacing}
         shortcutsPaused={ui.helpOpen.value}
         key={view.adventureId}
         view={view}

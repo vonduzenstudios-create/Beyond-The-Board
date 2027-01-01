@@ -1027,7 +1027,7 @@ const localCell = (position: { x: number; z: number }) => ({
 
 /** A reference to a known square, independent of tactical movement.
  * A wide door may have cells on two sides of an area boundary. */
-export function nearbyGuide(view: PlayerView, actor: string) {
+export function nearbyGuide(view: PlayerView, actor: string, facing?: string) {
   const me = view.creatures.find((c) => c.entityId === actor);
   const here = me && regionAt(view, me.position);
   if (!me || !here) return;
@@ -1036,7 +1036,7 @@ export function nearbyGuide(view: PlayerView, actor: string) {
     if ('cells' in other && other.carriedBy) return;
     const points: readonly LocalPoint[] =
       'cells' in other ? other.cells : [localCell(other.position)];
-    let best: { distance: number; heading: string } | undefined;
+    let best: { distance: number; octant: number } | undefined;
     for (const cell of points) {
       if (regionAt(view, { x: cell.col * CELL_UNITS, z: cell.row * CELL_UNITS }) !== here) continue;
       const x = cell.col - origin.col,
@@ -1045,11 +1045,27 @@ export function nearbyGuide(view: PlayerView, actor: string) {
       const distance = Math.max(Math.abs(x), Math.abs(y)) * FEET_PER_CELL;
       if (best && best.distance <= distance) continue;
       const octant = Math.round((Math.atan2(x, -y) * 4) / Math.PI);
-      best = { distance, heading: compass[(octant + 8) % 8]! };
+      best = { distance, octant: (octant + 8) % 8 };
     }
-    return best ? best.distance + ' ft ' + best.heading : undefined;
+    if (!best) return;
+    const label = best.distance + ' ft ' + compass[best.octant];
+    const from = compass.findIndex((d) => d === facing);
+    if (from < 0) return label;
+    const offset = (best.octant - from + 8) % 8;
+    return label + ' · ' + relativeHeadings[offset];
   };
 }
+
+const relativeHeadings = [
+  'Ahead',
+  'Ahead to your right',
+  'To your right',
+  'Behind to your right',
+  'Behind you',
+  'Behind to your left',
+  'To your left',
+  'Ahead to your left',
+] as const;
 
 export function doorDestination(view: PlayerView, actor: string | undefined, door: VisibleObject) {
   const here = currentRegion(view, actor);

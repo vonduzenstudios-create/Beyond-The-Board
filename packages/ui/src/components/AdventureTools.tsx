@@ -33,6 +33,7 @@ import { EventReview } from './EventReview';
 import { ConversationHistory } from './ConversationHistory';
 import { PackContents } from './PackContents';
 import { PartyPanel } from './PartyPanel';
+import type { UiState } from '../view-models/ui-state';
 import { JournalNotes } from './JournalNotes';
 import { QuestJournal } from './QuestJournal';
 
@@ -42,6 +43,7 @@ function pinnedDirection(
   view: PlayerView,
   actor: string | undefined,
   pin: DirectionPin | undefined,
+  facing: UiState['walkFacing'] | undefined,
 ) {
   if (!pin || !actor) return;
   const entry =
@@ -49,7 +51,12 @@ function pinnedDirection(
       ? view.creatures.find((c) => c.entityId === pin.id && c.entityId !== actor)
       : view.objects.find((o) => o.id === pin.id && !o.carriedBy);
   if (!entry) return;
-  const bearing = nearbyGuide(view, actor)?.(entry);
+  const compass = facing?.value;
+  const bearing = nearbyGuide(
+    view,
+    actor,
+    compass?.actor === actor ? compass.heading : undefined,
+  )?.(entry);
   return bearing ? { name: entry.name, bearing } : undefined;
 }
 
@@ -60,6 +67,7 @@ interface Props {
   combat: CombatModel | undefined;
   handouts: HandoutReader;
   shortcutsPaused?: boolean;
+  facing?: UiState['walkFacing'];
 }
 
 export function AdventureTools({
@@ -69,6 +77,7 @@ export function AdventureTools({
   handouts,
   combat,
   shortcutsPaused,
+  facing,
 }: Props) {
   const [tab, setTab] = useState('');
   const fighting = !!view.encounter;
@@ -123,7 +132,7 @@ export function AdventureTools({
   ]);
   const [pin, remember] = useState<DirectionPin>();
   const current = pin?.scope === scope && here ? pin : undefined;
-  const landmark = pinnedDirection(view, actor, current);
+  const landmark = pinnedDirection(view, actor, current, facing);
   const invalid = !!pin && !landmark;
   useEffect(() => {
     if (invalid) remember((old) => (old === pin ? undefined : old));
