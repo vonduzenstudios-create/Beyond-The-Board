@@ -46,6 +46,8 @@ export interface CreatureStatistics {
   readonly abilities?: Partial<AbilityScores> | undefined;
   readonly proficiencyBonus: number;
   readonly skillProficiencies?: readonly Skill[] | undefined;
+  /** SRD 5.2.1 p. 32. This does not grant proficiency. */
+  readonly jackOfAllTrades?: boolean;
   /** Skills in which the creature has Expertise; each must also be a skill proficiency. */
   readonly expertise?: readonly Skill[] | undefined;
   /** Tools, or variants of a tool with variants (a Dice Set is a Gaming Set, C3a). */
@@ -165,6 +167,15 @@ export function abilityCheckModifiers(
   const skill = check.skill ? skillProficiency(stats, check.skill) : 'none';
   const level = highestProficiency([tool, skill]);
   const parts = [abilityPart(stats, check.ability)];
+  if (level === 'none' && check.skill && stats.jackOfAllTrades)
+    return [
+      ...parts,
+      {
+        label: 'Jack of All Trades',
+        value: Math.floor(stats.proficiencyBonus / 2),
+        provenance: 'srd-5.2.1',
+      },
+    ];
   if (level === 'none') return parts;
   const source = tool === level ? toolName(check.tool!) : skillName(check.skill!);
   return [...parts, ...proficiencyPart(level, stats.proficiencyBonus, source)];

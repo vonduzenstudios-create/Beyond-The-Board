@@ -313,8 +313,14 @@ minimum of one use. The die grows from d6 to d8 at level five, when a completed
 Short Rest also restores the pool. Long Rests restore it at all tested levels.
 
 [SRD 5.2.1 pp. 31–35](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=31).
-No new roster entry. Granting Inspiration, exchanging slots, applying Jack of
-All Trades and using Cutting Words remain separate work.
+From level two, Jack of All Trades adds half the proficiency bonus rounded
+down to an untrained skill check that does not otherwise add proficiency
+(#472, p. 32). The sheet, a normal check, passive Perception and combat
+skill checks share the calculation. It grants no training and has no
+effect on saves or Initiative.
+
+No new roster entry. Granting Inspiration, exchanging slots and using
+Cutting Words remain separate work.
 
 ## Paladin and Oath of Devotion build checks (#374)
 

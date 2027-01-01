@@ -135,6 +135,15 @@ describe('Bard and College of Lore (#371, SRD 5.2.1 pp. 31–35)', () => {
       );
       expect(build.skills.size).toBe(level >= 3 ? 9 : 6);
       expect(build.skills.has('deception')).toBe(level >= 3);
+      expect(build.jackOfAllTrades).toBe(level >= 2);
+      const stats = creatureStatistics(actor, bundle);
+      const bonuses = (skill: 'medicine' | 'performance' | 'deception') =>
+        abilityCheckModifiers(stats, { ability: 'wisdom', skill }).filter(
+          (m) => m.label === 'Jack of All Trades',
+        );
+      expect(bonuses('medicine').map((m) => m.value)).toEqual(level >= 2 ? [1] : []);
+      expect(bonuses('performance')).toEqual([]);
+      expect(bonuses('deception')).toHaveLength(level === 2 ? 1 : 0);
       const caster = build.spellcasting.find((spell) => spell.key === 'bard')!;
       expect(caster.numbers).toMatchObject({
         ability: 'charisma',

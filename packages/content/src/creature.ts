@@ -318,6 +318,7 @@ export function creatureStatistics(
       ? characterProficiencyBonus(character.classes)
       : (template.proficiencyBonus ?? DEFAULT_PROFICIENCY_BONUS),
     skillProficiencies: build ? [...build.skills.keys()] : template.skillProficiencies,
+    ...(build?.jackOfAllTrades ? { jackOfAllTrades: true as const } : {}),
     expertise: build ? [...build.expertise.keys()] : (character?.expertise ?? []),
     toolProficiencies: build ? [...build.tools.keys()] : template.toolProficiencies,
     savingThrowProficiencies: character ? classSavingThrows(character.classes) : [],
