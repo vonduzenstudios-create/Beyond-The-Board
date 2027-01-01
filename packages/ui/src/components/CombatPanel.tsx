@@ -12,6 +12,7 @@ import {
   reachHint,
   weaponBlocked,
   attackTargetHint,
+  attackerHint,
   concentrationText,
   movementStatus,
   dashGain,
@@ -750,7 +751,7 @@ export function CombatPanel({
             {motion && !turn?.paralyzed && ' · ' + motion}
             {weapon?.offhand && (weapon.nick ? ' · Nick' : ' · Light bonus attack')}
             {turn?.disengaged ? ' · Disengaged' : ''}
-            {canAttack && weapon ? ' · ' + weapon.name : ''}
+            {canAttack && weapon ? ' · ' + weapon.name + attackerHint(encounter) : ''}
             {weapon?.ammunition && ' · Ammo ' + weapon.ammunition.left}
             {canAttack &&
               weapon?.sap &&

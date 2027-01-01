@@ -833,6 +833,101 @@ it('explains Sap only for the selected mastered weapon', async () => {
   expect(status()).not.toContain('Sap on hit');
 });
 
+it('separates the acting character’s penalties from the target and refreshes them (#662)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((fight) => {
+    fight.combatants[0]!.conditions = ['poisoned', 'prone', 'poisoned', 'deafened'];
+    fight.combatants[1]!.conditions = ['restrained'];
+    fight.attacks[1]!.halfCoverTargets = ['c1'];
+  }, ui);
+  const penalty = ' · You are Prone and Poisoned (Disadvantage)';
+  const target = ' · Restrained target (Advantage)';
+  const shot = ' · Half Cover (+2 AC)' + target + penalty;
+  const status = () => root.querySelector('.combat__status')?.textContent;
+  expect(status()).toContain('Dagger' + penalty);
+  await act(() => button('Spellbook').click());
+  expect(button('Shortbow attack against Wolf · 2 · 5 ft' + shot).disabled).toBe(false);
+  expect(button('Dagger attack against Wolf · 3 · 10 ft · Out of reach').disabled).toBe(true);
+  await act(() => button('Fire Bolt').click());
+  expect(button('Cast Fire Bolt on Wolf · 2 · 5 ft' + target + penalty).disabled).toBe(false);
+  await act(() => button('Spellbook').click());
+  await draft('I shoot wolf 2.');
+  expect(root.textContent).toContain('Shortbow → Wolf · 2' + shot);
+  await draft('I cast Fire Bolt on wolf 2.');
+  expect(root.textContent).toContain('Fire Bolt → Wolf · 2' + target + penalty);
+  const before = ui.view.value!;
+  const fight = before.encounter!;
+  await act(() => {
+    ui.view.value = {
+      ...before,
+      encounter: {
+        ...fight,
+        combatants: fight.combatants.map((c) =>
+          c.creatureId === 'c0' ? { ...c, conditions: [] } : c,
+        ),
+      },
+    };
+  });
+  expect(root.textContent).not.toContain(penalty);
+  expect(root.textContent).toContain('Fire Bolt → Wolf · 2' + target);
+  await draft('');
+  await act(() => {
+    ui.view.value = {
+      ...before,
+      you: { ...before.you, characterIds: ['c0', 'c1'] },
+      creatures: before.creatures.map((c) =>
+        c.entityId === 'c1' ? { ...c, controlledBy: before.you.playerId } : c,
+      ),
+      encounter: {
+        ...fight,
+        turn: { ...fight.turn!, turnId: 46, creatureId: 'c1' },
+        combatants: fight.combatants.map((c) =>
+          c.creatureId === 'c1' ? { ...c, side: 'party' as const } : c,
+        ),
+      },
+    };
+  });
+  expect(status()).toContain('You are Restrained (Disadvantage)');
+  expect(status()).not.toContain(penalty);
+  expect(sent).toEqual([]);
+});
+
+it('shows an attacker warning once per split cast and only for attack rolls (#662)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((fight) => {
+    fight.combatants[0]!.conditions = ['blinded', 'restrained'];
+    fight.spells!.push(
+      { ...fight.spells![1]!, id: 'scorching-ray', name: 'Scorching Ray', level: 2, slots: [2] },
+      { ...fight.spells![0]!, id: 'sacred-flame', name: 'Sacred Flame' },
+    );
+  }, ui);
+  const order = (text: string) => combatOrder('I ' + text, ui.view.value!);
+  const picks = ' on slot 2, slot 3 and slot 2';
+  const warning = ' · You are Restrained and Blinded (Disadvantage)';
+  const rays = order('cast Scorching Ray' + picks)!;
+  expect(rays.label).toBe(
+    'Scorching Ray · Level 2' + warning + ' · Ray 1 → Wolf · 2, Ray 2 → Wolf · 3, Ray 3 → Wolf · 2',
+  );
+  expect(rays.command).toMatchObject({ payload: { targets: ['c1', 'c2', 'c1'] } });
+  for (const line of [
+    'cast Magic Missile' + picks,
+    'cast Sacred Flame on slot 2',
+    'cast Healing Word on myself',
+    'end turn',
+  ]) {
+    const preview = order(line);
+    expect(preview?.command).toBeDefined();
+    expect(preview?.label).not.toContain('Disadvantage');
+  }
+  await act(() => button('Spellbook').click());
+  await act(() => button('Scorching Ray').click());
+  await act(() => button('Split rays').click());
+  for (const pick of ['2 · 5 ft', '3 · 10 ft', '2 · 5 ft'])
+    await act(() => button('Select Scorching Ray on Wolf · ' + pick + warning).click());
+  expect(root.textContent).toContain(rays.label);
+  expect(sent).toEqual([]);
+});
+
 it('shows only visible target effects at the nearest occupied square on all weapon choices (#627)', async () => {
   const ui = createUiState();
   const sent = await mountFight((fight) => {

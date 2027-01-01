@@ -44,11 +44,14 @@ the six additional class builds used in tests remain separate.
 - **Group spells** (#661). Typed and Spellbook confirmations show each
   recipient's current initiative slot, spell level and chosen effect.
   Undo can remove a selection that became unavailable.
+- **Attack warnings** (#662). Initiative, the Spellbook and typed attacks
+  show when the acting character is Prone, Restrained, Blinded or Poisoned.
+  The roll still combines all sources of Advantage and Disadvantage.
 
 ### Next task
 
-[#662](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/662)
-Show how the attacker's own conditions affect attacks.
+[#664](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/664)
+Show the active draw limit and correct the desktop Perf sample averages.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

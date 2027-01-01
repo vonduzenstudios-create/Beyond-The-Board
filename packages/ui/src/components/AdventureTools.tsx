@@ -17,6 +17,7 @@ import {
   spellTargetHint,
   groupCastPreview,
   attackTargetHint,
+  attackerHint,
   areaTargetHint,
   concentrationText,
   masteryHint,
@@ -1133,7 +1134,7 @@ function SpellRow({
                   ? ''
                   : (aid?.label ??
                     healingHint(combat.tableView.value, spell, row.creatureId) ??
-                    spellTargetHint(spell, level, row)));
+                    spellTargetHint(encounter, spell, level, row)));
               const viaAvailable = spell.familiarTargets?.includes(row.creatureId);
               if (viaAvailable && !multi) {
                 const routes = spell.directTargets?.includes(row.creatureId)
@@ -1232,6 +1233,7 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
     );
   if (encounter.turn?.actionUsed && !encounter.attacks.some((a) => a.extraAttack || a.offhand))
     return <p>Action spent.</p>;
+  const attacker = attackerHint(encounter);
   return (
     <section aria-label="Weapon attacks">
       <h3>Weapon attacks</h3>
@@ -1278,7 +1280,7 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
                       ? ' · Blocked'
                       : problem
                         ? ' · Out of reach'
-                        : attackTargetHint(weapon, row);
+                        : attackTargetHint(weapon, row) + attacker;
                 const label =
                   row.name +
                   ' · ' +

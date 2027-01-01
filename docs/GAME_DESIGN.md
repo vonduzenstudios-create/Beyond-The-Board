@@ -202,8 +202,13 @@ your action.
 normal range. You can still attack. This adds a source of Disadvantage
 which Advantage can cancel. Cover affects Armor Class separately.
 
-Weapon and spell attacks show when a visible target’s condition affects
-the attack. A Prone target gives you Advantage within 5 ft and
+Check your selected weapon in initiative for conditions affecting your
+own attacks. Prone, Restrained, Blinded and Poisoned each give you
+Disadvantage. The Spellbook and typed attack previews show these too.
+For split rays, check the caster once and the targets separately.
+
+Weapon and spell attacks also show when a visible target’s condition
+affects the attack. A Prone target gives you Advantage within 5 ft and
 Disadvantage farther away. Blinded, Restrained and Paralyzed targets
 give you Advantage. Hits against a Paralyzed target within 5 ft are
 critical. Check the roll for the combined effect of all sources.
@@ -634,7 +639,8 @@ and once by facing the stair and pressing G. A third descent checks combat
 on the same page. The browser enters the initiative dice, turns toward the
 two steps, then uses G for an ordinary step and a difficult one. It compares
 the 5 ft and 10 ft prices with the actual movement spent and verifies that
-the table agrees with first person. In combat, it opens Journal → Quests,
+the table agrees with first person. It checks the attack warning after
+Nora drops Prone and verifies it clears when she stands. In combat, it opens Journal → Quests,
 compares the number of objectives to the exploration drawer, searches,
 clears the filters and verifies the movement budget stays the same.
 The same page reloads for Ava. She prepares Shield of Faith, Bane and
