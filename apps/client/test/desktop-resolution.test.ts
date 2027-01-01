@@ -20,6 +20,22 @@ it.each([30, 60, 75, 90, 120, 144, 165])(
     }
   },
 );
+it('reports the actual desktop draw limit through focus changes and bypasses (#664)', () => {
+  const gate = new DesktopFrameLimit();
+  expect(gate.activeLimit).toBe(0);
+  gate.shouldDraw(0, 60, false);
+  expect(gate.activeLimit).toBe(60);
+  expect(gate.shouldDraw(1, 60, false)).toBe(false);
+  expect(gate.activeLimit).toBe(60);
+  gate.shouldDraw(2, 60, false, true);
+  expect(gate.activeLimit).toBe(15);
+  gate.shouldDraw(3, 60, true, true);
+  expect(gate.activeLimit).toBe(0);
+  gate.shouldDraw(4, 30, false);
+  expect(gate.activeLimit).toBe(30);
+  gate.shouldDraw(5, 0, false);
+  expect(gate.activeLimit).toBe(0);
+});
 it('forgets the old deadline across pauses, clock changes, resizes, dice and XR (#481)', () => {
   const gate = new DesktopFrameLimit();
   const tick = (ms: number, limit: 0 | 30 | 60 = 30, active = false) =>

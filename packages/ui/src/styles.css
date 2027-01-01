@@ -423,9 +423,6 @@ summary:focus-visible {
   margin: 0;
   text-align: right;
 }
-.perf--warn {
-  color: var(--warn);
-}
 .perf__xr {
   margin: 0.4rem 0 0;
   padding-left: 1rem;

@@ -3,7 +3,7 @@ import type { WebGLRenderer } from 'three';
 /** A snapshot of frame and renderer statistics, refreshed a few times per second. */
 export interface PerfSnapshot {
   readonly fps: number;
-  /** Mean CPU time between frames over the sample window, ms. */
+  /** Mean interval between starts of drawn frames, ms. */
   readonly frameMs: number;
   /** Worst frame interval in the window, ms (spikes matter more than averages in VR). */
   readonly worstFrameMs: number;
@@ -23,9 +23,10 @@ export interface PerfSnapshot {
  */
 export class PerfMonitor {
   private frameStart = 0;
-  private lastFrame = 0;
+  private lastFrame: number | undefined;
   private windowStart = 0;
   private frames = 0;
+  private intervals = 0;
   private sumInterval = 0;
   private worstInterval = 0;
   private sumCpu = 0;
@@ -36,11 +37,11 @@ export class PerfMonitor {
 
   beginFrame(now: number): void {
     this.frameStart = now;
-    if (this.lastFrame > 0) {
+    if (this.lastFrame !== undefined) {
       const interval = now - this.lastFrame;
       this.sumInterval += interval;
       if (interval > this.worstInterval) this.worstInterval = interval;
-      this.frames += 1;
+      this.intervals += 1;
     } else {
       this.windowStart = now;
     }
@@ -48,12 +49,15 @@ export class PerfMonitor {
   }
 
   endFrame(now: number, renderer: WebGLRenderer): void {
+    // The first frame has a CPU duration but no preceding interval. Later
+    // windows carry the gap from the last frame of the previous window.
+    this.frames += 1;
     this.sumCpu += now - this.frameStart;
-    if (now - this.windowStart < this.sampleMs || this.frames === 0) return;
+    if (now - this.windowStart < this.sampleMs || this.sumInterval <= 0) return;
     const { render, memory, programs } = renderer.info;
     this.latest = {
-      fps: (this.frames * 1000) / this.sumInterval,
-      frameMs: this.sumInterval / this.frames,
+      fps: (this.intervals * 1000) / this.sumInterval,
+      frameMs: this.sumInterval / this.intervals,
       worstFrameMs: this.worstInterval,
       cpuMs: this.sumCpu / this.frames,
       drawCalls: render.calls,
@@ -65,6 +69,7 @@ export class PerfMonitor {
     };
     this.windowStart = now;
     this.frames = 0;
+    this.intervals = 0;
     this.sumInterval = 0;
     this.worstInterval = 0;
     this.sumCpu = 0;

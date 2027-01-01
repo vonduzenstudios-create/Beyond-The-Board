@@ -6,6 +6,8 @@ import { signal, type Signal } from '@preact/signals-core';
  * signals with no DOM or three.js types, so any presenter can read them.
  */
 export interface PerfStats {
+  /** Effective desktop cap on the most recent draw. Zero follows the display. */
+  readonly drawLimit: 0 | 15 | 30 | 60;
   readonly fps: number;
   readonly frameMs: number;
   readonly worstFrameMs: number;

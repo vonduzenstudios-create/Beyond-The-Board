@@ -108,10 +108,16 @@ die is never seen to turn. Not measured on a GPU browser or Quest.
 
 ## How to measure
 
-- Desktop: press F2 or the Perf button. The overlay shows FPS, frame time, worst frame, CPU time,
-  draw calls, triangles, geometries, textures and programs (`packages/rendering/src/perf/`).
-- VR: with the overlay toggled on before entering VR, a small canvas panel near the player's seat
-  shows the same numbers.
+- On desktop, press F2 or choose **Perf**. Record the draw limit alongside measured FPS.
+  The limit follows the last draw decision, including background throttling and the display
+  rate during visible dice playback. The desktop panel shows raw frame intervals without
+  comparing them to the provisional headset target.
+- **Frame** and **Worst** measure gaps between starts of drawn frames. **CPU** averages
+  update and render submission time on drawn frames only. The first frame has a CPU
+  duration before there is an interval. Subsequent windows include the interval from the
+  last draw in the previous window. These measurements omit GPU time and skipped ticks'
+  CPU work. Draw calls, triangles, geometries, textures and programs use the last draw.
+- The separate VR panel retains its existing display.
 - Record each new baseline here with the date, device, browser version and scene.
 
 ## Known costs to watch
