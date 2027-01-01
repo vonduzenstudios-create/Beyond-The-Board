@@ -224,6 +224,12 @@ choosing Aldric or by reopening **Change** between fights. The controls use the 
 session settings. The host can keep or restore defaults without changing other overrides.
 See [rules coverage](RULES_COVERAGE.md) for the campaign rules.
 
+Open **Journal → Quests** during a fight or while exploring. Search the
+party's known objectives, current situation and outcome. Filter to open,
+optional or completed objectives. **Clear filters** brings back all
+progress. Between fights the **Objectives & progress** drawer remains
+available for a quick check.
+
 Every player can open **Journal → Dice history** to find recent public
 checks, initiative, attacks, damage and healing results. Filter by roll type
 or search for a name, number, Manual, Virtual or Automatic. One roll can

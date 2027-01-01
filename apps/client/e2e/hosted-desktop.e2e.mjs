@@ -386,6 +386,10 @@ async function exercise(browser, base) {
   await paused.waitFor({ state: 'hidden' });
   await pause.waitFor({ state: 'visible' });
   assert.equal((await location.innerText()).trim(), upstairs);
+  const partyObjectives = await page
+    .locator('.play__goals:not(.play__offers) > p.play__objective')
+    .count();
+  assert.ok(partyObjectives > 0);
   const journal = page.getByRole('button', { name: 'Journal', exact: true }).first();
   await journal.click();
   await page.getByRole('button', { name: 'Dice history', exact: true }).click();
@@ -458,12 +462,28 @@ async function exercise(browser, base) {
   await page.keyboard.press('f');
   await walking.waitFor({ state: 'hidden' });
   assert.equal((await allowance.innerText()).trim(), startFeet - 15 + ' ft left');
+  await journal.click();
+  await page.getByRole('button', { name: 'Quests', exact: true }).click();
+  const quests = page.getByRole('region', { name: 'Quest journal' });
+  const questRows = quests.getByRole('list', { name: 'Party objectives' }).getByRole('listitem');
+  assert.equal(await questRows.count(), partyObjectives);
+  const status = quests.getByRole('combobox', { name: 'Objective status' });
+  await status.selectOption('optional');
+  const search = quests.getByRole('searchbox', { name: 'Search quest journal' });
+  await search.fill('no-matching-entry-503');
+  await quests.getByText('No matching quest entries.', { exact: true }).waitFor();
+  await quests.getByRole('button', { name: 'Clear filters' }).click();
+  assert.equal(await status.inputValue(), 'all');
+  assert.equal(await search.inputValue(), '');
+  assert.equal(await questRows.count(), partyObjectives);
+  assert.equal((await allowance.innerText()).trim(), startFeet - 15 + ' ft left');
+  await journal.click();
   assert.deepEqual(errors, []);
   console.info(
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal',
   );
 }
 
