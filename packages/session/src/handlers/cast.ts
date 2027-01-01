@@ -115,6 +115,17 @@ export function cast(
       : ids.length > (rule.limit ?? 1) || new Set(ids).size !== ids.length)
   )
     return invalid('Check the number of targets for this slot.');
+  if (id === 'protection-from-poison') {
+    return accept(
+      ...events,
+      activity(state, creatureId, label + ' on', {
+        ...spend,
+        targetId,
+        cure: 'poisoned',
+        effect: { ...base, targetId, kind: id, duration: 600 },
+      }),
+    );
+  }
   if (id === 'lesser-restoration') {
     const conditions = option.cures?.[targetId] ?? [];
     const cure = p.detail ?? (conditions.length === 1 ? conditions[0] : undefined);

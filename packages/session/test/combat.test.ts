@@ -110,6 +110,7 @@ import wizardFive from '../../../content/creatures/demo-wizard.json';
 import detectPoison from '../../../content/spells/detect-poison-and-disease.json';
 import shockingGrasp from '../../../content/spells/shocking-grasp.json';
 import protectionEnergy from '../../../content/spells/protection-from-energy.json';
+import protectionPoison from '../../../content/spells/protection-from-poison.json';
 import clericFive from '../../../content/creatures/demo-cleric.json';
 import cleric from '../../../content/creatures/demo-cleric-3.json';
 import extra0 from '../../../content/spells/minor-illusion.json';
@@ -327,6 +328,7 @@ function content(
     species: origins.species,
     spells: [
       ...origins.spells,
+      { path: 'spells/' + protectionPoison.id + '.json', data: protectionPoison },
       ...[
         extra0,
         extra1,
@@ -9880,6 +9882,156 @@ describe('SRD combat actions', () => {
         expect(hit()).toBe(4);
         fight.effects!.pop();
         expect(hit()).toBe(type === 'fire' ? 4 : 9);
+      },
+    );
+  });
+  describe('Protection from Poison (#571)', () => {
+    const id = 'protection-from-poison',
+      actor = 'hero-1',
+      ally = 'hero-2';
+    function setup(type = 'poison') {
+      const choices = cleric.character.choices;
+      const caster = {
+        ...cleric,
+        character: {
+          ...cleric.character,
+          choices: {
+            ...choices,
+            'cleric.prepared': choices['cleric.prepared'].map((spell) =>
+              spell === 'command' ? id : spell,
+            ),
+          },
+        },
+      };
+      const rat = {
+        ...RAT,
+        combat: {
+          armorClass: 10,
+          hitPoints: 8,
+          initiative: -10,
+          attacks: [
+            {
+              id: 'bite',
+              name: 'Bite',
+              type: 'melee',
+              bonus: 4,
+              damage: { type, average: 9 },
+            },
+          ],
+        },
+      };
+      const adventure = arena();
+      (adventure.placements as { cell: number[] }[])[2]!.cell = [2, 2];
+      return magic(caster, false, 1, false, rat, adventure);
+    }
+    it('cures only Poisoned, leaves concentration alone, and replays both the cure and ward', () => {
+      const { t, bundle, turn } = setup();
+      const view = () => PlayerViewSchema.parse(t.session.projectFor('host')).encounter!;
+      const spell = view().spells!.find((s) => s.id === id)!;
+      expect(spell).toMatchObject({ level: 2, rangeFeet: 5, bonus: false, kind: 'party' });
+      expect(spell.concentration).toBeFalsy();
+      const guidance = view().spells!.find((s) => s.id === 'guidance')!;
+      t.ok(
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            action: 'cast',
+            characterId: actor,
+            turnId: turn.turnId,
+            spellId: 'guidance',
+            source: guidance.source,
+            level: 0,
+            targetId: actor,
+            detail: 'perception',
+          },
+        }),
+      );
+      // Keep enemy attacks from forcing an unrelated concentration save.
+      for (const foe of ['rat-1', 'rat-2']) t.ok(condition(t, foe, 'paralyzed'));
+      t.ok(
+        t.player('host', { type: 'EndTurn', payload: { characterId: actor, turnId: turn.turnId } }),
+      );
+      untilTurnOf(t, actor);
+      for (const foe of ['rat-1', 'rat-2']) t.ok(condition(t, foe, 'paralyzed', false));
+      t.ok(condition(t, ally, 'poisoned'));
+      t.ok(condition(t, ally, 'deafened'));
+      const cast = (targetId: string) =>
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            action: 'cast',
+            characterId: actor,
+            turnId: t.state.encounter!.turn!.turnId,
+            spellId: id,
+            targetId,
+            level: 2,
+            source: spell.source,
+          },
+        });
+      const before = t.state;
+      t.rejected(cast('rat-1'), 'unknown-target');
+      expect(t.state).toEqual(before);
+      const copy = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!copy.ok) throw Error(copy.problems.join(', '));
+      const result = t.ok(cast(ally));
+      expect(t.state.creatures[actor]!.expended!.spellSlots).toEqual({ '2': 1 });
+      expect(t.state.encounter!.turn).toMatchObject({ slotUsed: true, actionUsed: true });
+      expect(t.state.encounter!.turn!.bonusUsed).toBeFalsy();
+      const effects = t.state.encounter!.effects!;
+      expect(effects.map((e) => e.kind)).toEqual(
+        expect.arrayContaining(['guidance', 'deafened', id]),
+      );
+      expect(effects.some((e) => e.kind === 'poisoned')).toBe(false);
+      const ward = effects.find((e) => e.kind === id)!;
+      expect(ward).toMatchObject({ duration: 600, targetId: ally });
+      expect(effectsAtTurn(t.state.encounter!, actor, ward.round + 599)).toContainEqual(ward);
+      expect(effectsAtTurn(t.state.encounter!, actor, ward.round + 600)).not.toContainEqual(ward);
+      for (const batch of result.batches) copy.session.replay(batch);
+      expect(copy.session.getState()).toEqual(t.state);
+    });
+    it.each(['poison', 'acid'])(
+      'limits Protection to poison saves and damage, even under two wards (%s)',
+      (type) => {
+        const { t, cast } = setup(type);
+        t.ok(cast(id, actor));
+        const world = t.session.world,
+          state = SessionStateSchema.parse(t.state),
+          fight = state.encounter!;
+        const ward = fight.effects!.find((e) => e.kind === id)!;
+        fight.effects!.push({ ...ward, creatureId: ally });
+        const status = encounterView(world, state, 'host').combatants.find(
+          (c) => c.creatureId === actor,
+        )!.conditions;
+        expect(status?.filter((l) => l.startsWith('Protection from Poison'))).toHaveLength(1);
+        const target = state.creatures[actor]!,
+          foe = state.creatures['rat-1']!,
+          bite = findAttack(world, foe, 'bite', state)!;
+        expect(savingThrowRequest(world, state, target, 'constitution')).toMatchObject({
+          terms: [{ count: 1, sides: 20 }],
+        });
+        expect(
+          savingThrowRequest(world, state, target, 'constitution', 0, 'cunning-poison'),
+        ).toMatchObject({
+          terms: [{ count: 2, sides: 20, keep: { which: 'highest' } }],
+          edges: [
+            { effect: 'advantage', label: 'Protection from Poison', provenance: 'srd-5.2.1' },
+          ],
+        });
+        fight.roll = {
+          rollId: state.lastSeq,
+          kind: 'attack',
+          targetId: actor,
+          creatureId: foe.entityId,
+          attackId: bite.id,
+          attackName: bite.name,
+          deadlineAt: null,
+          request: attackRollRequest(world, state, foe, target, bite),
+        };
+        const events = resolveCombatRoll(world, state, d20(16), 'system', 0);
+        if (!Array.isArray(events)) throw Error(events.problem);
+        expect(events.find((e) => e.type === 'DamageDealt')?.payload.amount).toBe(
+          type === 'poison' ? 4 : 9,
+        );
       },
     );
   });

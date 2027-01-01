@@ -87,6 +87,11 @@ export function combatSpellRule(
       return effect(5, 'Choose a skill · +1d4 to each matching check · 1 minute', {
         concentration: true,
       });
+    case 'protection-from-poison':
+      return effect(
+        5,
+        'Touch an ally · end Poisoned, resist Poison damage and gain Advantage on saves against Poisoned for up to 1 hour in combat',
+      );
     case 'lesser-restoration':
       return effect(5, 'End one condition · Blinded, Deafened, Paralyzed or Poisoned', {
         bonus: true,

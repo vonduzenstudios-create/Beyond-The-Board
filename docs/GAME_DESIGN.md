@@ -210,6 +210,12 @@ The initiative list shows the extra 2 AC. The spell lasts up to ten
 minutes during the fight and ends early if Ava loses concentration.
 It starts prepared at level 5. At level 3, prepare it after a Long Rest.
 
+From level 3, Ava can prepare **Protection from Poison** after a Long Rest.
+Touch a party member or choose yourself. The spell ends Poisoned immediately,
+grants Resistance to Poison damage and gives Advantage on saves to avoid
+or end Poisoned. The ward lasts up to an hour in combat. You can keep
+concentrating on a different spell.
+
 At level 5, Ava can prepare **Protection from Energy** after a Long Rest.
 In combat, choose Acid, Cold, Fire, Lightning or Thunder. Touch a conscious
 party member or choose yourself. The spell gives Resistance to the chosen

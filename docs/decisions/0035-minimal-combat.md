@@ -426,6 +426,15 @@ Losing one caster's concentration leaves other sources in place.
 Use the same Armor Class helper for initiative, attacks and the
 Shield reaction. The sheet still shows equipment and base defenses.
 
+### Protection from Poison (#571)
+
+Protocol 78. Use one combat activity to clear all Poisoned sources on
+the target and apply a non-concentration ward. The effect lasts for
+600 rounds or until combat ends. It grants a single Resistance through
+the typed damage calculation. Only saves to avoid or end Poisoned benefit.
+Cunning Strike marks those saves on application and at turn end. A new
+Poisoned effect without a save can still take hold.
+
 ### Protection from Energy (#566)
 
 Protocol 76. Reuse the party Touch routes, including familiar delivery,

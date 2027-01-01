@@ -2328,7 +2328,8 @@ function pendingDamage(
   );
   const type = attack.damage.type;
   const defenses =
-    energyWard(state, targetId)?.detail === type
+    energyWard(state, targetId)?.detail === type ||
+    (type === 'poison' && effectOn(state, targetId, 'protection-from-poison'))
       ? {
           ...baseDefenses,
           resistances: [...(baseDefenses?.resistances ?? []), type],
