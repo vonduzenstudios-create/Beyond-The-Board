@@ -667,13 +667,14 @@ async function exercise(browser, base) {
   await journal.click();
   // Correct a restraint after spending 15 ft. Removing it must not
   // refund those squares, end the turn, or consume an action.
-  const rules = page.locator('.combat--active .combat__footer');
-  const rulesToggle = rules.locator(':scope > summary');
+  const rules = page.locator('.combat__footer');
+  const rulesToggle = rules.getByText('Combat rules & host controls', { exact: true });
   await rulesToggle.click();
   await rules.getByText('Correct a condition', { exact: true }).click();
   const conditionTarget = rules.getByRole('combobox', { name: 'Condition target' });
   const nora = await conditionTarget
-    .getByRole('option', { name: /^Nora/ })
+    .locator('option')
+    .filter({ hasText: /^Nora/ })
     .first()
     .getAttribute('value');
   assert.ok(nora);

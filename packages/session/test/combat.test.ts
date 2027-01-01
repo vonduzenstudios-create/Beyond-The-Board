@@ -8922,6 +8922,49 @@ describe('SRD combat actions', () => {
     t.ok(condition(t, hero.entityId, 'restrained', false));
     expect(attack().terms[0]).toMatchObject({ count: 2, keep: { which: 'highest' } });
   });
+  it.each(['restrained', 'paralyzed'] as const)(
+    'does not refund two stands after clearing %s, even on a turn that started at zero (#621)',
+    (kind) => {
+      for (const startHeld of [false, true]) {
+        const { t, bundle } = magic();
+        const characterId = startHeld ? 'hero-2' : 'hero-1';
+        if (startHeld) {
+          t.ok(condition(t, characterId, kind));
+          untilTurnOf(t, characterId);
+          expect(t.state.encounter!.turn!.movementPending).toBe(true);
+          const saved = restoreSession(
+            JSON.parse(JSON.stringify(createSaveFile(t.session))),
+            bundle,
+          );
+          if (!saved.ok) throw Error(saved.problems.join(', '));
+          expect(saved.session.getState()).toEqual(t.state);
+          const release = t.ok(condition(t, characterId, kind, false));
+          for (const batch of release.batches) saved.session.replay(batch);
+          expect(saved.session.getState()).toEqual(t.state);
+        }
+        const current = () => t.state.encounter!.turn!;
+        const turnId = current().turnId;
+        expect(current().movementLeftFeet).toBe(30);
+        for (const action of ['drop-prone', 'stand', 'drop-prone', 'stand'] as const)
+          t.ok(
+            t.player(startHeld ? 'guest' : 'host', {
+              type: 'CombatAction',
+              payload: { turnId, characterId, action },
+            }),
+          );
+        expect(current().movementLeftFeet).toBe(0);
+        expect(current().moved).toBeFalsy();
+        expect(current().movementPending).toBeFalsy();
+        t.ok(condition(t, characterId, kind));
+        const copy = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+        if (!copy.ok) throw Error(copy.problems.join(', '));
+        const release = t.ok(condition(t, characterId, kind, false));
+        expect(current().movementLeftFeet).toBe(0);
+        for (const batch of release.batches) copy.session.replay(batch);
+        expect(copy.session.getState()).toEqual(t.state);
+      }
+    },
+  );
   it('recovers unused Speed when the host clears paralysis on a turn that started with zero Speed', () => {
     const { t } = magic();
     t.ok(condition(t, 'hero-2', 'paralyzed'));
