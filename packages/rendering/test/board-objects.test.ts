@@ -160,7 +160,7 @@ describe('doors on the board', () => {
     });
     const tiles = view.root.getObjectByName('spell-area');
     if (!(tiles instanceof InstancedMesh)) throw new Error('No spell area');
-    const material = tiles.material;
+    const material: unknown = tiles.material;
     if (!(material instanceof MeshBasicMaterial)) throw new Error('No spell material');
     const blast = [];
     for (let row = 0; row < 9; row++) {
