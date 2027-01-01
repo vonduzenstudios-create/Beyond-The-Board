@@ -72,12 +72,13 @@ function visibleRoll(event: GameEvent, view: PlayerView) {
 export class GlassRoll {
   private pending: { id: string; gesture?: readonly GestureSample[] } | undefined;
   private seen = 0;
-  private loading: Promise<ThrowAnimation> | undefined;
+  private loading: AbortController | undefined;
   private animation: ThrowAnimation | undefined;
 
   constructor(
     private readonly prepare: (
       dice: CombatDice,
+      signal: AbortSignal,
       gesture?: readonly GestureSample[],
     ) => Promise<ThrowAnimation>,
   ) {}
@@ -145,9 +146,9 @@ export class GlassRoll {
     }
   }
   private play(dice: CombatDice, gesture?: readonly GestureSample[]) {
-    const request = gesture ? this.prepare(dice, gesture) : this.prepare(dice);
+    const request = new AbortController();
     this.loading = request;
-    void request.then(
+    void this.prepare(dice, request.signal, gesture).then(
       (animation) => {
         if (request !== this.loading) return animation.dispose();
         this.loading = undefined;
@@ -166,6 +167,7 @@ export class GlassRoll {
 
   skip(): void {
     this.pending = undefined;
+    this.loading?.abort();
     this.loading = undefined;
     this.animation?.dispose();
     this.animation = undefined;

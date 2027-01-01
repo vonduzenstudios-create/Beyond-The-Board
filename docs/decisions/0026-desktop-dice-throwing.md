@@ -182,6 +182,20 @@ The option defaults off. It never queues a replay, interrupts a local throw
 or replicates pointer input. Snapshots and focus changes discard playback.
 A group of events in the same update can only trigger one throw.
 
+## Planning a throw between frames (#537)
+
+Resume the same group simulation at each step. The desktop client
+checks elapsed time between physics slices and yields after about
+4 ms of planning. The slice and final mesh work can take longer.
+A short throw can finish preparation without waiting for a frame.
+
+A separate cancellation signal belongs to each local throw or public
+playback. On dismissal, a new roll, resync or change of perspective,
+cancel the frame request and close the generator immediately. This
+releases the simulation even when the tab stops receiving frames.
+Check the floor again after planning. Only the presentation is canceled.
+The committed result remains in the session.
+
 ## Savage Attacker dice (#381)
 
 A damage throw can compare two weapon sets. Use the recorded kept faces
