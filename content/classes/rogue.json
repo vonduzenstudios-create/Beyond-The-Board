@@ -156,11 +156,9 @@
     },
     {
       "name": "Cunning Strike",
-      "summary": "Forgo Sneak Attack dice for Poison, Trip or Withdraw (save DC 8 + Dexterity modifier + Proficiency Bonus).",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["attacks", "damage", "saving-throws", "conditions"]
-      },
+      "summary": "Choose Trip before a direct Sneak Attack. Trade one damage die for a chance to knock a Large or smaller target Prone. The target makes a Dexterity save after damage. Poison and Withdraw are not available yet.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "cunning-trip" }],
       "level": 5
     },
     {

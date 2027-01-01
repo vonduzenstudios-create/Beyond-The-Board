@@ -8,6 +8,7 @@ import {
   weaponBlocked,
   shotText,
   masteryHint,
+  sneakText,
   type CombatModel,
   type CombatantRow,
 } from '../view-models/combat';
@@ -21,7 +22,13 @@ export function WeaponChoices({
   weapon: AttackOption;
   book?: boolean;
 }) {
-  if (!weapon.twoHandedDamage && !weapon.savageAttacker && !weapon.greatWeaponFighting) return null;
+  if (
+    !weapon.twoHandedDamage &&
+    !weapon.savageAttacker &&
+    !weapon.greatWeaponFighting &&
+    !weapon.sneak?.trip
+  )
+    return null;
   const style = book ? 'play__small' : 'combat__mastery';
   return (
     <>
@@ -62,6 +69,25 @@ export function WeaponChoices({
             {weapon.twoHandedDamage && combat.gripId.value !== weapon.attackId
               ? ' Choose two hands first.'
               : ''}
+          </span>
+        </label>
+      )}
+      {weapon.sneak?.trip && (
+        <label class={style}>
+          <input
+            type="checkbox"
+            aria-label={
+              (book ? 'Use Cunning Strike Trip with ' : 'Next attack · Cunning Strike Trip with ') +
+              weapon.name
+            }
+            checked={combat.tripId.value === weapon.attackId}
+            onChange={(e) =>
+              combat.chooseTrip(e.currentTarget.checked ? weapon.attackId : undefined)
+            }
+          />
+          <span>
+            Cunning Strike · Trade 1d6 for Trip on a marked Sneak Attack. Dexterity save DC{' '}
+            {weapon.sneak.trip.dc} or Prone.
           </span>
         </label>
       )}
@@ -552,7 +578,9 @@ export function CombatPanel({
                   {row.feet !== undefined && row.status === 'fighting' && ' · ' + row.feet + ' ft'}
                   {cover && <strong>{cover}</strong>}
                   {canAttack && weapon?.sneak?.targets.includes(row.creatureId) && (
-                    <strong class="combat__sneak"> · Sneak Attack +{weapon.sneak.dice}d6</strong>
+                    <strong class="combat__sneak">
+                      {sneakText(weapon, row.creatureId, combat.tripId.value)}
+                    </strong>
                   )}
                   {row.armorClass !== undefined && ` · AC ${row.armorClass}`}
                 </span>

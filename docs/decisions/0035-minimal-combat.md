@@ -178,6 +178,16 @@ command. No targets or preview geometry supplied by a client determine who is hi
 A new view invalidates the local selection. Protocol 29 remains compatible with
 clients using only the direction and target names. See the coverage table for limits.
 
+## Cunning Strike (#409)
+
+Protocol 48 adds the Trip choice to a direct weapon attack. The player opts
+in at declaration. The host requires the level, grant, eligible Sneak Attack
+and a Large or smaller target. On a hit, apply Sneak Attack once using one
+fewer die, doubling the remaining dice for a critical (SRD 5.2.1 pp. 62–63).
+Keep the Dexterity save DC with the committed roll. Resolve the save only
+after positive damage to a target still fighting. This timing and the
+declaration control are implementation choices. No effect on readied attacks.
+
 ## Weapon reach feedback (#266)
 
 For the active controller, each weapon can carry optional reach problems against

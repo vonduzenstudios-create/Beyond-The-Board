@@ -90,6 +90,13 @@ export function shotText(weapon: AttackOption, id: string) {
   return range + coverText(weapon, id);
 }
 
+export function sneakText(weapon: AttackOption, id: string, tripId: string | undefined) {
+  const sneak = weapon.sneak;
+  if (!sneak?.targets.includes(id)) return '';
+  const trip = tripId === weapon.attackId && sneak.trip?.targets.includes(id);
+  return ' · Sneak Attack +' + (sneak.dice - (trip ? 1 : 0)) + 'd6' + (trip ? ' · Trip' : '');
+}
+
 export function masteryHint(weapon: AttackOption) {
   if (weapon.slow)
     return 'Slow on this attack · damage reduces Speed by 10 ft until your next turn.';
@@ -996,6 +1003,8 @@ export interface CombatModel {
   readonly chooseReckless: (enabled: boolean) => void;
   readonly gripId: ReadonlySignal<string | undefined>;
   readonly savageId: ReadonlySignal<string | undefined>;
+  readonly tripId: ReadonlySignal<string | undefined>;
+  readonly chooseTrip: (id: string | undefined) => void;
   readonly greatId: ReadonlySignal<string | undefined>;
   readonly chooseGreat: (id: string | undefined) => void;
   readonly chooseSavage: (id: string | undefined) => void;
@@ -1150,7 +1159,7 @@ export function createCombatModel(deps: {
   const reckless = computed(
     () => !!yourTurn.value && !!encounter.value?.turn?.canReckless && recklessView.value === view(),
   );
-  type StrikeOption = 'grip' | 'mastery' | 'savage' | 'great';
+  type StrikeOption = 'grip' | 'mastery' | 'savage' | 'great' | 'trip';
   const nextStrike = signal<
     ({ view: PlayerView; id: string } & Partial<Record<StrikeOption, boolean>>) | undefined
   >(undefined);
@@ -1163,6 +1172,7 @@ export function createCombatModel(deps: {
   const gripId = choiceFor('grip'),
     masteryId = choiceFor('mastery'),
     greatId = choiceFor('great'),
+    tripId = choiceFor('trip'),
     savageId = choiceFor('savage');
   function chooseStrikeOption(option: StrikeOption, id: string | undefined) {
     const current = view();
@@ -1175,7 +1185,9 @@ export function createCombatModel(deps: {
           ? masteryHint(weapon)
           : option === 'great'
             ? weapon.greatWeaponFighting && (!weapon.twoHandedDamage || gripId.value === id)
-            : weapon.savageAttacker);
+            : option === 'trip'
+              ? weapon.sneak?.trip?.targets.length
+              : weapon.savageAttacker);
     const prior = selected.value;
     if (id && current && yourTurn.value && allowed) {
       chosenAttack.value = id;
@@ -1200,6 +1212,11 @@ export function createCombatModel(deps: {
       greatId.value === attackId &&
       (!weapon.twoHandedDamage || gripId.value === attackId)
         ? { greatWeaponFighting: true as const }
+        : {}),
+      ...(weapon?.sneak?.trip?.targets.includes(command.payload.targetId) &&
+      tripId.value === attackId &&
+      command.payload.sneak !== false
+        ? { cunningTrip: true as const }
         : {}),
       ...(weapon?.savageAttacker && savageId.value === attackId
         ? { savageAttacker: true as const }
@@ -1282,6 +1299,8 @@ export function createCombatModel(deps: {
     },
     gripId,
     masteryId,
+    tripId,
+    chooseTrip: (id) => chooseStrikeOption('trip', id),
     savageId,
     greatId,
     chooseGreat: (id) => chooseStrikeOption('great', id),

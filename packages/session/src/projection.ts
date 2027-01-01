@@ -37,6 +37,7 @@ import {
   combatSpeed,
   hasAttackAlly,
   sneakDice,
+  cunningTripDc,
   lightAttack,
   versatileAttack,
   extraAttackIndex,
@@ -694,6 +695,8 @@ export function encounterView(
                   }
                 : undefined;
             let dice = 0;
+            const tripTargets: string[] = [];
+            let tripDc: number | undefined;
             const targets = ordered.flatMap((c) => {
               if (c.side !== 'foes' || c.fled || unseen(c.creatureId)) return [];
               const target = state.creatures[c.creatureId];
@@ -714,6 +717,11 @@ export function encounterView(
                 afterAim.push(c.creatureId);
               const count = sneakDice(world, state, turnCreature, target, weapon);
               if (!count) return [];
+              const dc = cunningTripDc(world, turnCreature, target, weapon, count);
+              if (dc) {
+                tripDc = dc;
+                tripTargets.push(c.creatureId);
+              }
               dice = count;
               return [c.creatureId];
             });
@@ -730,7 +738,15 @@ export function encounterView(
               ...(targetIssues.length ? { targetIssues } : {}),
               ...(longRangeTargets.length ? { longRangeTargets } : {}),
               ...(halfCoverTargets.length ? { halfCoverTargets } : {}),
-              ...(dice ? { sneak: { targets, dice } } : {}),
+              ...(dice
+                ? {
+                    sneak: {
+                      targets,
+                      dice,
+                      ...(tripDc ? { trip: { dc: tripDc, targets: tripTargets } } : {}),
+                    },
+                  }
+                : {}),
               ...(afterAim.length ? { afterAim } : {}),
               ...(extraAttack ? { extraAttack: true } : {}),
               ...(offhand

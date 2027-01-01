@@ -27,6 +27,7 @@ import type {
   RollInput,
 } from '@btb/protocol';
 import {
+  abilityModifier,
   attackOutcome,
   shieldCanPrevent,
   attackRequest,
@@ -1105,6 +1106,31 @@ export function sneakDice(
   );
   return edge === 'advantage' || ally ? Math.ceil(level / 2) : 0;
 }
+/** SRD 5.2.1 p. 63. Spend a Sneak Attack die before a critical
+ * doubles the remaining dice. Called only for direct weapon attacks. */
+export function cunningTripDc(
+  world: SessionWorld,
+  actor: CreatureRecord,
+  target: CreatureRecord,
+  weapon: CombatAttack,
+  extra: number,
+) {
+  if (
+    extra < 2 ||
+    weapon.damage.kind === 'average' ||
+    footprintCells(requireTemplate(world, target.templateId).size) > 2
+  )
+    return;
+  const source = requireTemplate(world, actor.templateId);
+  if (
+    !source.character?.classes.some((c) => c.class === 'rogue' && c.level >= 5) ||
+    !characterBuild(source, world.content)?.combatFeatures.has('cunning-trip')
+  )
+    return;
+  const stats = statsOf(world, actor);
+  return 8 + stats.proficiencyBonus + abilityModifier(stats.abilities?.dexterity ?? 10);
+}
+
 /** SRD pp. 29, 48, 90. Track each Attack action independently. A Loading
  * weapon can fire once per action. Our weapon options group copies by item id. */
 export function extraAttackIndex(
@@ -1518,6 +1544,41 @@ export function resolveCombatRoll(
             roll.slow ? 'slow' : undefined,
           ),
         );
+        if (
+          roll.tripDc &&
+          events.some(
+            (e) =>
+              e.type === 'DamageDealt' &&
+              e.payload.targetId === roll.targetId &&
+              e.payload.amount > 0 &&
+              !e.payload.down,
+          )
+        ) {
+          const hit = after([]);
+          const target = hit.creatures[roll.targetId!]!;
+          const check = save(world, hit, target, 'dexterity', roll.tripDc, events);
+          events.push(
+            activity(
+              hit,
+              target.entityId,
+              'Cunning Strike · Trip · Dexterity save ' +
+                check.total +
+                ' vs DC ' +
+                roll.tripDc +
+                (check.success ? ' succeeds' : ' fails · Prone'),
+              check.success || effectOn(hit, target.entityId, 'prone')
+                ? {}
+                : {
+                    effect: {
+                      kind: 'prone',
+                      creatureId: actor.entityId,
+                      targetId: target.entityId,
+                      round: encounter.round,
+                    },
+                  },
+            ),
+          );
+        }
       }
       break;
     }
@@ -1564,6 +1625,7 @@ function attackResultEvents(
     | 'attackId'
     | 'spell'
     | 'sneakDice'
+    | 'tripDc'
     | 'bonusAttack'
     | 'nonlethal'
     | 'slow'
@@ -1652,6 +1714,7 @@ function attackResultEvents(
     (hit && roll.greatWeaponFighting ? ' · Great Weapon Fighting' : '') +
     (outcome.critical && dice.natural === 19 ? ' · Improved Critical' : '') +
     (hit && attack.sap ? ' · Sap' : '') +
+    (hit && roll.tripDc ? ' · Cunning Strike · Trip' : '') +
     (hit && roll.sneakDice
       ? ' + Sneak Attack (' + roll.sneakDice * (critical ? 2 : 1) + 'd6)'
       : '');
@@ -1812,6 +1875,7 @@ function attackResultEvents(
       attackId: attack.id,
       attackName,
       ...(roll.twoHanded ? { twoHanded: true as const } : {}),
+      ...(roll.tripDc ? { tripDc: roll.tripDc } : {}),
       ...(roll.nonlethal ? { nonlethal: true } : {}),
       ...(roll.slow && attack.slow ? { slow: true as const } : {}),
       ...(dodge ? { uncannyDodge: true as const } : {}),

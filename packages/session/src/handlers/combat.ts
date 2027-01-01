@@ -16,6 +16,7 @@ import {
   combatSpeed,
   hasAttackAlly,
   sneakDice,
+  cunningTripDc,
   lightAttack,
   versatileAttack,
   continueCombat,
@@ -215,7 +216,16 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         ]
       : [];
     const committed = declarations.length ? applyPending(state, declarations) : state;
-    const extra = sneak === false ? 0 : sneakDice(world, committed, attacker, target, attack);
+    const eligible = sneak === false ? 0 : sneakDice(world, committed, attacker, target, attack);
+    const tripDc = command.payload.cunningTrip
+      ? cunningTripDc(world, attacker, target, attack, eligible)
+      : undefined;
+    if (command.payload.cunningTrip && !tripDc)
+      return reject(
+        'not-now',
+        'Trip requires Cunning Strike and an eligible Sneak Attack against a Large or smaller creature.',
+      );
+    const extra = eligible - (tripDc ? 1 : 0);
     if (sneak && !extra)
       return reject(
         'not-now',
@@ -230,7 +240,11 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         creatureId: characterId,
         targetId,
         attackId,
-        attackName: (grip ?? attack).name + (extra ? ' + Sneak Attack (' + extra + 'd6)' : ''),
+        attackName:
+          (grip ?? attack).name +
+          (extra ? ' + Sneak Attack (' + extra + 'd6)' : '') +
+          (tripDc ? ' · Cunning Strike · Trip' : ''),
+        ...(tripDc ? { tripDc } : {}),
         ...(grip ? { twoHanded: true as const } : {}),
         ...(command.payload.savageAttacker ? { savageAttacker: true as const } : {}),
         ...(command.payload.greatWeaponFighting ? { greatWeaponFighting: true as const } : {}),

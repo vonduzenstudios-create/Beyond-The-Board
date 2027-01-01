@@ -521,7 +521,7 @@ describe('class and subclass features at level 5', () => {
     for (const name of ['Sneak Attack', 'Cunning Action', 'Steady Aim'])
       expect(features.get(name)).toBe('applied');
     expect(features.get('Uncanny Dodge')).toBe('applied');
-    expect(features.get('Cunning Strike')).toBe('unavailable');
+    expect(features.get('Cunning Strike')).toBe('applied');
     expect(features.get('Second-Story Work: Climber')).toBe('calculated');
     const build = characterBuild(template('demo-rogue'), loaded)!;
     expect(build.feats.map((f) => f.feat.id).sort()).toEqual([

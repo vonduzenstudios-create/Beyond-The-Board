@@ -170,6 +170,8 @@ export const PendingCombatRollSchema = z.object({
   attackId: ContentIdSchema.optional(),
   attackName: z.string().optional(),
   sneakDice: z.number().int().positive().optional(),
+  /** Host-derived Cunning Strike DC, kept across attack and damage rolls. */
+  tripDc: z.number().int().positive().optional(),
   nick: z.boolean().optional(),
   bonusAttack: z.boolean().optional(),
   nonlethal: z.boolean().optional(),
@@ -221,7 +223,15 @@ export const AttackOptionSchema = z.object({
   twoHandedDamage: z.string().optional(),
   greatWeaponFighting: z.literal(true).optional(),
   savageAttacker: z.literal(true).optional(),
-  sneak: z.object({ dice: z.number().int(), targets: z.array(ContentIdSchema) }).optional(),
+  sneak: z
+    .object({
+      dice: z.number().int(),
+      targets: z.array(ContentIdSchema),
+      trip: z
+        .object({ dc: z.number().int().positive(), targets: z.array(ContentIdSchema) })
+        .optional(),
+    })
+    .optional(),
   afterAim: z.array(ContentIdSchema).optional(),
   nick: z.boolean().optional(),
   offhand: z.boolean().optional(),

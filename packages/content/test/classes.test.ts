@@ -689,7 +689,7 @@ describe('Rogue and Thief (C3d)', () => {
       'Second-Story Work: Climber:calculated',
       'Second-Story Work: Jumper:described',
       'Ability Score Improvement:applied',
-      'Cunning Strike:unavailable',
+      'Cunning Strike:applied',
       'Uncanny Dodge:applied',
     ]);
     expectLevelOrder(build.features, 'Thief (Rogue)', 3);
