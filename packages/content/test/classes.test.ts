@@ -200,6 +200,14 @@ function expectLevelOrder(
 }
 
 describe('Barbarian and Berserker (SRD 5.2.1 pp. 28–30)', () => {
+  it('allows only melee training at both Barbarian mastery choices (#529)', () => {
+    expect(
+      problemsOf(barbarianData(1, [], { 'barbarian.weapon-mastery': ['longbow', 'handaxe'] })),
+    ).toContain('barbarian.weapon-mastery: Longbow is not a Melee weapon');
+    expect(
+      problemsOf(barbarianData(4, [], { 'barbarian.weapon-mastery-4': ['shortbow'] })),
+    ).toContain('barbarian.weapon-mastery-4: Shortbow is not a Melee weapon');
+  });
   it.each([
     [1, 2, 2, 14, 30],
     [2, 2, 2, 14, 30],

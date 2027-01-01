@@ -2348,7 +2348,7 @@ describe('Reckless Attack (#344)', () => {
       level,
       [{ item: 'longsword' }, { item: 'shortbow' }, { item: 'arrows' }],
       {
-        'barbarian.weapon-mastery': ['dagger', 'shortbow'],
+        'barbarian.weapon-mastery': ['dagger', 'greatsword'],
         ...(level >= 4 ? { 'barbarian.weapon-mastery-4': ['club'] } : {}),
       },
     );
@@ -2458,7 +2458,7 @@ describe('Physical saving throws (#287)', () => {
   const id = 'hero-1';
   function barbarian(level: number, equipped = false) {
     const hero = barbarianData(level, [{ item: 'chain-mail', equipped }], {
-      'barbarian.weapon-mastery': ['dagger', 'shortbow'],
+      'barbarian.weapon-mastery': ['dagger', 'club'],
     });
     return table(1, content({ creatures: [hero] }));
   }
@@ -11116,6 +11116,73 @@ describe('casting between fights', () => {
       t.ok(rest(t, 'cancel'));
       expect(t.state.creatures[id]!.masteryWeapons).toBeUndefined();
     });
+    it.each([1, 3, 4, 5])(
+      'keeps one melee swap at Barbarian level %i through the next rest (#529)',
+      (level) => {
+        const later = level >= 4;
+        const hero = barbarianData(level, [{ item: 'longsword' }, { item: 'club' }], {
+          'barbarian.weapon-mastery': ['dagger', 'longsword'],
+          ...(later ? { 'barbarian.weapon-mastery-4': ['greatsword'] } : {}),
+        });
+        const bundle = content({ creatures: [hero] }),
+          t = table(1, bundle);
+        const original = ['dagger', 'longsword', ...(later ? ['greatsword'] : [])];
+        const practice = () =>
+          PlayerViewSchema.parse(t.session.projectFor('host')).camps!.find(
+            (c) => c.characterId === id,
+          )?.practice;
+        const gear = t.state.creatures[id]!.gear;
+        t.ok(rest(t, 'begin'));
+        expect(practice()).toMatchObject({ ids: original, limit: 1 });
+        expect(practice()!.choices.map((c) => c.id)).not.toContain('shortbow');
+        const next = [...original.slice(0, -1), 'club'];
+        for (const ids of [
+          [...original.slice(0, -1), 'shortbow'],
+          ['quarterstaff', ...next.slice(1)],
+          [...next.slice(0, -1), 'dagger'],
+        ]) {
+          t.rejected(rest(t, 'finish', { masteryWeapons: ids }), 'not-now');
+        }
+        const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+        if (!saved.ok) throw Error(saved.problems.join(', '));
+        const result = t.ok(rest(t, 'finish', { masteryWeapons: next }));
+        for (const batch of result.batches) saved.session.replay(batch);
+        expect(saved.session.getState()).toEqual(t.state);
+        expect(t.state.creatures[id]!.gear).toEqual(gear);
+        const file = createSaveFile(t.session);
+        expect(restoreSession(file, bundle).ok).toBe(true);
+        const bad = JSON.parse(JSON.stringify(file)) as typeof file;
+        bad.state.creatures[id]!.masteryWeapons = [...next.slice(0, -1), 'shortbow'];
+        expect(restoreSession(bad, bundle).ok).toBe(false);
+        t.ok(rest(t, 'begin', { elapsed16: true }));
+        expect(practice()?.ids).toEqual(next);
+        t.ok(rest(t, 'finish'));
+        startFight(t);
+        expect(
+          t.session.projectFor('host').encounter!.attacks.find((w) => w.attackId === 'club')?.slow,
+        ).toBe(true);
+      },
+    );
+    it.each(['paladin', 'ranger'])(
+      'allows either or both choices without exposing the %s plan (#529)',
+      (kind) => {
+        const hero = kind === 'ranger' ? rangerData() : paladinData();
+        const bundle = content({ creatures: [hero] }),
+          t = table(1, bundle);
+        const practice = (who: string) =>
+          t.session.projectFor(who).camps?.find((c) => c.characterId === id)?.practice;
+        t.ok(rest(t, 'begin'));
+        expect(practice('host')).toMatchObject({ limit: 2, ids: ['longsword', 'dagger'] });
+        expect(practice('guest')).toBeUndefined();
+        t.rejected(rest(t, 'finish', { masteryWeapons: ['club', 'club'] }), 'not-now');
+        t.ok(rest(t, 'finish', { masteryWeapons: ['shortbow', 'club'] }));
+        t.ok(rest(t, 'begin', { elapsed16: true }));
+        expect(practice('host')?.ids).toEqual(['shortbow', 'club']);
+        t.ok(rest(t, 'finish', { masteryWeapons: ['longsword', 'club'] }));
+        expect(t.state.creatures[id]!.masteryWeapons).toEqual(['longsword', 'club']);
+        expect(restoreSession(createSaveFile(t.session), bundle).ok).toBe(true);
+      },
+    );
     it('lets a Rogue change both weapons but rejects nonproficient choices', () => {
       const hero = {
         ...rogueFive,

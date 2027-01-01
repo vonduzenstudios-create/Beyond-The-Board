@@ -687,22 +687,24 @@ export function characterWeaponAttacks(
   return attacks;
 }
 
-/** Long Rest practice (SRD pp. 48, 62). Keep the base choice and a
- * Fighter's fourth pick in the same order as the original class keys.
+/** Long Rest practice (SRD pp. 29, 48, 54, 58–59, 62). Keep the base choice
+ * and the level-four pick in the same order as the original class keys.
  * Supplying a list never adds a grant the build did not already have. */
 function masterySlots(template: CreatureTemplate) {
   const character = template.character;
   if (!character || character.classes.length !== 1) return;
   const name = character.classes[0]!.class;
-  if (name !== 'fighter' && name !== 'rogue') return;
+  if (!['fighter', 'rogue', 'barbarian', 'ranger', 'paladin'].includes(name)) return;
   const first = name + '.weapon-mastery',
-    fourth = 'fighter.weapon-mastery-4';
+    later = name + '.weapon-mastery-4';
+  const baseCount = name === 'fighter' ? 3 : 2;
+  const drills = name === 'fighter' || name === 'barbarian';
   const keys = [first];
-  if (name === 'fighter' && character.classes[0]!.level >= 4) keys.push(fourth);
+  if (drills && character.classes[0]!.level >= 4) keys.push(later);
   const ids: string[] = [];
   for (const key of keys) {
     const group = character.choices[key];
-    const size = key === fourth ? 1 : name === 'fighter' ? 3 : 2;
+    const size = key === later ? 1 : baseCount;
     if (!Array.isArray(group) || group.length !== size) return;
     for (const weapon of group) {
       if (typeof weapon !== 'string') return;
@@ -711,10 +713,12 @@ function masterySlots(template: CreatureTemplate) {
   }
   return {
     key: first,
-    fourth,
+    later,
+    baseCount,
+    meleeOnly: name === 'barbarian',
     ids,
     proficientOnly: name === 'rogue',
-    limit: name === 'fighter' ? 1 : 2,
+    limit: drills ? 1 : 2,
   };
 }
 
@@ -724,7 +728,7 @@ export function masteryPractice(template: CreatureTemplate, catalog: CharacterCa
   const proficiencies = characterWeaponProficiencies(template, catalog);
   const choices = [...catalog.items.values()]
     .flatMap((item) => {
-      if (item.kind !== 'weapon') return [];
+      if (item.kind !== 'weapon' || (slots.meleeOnly && item.weapon.type !== 'melee')) return [];
       if (
         slots.proficientOnly &&
         !weaponProficient(proficiencies, { id: item.id, spec: item.weapon })
@@ -756,8 +760,8 @@ export function trainedTemplate(
   if (!ids || !source.character) return source;
   const slots = masterySlots(source);
   if (!slots || slots.ids.length !== ids.length) return source;
-  const choices = { ...source.character.choices, [slots.key]: ids.slice(0, 3) };
-  if (ids.length === 4) choices[slots.fourth] = ids.slice(3);
+  const choices = { ...source.character.choices, [slots.key]: ids.slice(0, slots.baseCount) };
+  if (ids.length > slots.baseCount) choices[slots.later] = ids.slice(slots.baseCount);
   return { ...source, character: { ...source.character, choices } };
 }
 

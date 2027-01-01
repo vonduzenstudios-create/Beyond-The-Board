@@ -321,6 +321,7 @@ export const ChoicePointSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     id: ChoiceIdSchema,
     kind: z.literal('weapon-mastery'),
+    meleeOnly: z.literal(true).optional(),
     count: Count,
     proficientOnly: z.boolean().default(false),
   }),

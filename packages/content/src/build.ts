@@ -501,6 +501,10 @@ class Builder {
             provenance: item.provenance,
             spec: item.weapon,
           };
+          if (choice.meleeOnly && item.weapon.type !== 'melee') {
+            this.problems.push(`${key}: ${item.name} is not a Melee weapon`);
+            continue;
+          }
           if (choice.proficientOnly && !weaponProficient(proficiencies, ref)) {
             this.problems.push(
               `${key}: ${item.name} is not a weapon this character is proficient with`,
