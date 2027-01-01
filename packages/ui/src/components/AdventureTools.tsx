@@ -1047,7 +1047,12 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
                     }}
                   >
                     {label}
-                    {sneakText(weapon, row.creatureId, combat.tripId.value)}
+                    {sneakText(
+                      weapon,
+                      row.creatureId,
+                      combat.tripId.value,
+                      combat.withdrawId.value,
+                    )}
                     {hint}
                   </button>
                 );

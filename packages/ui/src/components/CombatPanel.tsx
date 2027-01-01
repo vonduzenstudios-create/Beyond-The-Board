@@ -27,7 +27,8 @@ export function WeaponChoices({
     !weapon.twoHandedDamage &&
     !weapon.savageAttacker &&
     !weapon.greatWeaponFighting &&
-    !weapon.sneak?.trip
+    !weapon.sneak?.trip &&
+    !weapon.sneak?.withdrawFeet
   )
     return null;
   const style = book ? 'play__small' : 'combat__mastery';
@@ -89,6 +90,26 @@ export function WeaponChoices({
           <span>
             Cunning Strike · Trade 1d6 for Trip on a marked Sneak Attack. Dexterity save DC{' '}
             {weapon.sneak.trip.dc} or Prone.
+          </span>
+        </label>
+      )}
+      {!!weapon.sneak?.withdrawFeet && (
+        <label class={style}>
+          <input
+            type="checkbox"
+            aria-label={
+              (book
+                ? 'Use Cunning Strike Withdraw with '
+                : 'Next attack · Cunning Strike Withdraw with ') + weapon.name
+            }
+            checked={combat.withdrawId.value === weapon.attackId}
+            onChange={(e) =>
+              combat.chooseWithdraw(e.currentTarget.checked ? weapon.attackId : undefined)
+            }
+          />
+          <span>
+            Cunning Strike · Trade 1d6 for Withdraw on a Sneak Attack. After damage, move up to{' '}
+            {weapon.sneak.withdrawFeet} ft without provoking Opportunity Attacks.
           </span>
         </label>
       )}
@@ -678,7 +699,12 @@ export function CombatPanel({
                   {cover && <strong>{cover}</strong>}
                   {canAttack && weapon?.sneak?.targets.includes(row.creatureId) && (
                     <strong class="combat__sneak">
-                      {sneakText(weapon, row.creatureId, combat.tripId.value)}
+                      {sneakText(
+                        weapon,
+                        row.creatureId,
+                        combat.tripId.value,
+                        combat.withdrawId.value,
+                      )}
                     </strong>
                   )}
                   {row.armorClass !== undefined && ` · AC ${row.armorClass}`}
@@ -812,6 +838,27 @@ export function CombatPanel({
                 >
                   Second Wind · {turn.secondWind}
                 </button>
+              )}
+              {turn.withdraw && (
+                <div>
+                  <button
+                    type="button"
+                    class="chip"
+                    aria-pressed={combat.shifting.value === 'withdraw'}
+                    onClick={() =>
+                      combat.chooseShift(combat.shifting.value === 'withdraw' ? false : 'withdraw')
+                    }
+                  >
+                    {combat.shifting.value === 'withdraw'
+                      ? 'Cancel Withdraw'
+                      : 'Withdraw · ' + turn.withdraw.feet + ' ft'}
+                  </button>
+                  <p class="play__small">
+                    {combat.shifting.value === 'withdraw'
+                      ? 'Click a space or drag your miniature now. No Opportunity Attacks.'
+                      : 'Move now without spending movement. Another action or ordinary movement ends this choice.'}
+                  </p>
+                </div>
               )}
               {turn.criticalMove && (
                 <div>

@@ -817,6 +817,71 @@ it.each([false, true])('sets the reaction from a Rogue turn (enabled %s)', async
     { type: 'CombatAction', payload: { characterId: 'c0', turnId: 45, action: 'uncanny-auto' } },
   ]);
 });
+it('keeps Withdraw exclusive with Trip in initiative and the Spellbook (#484)', async () => {
+  const sent = await mountFight((f) => {
+    f.attacks[1]!.sneak = {
+      dice: 3,
+      targets: ['c1', 'c2'],
+      trip: { dc: 15, targets: ['c2'] },
+      withdrawFeet: 15,
+    };
+  });
+  await act(() => button('Spellbook').click());
+  const choice = (name: string, prefix = 'Use') =>
+    root.querySelector<HTMLInputElement>(
+      'input[aria-label="' + prefix + ' Cunning Strike ' + name + ' with Shortbow"]',
+    )!;
+  await act(() => choice('Withdraw').click());
+  expect(root.textContent).toContain('Sneak Attack +2d6 · Withdraw');
+  await act(() => choice('Trip').click());
+  expect(choice('Withdraw').checked).toBe(false);
+  await act(() => choice('Withdraw').click());
+  expect(choice('Trip').checked).toBe(false);
+  await act(() => button('Spellbook').click());
+  expect(choice('Withdraw', 'Next attack ·').checked).toBe(true);
+  await draft('I am shooting the wolf.');
+  const list = root.querySelectorAll<HTMLButtonElement>(
+    '[aria-label="Choose attack target"] button',
+  );
+  await act(() => list[1]!.click());
+  expect(sent).toEqual([
+    {
+      type: 'CombatAttack',
+      payload: {
+        turnId: 45,
+        characterId: 'c0',
+        attackId: 'bow',
+        targetId: 'c2',
+        cunningWithdraw: true,
+      },
+    },
+  ]);
+  expect(choice('Withdraw', 'Next attack ·').checked).toBe(false);
+});
+it('uses the offered move only and accepts a typed Withdraw destination (#484)', async () => {
+  const sent = await mountFight((f) => {
+    f.turn!.withdraw = { id: 87, feet: 15 };
+  });
+  await act(() => button('Withdraw · 15 ft').click());
+  expect(button('Cancel Withdraw').getAttribute('aria-pressed')).toBe('true');
+  await act(() => button('Cancel Withdraw').click());
+  expect(sent).toEqual([]);
+  await draft('I withdraw to -2, 1.');
+  await act(() => button('Act').click());
+  expect(sent).toEqual([
+    {
+      type: 'CombatAction',
+      payload: {
+        turnId: 45,
+        characterId: 'c0',
+        action: 'withdraw',
+        withdrawId: 87,
+        destination: { col: -2, row: 1 },
+      },
+    },
+  ]);
+});
+
 it('keeps the immediate Champion move separate from spending Second Wind (#462)', async () => {
   const ui = createUiState();
   const sent = await mountFight((f) => {

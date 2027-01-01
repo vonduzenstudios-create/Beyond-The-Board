@@ -385,6 +385,7 @@ export const CombatActionCommandSchema = command(
       'aim',
       'second-wind',
       'remarkable-athlete',
+      'withdraw',
       'divine-spark',
       'preserve-life',
       'lay-on-hands',
@@ -398,6 +399,7 @@ export const CombatActionCommandSchema = command(
     ]),
     /** A new critical hit on the same turn cannot reuse an earlier selection. */
     criticalMoveId: z.number().int().positive().optional(),
+    withdrawId: z.number().int().positive().optional(),
     hands: z
       .object({
         heal: z.number().int().nonnegative().max(100),
@@ -435,6 +437,7 @@ export const CombatAttackCommandSchema = command(
     turnId: CombatTurnIdSchema.optional(),
     sneak: z.boolean().optional(),
     cunningTrip: z.literal(true).optional(),
+    cunningWithdraw: z.literal(true).optional(),
     bonusAttack: z.boolean().optional(),
     nonlethal: z.boolean().optional(),
     slow: z.literal(true).optional(),

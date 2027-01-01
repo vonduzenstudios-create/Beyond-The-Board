@@ -496,6 +496,10 @@ export function encounterView(
     turnCreature && !paralyzed && controls(turnCreature.entityId)
       ? combatLoadout(world, turnCreature)
       : undefined;
+  const withdrawFeet =
+    turnCreature && loadout?.cunningWithdraw && !encounter.roll && !state.attention
+      ? halfSpeedFeet(world, state, turnCreature)
+      : 0;
   const athleteFeet =
     turnCreature &&
     turn?.criticalMoveId &&
@@ -669,6 +673,9 @@ export function encounterView(
               : {}),
             ...(loadout?.secondWind ? { secondWind: loadout.secondWind } : {}),
             ...(shiftFeet >= 5 ? { tacticalShiftFeet: shiftFeet } : {}),
+            ...(turn.withdrawId && withdrawFeet >= 5
+              ? { withdraw: { id: turn.withdrawId, feet: withdrawFeet } }
+              : {}),
             ...(turn.criticalMoveId && athleteFeet >= 5
               ? { criticalMove: { id: turn.criticalMoveId, feet: athleteFeet } }
               : {}),
@@ -800,6 +807,9 @@ export function encounterView(
                       targets,
                       dice,
                       ...(tripDc ? { trip: { dc: tripDc, targets: tripTargets } } : {}),
+                      ...(withdrawFeet >= 5 && dice >= 2 && weapon.damage.kind === 'dice'
+                        ? { withdrawFeet }
+                        : {}),
                     },
                   }
                 : {}),

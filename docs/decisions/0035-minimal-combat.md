@@ -202,6 +202,15 @@ Keep the Dexterity save DC with the committed roll. Resolve the save only
 after positive damage to a target still fighting. This timing and the
 declaration control are implementation choices. No effect on readied attacks.
 
+Withdraw (#484, SRD p. 63) costs the same die. Allow exactly one
+Cunning Strike on the direct attack. The player chooses it at declaration
+and the host binds it to the pending damage. Require at least one legal
+step's worth of Speed before offering the option. A hit dealing positive
+damage can grant a single protected move to the controller on their turn.
+The offer uses its event sequence and expires like Remarkable Athlete.
+Recheck terrain, occupancy and half current Speed before accepting a move.
+This leaves ordinary movement and the Bonus Action available. Protocol 60.
+
 ## Lay On Hands (#415)
 
 Protocol 49 adds a combat action for the neutral Paladin build. Offer the

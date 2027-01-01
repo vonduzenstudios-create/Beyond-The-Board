@@ -6,6 +6,7 @@ import { damageSurvival, rollDeathSave, survivalOf } from './survival';
 import {
   activity,
   combatSpeed,
+  halfSpeedFeet,
   armorClassOf,
   blessRoll,
   combatSkillCheck,
@@ -1663,6 +1664,28 @@ export function resolveCombatRoll(
       });
     }
   }
+  // SRD p. 63. A direct Sneak Attack shares one damage roll. Offer
+  // Withdraw once the damage has resolved, never on a miss or immunity.
+  if (
+    roll.kind === 'damage' &&
+    roll.cunningWithdraw &&
+    now.encounter?.turn?.creatureId === roll.creatureId &&
+    events.some(
+      (e) =>
+        e.type === 'DamageDealt' &&
+        e.payload.attackerId === roll.creatureId &&
+        e.payload.amount > 0 &&
+        !e.payload.unseen,
+    )
+  ) {
+    const actor = now.creatures[roll.creatureId]!;
+    if (isConscious(world, actor) && halfSpeedFeet(world, now, actor) >= 5)
+      events.push(
+        activity(now, roll.creatureId, 'can Withdraw after Cunning Strike', {
+          offerWithdraw: true,
+        }),
+      );
+  }
   // SRD p. 49. Wait for damage and its riders. Do not interrupt someone
   // else's turn, an unfinished attack, or an automatic reaction.
   if (
@@ -1707,6 +1730,7 @@ function attackResultEvents(
     | 'spell'
     | 'sneakDice'
     | 'tripDc'
+    | 'cunningWithdraw'
     | 'bonusAttack'
     | 'nonlethal'
     | 'slow'
@@ -1797,6 +1821,7 @@ function attackResultEvents(
     (outcome.critical && dice.natural === 19 ? ' · Improved Critical' : '') +
     (hit && attack.sap ? ' · Sap' : '') +
     (hit && roll.tripDc ? ' · Cunning Strike · Trip' : '') +
+    (hit && roll.cunningWithdraw ? ' · Cunning Strike · Withdraw' : '') +
     (hit && roll.sneakDice
       ? ' + Sneak Attack (' + roll.sneakDice * (critical ? 2 : 1) + 'd6)'
       : '');
@@ -1959,6 +1984,7 @@ function attackResultEvents(
       attackName,
       ...(roll.twoHanded ? { twoHanded: true as const } : {}),
       ...(roll.tripDc ? { tripDc: roll.tripDc } : {}),
+      ...(roll.cunningWithdraw ? { cunningWithdraw: true as const } : {}),
       ...(roll.nonlethal ? { nonlethal: true } : {}),
       ...(roll.slow && attack.slow ? { slow: true as const } : {}),
       ...(dodge ? { uncannyDodge: true as const } : {}),

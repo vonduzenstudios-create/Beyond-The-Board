@@ -382,6 +382,9 @@ export const EncounterViewSchema = z.object({
       secondWind: z.number().int().optional(),
       /** Optional movement budget with Second Wind. Controller only. */
       tacticalShiftFeet: z.number().int().positive().optional(),
+      withdraw: z
+        .object({ id: z.number().int().positive(), feet: z.number().int().positive() })
+        .optional(),
       criticalMove: z
         .object({ id: z.number().int().positive(), feet: z.number().int().positive() })
         .optional(),

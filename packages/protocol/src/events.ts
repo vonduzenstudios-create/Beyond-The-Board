@@ -103,6 +103,7 @@ export const CreatureMovedEventSchema = event(
     /** The cost counts against the shift only. Ordinary movement is preserved. */
     tacticalShift: z.literal(true).optional(),
     athleteMove: z.literal(true).optional(),
+    withdrawMove: z.literal(true).optional(),
     /** Regions occupied before and after, for presence revisions. */
     fromRegions: z.array(ContentIdSchema).default([]),
     toRegions: z.array(ContentIdSchema).default([]),
@@ -703,6 +704,7 @@ export const CombatActionTakenEventSchema = event(
     label: z.string(),
     cost: z.enum(['action', 'bonus', 'reaction', 'free']),
     offerCriticalMove: z.literal(true).optional(),
+    offerWithdraw: z.literal(true).optional(),
     /** Replace a lower temporary HP balance without healing (SRD p. 76). */
     blessingHp: z.number().int().positive().max(EXPENDED_MAX).optional(),
     attackAction: AttackActionSchema.optional(),

@@ -95,7 +95,7 @@ export function movementFrozen(): HandlerOutcome {
 }
 
 interface ProtectedMove {
-  kind: 'tacticalShift' | 'athleteMove';
+  kind: 'tacticalShift' | 'athleteMove' | 'withdrawMove';
   feet: number;
 }
 
@@ -129,9 +129,11 @@ function combatMoveProblem(
     return costFeet !== undefined && costFeet > shift.feet
       ? reject(
           'out-of-bounds',
-          shift.kind === 'athleteMove'
-            ? 'Choose a Remarkable Athlete move within half your Speed.'
-            : 'Choose a Tactical Shift within half your Speed.',
+          shift.kind === 'withdrawMove'
+            ? 'Choose a Withdraw move within half your Speed.'
+            : shift.kind === 'athleteMove'
+              ? 'Choose a Remarkable Athlete move within half your Speed.'
+              : 'Choose a Tactical Shift within half your Speed.',
         )
       : undefined;
   const left = encounter.turn!.movementLeftFeet;
@@ -317,9 +319,11 @@ function moveEvents(
         distanceFeet: path.costFeet,
         ...(shift?.kind === 'tacticalShift'
           ? { tacticalShift: true as const }
-          : shift?.kind === 'athleteMove'
-            ? { athleteMove: true as const }
-            : {}),
+          : shift?.kind === 'withdrawMove'
+            ? { withdrawMove: true as const }
+            : shift?.kind === 'athleteMove'
+              ? { athleteMove: true as const }
+              : {}),
         fromRegions,
         toRegions: regionIdsOf(world, { ...mover, position: to }),
       },
