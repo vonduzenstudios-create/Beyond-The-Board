@@ -347,7 +347,7 @@ function automation(value: Automation): SheetAutomation {
 }
 
 /** Describe only the properties resolved by the session. SRD 5.2.1 p. 90. */
-function masteryNote(property: WeaponMastery): string {
+export function masteryNote(property: WeaponMastery): string {
   switch (property) {
     case 'nick':
       return 'The extra Light attack uses your Attack action and leaves your Bonus Action free.';
@@ -362,7 +362,7 @@ function masteryNote(property: WeaponMastery): string {
     case 'vex':
       return 'Deal damage on a hit to gain Advantage on your next attack against that target through the end of your next turn.';
     default:
-      return 'Trained. The game does not resolve this property yet.';
+      return 'Sheet only. The game does not resolve this property yet.';
   }
 }
 

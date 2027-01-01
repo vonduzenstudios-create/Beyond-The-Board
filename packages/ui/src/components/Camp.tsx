@@ -2,8 +2,19 @@ import type { Camp, Companion, CommandOf, PlayerView } from '@btb/protocol';
 import { useState } from 'preact/hooks';
 import { RecoveryPanel } from './Recovery';
 import type { CombatModel } from '../view-models/combat';
+import { masteryNote } from '../view-models/character';
 
-export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatModel; seq: number }) {
+export function RestPanel({
+  camp,
+  combat,
+  seq,
+  gear,
+}: {
+  camp: Camp;
+  combat: CombatModel;
+  seq: number;
+  gear?: PlayerView['creatures'][number]['gear'];
+}) {
   const [elapsed, confirm] = useState(false);
   const [restedHour, reportHour] = useState(false);
   const { characterId, pending, preparation, practice } = camp;
@@ -11,6 +22,8 @@ export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatMod
   const [drills, practiceWith] = useState<{ base: string; ids: string[] }>();
   const weapons = drills?.base === weaponsBase ? drills.ids : (practice?.ids ?? []);
   const swaps = weapons.filter((id) => !practice?.ids.includes(id)).length;
+  const carried =
+    gear && new Set(gear.filter((g) => g.quantity > (g.spent ?? 0)).map((g) => g.item));
   // During a resumed Long Rest, Memorize Spell can change the host list
   // without changing the rest ID. Keep edits only for their original list.
   const base = JSON.stringify([characterId, pending?.restId, preparation?.key, preparation?.ids]);
@@ -81,40 +94,54 @@ export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatMod
                   : 'Change one or both proficient weapon types.'}{' '}
                 You keep your equipment. The choice takes effect when you finish this rest.
               </p>
-              {weapons.map((weapon, i) => (
-                <label key={i} class="play__field">
-                  Weapon {i + 1}
-                  <select
-                    class="hud__select"
-                    aria-label={'Mastery weapon ' + (i + 1)}
-                    value={weapon}
-                    onChange={(e) => {
-                      const ids = [...weapons];
-                      ids[i] = e.currentTarget.value;
-                      practiceWith({ base: weaponsBase, ids });
-                    }}
-                  >
-                    {practice.choices.map((item) => (
-                      <option
-                        key={item.id}
-                        value={item.id}
-                        disabled={
-                          item.id !== weapon &&
-                          (weapons.includes(item.id) ||
-                            (swaps >= practice.limit &&
-                              practice.ids.includes(weapon) &&
-                              !practice.ids.includes(item.id)))
-                        }
-                      >
-                        {item.name} · {item.mastery}
-                        {item.mastery === 'push' || item.mastery === 'cleave'
-                          ? ' · Sheet only'
-                          : ''}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
+              {weapons.map((weapon, i) => {
+                const selected = practice.choices.find((item) => item.id === weapon);
+                const hint = 'practice-note-' + i;
+                return (
+                  <label key={i} class="play__field">
+                    Weapon {i + 1}
+                    <select
+                      class="hud__select"
+                      aria-label={'Mastery weapon ' + (i + 1)}
+                      aria-describedby={selected ? hint : undefined}
+                      value={weapon}
+                      onChange={(e) => {
+                        const ids = [...weapons];
+                        ids[i] = e.currentTarget.value;
+                        practiceWith({ base: weaponsBase, ids });
+                      }}
+                    >
+                      {practice.choices.map((item) => (
+                        <option
+                          key={item.id}
+                          value={item.id}
+                          disabled={
+                            item.id !== weapon &&
+                            (weapons.includes(item.id) ||
+                              (swaps >= practice.limit &&
+                                practice.ids.includes(weapon) &&
+                                !practice.ids.includes(item.id)))
+                          }
+                        >
+                          {item.name} · {item.mastery}
+                          {carried?.has(item.id) ? ' · Carried' : ''}
+                          {item.mastery === 'push' || item.mastery === 'cleave'
+                            ? ' · Sheet only'
+                            : ''}
+                        </option>
+                      ))}
+                    </select>
+                    {selected && (
+                      <small id={hint} class="practice-note" aria-live="polite">
+                        {carried && !carried.has(weapon) && (
+                          <strong>Missing from your equipment. </strong>
+                        )}
+                        {masteryNote(selected.mastery)}
+                      </small>
+                    )}
+                  </label>
+                );
+              })}
               {swaps > 0 && (
                 <button type="button" class="chip" onClick={() => practiceWith(undefined)}>
                   Keep current training

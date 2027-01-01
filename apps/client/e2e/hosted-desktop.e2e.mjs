@@ -174,7 +174,11 @@ async function exercise(browser, base) {
   await rest.locator('summary').filter({ hasText: 'Weapon Mastery' }).click();
   const third = rest.getByRole('combobox', { name: 'Mastery weapon 3' });
   assert.equal(await third.inputValue(), 'javelin');
+  const practiceNote = rest.locator('#practice-note-2');
+  assert.match(await third.locator('option:checked').innerText(), /Carried/);
+  assert.match(await practiceNote.innerText(), /Choose Slow/);
   await third.selectOption('quarterstaff');
+  assert.match(await practiceNote.innerText(), /Missing from your equipment[.].*Choose Topple/);
   await rest.getByRole('button', { name: 'Keep current training' }).click();
   assert.equal(await third.inputValue(), 'javelin');
   await third.selectOption('quarterstaff');
@@ -503,7 +507,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance',
   );
 }
 
