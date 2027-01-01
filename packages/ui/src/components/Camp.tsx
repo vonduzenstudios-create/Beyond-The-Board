@@ -314,6 +314,35 @@ export function CompanionPanel({
               {!!c.stepCosts?.length && (
                 <p>Each arrow moves 5 ft. Numbers show the movement cost.</p>
               )}
+              {c.passages?.map(({ direction, distance, cost }) => {
+                const d = compass.find((v) => v === direction);
+                return (
+                  d && (
+                    <button
+                      type="button"
+                      class="chip"
+                      key={direction}
+                      disabled={!!view.attention || !!view.encounter?.roll || cost > (c.speed ?? 0)}
+                      onClick={() =>
+                        combat.familiar({
+                          characterId: c.characterId,
+                          seq: view.seq,
+                          action: 'move',
+                          direction: d,
+                          feet: distance,
+                        })
+                      }
+                    >
+                      {'Pass allies · ' +
+                        direction +
+                        ' ' +
+                        distance +
+                        ' ft' +
+                        (c.turn ? ' · costs ' + cost + ' ft' : '')}
+                    </button>
+                  )
+                );
+              })}
               {(!c.turn || (c.feet ?? 0) > 100) && (
                 <p>
                   {(c.feet ?? 0) > 100

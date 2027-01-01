@@ -340,6 +340,17 @@ Protocol 23 requires the same host and client build. [Coverage and limits](../RU
 
 The table confirms fictional time and acquired components. Commands bind to the controlling player and current sequence. The session derives eligible preparations, recovery, spell costs, movement and initiative. A familiar is a dynamic spirit with a non-attacking SRD profile and a link to its summoner. It occupies floor without gaining player authority, advancing objectives or expanding party knowledge. Its initiative record survives disappearance only through encounter cleanup. Condition saves use the session RNG. Aldric gets the player's visible spell outcomes from this encounter, including repeat saves, to answer questions without resolving them a second time.
 
+## Familiar movement past allies (#426)
+
+A familiar can cross a visible party member or willing escort to reach
+open ground (SRD 5.2.1 p. 14, ADR 0024). The compass lists the first free
+landing beyond up to four allied squares separately. A single arrow still
+means five feet. In initiative the offer includes the cost of every square,
+including difficult ground under an ally. Outside combat it shows distance.
+The session rechecks occupancy, explored terrain, budget and link distance
+along the entire straight path. Protocol 52 carries these extra choices
+only on the controller's companion view. No new scouting or initiative rights.
+
 ## Familiar senses, Touch delivery and recovery (#170)
 
 Protocol 24 pairs the new commands, events and projections. [Rules and current limits](../RULES_COVERAGE.md#shared-senses-touch-and-recovery-170-adr-0035) supersede the earlier exclusions. The session derives the summoner's sensory and targeting options from public knowledge and the spirit's location. Only the summoner receives the link. Looking around cannot change the actor of a movement or interaction. A single validated cast commits both costs. Turn effects record the two separate deadlines.
