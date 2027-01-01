@@ -164,6 +164,13 @@ can still be attacked. Use the same sight and cover tests as the roll. This is a
 implementation choice, independent of GM decisions. Retreat and forced
 behavior still come first.
 
+For an automated ranged approach (#471), consider the positions tied for
+least movement cost within this turn. Prefer sight of the chosen target,
+then a line without Half Cover, then the existing search order. Score
+from the proposed square and keep the same movement search. Do not alter
+the weapon or target tie break, extend the route, or skip the checks at
+the actual endpoint after reactions.
+
 A weapon must have a clear path within reach or range from the same pair of
 footprint cells. The host checks this on planned approaches, when authorizing
 an attack and after readied reactions. Checking several possible firing squares

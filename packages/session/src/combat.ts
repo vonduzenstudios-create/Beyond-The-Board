@@ -2526,6 +2526,24 @@ export function moveEvent(
   };
 }
 
+/** Compare only equally cheap ranged approaches. Sight outweighs cover. */
+function firingRank(
+  world: SessionWorld,
+  state: SessionState,
+  map: GridMap,
+  mover: CreatureRecord,
+  target: CreatureRecord,
+  attack: CombatAttack,
+  anchor: GridCell,
+) {
+  const size = footprintCells(requireTemplate(world, mover.templateId).size);
+  const from = { ...mover, position: positionForAnchor(anchor, size, mover.position.y) };
+  return (
+    (seesAttacker(world, state, from, target) ? 0 : 2) +
+    (rangedCover(world, state, from, map)(target, attack) ? 1 : 0)
+  );
+}
+
 /** The best path for a mover to a cell from which `attack` reaches `target`, if any. */
 function approach(
   world: SessionWorld,
@@ -2534,6 +2552,7 @@ function approach(
   mover: CreatureRecord,
   target: CreatureRecord,
   attack: CombatAttack,
+  budget = 0,
 ): PathResult | undefined {
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
   const start = anchorCellAt(mover.position, size);
@@ -2544,6 +2563,10 @@ function approach(
   );
   const targetCells = creatureFootprint(world, target);
   const combatCostFactor = movementCostFactor(world, state, mover.entityId);
+  // Never spend extra movement to improve a shot. Keep the old route
+  // when the destination is beyond this turn's movement budget.
+  const shotRank = (anchor: GridCell, cost: number) =>
+    cost > budget ? 0 : firingRank(world, state, map, mover, target, attack, anchor);
   if (attack.type === 'ranged' || reachCells > 1) {
     return (
       findPathToAny(
@@ -2552,6 +2575,7 @@ function approach(
         (anchor) =>
           Number.isFinite(openDistance(map, cellsAt(anchor, size), targetCells, reachCells * 5)),
         { footprint: size, impassable, noStopping, combatCostFactor },
+        attack.type === 'ranged' ? shotRank : undefined,
       ) ?? undefined
     );
   }
@@ -2683,7 +2707,7 @@ function planAttack(
   let closest: AttackPlan | undefined;
   for (const attack of attacks) {
     for (const { target } of targets) {
-      const path = approach(world, state, map, mover, target, attack);
+      const path = approach(world, state, map, mover, target, attack, budget);
       if (path && (!closest || path.costFeet < closest.path.costFeet))
         closest = { target, attack, path };
     }
