@@ -36,6 +36,23 @@ import { PartyPanel } from './PartyPanel';
 import { JournalNotes } from './JournalNotes';
 import { QuestJournal } from './QuestJournal';
 
+/** Keep an identity, never a cached name, description or position. */
+type DirectionPin = { scope: string; kind: 'person' | 'object'; id: string };
+function pinnedDirection(
+  view: PlayerView,
+  actor: string | undefined,
+  pin: DirectionPin | undefined,
+) {
+  if (!pin || !actor) return;
+  const entry =
+    pin.kind === 'person'
+      ? view.creatures.find((c) => c.entityId === pin.id && c.entityId !== actor)
+      : view.objects.find((o) => o.id === pin.id && !o.carriedBy);
+  if (!entry) return;
+  const bearing = nearbyGuide(view, actor)?.(entry);
+  return bearing ? { name: entry.name, bearing } : undefined;
+}
+
 interface Props {
   view: PlayerView;
   play: PlayModel;
@@ -96,6 +113,21 @@ export function AdventureTools({
   const book = view.extendedBooks?.find((b) => b.characterId === actor);
   const tracker = play.tracker.value;
   const here = currentRegion(view, actor);
+  const scope = JSON.stringify([
+    view.sessionId,
+    view.adventureId,
+    view.you.playerId,
+    actor,
+    view.location?.id,
+    here,
+  ]);
+  const [pin, remember] = useState<DirectionPin>();
+  const current = pin?.scope === scope && here ? pin : undefined;
+  const landmark = pinnedDirection(view, actor, current);
+  const invalid = !!pin && !landmark;
+  useEffect(() => {
+    if (invalid) remember((old) => (old === pin ? undefined : old));
+  }, [pin, invalid]);
   const carried = view.objects.filter((o) => actor && o.carriedBy === actor);
   const prepare = (action: string, target?: string) => {
     if (!play.prepareAction(action, target)) return;
@@ -146,6 +178,16 @@ export function AdventureTools({
           </button>
         ))}
       </div>
+      {landmark && (
+        <div class="nearby-pin" role="group" aria-label="Pinned direction">
+          <span>
+            <strong>{landmark.name}</strong> · {landmark.bearing}
+          </span>
+          <button class="chip" type="button" onClick={() => remember(undefined)}>
+            Clear direction
+          </button>
+        </div>
+      )}
       {tab && (
         <div class="adventure-page" key={tab}>
           {tab === 'Rest' && camp && combat && (
@@ -441,7 +483,13 @@ export function AdventureTools({
           )}
           {tab === 'Nearby' && (
             <Nearby
-              key={JSON.stringify([view.sessionId, actor, view.location.id, here])}
+              key={scope}
+              pin={landmark ? current : undefined}
+              toggle={(kind, id) =>
+                remember(
+                  current?.kind === kind && current.id === id ? undefined : { scope, kind, id },
+                )
+              }
               view={view}
               actor={actor}
               here={here}
@@ -511,7 +559,11 @@ function Nearby({
   view,
   actor,
   here,
+  pin,
+  toggle,
 }: {
+  pin: DirectionPin | undefined;
+  toggle: (kind: DirectionPin['kind'], id: string) => void;
   view: PlayerView;
   actor: string | undefined;
   here: string | undefined;
@@ -522,6 +574,17 @@ function Nearby({
     (c) => c.entityId !== actor && currentRegion(view, c.entityId) === here,
   );
   const objects = objectsHere(view, actor).filter((o) => !o.carriedBy);
+  const pinControl = (kind: DirectionPin['kind'], id: string, name: string) => (
+    <button
+      type="button"
+      class="chip"
+      aria-label={'Pin direction to ' + name}
+      aria-pressed={pin?.kind === kind && pin.id === id}
+      onClick={() => toggle(kind, id)}
+    >
+      Pin direction
+    </button>
+  );
   const guide = nearbyGuide(view, actor);
   const direction = (entry: PlayerView['objects'][number] | PlayerView['creatures'][number]) => {
     const text = guide?.(entry);
@@ -543,6 +606,7 @@ function Nearby({
             {direction(c)}
           </summary>
           <p>{c.description || 'No further description.'}</p>
+          {pinControl('person', c.entityId, c.name)}
         </details>
       ))}
       {objects.length > 0 && <h4>Objects and exits</h4>}
@@ -554,6 +618,7 @@ function Nearby({
             {direction(o)}
           </summary>
           <p>{o.description || 'No further description.'}</p>
+          {pinControl('object', o.id, o.name)}
         </details>
       ))}
       {!creatures.length && !objects.length && <p>No other creatures or objects listed here.</p>}

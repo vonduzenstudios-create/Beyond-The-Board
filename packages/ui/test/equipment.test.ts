@@ -155,7 +155,23 @@ it('inspects only the current known area, preserving the draft and targets (#447
     expect(nearby()!.textContent).toContain('Known Traveller');
     expect(nearby()!.textContent).not.toMatch(/Warden|Box|Hidden sack|mystery/);
     expect(nearby()!.textContent).toContain('Iron gate · closed');
-    expect(nearby()!.querySelectorAll('button')).toHaveLength(0);
+    // The only controls in the descriptions affect this local reminder.
+    expect(
+      [...nearby()!.querySelectorAll('button')].map((el) => el.getAttribute('aria-label')),
+    ).toEqual(['Pin direction to Traveller', 'Pin direction to Iron gate']);
+    const pin = async (name: string) =>
+      act(() =>
+        nearby()!
+          .querySelector<HTMLButtonElement>('[aria-label="Pin direction to ' + name + '"]')!
+          .click(),
+      );
+    const reminder = () => root.querySelector('[aria-label="Pinned direction"]');
+    await pin('Iron gate');
+    expect(reminder()?.textContent).toContain('Iron gate · Here');
+    await press();
+    expect(nearby()).toBeNull();
+    expect(reminder()?.textContent).toContain('Iron gate · Here');
+    await press();
     expect(nearby()!.textContent).toContain('Iron gate · closed · Here');
     const moved = {
       ...base,
@@ -167,11 +183,37 @@ it('inspects only the current known area, preserving the draft and targets (#447
     await draw(moved);
     expect(nearby()!.textContent).toContain('Iron gate · closed · 5 ft east');
     expect(nearby()!.textContent).toContain('Traveller · 5 ft east');
+    expect(reminder()?.textContent).toContain('Iron gate · 5 ft east');
+    await pin('Traveller');
+    expect(reminder()?.textContent).toContain('Traveller · 5 ft east');
+    expect(reminder()?.textContent).not.toContain('Iron gate');
     expect(nearby()!.textContent).not.toContain('Warden');
     await act(() => nearby()!.querySelector('summary')!.click());
     await draw({ ...base, creatures: base.creatures.filter((c) => c.entityId !== 'mystery') });
     expect(nearby()!.textContent).not.toContain('Traveller');
+    expect(reminder()).toBeNull();
+    await draw(base);
+    expect(reminder()).toBeNull();
+    for (const next of [
+      { ...base, objects: base.objects.map((o) => ({ ...o, carriedBy: 'west' })) },
+      { ...base, you: { ...base.you, playerId: 'new-reader' } },
+      { ...base, sessionId: 'other' },
+      { ...base, adventureId: 'another' },
+      { ...base, location: { ...base.location, id: 'upstairs' } },
+    ]) {
+      await pin('Iron gate');
+      expect(reminder()?.textContent).toContain('Iron gate');
+      await draw(next);
+      expect(reminder()).toBeNull();
+      await draw(base);
+      expect(reminder()).toBeNull();
+    }
+    await pin('Iron gate');
+    await act(() => reminder()!.querySelector('button')!.click());
+    expect(reminder()).toBeNull();
+    await pin('Iron gate');
     await draw({ ...base, you: { ...base.you, characterIds: ['east', 'west'] } });
+    expect(reminder()).toBeNull();
     expect(nearby()!.textContent).toContain('East bank');
     expect(nearby()!.textContent).toContain('Iron gate · closed');
     expect(nearby()!.textContent).toContain('Warden');
