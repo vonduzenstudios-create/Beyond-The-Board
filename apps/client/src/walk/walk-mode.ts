@@ -290,6 +290,8 @@ export class WalkMode {
   private cancelStep: (() => void) | undefined;
   private pending: { cell: GridCell; age: number; exact?: Position; passage?: true } | undefined;
   private map: { key: string; source: PlayerView['location']['map']; grid: GridMap } | undefined;
+  private walkOccupancy:
+    { view: PlayerView; actor: string; blocked: (cell: GridCell) => boolean } | undefined;
   private departure:
     | { view: PlayerView; grid: GridMap; actor: CreatureView; feet: number; hint: string }
     | undefined;
@@ -536,6 +538,7 @@ export class WalkMode {
     }
     this.resetStep();
     this.walking = false;
+    this.walkOccupancy = undefined;
     this.deps.ui.walkFacing.value = undefined;
     this.crossing = false;
     this.sharing = false;
@@ -803,21 +806,12 @@ export class WalkMode {
       row: Math.floor(z / METERS_PER_CELL - offset),
     });
     if (moving && !this.pending) {
-      const taken = new Set(
-        view.creatures
-          .filter((c) => c.entityId !== character.entityId)
-          .flatMap((c) =>
-            footprintAt(c.position, footprintCells(c.size)).map(
-              (cell) => cell.col + ',' + cell.row,
-            ),
-          ),
-      );
       if (
         this.walker.step(
           grid,
           input,
           dt,
-          (cell) => taken.has(cell.col + ',' + cell.row),
+          this.occupiedCells(view, character.entityId),
           scene.board.walkFixtures,
           turn
             ? (x, z) => {
@@ -1018,6 +1012,29 @@ export class WalkMode {
     else if (this.saved) this.deps.scene.scene.background = this.saved.background as Color;
   }
 
+  /** A replacement snapshot can have the same sequence after reconnect.
+   * Only reuse the visible footprints for this exact projection and walker.
+   * Contacts against furniture and doors are still resolved on each step. */
+  private occupiedCells(view: PlayerView, actor: string) {
+    if (this.walkOccupancy?.view === view && this.walkOccupancy.actor === actor)
+      return this.walkOccupancy.blocked;
+    const rows = new Map<number, Set<number>>();
+    for (const c of view.creatures) {
+      if (c.entityId === actor) continue;
+      for (const cell of footprintAt(c.position, footprintCells(c.size))) {
+        let row = rows.get(cell.row);
+        if (!row) {
+          row = new Set();
+          rows.set(cell.row, row);
+        }
+        row.add(cell.col);
+      }
+    }
+    const blocked = (cell: GridCell) => rows.get(cell.row)?.has(cell.col) ?? false;
+    this.walkOccupancy = { view, actor, blocked };
+    return blocked;
+  }
+
   private gridFor(view: PlayerView): GridMap {
     const key = `${view.location.id}:${view.seq}`;
     // Reconnecting can replace the projected map at the same sequence.
@@ -1032,12 +1049,13 @@ export class WalkMode {
   private yourCharacter(view: PlayerView | undefined): CreatureView | undefined {
     if (!view) return undefined;
     const selected = this.deps.ui.selectedCreatureId.value;
-    const mine = view.creatures.filter((c) => c.controlledBy === view.you.playerId);
-    return (
-      mine.find((c) => c.entityId === selected) ??
-      mine.find((c) => c.entityId === view.you.characterIds[0]) ??
-      mine[0]
-    );
+    let preferred: CreatureView | undefined;
+    for (const creature of view.creatures) {
+      if (creature.controlledBy !== view.you.playerId) continue;
+      if (creature.entityId === selected) return creature;
+      if (!preferred || creature.entityId === view.you.characterIds[0]) preferred = creature;
+    }
+    return preferred;
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
