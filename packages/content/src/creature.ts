@@ -527,10 +527,36 @@ export function startingCarriedEntries(
 ): CarriedEntry[] | undefined {
   const character = template.character;
   if (!character) return undefined;
+  return carriedEntries(character.equipment, items);
+}
+
+/** Only loose ammunition is spent. Collect partial stacks by item definition
+ * before rounding to hundredths so splitting a stack cannot alter its weight. */
+function carriedEntries(
+  equipment: NonNullable<CreatureTemplate['character']>['equipment'],
+  items: ReadonlyMap<string, ItemDefinition>,
+  spentAmmo?: readonly number[],
+): CarriedEntry[] {
   const entries: CarriedEntry[] = [];
-  for (const entry of character.equipment) {
+  const partial = new Map<
+    string,
+    { label: string; remaining: number; bundle: number; hundredths: number }
+  >();
+  for (const [index, entry] of equipment.entries()) {
     const definition = items.get(entry.item);
     if (!definition) continue;
+    const spent = spentAmmo?.[index] ?? 0;
+    if (definition.kind === 'ammunition' && spent > 0) {
+      const stack = partial.get(entry.item) ?? {
+        label: definition.name,
+        remaining: 0,
+        bundle: definition.ammunition.count,
+        hundredths: Math.round(definition.weightLb * 100),
+      };
+      stack.remaining += Math.max(0, entry.quantity * stack.bundle - spent);
+      partial.set(entry.item, stack);
+      continue;
+    }
     if (definition.kind !== 'pack') {
       entries.push({
         label: definition.name,
@@ -553,19 +579,30 @@ export function startingCarriedEntries(
       });
     }
   }
+  for (const [itemId, stack] of partial) {
+    if (!stack.remaining) continue;
+    entries.push({
+      label: stack.label + ' (' + stack.remaining + ' remaining in opened bundles)',
+      itemId,
+      quantity: 1,
+      unitLb: Math.round((stack.remaining * stack.hundredths) / stack.bundle) / 100,
+      provenance: 'implementation',
+    });
+  }
   return entries;
 }
 
 /**
- * A character's starting load: carried weight with its lines, against the carrying capacity from
+ * A character's load: carried weight with its lines, against the carrying capacity from
  * Strength and size (SRD 5.2.1 p. 178). Undefined for a stat block.
  */
 export function characterLoad(
   template: CreatureTemplate,
   catalog: CharacterCatalog,
+  spentAmmo?: readonly number[],
 ): Load | undefined {
-  const entries = startingCarriedEntries(template, catalog.items);
-  if (!entries || !template.character) return undefined;
+  if (!template.character) return undefined;
+  const entries = carriedEntries(template.character.equipment, catalog.items, spentAmmo);
   // The final Strength: an increase from the character's origins raises its capacity (C3a).
   const strength = creatureStatistics(template, catalog).abilities?.strength ?? 10;
   // Powerful Build counts the character as larger (C3b).

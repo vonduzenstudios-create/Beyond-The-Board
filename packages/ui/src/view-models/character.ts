@@ -239,7 +239,9 @@ export function characterSheet(
   // Final scores and sourced proficiencies for a character built from origins (C3a).
   const stats = creatureStatistics(template, catalog);
   const abilities = abilitySummary(stats);
-  const printed = isCharacterCatalog(catalog) ? characterDetails(template, catalog) : undefined;
+  const printed = isCharacterCatalog(catalog)
+    ? characterDetails(template, catalog, recovery?.spentAmmo)
+    : undefined;
   const base =
     printed && recovery?.spentAmmo
       ? {
@@ -356,6 +358,7 @@ function masteryNote(property: WeaponMastery): string {
 function characterDetails(
   template: CreatureTemplate,
   catalog: CharacterCatalog,
+  spentAmmo?: readonly number[],
 ): CharacterDetails | undefined {
   const character = template.character;
   if (!character) return undefined;
@@ -368,7 +371,7 @@ function characterDetails(
   const contributions: readonly Contribution[] =
     templateBuild(template, catalog)?.contributions ?? [];
   const scoreParts = characterAbilityScores(template, catalog)?.parts;
-  const load = characterLoad(template, catalog);
+  const load = characterLoad(template, catalog, spentAmmo);
   const masteries = new Set(build?.weaponMasteries.keys() ?? []);
   const initiative = characterInitiative(template, catalog);
 
