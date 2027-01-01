@@ -2,6 +2,7 @@ import type { CreatureView, PlayerView } from '@btb/protocol';
 import { footprintCells, GRID_STEP_COST_FEET } from '@btb/rules';
 import {
   anchorCellAt,
+  cellsEqual,
   findPath,
   footprintAt,
   occupancyFor,
@@ -40,6 +41,23 @@ export function routePrice(
       ? -left + ' ft short'
       : left + (protectedMove ? ' ft unused' : ' ft left after moving'),
   ].join(' · ');
+}
+
+/** 1-based step number for known exits from reach. A zero is no
+ * advisory, not a guarantee. Actual reactions use the host board. */
+export function firstRiskStep(turn: Turn, cells: readonly GridCell[]) {
+  if (!turn.yours || turn.disengaged || !cells.length) return 0;
+  if (turn.departureRisks?.some((c) => cellsEqual(c, cells[0]!))) return 1;
+  if (turn.routeRisks)
+    for (let i = 1; i < Math.min(cells.length, 12); i++) {
+      if (
+        turn.routeRisks.some(
+          (e) => cellsEqual(e.from, cells[i - 1]!) && e.to.some((c) => cellsEqual(c, cells[i]!)),
+        )
+      )
+        return i + 1;
+    }
+  return 0;
 }
 
 /** Use the active player's projected board for both cameras. */

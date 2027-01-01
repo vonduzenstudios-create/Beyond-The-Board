@@ -5167,6 +5167,55 @@ describe('automated approach (review round 1)', () => {
     state.encounter!.turn!.movementLeftFeet = 0;
     expect(risk()).toBeUndefined();
   });
+  it('warns of a later exit from reach, with no roll or attacker details (#500)', () => {
+    const t = reactionArena(false),
+      state = SessionStateSchema.parse(t.state);
+    const actor = state.creatures['hero-2']!;
+    // Start out of reach. Approach from the east, then withdraw.
+    actor.position = positionForAnchor({ col: 6, row: 2 }, 1, actor.position.y);
+    const from = { col: 5, row: 2 },
+      to = { col: 6, row: 2 };
+    const before = SessionStateSchema.parse(state);
+    const turn = () => encounterView(t.session.world, state, 'guest').turn!;
+    expect(turn().departureRisks).toBeUndefined();
+    const risks = turn().routeRisks!;
+    const checked = PlayerViewSchema.parse(t.session.projectFor('guest')).encounter!.turn!
+      .routeRisks!;
+    expect(checked.length).toBeLessThanOrEqual(528);
+    expect(
+      risks
+        .flatMap((r) => [r.from, ...r.to])
+        .every((c) => c.row >= 1 && c.row <= 3 && c.col > 0 && c.col <= 7),
+    ).toBe(true);
+    const edge = risks.find((e) => e.from.col === 5 && e.from.row === 2)!;
+    expect(Object.keys(edge).sort()).toEqual(['from', 'to']);
+    expect(edge.to).toContainEqual(to);
+    expect(edge.to).not.toContainEqual({ col: 4, row: 2 });
+    expect(encounterView(t.session.world, state, 'host').turn?.routeRisks).toBeUndefined();
+    expect(state).toEqual(before);
+    expect(
+      opportunityAttacks(t.session.world, state, actor, [from, to]).events.some(
+        (e) => e.type === 'AttackRolled',
+      ),
+    ).toBe(true);
+    for (const kind of ['hidden', 'blinded', 'reaction'] as const) {
+      state.encounter!.effects = [
+        {
+          kind,
+          creatureId: 'rat-1',
+          targetId: kind === 'reaction' ? actor.entityId : 'rat-1',
+          round: 1,
+        },
+      ];
+      expect(turn().routeRisks?.find((e) => e.from.col === 5 && e.from.row === 2)).toBeUndefined();
+    }
+    state.encounter!.effects = [];
+    state.encounter!.turn!.disengaged = true;
+    expect(turn().routeRisks).toBeUndefined();
+    state.encounter!.turn!.movementLeftFeet = 5;
+    delete state.encounter!.turn!.disengaged;
+    expect(turn().routeRisks).toBeUndefined();
+  });
   it('spots a mover during a longer route before it leaves reach (#418)', () => {
     const t = reactionArena(false);
     const state = SessionStateSchema.parse(t.state);

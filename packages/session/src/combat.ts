@@ -2409,15 +2409,14 @@ function canReactToDeparture(
   return true;
 }
 
-/** The controller gets adjacent squares on the known board, never a
- * list of attackers. A later step can change sight or consume a reaction.
- * This is an advisory for the first step only. It cannot spend a roll. */
+/** Only visible threats on known ground. A preview never rolls, lists
+ * attackers or predicts a reveal. State can change during the actual move. */
 export function departureRisks(
   world: SessionWorld,
   state: SessionState,
   mover: CreatureRecord,
   map: GridMap,
-): GridCell[] {
+): { departureRisks?: GridCell[]; routeRisks?: { from: GridCell; to: GridCell[] }[] } {
   const turn = state.encounter?.turn;
   if (
     !turn ||
@@ -2429,49 +2428,82 @@ export function departureRisks(
     !isConscious(world, mover) ||
     effectOn(state, mover.entityId, 'hidden')
   )
-    return [];
+    return {};
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
-  const from = cellsOf(world, mover);
   const anchor = anchorCellAt(mover.position, size);
+  const body = cellsOf(world, mover);
   const stairs = world.locations.get(mover.locationId)?.definition.stairs;
-  const threats = opponentsOf(world, state, 'party').flatMap((enemy) => {
+  // A twelve-step preview has at most 23 × 23 possible origins. Only
+  // visit those within a visible melee weapon's reach. Account for
+  // all cells of the mover, including large creatures with a NW anchor.
+  const radius = Math.min(12, Math.floor(turn.movementLeftFeet / GRID_STEP_COST_FEET)) - 1;
+  const warned = new Map<string, { from: GridCell; to: Map<string, GridCell> }>();
+  for (const enemy of opponentsOf(world, state, 'party')) {
     if (
       enemy.locationId !== mover.locationId ||
       enemy.vanished ||
       effectOn(state, enemy.entityId, 'hidden') ||
       !canReactToDeparture(world, state, mover, enemy)
     )
-      return [];
+      continue;
+    const melee = availableAttacks(
+      world,
+      state,
+      enemy,
+      profileOf(world, enemy)?.attacks ?? [],
+    ).filter((a) => a.type === 'melee');
+    if (!melee.length) continue;
     const source = cellsOf(world, enemy);
-    const melee = availableAttacks(world, state, enemy, profileOf(world, enemy)?.attacks ?? [])
-      .filter((a) => a.type === 'melee' && !weaponReach(map, source, from, a).reason)
-      .map((attack) => ({
-        attack,
-        sees: source.some((a) =>
-          from.some(
-            (b) =>
-              distanceFeet([a], [b]) <= (attack.reachFeet ?? 5) && clearLine(map, a, b, stairs),
-          ),
-        ),
-      }));
-    return melee.length ? [{ source, melee }] : [];
-  });
-  if (!threats.length) return [];
-  const warned: GridCell[] = [];
-  for (const [dc, dr] of NEIGHBOR_OFFSETS) {
-    const next = { col: anchor.col + dc, row: anchor.row + dr };
-    if (!canFootprintStep(map, anchor, next, size)) continue;
-    const to = from.map((c) => ({ col: c.col + dc, row: c.row + dr }));
-    // Match the reaction's first eligible weapon, then its sight check.
-    if (
-      threats.some(
-        ({ source, melee }) =>
-          melee.find(({ attack }) => weaponReach(map, source, to, attack).reason)?.sees,
-      )
-    )
-      warned.push(next);
+    const reach = Math.max(...melee.map((a) => a.reachFeet ?? 5)) / GRID_STEP_COST_FEET;
+    const cols = source.map((c) => c.col),
+      rows = source.map((c) => c.row);
+    const left = Math.max(anchor.col - radius, Math.min(...cols) - reach - size + 1),
+      right = Math.min(anchor.col + radius, Math.max(...cols) + reach);
+    const top = Math.max(anchor.row - radius, Math.min(...rows) - reach - size + 1),
+      bottom = Math.min(anchor.row + radius, Math.max(...rows) + reach);
+    const footprint = (col: number, row: number) =>
+      body.map((c) => ({ col: c.col + col - anchor.col, row: c.row + row - anchor.row }));
+    for (let row = top; row <= bottom; row++)
+      for (let col = left; col <= right; col++) {
+        const origin = { col, row },
+          from = footprint(col, row);
+        const available = melee.filter((a) => !weaponReach(map, source, from, a).reason);
+        if (!available.length) continue;
+        for (const [dc, dr] of NEIGHBOR_OFFSETS) {
+          const next = { col: col + dc, row: row + dr };
+          if (!canFootprintStep(map, origin, next, size)) continue;
+          // As in opportunityAttacks, select the first weapon whose reach
+          // the mover leaves, then test sight just before the step.
+          const to = footprint(next.col, next.row);
+          const attack = available.find((a) => weaponReach(map, source, to, a).reason);
+          if (
+            !attack ||
+            !source.some((a) =>
+              from.some(
+                (b) =>
+                  distanceFeet([a], [b]) <= (attack.reachFeet ?? 5) && clearLine(map, a, b, stairs),
+              ),
+            )
+          )
+            continue;
+          const key = cellKey(origin);
+          let rowRisk = warned.get(key);
+          if (!rowRisk) {
+            rowRisk = { from: origin, to: new Map() };
+            warned.set(key, rowRisk);
+          }
+          rowRisk.to.set(cellKey(next), next);
+        }
+      }
   }
-  return warned;
+  const first = warned.get(cellKey(anchor));
+  warned.delete(cellKey(anchor));
+  return {
+    ...(first ? { departureRisks: [...first.to.values()] } : {}),
+    ...(warned.size
+      ? { routeRisks: [...warned.values()].map(({ from, to }) => ({ from, to: [...to.values()] })) }
+      : {}),
+  };
 }
 
 /** A visible automated foe may spend its reaction immediately before the step

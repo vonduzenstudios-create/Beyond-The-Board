@@ -106,11 +106,13 @@ On a combat turn, **G · Move** shows the cost of crossing passable
 creatures. Check the price before pressing G. Normal reactions still
 apply. To choose a detour, return to the board with F.
 
-The mouse preview warns if your **first step** could provoke an Opportunity
-Attack. In first person the compass lists those directions. These hints use
-visible threats on known ground. Later steps and hidden opponents can still
-pose risks. Disengage protects your ordinary movement for the turn. Tactical
-Shift has its own protection.
+A combat preview marks the first step that could provoke an **Opportunity
+Attack** in the first twelve squares of your route. In first person, the
+compass lists risky directions for the next step. The G prompt also checks
+the steps beyond a companion. These estimates use visible threats on known
+ground. Hidden opponents and changes along the way can still surprise you.
+Disengage protects ordinary movement for the turn. Tactical Shift, Withdraw
+and Remarkable Athlete protect their own moves.
 
 **Enemy within 5 ft** warns of Disadvantage on a ranged weapon or spell attack.
 A nearby foe who can see you can interfere even if you aim at someone
