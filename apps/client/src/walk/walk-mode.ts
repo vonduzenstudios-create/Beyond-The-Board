@@ -403,7 +403,8 @@ export class WalkMode {
     return nearest;
   }
 
-  private stairHint: { view: PlayerView; grid: GridMap; id: string; text: string } | undefined;
+  private stairHint:
+    { view: PlayerView; grid: GridMap; id: string; text: string; bearing?: string } | undefined;
   private combatStairs(view: PlayerView, grid: GridMap, actor: CreatureView) {
     const cached = this.stairHint;
     if (cached?.view === view && cached.grid === grid && cached.id === actor.entityId)
@@ -421,15 +422,18 @@ export class WalkMode {
     const cached = this.stairHint;
     if (cached?.view !== view || cached.grid !== grid || cached.id !== actor.entityId) {
       const approach = stairApproach(view, grid, actor);
-      let text = '';
+      const hint = { view, grid, id: actor.entityId, text: '' };
       if (approach) {
         const here = anchorCellAt(actor.position, 1);
         const bearing = walkBearing(
           Math.atan2(here.col - approach.tile.col, here.row - approach.tile.row),
         );
-        text = 'Stairs · step ' + bearing + ' · ' + approach.label;
-      }
-      this.stairHint = { view, grid, id: actor.entityId, text };
+        this.stairHint = {
+          ...hint,
+          bearing,
+          text: 'Stairs · step ' + bearing + ' · ' + approach.label,
+        };
+      } else this.stairHint = hint;
     }
     const stairs =
       this.pending || this.returning || this.deps.doorsBlocked?.() ? '' : this.stairHint?.text;
@@ -894,6 +898,15 @@ export class WalkMode {
           route: this.clearPassage(view, character, grid, bearing),
         };
       }
+      const stairs = this.stairHint;
+      if (
+        !view.encounter &&
+        stairs?.view === view &&
+        stairs.id === character.entityId &&
+        stairs.bearing &&
+        stairs.bearing !== bearing
+      )
+        hint += ' · H · Face stairs';
       const route = this.passage.route;
       if (route)
         hint += !turn
@@ -1116,6 +1129,31 @@ export class WalkMode {
       // Leave the shortcut for the panel, which works in either camera.
       this.clearInput();
       this.releaseMouse();
+      return;
+    }
+    if (key === 'h') {
+      const stair = this.stairHint;
+      const view = this.deps.ui.view.peek();
+      if (
+        event.repeat ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        !view ||
+        view.attention ||
+        view.encounter ||
+        !stair?.bearing ||
+        stair.view !== view ||
+        stair.id !== this.characterId ||
+        this.passage?.view !== view ||
+        this.passage.characterId !== stair.id ||
+        this.passage.bearing === stair.bearing ||
+        this.sight.hidden ||
+        this.deps.doorsBlocked?.()
+      )
+        return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.facePin(view, stair.id, stair.bearing);
       return;
     }
     if (key === 'g' && (this.passage?.route || this.deps.ui.view.value?.encounter)) {

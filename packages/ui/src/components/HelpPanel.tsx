@@ -338,6 +338,11 @@ export function HelpPanel({
             would have left beside G · Step. Press G once to move there. Use ordinary walking for
             stairs in combat.
           </dd>
+          <dt>H · Face stairs</dt>
+          <dd>
+            When the compass points to nearby stairs, stop and press H to turn toward them. Wait for
+            G · Take stairs or walk ahead to cross.
+          </dd>
           <dt>G · Take stairs</dt>
           <dd>
             Outside combat, face the next open stair and release WASD. Press G when offered to take

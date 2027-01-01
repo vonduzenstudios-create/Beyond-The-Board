@@ -358,13 +358,15 @@ describe('Walking on the visible hatch and stairs', () => {
     [24, 'g', 22, 18],
     [18, 'g', 21, 23],
     [19, 'g', 21, 23],
+    [18, 'face', 21, 23],
+    [19, 'face', 21, 23],
     [18, 'g-away', 17, 17],
     [19, 'g-away', 18, 18],
   ] as const)(
     'walks from row %i with %s and stops at the intended landing without bouncing',
     (start, route, entry, landing) => {
       const away = route === 'g-away';
-      const key = away ? 'g' : route;
+      const key = away || route === 'face' ? 'g' : route;
       const { ui, session, issuer } = setup(start);
       ui.snapTurn.value = true;
       const events = new EventTarget();
@@ -430,7 +432,25 @@ describe('Walking on the visible hatch and stairs', () => {
         if (start < 23) {
           expect(hint.textContent).not.toContain('G · Take stairs');
           expect(hint.textContent).toContain('G · Step north');
-          if (!away) for (let i = 0; i < 4; i++) turn();
+          if (route === 'face') {
+            const face = (repeat = false) =>
+              events.dispatchEvent(Object.assign(new Event('keydown'), { key: 'h', repeat }));
+            expect(hint.textContent).toContain('H · Face stairs');
+            face(true);
+            walk.update(0.05);
+            expect(hint.textContent).toContain('Facing north');
+            ui.view.value = { ...ui.view.value! };
+            face();
+            walk.update(0.05);
+            expect(hint.textContent).toContain('Facing north');
+            face();
+            hold(false); // the old G prompt pointed north
+            walk.update(0.05);
+            expect(sent).not.toHaveBeenCalled();
+            expect(standing()).toEqual(tile(start));
+            expect(hint.textContent).toContain('Facing south');
+            expect(hint.textContent).not.toContain('H · Face stairs');
+          } else if (!away) for (let i = 0; i < 4; i++) turn();
         }
         expect(hint.textContent).toContain(away ? 'G · Step north' : 'G · Take stairs');
         hold(true);
