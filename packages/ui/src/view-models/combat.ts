@@ -572,7 +572,7 @@ function specialOrder(
       : wait('Choose an available Misty Step square in your Spellbook.');
   }
   const group =
-    /^cast (bless|aid|mass healing word|hold person|blindness|deafness|command (?:halt|grovel|approach|flee|drop)|magic missile|scorching ray) (?:on|at) (.+ and .+?)(?: at level (\d))?$/.exec(
+    /^cast (bless|aid|longstrider|mass healing word|hold person|blindness|deafness|command (?:halt|grovel|approach|flee|drop)|magic missile|scorching ray) (?:on|at) (.+ and .+?)(?: at level (\d))?$/.exec(
       line,
     );
   if (group && turn?.yours && !fight.roll) {
@@ -595,6 +595,10 @@ function specialOrder(
     );
     if (first?.type !== 'CombatAction' || ids.length !== orders.length)
       return wait('Name each target by initiative slot or choose them in the Spellbook.');
+    if (orders.some((o) => o?.command?.type === 'CombatAction' && o.command.payload.viaFamiliar))
+      return wait(
+        'A familiar can touch one target. Choose one ally or touch the whole group directly.',
+      );
     const { spellId, level } = first.payload;
     if (
       !spellId ||

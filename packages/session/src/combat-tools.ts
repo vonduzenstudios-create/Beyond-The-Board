@@ -225,11 +225,17 @@ export function combatSpeed(
     )
   )
     return 0;
+  // SRD 5.2.1 p. 145. Overlapping Longstrider effects grant one
+  // increase. An effect fixing Speed at zero still takes priority.
+  const swift = effects?.some((e) => e.kind === 'longstrider' && e.targetId === creature.entityId);
   const frost = effects?.some((e) => e.kind === 'ray-of-frost' && e.targetId === creature.entityId);
   const slow = effects?.some((e) => e.kind === 'slow' && e.targetId === creature.entityId);
   return Math.max(
     0,
-    profileOf(world, creature)!.speedFeet - (frost ? 10 : 0) - (slow ? SLOW_MASTERY_FEET : 0),
+    profileOf(world, creature)!.speedFeet +
+      (swift ? 10 : 0) -
+      (frost ? 10 : 0) -
+      (slow ? SLOW_MASTERY_FEET : 0),
   );
 }
 

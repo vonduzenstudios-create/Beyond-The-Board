@@ -129,6 +129,15 @@ export function combatSpellRule(
       return effect(30, 'Up to three · +' + aidBonus(level) + ' current and maximum HP · 8 hours', {
         limit: 3,
       });
+    case 'longstrider':
+      return effect(
+        5,
+        'Touch · +10 ft Speed · up to ' +
+          level +
+          (level === 1 ? ' target' : ' targets') +
+          ' · 1 hour in combat',
+        { limit: level },
+      );
     case 'mage-armor':
       return effect(5, 'Unarmored ally · base AC 13 + Dex · 8 hours');
     case 'bless':
