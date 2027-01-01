@@ -4684,6 +4684,41 @@ describe('automated approach (review round 1)', () => {
     };
   }
 
+  it.each([
+    { ...jab, reachFeet: 10 },
+    { ...dart, range: { normal: 10, long: 10 } },
+  ])('prefers a visible target on an equal $name choice near stairs (#430)', (weapon) => {
+    const run = (near: 'hero-1' | 'hero-2' | 'neither') => {
+      const adventure = stairArena();
+      const slots = adventure.placements as { cell: number[] }[];
+      slots[0]!.cell = [near === 'hero-1' ? 4 : 8, 2];
+      slots[1]!.cell = [near === 'hero-2' ? 4 : near === 'neither' ? 1 : 8, 2];
+      slots[2]!.cell = [6, 2];
+      slots.pop();
+      (adventure.encounters as { foes: string[] }[])[0]!.foes = ['rat-1'];
+      const bundle = content({ adventure, rat: armedRat(5, [weapon]) });
+      const t = table(1, bundle);
+      startFight(t);
+      t.ok(
+        t.player('host', {
+          type: 'EndTurn',
+          payload: { characterId: 'hero-1', turnId: t.state.encounter!.turn!.turnId },
+        }),
+      );
+      const event = t.session
+        .getEventLog()
+        .map((r) => r.event)
+        .find((e) => e.type === 'AttackRolled');
+      if (event?.type !== 'AttackRolled') throw Error('Expected one immediate attack');
+      const back = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      expect(back.ok && back.session.getState().creatures).toEqual(t.state.creatures);
+      return event.payload.targetId;
+    };
+    expect(run('hero-2')).toBe('hero-2');
+    expect(run('hero-1')).toBe('hero-1');
+    expect(run('neither')).toBe('hero-1');
+  });
+
   it('takes a clear shot now and breaks equal-distance ties by target id', () => {
     const result = firstAttack({ speedFeet: 5, attacks: [jab, dart] });
     expect(result.move).toBeUndefined();
