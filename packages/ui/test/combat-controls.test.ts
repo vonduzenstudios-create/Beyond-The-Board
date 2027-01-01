@@ -2485,6 +2485,77 @@ it('checks typed groups at the selected slot before confirmation (#600)', async 
   expect(sent).toEqual([]);
 });
 
+it.each(['direct', 'familiar'])(
+  'keeps a Longstrider group separate from %s delivery (#604)',
+  async (route) => {
+    const ui = createUiState();
+    const sent = await mountFight((f) => {
+      f.combatants[1]!.side = 'party';
+      f.spells!.push({
+        ...f.spells![2]!,
+        id: 'longstrider',
+        name: 'Longstrider',
+        kind: 'party',
+        rangeFeet: 5,
+        bonus: false,
+        healing: false,
+        limit: 1,
+        slots: [1, 2],
+        targets: ['c0', 'c1'],
+        directTargets: route === 'direct' ? ['c0', 'c1'] : ['c0'],
+        familiarTargets: ['c0', 'c1'],
+      });
+    }, ui);
+    const order = combatOrder(
+      'I cast Longstrider on slot 1 and slot 2 at level 2.',
+      ui.view.value!,
+    )!;
+    await act(() => button('Spellbook').click());
+    await act(() => button('Longstrider').click());
+    const slot = root.querySelector<HTMLSelectElement>('[aria-label="Longstrider slot"]')!;
+    await act(() => {
+      slot.value = '2';
+      slot.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const via = () => button('Cast Longstrider on Wolf · 2 · 5 ft · Via familiar only · Reaction');
+    expect(sent).toEqual([]);
+    if (route === 'direct') {
+      expect(order.command).toMatchObject({
+        payload: { level: 2, spellId: 'longstrider', targets: ['c0', 'c1'] },
+      });
+      await act(() => button('Select Longstrider on Hero · 1').click());
+      expect(via().disabled).toBe(true);
+      await act(() => button('Select Longstrider on Wolf · 2 · 5 ft').click());
+      const before = ui.view.value!;
+      const fight = before.encounter!;
+      await act(() => {
+        ui.view.value = {
+          ...before,
+          encounter: {
+            ...fight,
+            spells: fight.spells!.map((s) =>
+              s.id === 'longstrider' ? { ...s, directTargets: ['c0'] } : s,
+            ),
+          },
+        };
+      });
+      expect(button('Cast Longstrider').disabled).toBe(true);
+      await act(() => {
+        ui.view.value = before;
+      });
+      await act(() => button('Cast Longstrider').click());
+      expect(sent).toEqual([order.command]);
+    } else {
+      expect(order.command).toBeUndefined();
+      expect(order.label).toContain('A familiar can touch one target');
+      expect(root.querySelector('[aria-label^="Select Longstrider on Wolf"]')).toBeNull();
+      await act(() => via().click());
+      expect(sent).toMatchObject([{ payload: { level: 2, targetId: 'c1', viaFamiliar: true } }]);
+      expect(sent[0]!.payload).not.toHaveProperty('targets');
+    }
+  },
+);
+
 it('can split darts and only commits the completed assignment', async () => {
   const sent = await mountFight();
   await act(() => button('Spellbook').click());

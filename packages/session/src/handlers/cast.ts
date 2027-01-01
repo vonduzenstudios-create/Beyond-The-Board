@@ -12,7 +12,7 @@ import {
   skillName,
 } from '@btb/rules';
 import { creatureFootprint } from '../knowledge';
-import { activity, save, innateSorcery } from '../combat-tools';
+import { activity, combatSpeed, save, innateSorcery } from '../combat-tools';
 import { attackRollRequest, moveEvent, rollDeadline } from '../combat';
 import { spellChoices, weaponPosition } from '../combat-choices';
 import { spellAttack, healingModifiers, type Prepared } from '../combat-magic';
@@ -193,6 +193,30 @@ export function cast(
           activity(state, creatureId, 'grants +' + gain + ' maximum and current HP to', {
             targetId: tid,
             aid,
+          }),
+        );
+        continue;
+      }
+      if (id === 'longstrider') {
+        const effect: CombatEffect = { ...base, targetId: tid, kind: id, duration: 600 };
+        // Credit only the Speed actually gained on this turn. Preserve
+        // prior movement costs and zero Speed from e.g. a grapple.
+        const extra =
+          tid === creatureId
+            ? combatSpeed(
+                world,
+                {
+                  ...state,
+                  encounter: { ...encounter, effects: [...(encounter.effects ?? []), effect] },
+                },
+                actor,
+              ) - combatSpeed(world, state, actor)
+            : 0;
+        events.push(
+          activity(state, creatureId, 'casts Longstrider on', {
+            targetId: tid,
+            effect,
+            ...(extra > 0 ? { movementFeet: turn.movementLeftFeet + extra } : {}),
           }),
         );
         continue;

@@ -460,6 +460,18 @@ repeated Spiritual Weapon attack. Take one effect from a group casting
 and resolve Hold Person by its recorded spell source. Keep the public
 condition label, casting commands, saves and expiration checks intact.
 
+### Longstrider (#604)
+
+SRD 5.2.1 p. 145. A prepared caster can spend an action and one slot
+to touch up to one party member per slot level. The caster may use a
+familiar's Reaction for a single delivery. A group must be within the
+caster's own reach. The spell requires no concentration. Overlapping
+effects give a single 10 ft increase to combat Speed. Immobilization
+still takes precedence. Add only the increase in effective Speed to the
+caster's remaining movement on the current turn. Later turns and Dash
+use current Speed. End the effect after 600 rounds or with the encounter.
+The current spellbooks and free exploration pace are unchanged.
+
 ### Protection from Poison (#571)
 
 Protocol 78. Use one combat activity to clear all Poisoned sources on

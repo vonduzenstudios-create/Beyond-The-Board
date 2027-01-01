@@ -110,6 +110,7 @@ import wizardFive from '../../../content/creatures/demo-wizard.json';
 import detectPoison from '../../../content/spells/detect-poison-and-disease.json';
 import shockingGrasp from '../../../content/spells/shocking-grasp.json';
 import protectionEnergy from '../../../content/spells/protection-from-energy.json';
+import longstrider from '../../../content/spells/longstrider.json';
 import protectionPoison from '../../../content/spells/protection-from-poison.json';
 import clericFive from '../../../content/creatures/demo-cleric.json';
 import cleric from '../../../content/creatures/demo-cleric-3.json';
@@ -132,6 +133,22 @@ import extra5 from '../../../content/spells/prayer-of-healing.json';
  * 3 #...R..TT#   R: rat-2 (4,3); T: the tunnel
  * 4 ##########
  */
+function stridingWizard() {
+  const choices = wizardFive.character.choices;
+  const replace = (s: string) => (s === 'mage-armor' ? 'longstrider' : s);
+  return {
+    ...wizardFive,
+    character: {
+      ...wizardFive.character,
+      choices: {
+        ...choices,
+        'wizard.prepared': choices['wizard.prepared'].map(replace),
+        'wizard.spellbook': choices['wizard.spellbook'].map(replace),
+      },
+    },
+  };
+}
+
 function arena(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     schemaVersion: 2,
@@ -338,6 +355,7 @@ function content(
         shockingGrasp,
         detectPoison,
         protectionEnergy,
+        longstrider,
       ].map((data) => ({
         path: 'spells/' + data.id + '.json',
         data,
@@ -10141,6 +10159,131 @@ describe('SRD combat actions', () => {
       },
     );
   });
+  describe('Longstrider (#604)', () => {
+    const actor = 'hero-1',
+      ally = 'hero-2';
+    function setup() {
+      const adventure = arena();
+      (adventure.locations as { map: Record<string, unknown> }[])[0]!.map.difficultTerrain = [
+        [2, 2],
+      ];
+      const { t, bundle, turn } = magic(stridingWizard(), false, 1, false, RAT, adventure);
+      const view = () => PlayerViewSchema.parse(t.session.projectFor('host')).encounter!;
+      const spell = view().spells!.find((s) => s.id === 'longstrider')!;
+      const group = (level: number, targets: string[]) =>
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            turnId: turn.turnId,
+            characterId: actor,
+            action: 'cast',
+            source: spell.source,
+            spellId: spell.id,
+            level,
+            targets,
+          },
+        });
+      return { t, turn, bundle, view, spell, group };
+    }
+    it('adds only new movement after a difficult step, then uses the new Speed for the ally and Dash', () => {
+      const { t, turn, bundle, view, spell, group } = setup();
+      expect(spell).toMatchObject({ rangeFeet: 5, level: 1, kind: 'party', limit: 1 });
+      expect(spell.concentration).toBeFalsy();
+      const base = turn.movementLeftFeet;
+      const allySpeed = combatSpeed(t.session.world, t.state, t.state.creatures[ally]!);
+      t.ok(
+        t.player('host', {
+          type: 'MoveCharacter',
+          payload: { characterId: actor, turnId: turn.turnId, destination: { col: 2, row: 2 } },
+        }),
+      );
+      expect(view().turn!.movementLeftFeet).toBe(base - 10);
+      const before = t.state;
+      t.rejected(group(1, [actor, ally]), 'not-now');
+      t.rejected(group(2, [actor, actor]), 'not-now');
+      t.rejected(group(2, [actor, 'rat-1']), 'unknown-target');
+      expect(t.state).toBe(before);
+      const copy = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!copy.ok) throw Error(copy.problems.join(', '));
+      const cast = t.ok(group(2, [actor, ally]));
+      expect(view().turn).toMatchObject({
+        speedFeet: base + 10,
+        movementLeftFeet: base,
+        actionUsed: true,
+        slotUsed: true,
+      });
+      expect(t.state.creatures[actor]!.expended!.spellSlots).toEqual({ 2: 1 });
+      expect(t.state.encounter!.effects?.filter((e) => e.kind === 'longstrider')).toHaveLength(2);
+      for (const batch of cast.batches) copy.session.replay(batch);
+      expect(copy.session.getState()).toEqual(t.state);
+      const restored = restoreSession(
+        JSON.parse(JSON.stringify(createSaveFile(t.session))),
+        bundle,
+      );
+      expect(restored.ok && restored.session.getState()).toEqual(t.state);
+      untilTurnOf(t, ally);
+      const active = t.state.encounter!.turn!;
+      expect(active.movementLeftFeet).toBe(allySpeed + 10);
+      t.ok(
+        t.player('guest', {
+          type: 'CombatDash',
+          payload: { characterId: ally, turnId: active.turnId },
+        }),
+      );
+      expect(t.state.encounter!.turn!.movementLeftFeet).toBe((allySpeed + 10) * 2);
+    });
+    it('refreshes without stacking, respects grapple, and expires on the caster’s initiative', () => {
+      const { t, view, group, spell, turn } = setup();
+      const base = turn.movementLeftFeet;
+      t.ok(group(1, [actor]));
+      const fight = t.state.encounter!;
+      const effect = fight.effects!.find((e) => e.kind === 'longstrider')!;
+      expect(effect.duration).toBe(600);
+      expect(effectsAtTurn(fight, actor, effect.round + 599)).toContainEqual(effect);
+      expect(effectsAtTurn(fight, actor, effect.round + 600)).not.toContainEqual(effect);
+      expect(view().turn!.movementLeftFeet).toBe(base + 10);
+      const state = SessionStateSchema.parse(t.state);
+      const current = state.encounter!;
+      current.turn!.slotUsed = false;
+      current.turn!.actionUsed = false;
+      current.effects!.push({ ...effect, creatureId: ally });
+      const game = createGameSession(t.session.world, state);
+      const result = game.submit(
+        playerIssuer('host'),
+        {
+          id: 'again',
+          type: 'CombatAction',
+          payload: {
+            turnId: turn.turnId,
+            characterId: actor,
+            action: 'cast',
+            source: spell.source,
+            spellId: spell.id,
+            level: 1,
+            targetId: actor,
+          },
+        },
+        t.now,
+      );
+      expect(result.outcome).toBe('accepted');
+      const check = game.projectFor('host').encounter!;
+      expect(check.turn).toMatchObject({ movementLeftFeet: base + 10, speedFeet: base + 10 });
+      expect(
+        check.combatants
+          .find((c) => c.creatureId === actor)
+          ?.conditions?.filter((c) => c.startsWith('Longstrider')),
+      ).toEqual(['Longstrider · +10 ft Speed']);
+      const speed = (kind: 'slow' | 'ray-of-frost' | 'grapple') =>
+        combatSpeed(t.session.world, state, state.creatures[actor]!, [
+          ...current.effects!,
+          { kind, creatureId: 'rat-1', targetId: actor, round: 1 },
+        ]);
+      expect(speed('grapple')).toBe(0);
+      expect(speed('slow')).toBe(base);
+      expect(speed('ray-of-frost')).toBe(base);
+    });
+  });
+
   describe('Protection from Poison (#571)', () => {
     const id = 'protection-from-poison',
       actor = 'hero-1',
@@ -12809,7 +12952,14 @@ describe('casting between fights', () => {
     unarmoredAlly = false,
     adventure = arena(),
   ) {
-    const template = which === 'cleric' ? cleric : which === 'wizard-five' ? wizardFive : wizard;
+    const template =
+      which === 'stride'
+        ? stridingWizard()
+        : which === 'cleric'
+          ? cleric
+          : which === 'wizard-five'
+            ? wizardFive
+            : wizard;
     const hero = {
       ...template,
       id: 'hero',
@@ -14327,6 +14477,38 @@ describe('casting between fights', () => {
       expect(active('rat-1', encounter.round + 1)).toBe(false);
     },
   );
+  it('uses a familiar for just one Longstrider delivery even at level two (#604)', () => {
+    const { t, begin, finish } = setup('stride', true);
+    t.ok(begin(summon));
+    t.ok(finish());
+    startFight(t);
+    const view = () => t.session.projectFor('host');
+    const spell = view().encounter!.spells!.find((s) => s.id === 'longstrider')!;
+    expect(spell.familiarTargets).toContain(id);
+    const cast = (targets?: string[]) =>
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          characterId: id,
+          turnId: t.state.encounter!.turn!.turnId,
+          action: 'cast',
+          spellId: spell.id,
+          source: spell.source,
+          level: 2,
+          targetId: id,
+          viaFamiliar: true,
+          ...(targets ? { targets } : {}),
+        },
+      });
+    t.rejected(cast([id, 'hero-2']), 'not-now');
+    expect(view().companions![0]!.reactionReady).toBe(true);
+    t.ok(cast());
+    expect(view().companions![0]!.reactionReady).toBe(false);
+    expect(t.state.encounter!.effects?.filter((e) => e.kind === 'longstrider')).toMatchObject([
+      { targetId: id },
+    ]);
+  });
+
   it('spends the spirit’s Reaction to deliver the caster’s melee spell attack (#388)', () => {
     const adventure = arena();
     (adventure['placements'] as { cell: number[] }[])[2]!.cell = [3, 1];

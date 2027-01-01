@@ -777,7 +777,7 @@ function SpellRow({
   ) => {
     combat.act(
       castCommand(turn, spell, level, id, {
-        ...(multi ? { targets: picks } : {}),
+        ...(multi && !viaFamiliar ? { targets: picks } : {}),
         ...(viaFamiliar ? { viaFamiliar: true } : {}),
         ...(detail ? { detail } : {}),
         ...(destination ? { destination } : {}),
@@ -1026,7 +1026,13 @@ function SpellRow({
                 disabled={
                   !picks.length ||
                   (split && picks.length !== max) ||
-                  picks.some((id) => aidHint(combat.tableView.value, spell, id, level)?.problem)
+                  picks.length > max ||
+                  picks.some(
+                    (id) =>
+                      (spell.targets && !spell.targets.includes(id)) ||
+                      (spell.directTargets && !spell.directTargets.includes(id)) ||
+                      aidHint(combat.tableView.value, spell, id, level)?.problem,
+                  )
                 }
                 onClick={() => cast(picks[0], choices.length ? word : undefined)}
               >
@@ -1077,7 +1083,8 @@ function SpellRow({
                 (i + 1) +
                 (row.feet !== undefined ? ' · ' + row.feet + ' ft' : '') +
                 (far ? '' : (aid?.label ?? shotText(spell, row.creatureId)));
-              if (spell.familiarTargets?.includes(row.creatureId)) {
+              const viaAvailable = spell.familiarTargets?.includes(row.creatureId);
+              if (viaAvailable && !multi) {
                 const routes = spell.directTargets?.includes(row.creatureId)
                   ? [false, true]
                   : [true];
@@ -1114,7 +1121,8 @@ function SpellRow({
                     End {condition} · {label}
                   </button>
                 ));
-              return (
+              const familiarOnly = viaAvailable && !spell.directTargets?.includes(row.creatureId);
+              const direct = (
                 <button
                   type="button"
                   key={row.creatureId}
@@ -1135,6 +1143,19 @@ function SpellRow({
                   {far ? ' · Out of range or blocked' : ''}
                 </button>
               );
+              if (!viaAvailable) return direct;
+              return [
+                ...(familiarOnly ? [] : [direct]),
+                <button
+                  type="button"
+                  key={'via-' + row.creatureId}
+                  class="chip chip--target"
+                  disabled={picks.length > 0}
+                  onClick={() => cast(row.creatureId, undefined, undefined, true)}
+                >
+                  Cast {spell.name} on {label} · Via familiar only · Reaction
+                </button>,
+              ];
             })}
         </div>
       )}
