@@ -1619,6 +1619,76 @@ describe('difficult terrain during a turn', () => {
     expect(left).toBe(30);
   });
 
+  it('drops Prone freely, crawls on difficult ground and stands for half Speed with replay (#579)', () => {
+    const bundle = roughArena(),
+      t = table(1, bundle);
+    startFight(t);
+    const characterId = 'hero-1',
+      turnId = t.state.encounter!.turn!.turnId;
+    const posture = (action: 'drop-prone' | 'stand') =>
+      t.player('host', { type: 'CombatAction', payload: { characterId, turnId, action } });
+    const view = () => PlayerViewSchema.parse(t.session.projectFor('host')).encounter!.turn!;
+    const replay = restoreSession(createSaveFile(t.session), bundle);
+    if (!replay.ok) throw Error(replay.problems.join(', '));
+    const drop = t.ok(posture('drop-prone'));
+    expect(view()).toMatchObject({
+      prone: true,
+      actionUsed: false,
+      speedFeet: 30,
+      movementLeftFeet: 30,
+      movementCostFactor: 2,
+    });
+    expect(view().bonusUsed).toBeFalsy();
+    t.rejected(posture('drop-prone'), 'not-now');
+    const state = t.state,
+      world = t.session.world,
+      actor = state.creatures[characterId]!,
+      foe = state.creatures['rat-1']!;
+    const bite = findAttack(world, foe, 'bite', state)!;
+    expect(attackEdges(world, state, foe, actor, bite)).toContainEqual(
+      expect.objectContaining({ label: 'Prone target', effect: 'disadvantage' }),
+    );
+    expect(
+      attackEdges(world, state, actor, foe, findAttack(world, actor, 'club', state)!),
+    ).toContainEqual(expect.objectContaining({ label: 'Prone attacker', effect: 'disadvantage' }));
+    const move = t.ok(
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: { characterId, turnId, destination: { col: 2, row: 2 } },
+      }),
+    );
+    expect(view().movementLeftFeet).toBe(15);
+    const stand = t.ok(posture('stand'));
+    expect(view()).toMatchObject({ prone: false, actionUsed: false, movementLeftFeet: 0 });
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    const again = t.ok(posture('drop-prone'));
+    expect(view().prone).toBe(true);
+    t.rejected(posture('stand'), 'not-now');
+    for (const batch of [...drop.batches, ...move.batches, ...stand.batches, ...again.batches])
+      replay.session.replay(batch);
+    for (const batch of again.batches) saved.session.replay(batch);
+    expect(replay.session.getState()).toEqual(t.state);
+    expect(saved.session.getState()).toEqual(t.state);
+  });
+
+  it('can drop after spending the action but rejects stale or other turns (#579)', () => {
+    const t = table();
+    startFight(t);
+    const characterId = 'hero-1',
+      turnId = t.state.encounter!.turn!.turnId;
+    t.ok(t.player('host', { type: 'CombatDash', payload: { characterId, turnId } }));
+    const drop = (who: string, id: number) =>
+      t.player(who, {
+        type: 'CombatAction',
+        payload: { characterId, turnId: id, action: 'drop-prone' },
+      });
+    expect(drop('guest', turnId).outcome).toBe('rejected');
+    expect(drop('host', turnId + 1).outcome).toBe('rejected');
+    t.ok(drop('host', turnId));
+    expect(t.state.encounter!.turn).toMatchObject({ movementLeftFeet: 60, actionUsed: true });
+  });
+
   it('charges the path once, refuses overspending, and preserves the remaining budget in saves and replay', () => {
     const bundle = roughArena();
     const t = table(1, bundle);
@@ -11987,6 +12057,16 @@ describe('SRD rogue combat and actions', () => {
     );
     expect(t.state).toEqual(before);
     t.ok(attack('shortbow'));
+  });
+  it('does not let Steady Aim become a free drop with zero Speed (#579)', () => {
+    const { t, aim, payload } = scout();
+    t.ok(aim());
+    const before = t.state;
+    t.rejected(
+      t.player('host', { type: 'CombatAction', payload: { ...payload, action: 'drop-prone' } }),
+      'not-now',
+    );
+    expect(t.state).toEqual(before);
   });
   it('previews and locks Steady Aim, checks eligibility before rolling and doubles all dice on a critical', () => {
     const { t, attack, aim, payload } = scout();

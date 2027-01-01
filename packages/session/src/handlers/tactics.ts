@@ -342,6 +342,11 @@ export function tactics(
     case 'cancel-ready':
       if (!on('ready')) return invalid('No attack is readied.');
       return accept(activity(state, id, 'cancels the readied attack', { remove: ['ready'] }));
+    // SRD 5.2.1 p. 14. Using up movement does not reduce Speed.
+    case 'drop-prone':
+      if (on('prone')) return invalid('You are already Prone.');
+      if (!combatSpeed(world, state, actor)) return invalid('You cannot drop Prone with Speed 0.');
+      return accept(activity(state, id, 'drops Prone', { effect: { ...self, kind: 'prone' } }));
     case 'stand': {
       const speed = combatSpeed(world, state, actor);
       if (!on('prone') || !speed || turn.movementLeftFeet < Math.floor(speed / 2))

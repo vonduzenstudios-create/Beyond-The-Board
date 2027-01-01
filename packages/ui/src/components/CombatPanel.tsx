@@ -561,6 +561,7 @@ export function CombatPanel({
   }
   const yourTurn = combat.yourTurn.value;
   const turn = encounter.turn;
+  const standFeet = Math.floor((turn?.speedFeet ?? 0) / 2);
   const reactionSpent =
     yourTurn && combat.rows.value.some((row) => row.active && row.yours && row.reactionSpent);
   const outOfTouch = (r: { feet: number | undefined; creatureId: string }) =>
@@ -1054,10 +1055,35 @@ export function CombatPanel({
                   Release
                 </button>
               )}
-              {turn.prone && (
-                <button type="button" class="chip" onClick={() => tactic('stand')}>
-                  Stand up
+              {turn.prone ? (
+                <button
+                  type="button"
+                  class="chip"
+                  onClick={() => tactic('stand')}
+                  disabled={!turn.speedFeet || turn.movementLeftFeet < standFeet}
+                >
+                  {turn.speedFeet
+                    ? 'Stand up · ' +
+                      standFeet +
+                      ' ft' +
+                      (turn.movementLeftFeet < standFeet ? ' · insufficient movement' : '')
+                    : 'Cannot stand · Speed 0'}
                 </button>
+              ) : (
+                !!turn.speedFeet && (
+                  <button
+                    type="button"
+                    class="chip"
+                    onClick={() => tactic('drop-prone')}
+                    title={
+                      'No cost to drop. Crawl or spend ' +
+                      standFeet +
+                      ' ft to stand. Your attacks have Disadvantage. Attacks against you have Advantage within 5 ft and Disadvantage farther away.'
+                    }
+                  >
+                    Drop Prone
+                  </button>
+                )
               )}
               {turn.ready && (
                 <button type="button" class="chip" onClick={() => tactic('cancel-ready')}>

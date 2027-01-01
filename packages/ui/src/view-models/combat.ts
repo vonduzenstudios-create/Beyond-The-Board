@@ -246,6 +246,8 @@ const simpleActions: Record<string, ActionPayload['action']> = {
   'steady aim': 'aim',
   'use steady aim': 'aim',
   'take steady aim': 'aim',
+  'drop prone': 'drop-prone',
+  'go prone': 'drop-prone',
   'stand up': 'stand',
   'release grapple': 'release',
   'release the grapple': 'release',
@@ -375,6 +377,19 @@ function specialOrder(
   if (turn?.rage?.action === 'rage' && (line === 'rage' || line === 'enter rage'))
     return send('rage');
   if (turn?.rage?.action === 'extend-rage' && line === 'extend rage') return send('extend-rage');
+  if (turn?.yours && !fight.roll && Object.hasOwn(simpleActions, line)) {
+    const action = simpleActions[line];
+    if (action === 'drop-prone') {
+      if (turn.prone) return wait('You are already Prone.');
+      if (turn.speedFeet === 0) return wait('You cannot drop Prone with Speed 0.');
+    }
+    if (action === 'stand') {
+      if (!turn.prone) return wait('You are already standing.');
+      if (turn.speedFeet === 0) return wait('Cannot stand · Speed 0');
+      const cost = Math.floor((turn.speedFeet ?? 0) / 2);
+      if (turn.movementLeftFeet < cost) return wait('Standing needs ' + cost + ' ft of movement.');
+    }
+  }
   if (Object.hasOwn(simpleActions, line)) return send(simpleActions[line]!);
   if (/^(?:use |cast |enable |disable )shield$/.test(line)) {
     if (!fight.spells?.some((s) => s.kind === 'shield')) return wait('Shield is not prepared.');

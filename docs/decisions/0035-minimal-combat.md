@@ -426,6 +426,13 @@ Losing one caster's concentration leaves other sources in place.
 Use the same Armor Class helper for initiative, attacks and the
 Shield reaction. The sheet still shows equipment and base defenses.
 
+### Drop Prone (#579)
+
+Protocol 80 accepts a voluntary drop through CombatAction. Validate
+current Speed rather than remaining movement. The usual activity event
+adds Prone to the actor, so crawling, standing and attack modifiers
+are shared with a failed Trip defense. A drop never moves the miniature.
+
 ### Concentration time (#574)
 
 Protocol 79 adds a display name and remaining rounds for the current

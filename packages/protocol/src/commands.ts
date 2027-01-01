@@ -375,6 +375,7 @@ export const CombatActionCommandSchema = command(
       'trip',
       'grapple',
       'release',
+      'drop-prone',
       'stand',
       'hide',
       'ready',

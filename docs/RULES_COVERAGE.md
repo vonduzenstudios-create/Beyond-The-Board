@@ -800,6 +800,13 @@ SRD 5.2.1.
 | Encounter end sets declared adventure state                                                                                             | `campaign`       | implemented | `onEnd` on the encounter, along declared transitions only.                                                                                                                                                               |
 | Thrown weapon attacks                                                                                                                   | `srd-5.2.1`      | unavailable | A melee weapon with the Thrown property still uses its melee attack. Supported conditions, spells and reactions have individual entries above.                                                                           |
 
+## Dropping Prone (#579)
+
+`srd-5.2.1`, p. 14. Drop Prone on your turn if Speed exceeds zero,
+even with no movement left. No action, Bonus Action or roll. Standing
+costs half Speed rounded down. Crawling and difficult terrain each
+add 5 feet per square. Attacks use the existing Prone condition.
+
 ## Difficult terrain (#259)
 
 [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)
