@@ -616,6 +616,11 @@ take effect on Long Rest completion. See [ADR 0031](decisions/0031-character-ori
 Eligibility follows the weapon catalog and class proficiencies. Cleave
 remains manual. SRD 5.2.1 pp. 48, 62.
 
+**Neutral weapon practice (#529).** A Barbarian can swap one melee type,
+including the third choice from level four. Ranger and Paladin can swap
+one or both types at Long Rest completion. These are neutral builds.
+[SRD 5.2.1 pp. 29, 54 and 58–59](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=29).
+
 **Push (#517).** A trained player may choose up to 5 or 10 feet on a
 direct weapon hit against a Large or smaller foe. A straight row, column
 or diagonal is supported. An obstacle stops forced movement. The normal

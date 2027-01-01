@@ -1757,7 +1757,7 @@ export function barbarianData(
           ? {
               'barbarian.feat-4': 'ability-score-improvement',
               'barbarian.feat-4.increase': { constitution: 2 },
-              'barbarian.weapon-mastery-4': ['longbow'],
+              'barbarian.weapon-mastery-4': ['longsword'],
             }
           : {}),
         ...choices,

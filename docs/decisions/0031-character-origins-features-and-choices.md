@@ -267,6 +267,12 @@ full list, counting newly trained types independently of order. A Fighter
 can replace one, including the fourth pick. A Rogue can replace either or
 both with proficient types. Training never supplies equipment.
 
+For the neutral single-class builds (#529), a Barbarian can replace one
+melee type. Keep two choices in the original key and one in the level-four
+key from that level onward. Ranger and Paladin can replace either or both
+choices. The same item and eligibility checks protect restored lists. No
+change to the command or save format. See SRD 5.2.1 pp. 29, 54 and 58–59.
+
 Protocol 63 stores the optional list on RestChanged and the character.
 The controller sees the choices in Rest and on the sheet. The public
 announcement omits them. Combat builds use the same class keys as the

@@ -20,6 +20,7 @@
     {
       "id": "weapon-mastery",
       "kind": "weapon-mastery",
+      "meleeOnly": true,
       "count": 2
     },
     {
@@ -39,6 +40,7 @@
     {
       "id": "weapon-mastery-4",
       "kind": "weapon-mastery",
+      "meleeOnly": true,
       "count": 1
     }
   ],
@@ -77,7 +79,7 @@
     {
       "level": 1,
       "name": "Weapon Mastery",
-      "summary": "Choose two weapon types.",
+      "summary": "Choose two melee weapon types. You can change one at the end of a Long Rest.",
       "automation": {
         "status": "unavailable",
         "needs": ["attacks"]
@@ -137,7 +139,7 @@
     {
       "level": 4,
       "name": "Weapon Mastery",
-      "summary": "Choose one additional weapon type.",
+      "summary": "Choose one additional melee weapon type.",
       "automation": {
         "status": "unavailable",
         "needs": ["attacks"]
