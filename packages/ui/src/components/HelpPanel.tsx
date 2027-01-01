@@ -287,6 +287,11 @@ export function HelpPanel({
             with the crosshair to select a target while the cursor is captured. Escape releases it.
             With the cursor free, Shift-click picks. Combat uses the grid.
           </dd>
+          <dt>G · One exploration step</dt>
+          <dd>
+            Release WASD and face an open square. Press G once to step in the direction shown. Wait
+            for your character to arrive before stepping again.
+          </dd>
           <dt>G · One combat step</dt>
           <dd>
             Release WASD. Face a clear square on your turn and check the price beside G · Step.

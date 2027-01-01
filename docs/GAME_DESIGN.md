@@ -111,6 +111,11 @@ walking keys. **G · Walk past** takes you to the first free square beyond
 them. A willing escort can also let you through. Walls, furniture and
 guards can still block the route. The camera waits for confirmation.
 
+To line up a step in a tight space while exploring, release WASD and
+face the square you want. **G · Step** shows the direction. Press G once
+to move one square. Wait for the next prompt before stepping again.
+Stairs and companions have separate prompts on the same key.
+
 For one precise step in combat, release WASD and face an open square.
 **G · Step** shows the direction and price. Press G once and wait for your
 character to move. Each step needs a fresh press.

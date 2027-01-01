@@ -472,6 +472,20 @@ async function exercise(browser, base) {
   await doors.getByRole('button', { name: /^Climb back up$/i }).waitFor({ timeout: 90000 });
   await page.keyboard.press('f');
   await faceStairs();
+  // Step west off the landing, then east again. The next stair bearing
+  // comes from the character's confirmed position, independent of facing.
+  const explorationStep = async (turns, bearing) => {
+    for (let i = 0; i < turns; i++) await page.keyboard.press('ArrowRight');
+    const offer = walking.filter({ hasText: 'G · Step ' + bearing });
+    await offer.waitFor({ state: 'visible' });
+    assert.doesNotMatch(await offer.innerText(), /\d+ ft/);
+    await page.keyboard.press('g');
+  };
+  await explorationStep(2, 'west');
+  await walking.filter({ hasText: 'G · Step west', hasNotText: 'Stairs · step south ·' }).waitFor();
+  await explorationStep(4, 'east');
+  await approach.filter({ hasText: 'Stairs · step south ·' }).waitFor();
+  await faceStairs();
   await page.keyboard.press('g');
   await doors.getByRole('button', { name: /^Descend stairs$/i }).waitFor({ timeout: 90000 });
   await walking.filter({ hasNotText: 'Stairs · step south' }).waitFor({ state: 'visible' });
@@ -569,7 +583,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration',
   );
 }
 
