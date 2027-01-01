@@ -4,6 +4,7 @@ import type { BoardPick, BoardView } from '@btb/rendering';
 import { movementPreview } from './movement-preview';
 import {
   cellKey,
+  cellsEqual,
   gridMapFromView,
   isFloor,
   type GridCell,
@@ -155,6 +156,13 @@ export class BoardInteraction implements PointerIntentHandlers {
     this.board.setPathPreview(valid && path ? path.cells : null, valid);
     if (source === 'mouse' && pick.kind === 'cell' && path && view.encounter?.turn) {
       const slow = this.mapFor(view).difficultTerrain?.has(cellKey(cell));
+      const turn = view.encounter.turn;
+      const risky =
+        valid &&
+        turn.yours &&
+        !turn.disengaged &&
+        !this.shift?.shifting.value &&
+        turn.departureRisks?.some((c) => cellsEqual(c, path.cells[0]!));
       this.ui.tooltip.value = {
         text:
           (this.shift?.shifting.value ? 'Tactical Shift · ' : '') +
@@ -162,7 +170,8 @@ export class BoardInteraction implements PointerIntentHandlers {
           path.costFeet +
           ' ft to move · ' +
           this.budget(view.encounter.turn) +
-          ' ft available',
+          ' ft available' +
+          (risky ? ' · First step may provoke an Opportunity Attack' : ''),
         x: this.pointer.x,
         y: this.pointer.y,
       };

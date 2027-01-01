@@ -51,6 +51,8 @@ import {
 import {
   anchorCellAt,
   canStep,
+  canFootprintStep,
+  NEIGHBOR_OFFSETS,
   cellKey,
   combatPathCost,
   combatStepCost,
@@ -2188,6 +2190,92 @@ export function readiedAttacks(
   return events;
 }
 
+/** Shared checks for the initial warning and the reaction before each actual step. */
+function canReactToDeparture(
+  world: SessionWorld,
+  state: SessionState,
+  mover: CreatureRecord,
+  enemy: CreatureRecord,
+): boolean {
+  // A creature being dragged stays beside the mover throughout the path.
+  if (effectOn(state, enemy.entityId, 'grapple')?.creatureId === mover.entityId) return false;
+  if (
+    !automated(state, enemy.entityId) ||
+    effectOn(state, enemy.entityId, 'shocking-grasp') ||
+    effectOn(state, enemy.entityId, 'paralyzed') ||
+    effectOn(state, enemy.entityId, 'blinded') ||
+    !isCreatureVisibleToParty(world, state, enemy) ||
+    state.encounter?.effects?.some((e) => e.creatureId === enemy.entityId && e.kind === 'reaction')
+  )
+    return false;
+  return true;
+}
+
+/** The controller gets adjacent squares on the known board, never a
+ * list of attackers. A later step can change sight or consume a reaction.
+ * This is an advisory for the first step only. It cannot spend a roll. */
+export function departureRisks(
+  world: SessionWorld,
+  state: SessionState,
+  mover: CreatureRecord,
+  map: GridMap,
+): GridCell[] {
+  const turn = state.encounter?.turn;
+  if (
+    !turn ||
+    turn.creatureId !== mover.entityId ||
+    turn.disengaged ||
+    turn.movementLeftFeet < GRID_STEP_COST_FEET ||
+    mover.familiarOf ||
+    mover.vanished ||
+    !isConscious(world, mover) ||
+    effectOn(state, mover.entityId, 'hidden')
+  )
+    return [];
+  const size = footprintCells(requireTemplate(world, mover.templateId).size);
+  const from = cellsOf(world, mover);
+  const anchor = anchorCellAt(mover.position, size);
+  const stairs = world.locations.get(mover.locationId)?.definition.stairs;
+  const threats = opponentsOf(world, state, 'party').flatMap((enemy) => {
+    if (
+      enemy.locationId !== mover.locationId ||
+      enemy.vanished ||
+      effectOn(state, enemy.entityId, 'hidden') ||
+      !canReactToDeparture(world, state, mover, enemy)
+    )
+      return [];
+    const source = cellsOf(world, enemy);
+    const melee = availableAttacks(world, state, enemy, profileOf(world, enemy)?.attacks ?? [])
+      .filter((a) => a.type === 'melee' && !weaponReach(map, source, from, a).reason)
+      .map((attack) => ({
+        attack,
+        sees: source.some((a) =>
+          from.some(
+            (b) =>
+              distanceFeet([a], [b]) <= (attack.reachFeet ?? 5) && clearLine(map, a, b, stairs),
+          ),
+        ),
+      }));
+    return melee.length ? [{ source, melee }] : [];
+  });
+  if (!threats.length) return [];
+  const warned: GridCell[] = [];
+  for (const [dc, dr] of NEIGHBOR_OFFSETS) {
+    const next = { col: anchor.col + dc, row: anchor.row + dr };
+    if (!canFootprintStep(map, anchor, next, size)) continue;
+    const to = from.map((c) => ({ col: c.col + dc, row: c.row + dr }));
+    // Match the reaction's first eligible weapon, then its sight check.
+    if (
+      threats.some(
+        ({ source, melee }) =>
+          melee.find(({ attack }) => weaponReach(map, source, to, attack).reason)?.sees,
+      )
+    )
+      warned.push(next);
+  }
+  return warned;
+}
+
 /** A visible automated foe may spend its reaction immediately before the step
  * out of its reach. Test every step, including an approach followed by a retreat
  * within a single board click. A lethal hit stops the path at the last safe cell. */
@@ -2218,19 +2306,7 @@ export function opportunityAttacks(
         activity(current, mover.entityId, 'steps into view', { remove: ['hidden'] }),
       ]);
     for (const enemy of foes) {
-      // A creature being dragged stays beside the mover throughout the path.
-      if (effectOn(current, enemy.entityId, 'grapple')?.creatureId === mover.entityId) continue;
-      if (
-        !automated(current, enemy.entityId) ||
-        effectOn(current, enemy.entityId, 'shocking-grasp') ||
-        effectOn(current, enemy.entityId, 'paralyzed') ||
-        effectOn(current, enemy.entityId, 'blinded') ||
-        !isCreatureVisibleToParty(world, current, enemy) ||
-        current.encounter?.effects?.some(
-          (e) => e.creatureId === enemy.entityId && e.kind === 'reaction',
-        )
-      )
-        continue;
+      if (!canReactToDeparture(world, current, mover, enemy)) continue;
       const attack = availableAttacks(
         world,
         current,

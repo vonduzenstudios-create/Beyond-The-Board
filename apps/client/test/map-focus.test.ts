@@ -340,7 +340,14 @@ it('previews difficult ground, prevents an unaffordable drop and adds crawling o
   try {
     const { client, ui, session, send } = table(false);
     const view = session.projectFor('one');
-    const turn = { creatureId: 'hero-1', turnId: 1, movementLeftFeet: 10, movementCostFactor: 2 };
+    const turn = {
+      creatureId: 'hero-1',
+      turnId: 1,
+      movementLeftFeet: 10,
+      movementCostFactor: 2,
+      yours: true,
+      departureRisks: [{ col: 1, row: 2 }],
+    };
     ui.view.value = {
       ...view,
       location: { ...view.location, map: { ...view.location.map, difficultTerrain: [[1, 2]] } },
@@ -361,11 +368,17 @@ it('previews difficult ground, prevents an unaffordable drop and adds crawling o
     pick = { kind: 'cell', cell: { col: 1, row: 2 } };
     interaction.hover(ray, 'mouse');
     expect(ui.tooltip.value?.text).toContain('Difficult terrain · 15 ft');
+    expect(ui.tooltip.value?.text).not.toContain('Opportunity Attack');
     expect(board.setPathPreview).toHaveBeenLastCalledWith(null, false);
     interaction.drop(ray);
     expect(send).not.toHaveBeenCalled();
     turn.movementLeftFeet = 15;
     interaction.hover(ray, 'mouse');
+    expect(ui.tooltip.value?.text).toContain('First step may provoke an Opportunity Attack');
+    turn.departureRisks = [{ col: 2, row: 2 }];
+    interaction.hover(ray, 'mouse');
+    expect(ui.tooltip.value?.text).not.toContain('Opportunity Attack');
+    expect(send).not.toHaveBeenCalled();
     expect(board.setPathPreview).toHaveBeenLastCalledWith([pick.cell], true);
   } finally {
     vi.unstubAllGlobals();

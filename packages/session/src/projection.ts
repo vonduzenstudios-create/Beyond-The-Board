@@ -53,6 +53,7 @@ import {
   weaponReach,
   rangedCover,
   interferesWithRangedAttacks,
+  departureRisks,
   adjacentOpen,
   attackOptions,
   damageText,
@@ -522,6 +523,10 @@ export function encounterView(
         interferesWithRangedAttacks(world, state, turnCreature, foe)
       );
     });
+  const risk =
+    turnCreature && attackMap && !encounter.roll && !state.attention
+      ? departureRisks(world, state, turnCreature, attackMap)
+      : [];
   const blockedAdjacentTargets = attackMap
     ? ordered.flatMap((c) => {
         if (c.side !== 'foes' || c.fled || unseen(c.creatureId)) return [];
@@ -618,6 +623,7 @@ export function encounterView(
             ...(turnCreature && controls(turn.creatureId) && hasNimbleness(world, turnCreature)
               ? { halflingNimbleness: true as const }
               : {}),
+            ...(risk.length ? { departureRisks: risk } : {}),
             ...(paralyzed ? { paralyzed: true, speedFeet: 0 } : {}),
             ...(turnCreature && loadout
               ? {

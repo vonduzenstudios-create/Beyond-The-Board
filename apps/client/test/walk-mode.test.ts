@@ -824,6 +824,34 @@ it('invalidates an exploration shortcut after a key press, a view change or a pe
   expect(t.sent).toEqual([]);
   t.walk.exit();
 });
+it.each([
+  ['blocked', 30, false],
+  ['down', 10, false],
+  ['down', 15, true],
+  ['ally', 10, true],
+  ['tiny', 10, true],
+] as const)(
+  'checks the whole passage before warning for %s with %i ft (#445)',
+  (kind, feet, warn) => {
+    const t = passage(kind, feet);
+    const view = t.ui.view.value!;
+    t.ui.view.value = {
+      ...view,
+      encounter: {
+        ...view.encounter!,
+        turn: { ...view.encounter!.turn!, departureRisks: [{ col: 2, row: 2 }] },
+      },
+    };
+    t.frames(2);
+    expect(t.hint.textContent).not.toContain('risk on first step east');
+    expect(t.hint.textContent.includes('Opportunity Attack')).toBe(warn);
+    if (warn) expect(t.hint.textContent).toContain('G may provoke');
+    t.key('ArrowRight');
+    t.frames(1);
+    expect(t.hint.textContent).not.toContain('Opportunity Attack');
+    expect(t.sent).toEqual([]);
+  },
+);
 it('does not offer a blocked passage or allow an occupied landing past the known floor', () => {
   const t = passage('blocked');
   expect(t.hint.textContent).not.toContain('G · Move');
@@ -1060,10 +1088,20 @@ it.each([true, false])(
       t.ui.view.value = view;
       t.frames(1);
       expect(t.hint.textContent).not.toContain('Difficult ground');
+      const turn = projected.encounter!.turn!;
+      turn.departureRisks = [{ col: 2, row: 2 }];
+      t.ui.view.value = projected;
+      t.frames(1);
+      expect(t.hint.textContent).toContain('Opportunity Attack risk on first step east');
+      turn.movementLeftFeet = 5;
+      t.frames(1);
+      expect(t.hint.textContent).not.toContain('Opportunity Attack');
+      turn.movementLeftFeet = 10;
       projected.encounter!.turn!.yours = false;
       t.ui.view.value = projected;
       t.frames(1);
       expect(t.hint.textContent).toContain('Waiting for your turn');
+      expect(t.hint.textContent).not.toContain('Opportunity Attack');
       expect(t.hint.textContent).not.toContain('Difficult ground');
     }
     expect(t.sent).toHaveLength(0);
@@ -1226,6 +1264,7 @@ it.each([false, true])(
     const turn = ui.view.value!.encounter!.turn!;
     turn.movementLeftFeet = 0;
     turn.tacticalShiftFeet = 15;
+    turn.departureRisks = [{ col: 2, row: 2 }];
     turn.secondWind = 2;
     const submit = vi.fn();
     const combat = createCombatModel({ ui, submit });
@@ -1255,6 +1294,7 @@ it.each([false, true])(
     interaction.hover(ray, 'mouse');
     expect(board.setPathPreview).toHaveBeenLastCalledWith([floor.cell], true);
     expect(ui.tooltip.value?.text).toContain('15 ft available');
+    expect(ui.tooltip.value?.text).not.toContain('Opportunity Attack');
     expect(submit).not.toHaveBeenCalled();
     if (drag) interaction.drop(ray);
     else interaction.select(ray, 'mouse');

@@ -65,6 +65,7 @@ import {
   weaponDamageModifiers,
 } from '../src/combat';
 import { currentMap } from '../src/knowledge';
+import { encounterView } from '../src/projection';
 import chainMail from '../../../content/items/chain-mail.json';
 import championData from '../../../content/subclasses/champion.json';
 import shieldItem from '../../../content/items/shield.json';
@@ -4676,6 +4677,11 @@ describe('automated approach (review round 1)', () => {
     'checks sight before leaving a ten-foot reach, stairs=%s (#418)',
     (stairs) => {
       const t = reactionArena(stairs);
+      const hints = PlayerViewSchema.parse(t.session.projectFor('guest')).encounter!.turn!
+        .departureRisks;
+      expect(hints?.some((c) => c.col === (stairs ? 5 : 6) && c.row === 2) ?? false).toBe(!stairs);
+      expect(t.session.projectFor('host').encounter!.turn!.departureRisks).toBeUndefined();
+      expect(hints?.some((c) => c.col === 4 && c.row === 2) ?? false).toBe(false);
       const actor = t.state.creatures['hero-2']!;
       const leave = opportunityAttacks(t.session.world, t.state, actor, [
         { col: stairs ? 5 : 6, row: 2 },
@@ -4689,6 +4695,26 @@ describe('automated approach (review round 1)', () => {
       ).toBe(!stairs);
     },
   );
+  it('only warns of a visible, usable reaction without spending it (#445)', () => {
+    const t = reactionArena(false);
+    const state = SessionStateSchema.parse(t.state);
+    const risk = () => encounterView(t.session.world, state, 'guest').turn?.departureRisks;
+    expect(risk()).toContainEqual({ col: 6, row: 2 });
+    expect(state).toEqual(t.state);
+    for (const kind of ['hidden', 'blinded', 'paralyzed', 'shocking-grasp', 'reaction'] as const) {
+      state.encounter!.effects = [
+        { kind, creatureId: 'rat-1', targetId: kind === 'reaction' ? 'hero-2' : 'rat-1', round: 1 },
+      ];
+      expect(risk()).toBeUndefined();
+    }
+    state.encounter!.effects = [
+      { kind: 'hidden', creatureId: 'hero-2', targetId: 'hero-2', round: 1 },
+    ];
+    expect(risk()).toBeUndefined();
+    state.encounter!.effects = [];
+    state.encounter!.turn!.movementLeftFeet = 0;
+    expect(risk()).toBeUndefined();
+  });
   it('spots a mover during a longer route before it leaves reach (#418)', () => {
     const t = reactionArena(false);
     const state = SessionStateSchema.parse(t.state);
@@ -8375,6 +8401,8 @@ describe('SRD combat actions', () => {
       t.ok(
         t.player('host', { type: 'CombatAction', payload: { ...payload, action: 'disengage' } }),
       );
+    const warnings = t.session.projectFor('host').encounter!.turn!.departureRisks;
+    expect(warnings?.some((c) => c.row === 2 && c.col === 2) ?? false).toBe(!disengaged);
     move(2);
     expect(t.state.encounter?.effects?.filter((e) => e.kind === 'reaction') ?? []).toHaveLength(
       disengaged ? 0 : 2,
