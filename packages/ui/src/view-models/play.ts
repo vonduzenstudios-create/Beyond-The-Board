@@ -973,6 +973,18 @@ export function escortText(
   return `${npc} no longer goes with ${leader}${why[item.reason ?? 'released']}.`;
 }
 
+/** Travel only knows about the current projected floor. Use the region
+ * key in each revealed map cell, including maps west of column zero. */
+export function groundByRegion(map: PlayerView['location']['map']) {
+  const counts = new Map<string, number>();
+  const known = new Set(map.regions.map((r) => r.key));
+  for (const [col, row] of map.difficultTerrain ?? []) {
+    const key = map.rows[row]?.[col - (map.minCol ?? 0)];
+    if (key && known.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
 export function currentRegion(view: PlayerView, actor: string | undefined) {
   const me = view.creatures.find((c) => c.entityId === actor);
   return me && regionAt(view, me.position);

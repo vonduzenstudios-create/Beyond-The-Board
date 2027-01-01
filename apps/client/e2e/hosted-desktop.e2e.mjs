@@ -194,12 +194,44 @@ async function exercise(browser, base) {
   await page.keyboard.press('f');
   await walking.waitFor({ state: 'hidden' });
   await page.locator('.walk-sight').waitFor({ state: 'hidden' });
+  // Check the ordinary hatch and Travel controls in this same disposable
+  // context. No chat assertions, internal state, server or second page.
+  const doors = page.locator('.play__doors');
+  const travel = page.getByRole('button', { name: 'Travel', exact: true }).first();
+  const terrain = page.locator('.adventure-page .travel__terrain');
+  const location = page.locator('.hud__location').first();
+  const upstairs = (await location.innerText()).trim();
+  assert.ok(upstairs);
+  await travel.click();
+  await page.getByRole('heading', { name: 'Known places' }).waitFor();
+  assert.equal(await terrain.count(), 0);
+  await travel.click();
+  await doors.getByRole('button', { name: /^Open cellar hatch$/i }).click();
+  await doors.getByRole('button', { name: /^Close cellar hatch$/i }).waitFor();
+  await doors.getByRole('button', { name: /^Descend stairs$/i }).click();
+  await doors.getByRole('button', { name: /^Climb back up$/i }).waitFor({ timeout: 90000 });
+  assert.notEqual((await location.innerText()).trim(), upstairs);
+  await travel.click();
+  const here = page.locator('.adventure-row').filter({ hasText: 'You are here' });
+  await here.locator('.travel__terrain').waitFor();
+  assert.equal(
+    (await here.locator('.travel__terrain').innerText()).trim(),
+    '2 difficult squares · +5 ft each in combat',
+  );
+  await travel.click();
+  await doors.getByRole('button', { name: /^Climb back up$/i }).click();
+  await doors.getByRole('button', { name: /^Descend stairs$/i }).waitFor({ timeout: 90000 });
+  assert.equal((await location.innerText()).trim(), upstairs);
+  await travel.click();
+  await page.getByRole('heading', { name: 'Known places' }).waitFor();
+  assert.equal(await terrain.count(), 0);
+  await travel.click();
   assert.deepEqual(errors, []);
   console.info(
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip',
   );
 }
 

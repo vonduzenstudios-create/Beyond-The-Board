@@ -48,7 +48,8 @@ and down smoothly. Mouse look stays continuous in both modes.
 
 A typical combat step costs 5 feet, or 10 feet to enter difficult terrain.
 Crawling or dragging can change the price. Normal exploration has no
-movement budget.
+movement budget. Travel lists the number of known difficult squares in
+each area on your current map. Each adds 5 feet to its combat entry cost.
 
 On a combat turn in first person, face a creature in a narrow passage
 and release the movement keys. If you see **G · Move**, the route runs
@@ -128,7 +129,9 @@ active class feature label, Nora’s 120 ft Darkvision, Savage Attacker and Grea
 sets five temporary HP, takes seven damage and heals the two HP lost. It then
 checks the speed control, reopens Help to verify the choice, switches to
 first person, turns with an arrow key and verifies that the on-screen
-bearing changes before returning to the table. The browser uses a fresh context
+bearing changes before returning to the table. On the same page it opens the
+hatch, descends to the cellar, reads the count of difficult squares in Travel
+and verifies that the notice clears upstairs. The browser uses a fresh context
 with no connection to a game server. This checks software behavior only.
 Aldric's responses require independent live Haiku evidence. Runner graphics timings
 do not establish desktop or headset performance.

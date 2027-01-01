@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createPlayModel,
   doorAction,
+  groundByRegion,
   rollText,
   suggestIntent,
   suggestRoute,
@@ -244,6 +245,36 @@ describe('the play view-model', () => {
     model.useDoor('arch', 'hero', true);
     expect(sent).toEqual([
       { type: 'EnterRegion', payload: { characterId: 'hero', regionId: 'archway' } },
+    ]);
+  });
+  it('counts only known difficult ground in each Travel region, including negative columns (#401)', () => {
+    const map: PlayerView['location']['map'] = {
+      width: 4,
+      height: 2,
+      minCol: -2,
+      rows: ['AAB#', '#BBA'],
+      regions: [
+        { key: 'A', id: 'inn', name: 'Inn' },
+        { key: 'B', id: 'road', name: 'Road' },
+      ],
+      walls: [],
+    };
+    expect(groundByRegion(map).size).toBe(0);
+    expect([
+      ...groundByRegion({
+        ...map,
+        difficultTerrain: [
+          [-2, 0],
+          [-1, 0],
+          [0, 1],
+          [1, 0],
+          [-2, 1],
+          [2, 2],
+        ],
+      }),
+    ]).toEqual([
+      ['A', 2],
+      ['B', 1],
     ]);
   });
   it('travels only to a different projected region outside combat', () => {

@@ -18,7 +18,7 @@ import {
   type CombatModel,
 } from '../view-models/combat';
 import type { HandoutReader } from '../view-models/adventure';
-import { currentRegion, type PlayModel } from '../view-models/play';
+import { currentRegion, groundByRegion, type PlayModel } from '../view-models/play';
 import { ResourceTrackerView } from './ResourceTrackerView';
 import { EventReview } from './EventReview';
 
@@ -92,6 +92,7 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
       {label}
     </button>
   );
+  const terrain = tab === 'Travel' ? groundByRegion(view.location.map) : undefined;
   const tabs = [
     'Inventory',
     'Equipment',
@@ -372,10 +373,17 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
                     : 'Travel follows known paths. Closed doors still block the way.'}
               </p>
               {view.location.map.regions.map((r) => {
+                const count = terrain?.get(r.key);
                 const crossing = view.location.stairs?.find((s) => s.acrossMaps && s.via === r.id);
                 return (
                   <div class="adventure-row" key={r.id}>
                     {crossing?.label ?? r.name}
+                    {count && (
+                      <small class="travel__terrain">
+                        {count} {count === 1 ? 'difficult square' : 'difficult squares'} · +5 ft
+                        each in combat
+                      </small>
+                    )}
                     {r.id === here && !crossing ? (
                       <small>You are here</small>
                     ) : (
