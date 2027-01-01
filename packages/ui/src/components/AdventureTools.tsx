@@ -4,6 +4,7 @@ import { RestPanel, CompanionPanel } from './Camp';
 import { ExhaustionPanel } from './Recovery';
 import { ExtendedSpells } from './ExtendedSpells';
 import { WeaponChoices } from './CombatPanel';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { signed, type CharacterSheet } from '../view-models/character';
 import {
@@ -156,6 +157,19 @@ export function AdventureTools({
       onClick={() => prepare(action, target)}
     >
       {label}
+    </button>
+  );
+  const pinControl = (kind: DirectionPin['kind'], id: string, name: string) => (
+    <button
+      type="button"
+      class="chip"
+      aria-label={'Pin direction to ' + name}
+      aria-pressed={!!landmark && current?.kind === kind && current.id === id}
+      onClick={() =>
+        remember(current?.kind === kind && current.id === id ? undefined : { scope, kind, id })
+      }
+    >
+      Pin direction
     </button>
   );
   const terrain = tab === 'Travel' ? groundByRegion(view.location.map) : undefined;
@@ -394,7 +408,15 @@ export function AdventureTools({
               ))}
             </>
           )}
-          {tab === 'Party' && <PartyPanel view={view} hp={play.partyHp.value} />}
+          {tab === 'Party' && (
+            <PartyPanel
+              view={view}
+              hp={play.partyHp.value}
+              actor={actor}
+              facing={facing}
+              pinControl={(member) => pinControl('person', member.entityId, member.name)}
+            />
+          )}
           {tab === 'Journal' && (
             <>
               <div class="adventure-nav" role="group" aria-label="Journal view">
@@ -491,18 +513,7 @@ export function AdventureTools({
             </>
           )}
           {tab === 'Nearby' && (
-            <Nearby
-              key={scope}
-              pin={landmark ? current : undefined}
-              toggle={(kind, id) =>
-                remember(
-                  current?.kind === kind && current.id === id ? undefined : { scope, kind, id },
-                )
-              }
-              view={view}
-              actor={actor}
-              here={here}
-            />
+            <Nearby key={scope} pinControl={pinControl} view={view} actor={actor} here={here} />
           )}
           {tab === 'Travel' && (
             <>
@@ -568,11 +579,9 @@ function Nearby({
   view,
   actor,
   here,
-  pin,
-  toggle,
+  pinControl,
 }: {
-  pin: DirectionPin | undefined;
-  toggle: (kind: DirectionPin['kind'], id: string) => void;
+  pinControl: (kind: DirectionPin['kind'], id: string, name: string) => ComponentChildren;
   view: PlayerView;
   actor: string | undefined;
   here: string | undefined;
@@ -583,17 +592,6 @@ function Nearby({
     (c) => c.entityId !== actor && currentRegion(view, c.entityId) === here,
   );
   const objects = objectsHere(view, actor).filter((o) => !o.carriedBy);
-  const pinControl = (kind: DirectionPin['kind'], id: string, name: string) => (
-    <button
-      type="button"
-      class="chip"
-      aria-label={'Pin direction to ' + name}
-      aria-pressed={pin?.kind === kind && pin.id === id}
-      onClick={() => toggle(kind, id)}
-    >
-      Pin direction
-    </button>
-  );
   const guide = nearbyGuide(view, actor);
   const direction = (entry: PlayerView['objects'][number] | PlayerView['creatures'][number]) => {
     const text = guide?.(entry);

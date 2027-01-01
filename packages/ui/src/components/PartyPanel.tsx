@@ -1,8 +1,26 @@
+import type { ComponentChildren } from 'preact';
+import type { UiState } from '../view-models/ui-state';
 import type { PlayerView } from '@btb/protocol';
-import { currentRegion, type PlayModel } from '../view-models/play';
+import { currentRegion, nearbyGuide, type PlayModel } from '../view-models/play';
 import { survivalText } from '../view-models/resources';
 
-export function PartyPanel({ view, hp }: { view: PlayerView; hp: PlayModel['partyHp']['value'] }) {
+export function PartyPanel({
+  view,
+  hp,
+  actor,
+  facing,
+  pinControl,
+}: {
+  view: PlayerView;
+  hp: PlayModel['partyHp']['value'];
+  actor: string | undefined;
+  facing: UiState['walkFacing'] | undefined;
+  pinControl: (member: PlayerView['creatures'][number]) => ComponentChildren;
+}) {
+  const compass = facing?.value;
+  const guide = actor
+    ? nearbyGuide(view, actor, compass?.actor === actor ? compass.heading : undefined)
+    : undefined;
   const party = view.creatures.filter((c) => c.faction === 'party');
   return (
     <section aria-label="Party on this map">
@@ -19,6 +37,8 @@ export function PartyPanel({ view, hp }: { view: PlayerView; hp: PlayModel['part
             const regionId = currentRegion(view, member.entityId);
             const area = regionId && view.location.map.regions.find((r) => r.id === regionId)?.name;
             const points = hp.get(member.entityId);
+            const self = member.entityId === actor;
+            const bearing = !self && area ? guide?.(member) : undefined;
             const health = [
               points ? points.remaining + '/' + points.maximum + ' HP' : undefined,
               member.temporaryHp ? member.temporaryHp + ' temporary HP' : undefined,
@@ -30,9 +50,16 @@ export function PartyPanel({ view, hp }: { view: PlayerView; hp: PlayModel['part
                 <strong>
                   {member.name}
                   {controller && ' · ' + controller}
+                  {self && ' · Your position'}
                 </strong>
-                {area && <p>{area}</p>}
+                {area && (
+                  <p>
+                    {area}
+                    {bearing && <span class="nearby__bearing"> · {bearing}</span>}
+                  </p>
+                )}
                 {!!health.length && <p>{health.join(' · ')}</p>}
+                {bearing && pinControl(member)}
               </li>
             );
           })}

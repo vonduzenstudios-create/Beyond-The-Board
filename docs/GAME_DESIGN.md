@@ -362,6 +362,12 @@ their known area, controller, tracked HP, temporary HP, exhaustion and
 death saves. The list updates as the party moves. Use the character
 sheet or **First aid** to act.
 
+**Your position** marks the character used for directions. For allies
+in the same known area, Party shows the compass bearing and estimated
+grid distance. In first person, it also tells you which way to look.
+Use **Pin direction** to keep one ally in sight on the controls as you
+move. This shares the reminder from Nearby. Walls can change the route.
+
 ## Inspecting the area
 
 Choose **Nearby** or press **I** from either camera. Expand a name to read
