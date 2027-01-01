@@ -173,7 +173,7 @@ it('inspects only the current known area, preserving the draft and targets (#447
     await press(window, { ctrlKey: true });
     await press(window, { repeat: true });
     expect(nearby()).toBeNull();
-    for (const key of ['m', 'J']) {
+    for (const key of ['m', 'J', 'b', 'K']) {
       await press(field, { key });
       await press(window, { key, repeat: true });
       await press(window, { key, altKey: true });
@@ -183,6 +183,26 @@ it('inspects only the current known area, preserving the draft and targets (#447
     await press();
     expect(nearby()).toBeNull();
     await draw(base);
+    for (const [key, name] of [
+      ['B', 'Inventory'],
+      ['K', 'Equipment'],
+      ['M', 'Travel'],
+      ['I', 'Nearby'],
+      ['J', 'Journal'],
+    ] as const) {
+      const nav = root.querySelector('[aria-keyshortcuts="' + key + '"]');
+      expect(nav?.textContent).toBe(name);
+      expect(nav?.getAttribute('title')).toBe(name + ' (' + key + ')');
+    }
+    await press(window, { key: 'b' });
+    expect(root.textContent).toContain('In your possession');
+    await press(window, { key: 'K' });
+    expect(root.textContent).not.toContain('In your possession');
+    expect(root.querySelector('[aria-keyshortcuts="K"]')?.getAttribute('aria-expanded')).toBe(
+      'true',
+    );
+    await press(window, { key: 'k' });
+    expect(root.querySelector('.adventure-page')).toBeNull();
     await press(window, { key: 'M' });
     expect(root.textContent).toContain('Known places');
     await press(window, { key: 'j' });

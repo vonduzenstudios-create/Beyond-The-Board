@@ -349,11 +349,13 @@ export function HelpPanel({
             clear route to a free square beyond them. In combat, check the cost beside G · Move.
             Opportunity Attacks still apply.
           </dd>
+          <dt>B · Inventory / K · Equipment</dt>
+          <dd>Check keys and adventure items with B, or review gear and ammunition with K.</dd>
           <dt>M · Travel / J · Journal</dt>
           <dd>
             Open known places or review your journal. Press the same key to close. These shortcuts
-            and Nearby stop walking and free the mouse. Click the scene to resume continuous mouse
-            look.
+            also work from Inventory, Equipment and Nearby. Each panel shortcut stops walking and
+            frees the mouse. Click the scene to resume continuous mouse look.
           </dd>
           <dt>I · Inspect surroundings</dt>
           <dd>
