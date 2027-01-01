@@ -42,6 +42,14 @@ the original resolution. This preference stays in the current browser.
 
 ## Moving and fighting
 
+With the grid on, a blue shield outline marks terrain providing Half Cover
+to someone behind it. A ranged shot across a marked square can grant +2
+to Armor Class. The same cover can help with Dexterity saves against
+Burning Hands, Lightning Bolt and Fireball. Several obstacles still give
+one bonus. Standing on the mark alone gives no bonus. Amber stripes
+indicate difficult terrain independently. These shields need explicit
+map markings. The current campaign has none.
+
 Use **F** to switch between the table and first person. The compass shows
 the direction you face and, on your combat turn, your remaining movement.
 For tight corners, open **Help → First-person walking speed** and choose
@@ -293,7 +301,7 @@ each time you load the page.
 | Area         | Available now                                                                                                                                               | Remaining work                                                           |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | Desktop play | Tavern, portal, individual board controls, miniature inspection and dragging, facing, free walking, grid combat, stairs and map travel                      | Broader device and sustained performance checks                          |
-| Visibility   | Region discovery, party maps, weapon reach and visible creatures providing Half Cover on ranged shots                                                       | General lighting, sight, terrain cover and three-quarters cover          |
+| Visibility   | Region discovery, party maps, weapon reach and creature and marked terrain Half Cover on ranged shots                                                       | General lighting, sight, inferred heights and three-quarters cover       |
 | Rolls        | Instant roll, manual entry, drag or click to throw on glass, clear floor throws, optional public dice playback, visible history                             | Picking up a visible die from the felt remains in the lab.               |
 | Characters   | Character choice, sheets, inventory, wearing or stowing armor and shields, ammunition spending and recovery, resources, prepared spells and rests           | Six more level-five demonstration characters and their feature coverage  |
 | Encounters   | Initiative, difficult terrain, Extra Attack, spell targeting, conditions, reactions, damage defenses, temporary HP, recovery, death saves and stabilization | Broader tactical choices, terrain cover and wider Dexterity save support |

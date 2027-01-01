@@ -37,6 +37,7 @@ export class MapMesh {
   private walls: InstancedMesh | undefined;
   private grid: LineSegments | undefined;
   private terrain: LineSegments<BufferGeometry, LineBasicMaterial> | undefined;
+  private cover: LineSegments<BufferGeometry, LineBasicMaterial> | undefined;
   private cellByInstance: GridCell[] = [];
   private solidVisible = true;
   private wallKeys: readonly string[] = [];
@@ -154,6 +155,41 @@ export class MapMesh {
       this.terrain.visible = this.gridVisible;
       this.root.add(this.terrain);
     }
+    // A shield outline leaves the amber difficult-ground hatching visible.
+    // Batch all obstacles and use the grid's visibility even with a world pack.
+    if (view.halfCover?.length) {
+      const marks: number[] = [];
+      const shield = [
+        [0.5, 0.12],
+        [0.84, 0.23],
+        [0.8, 0.63],
+        [0.5, 0.89],
+        [0.2, 0.63],
+        [0.16, 0.23],
+        [0.5, 0.12],
+      ] as const;
+      for (const [col, row] of view.halfCover) {
+        if (!isFloor(map, { col, row })) continue;
+        for (let i = 1; i < shield.length; i++)
+          for (const [x, z] of [shield[i - 1]!, shield[i]!])
+            marks.push((col + x) * METERS_PER_CELL, 0.018, (row + z) * METERS_PER_CELL);
+      }
+      const geometry = new BufferGeometry();
+      geometry.setAttribute('position', new Float32BufferAttribute(marks, 3));
+      this.cover = new LineSegments(
+        geometry,
+        new LineBasicMaterial({
+          color: 0x71e4ff,
+          transparent: true,
+          opacity: 0.96,
+          depthWrite: false,
+        }),
+      );
+      this.cover.name = 'half-cover-ground';
+      this.cover.renderOrder = 3;
+      this.cover.visible = this.gridVisible;
+      this.root.add(this.cover);
+    }
   }
 
   /** The floor mesh, for picking; instanceId maps to a cell through cellForInstance. */
@@ -179,6 +215,7 @@ export class MapMesh {
     this.gridVisible = visible;
     if (this.grid) this.grid.visible = visible;
     if (this.terrain) this.terrain.visible = visible;
+    if (this.cover) this.cover.visible = visible;
   }
 
   /**
@@ -204,6 +241,10 @@ export class MapMesh {
     this.terrain?.material.dispose();
     this.terrain?.removeFromParent();
     this.terrain = undefined;
+    this.cover?.geometry.dispose();
+    this.cover?.material.dispose();
+    this.cover?.removeFromParent();
+    this.cover = undefined;
     for (const object of [this.floor, this.walls, this.grid]) object?.removeFromParent();
     this.floor = undefined;
     this.walls = undefined;

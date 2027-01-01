@@ -211,6 +211,28 @@ describe('doors on the board', () => {
     v.dispose();
   });
 
+  it('displays Half Cover shields separately from difficult ground and clears them with the map (#470)', () => {
+    const view = board();
+    view.setTerrainVisible(false);
+    view.setGridVisible(true);
+    view.setMap({
+      ...mapView(),
+      halfCover: [
+        [1, 1],
+        [2, 1],
+      ],
+      difficultTerrain: [[1, 1]],
+    });
+    const cover = () => view.root.getObjectByName('half-cover-ground');
+    expect(cover()?.visible).toBe(true);
+    expect(view.root.getObjectByName('difficult-terrain')?.visible).toBe(true);
+    view.setGridVisible(false);
+    expect(cover()?.visible).toBe(false);
+    view.setMap(mapView());
+    expect(cover()).toBeUndefined();
+    view.dispose();
+  });
+
   it('marks difficult squares with the grid even when a pack replaces the floor', () => {
     const view = board();
     view.setTerrainVisible(false);

@@ -704,11 +704,13 @@ export function clearLine(
   return true;
 }
 
-/** SRD 5.2.1 p. 179. No invisible, hidden or prone creature can change a projected cover hint. */
+/** SRD 5.2.1 p. 15. Known ground and upright bystanders grant one
+ * bonus. clearLine only visits intervening cells, never the endpoints. */
 export function coverBlockers(
   world: SessionWorld,
   state: SessionState,
   attacker: CreatureRecord,
+  map: GridMap,
   includeCaster = false,
 ) {
   const key = (cell: GridCell) => cell.col + ',' + cell.row;
@@ -730,8 +732,9 @@ export function coverBlockers(
     for (const cell of cellsOf(world, other)) occupied.set(key(cell), id);
   }
 
-  if (!occupied.size) return null;
+  if (!occupied.size && !map.halfCover?.size) return null;
   return (cell: GridCell, targetId: string) => {
+    if (map.halfCover?.has(cellKey(cell))) return true;
     const id = occupied.get(key(cell));
     return !!id && id !== targetId;
   };
@@ -752,7 +755,7 @@ export function rangedCover(
   return (target: CreatureRecord, attack: CombatAttack): boolean => {
     if (attack.type !== 'ranged' || !attack.range || attacker.locationId !== target.locationId)
       return false;
-    if (blocks === undefined) blocks = coverBlockers(world, state, attacker);
+    if (blocks === undefined) blocks = coverBlockers(world, state, attacker, map);
     const obstructed = blocks;
     if (!obstructed) return false;
     let normalCovered = false,

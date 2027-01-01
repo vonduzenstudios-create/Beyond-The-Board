@@ -156,6 +156,7 @@ export class BoardInteraction implements PointerIntentHandlers {
     this.board.setPathPreview(valid && path ? path.cells : null, valid);
     if (source === 'mouse' && pick.kind === 'cell' && path && view.encounter?.turn) {
       const slow = this.mapFor(view).difficultTerrain?.has(cellKey(cell));
+      const cover = this.mapFor(view).halfCover?.has(cellKey(cell));
       const turn = view.encounter.turn;
       const risky =
         valid &&
@@ -171,6 +172,7 @@ export class BoardInteraction implements PointerIntentHandlers {
               ? 'Tactical Shift · '
               : '') +
           (slow ? 'Difficult terrain · ' : '') +
+          (cover ? 'Half Cover across this square · ' : '') +
           path.costFeet +
           ' ft to move · ' +
           this.budget(view.encounter.turn) +
@@ -363,17 +365,18 @@ export class BoardInteraction implements PointerIntentHandlers {
         : null;
       return;
     }
-    if (
-      source === 'mouse' &&
-      view &&
-      pick?.kind === 'cell' &&
-      this.mapFor(view).difficultTerrain?.has(cellKey(pick.cell))
-    ) {
-      this.ui.tooltip.value = {
-        text: 'Difficult terrain · +5 ft in combat',
-        x: this.pointer.x,
-        y: this.pointer.y,
-      };
+    if (source === 'mouse' && view && pick?.kind === 'cell') {
+      const grid = this.mapFor(view),
+        key = cellKey(pick.cell);
+      const text = [
+        grid.difficultTerrain?.has(key) ? 'Difficult terrain · +5 ft in combat' : '',
+        grid.halfCover?.has(key)
+          ? 'Half Cover across this square · +2 AC against ranged attacks'
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      this.ui.tooltip.value = text ? { text, x: this.pointer.x, y: this.pointer.y } : null;
       return;
     }
     if (source !== 'mouse' || !view || pick?.kind !== 'creature') {

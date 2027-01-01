@@ -229,7 +229,7 @@ function areaAt(
 export function fireballAreas(world: SessionWorld, state: SessionState, actor: CreatureRecord) {
   const from = creatureFootprint(world, actor);
   const map = partyKnownMap(world, state, actor.locationId);
-  const blocks = coverBlockers(world, state, actor, true);
+  const blocks = coverBlockers(world, state, actor, map, true);
   const centers = new Set<string>();
   return state.encounter!.combatants.flatMap((c) => {
     const target = state.creatures[c.creatureId];
@@ -267,11 +267,11 @@ export function waveAreas(
   actor: CreatureRecord,
   shape: 'cube' | 'cone' | 'line' = 'cube',
 ) {
-  const blocks = shape !== 'cube' ? coverBlockers(world, state, actor) : null;
   const origin = creatureFootprint(world, actor)[0]!;
   // The same projected floor the player can see. Even the ray to a revealed
   // square cannot probe a wall or an intervening room the party hasn't seen.
   const map = partyKnownMap(world, state, actor.locationId);
+  const blocks = shape !== 'cube' ? coverBlockers(world, state, actor, map) : null;
   const axes = [
     ['north', 0, -1],
     ['east', 1, 0],

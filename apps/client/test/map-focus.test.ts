@@ -350,7 +350,10 @@ it('previews difficult ground, prevents an unaffordable drop and adds crawling o
     };
     ui.view.value = {
       ...view,
-      location: { ...view.location, map: { ...view.location.map, difficultTerrain: [[1, 2]] } },
+      location: {
+        ...view.location,
+        map: { ...view.location.map, difficultTerrain: [[1, 2]], halfCover: [[1, 2]] },
+      },
       encounter: { turn, combatants: [] } as unknown as PlayerView['encounter'],
     };
     const hero: BoardPick = { kind: 'creature', entityId: 'hero-1', cell: { col: 1, row: 1 } };
@@ -367,7 +370,9 @@ it('previews difficult ground, prevents an unaffordable drop and adds crawling o
     expect(interaction.beginDrag(ray)).toBe(true);
     pick = { kind: 'cell', cell: { col: 1, row: 2 } };
     interaction.hover(ray, 'mouse');
-    expect(ui.tooltip.value?.text).toContain('Difficult terrain · 15 ft');
+    expect(ui.tooltip.value?.text).toContain(
+      'Difficult terrain · Half Cover across this square · 15 ft',
+    );
     expect(ui.tooltip.value?.text).not.toContain('Opportunity Attack');
     expect(board.setPathPreview).toHaveBeenLastCalledWith(null, false);
     interaction.drop(ray);
