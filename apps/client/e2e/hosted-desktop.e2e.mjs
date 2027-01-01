@@ -344,6 +344,13 @@ async function exercise(browser, base) {
   await phrase.fill('unmatched phrase');
   await conversation.getByRole('button', { name: 'Clear search', exact: true }).click();
   assert.equal(await phrase.inputValue(), '');
+  await page.getByRole('button', { name: 'Only you', exact: true }).click();
+  const personal = page.getByRole('region', { name: 'Personal journal' });
+  const personalSearch = personal.getByRole('searchbox', { name: 'Search personal journal' });
+  await personalSearch.fill('unmatched phrase');
+  await personal.getByText('No matching entries.', { exact: true }).waitFor();
+  await personal.getByRole('button', { name: 'Clear search', exact: true }).click();
+  assert.equal(await personalSearch.inputValue(), '');
   await page.getByRole('button', { name: 'Discoveries', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Search journal' }).waitFor();
   await journal.click();
@@ -352,7 +359,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal',
   );
 }
 
