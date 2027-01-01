@@ -289,6 +289,17 @@ opponent, while Shield and Uncanny Dodge target the reactor. Consume no
 resources in the preview. Leave timing to the existing initiative expiry
 and validation to the host. Familiars keep their separate status.
 
+## Push on a direct attack (#517)
+
+SRD 5.2.1 p. 90. A trained player chooses a maximum of 5 or 10 feet
+for the next direct attack. A hit after Shield moves the target before
+the damage roll. Check size and grid alignment between the nearest occupied
+squares. A row, column or diagonal gives an exact direction. Leave oblique
+shots as ordinary attacks. Do not project the destination or obstacles.
+Forced movement stops at the first invalid step and ends separated grapples.
+It consumes no movement, triggers no Opportunity Attack and changes no
+damage rules. Automatic attackers and reactions receive no new choice.
+
 ## Weapon reach feedback (#266)
 
 For the active controller, each weapon can carry optional reach problems against

@@ -1106,6 +1106,8 @@ export interface CombatModel {
   readonly chooseSavage: (id: string | undefined) => void;
   readonly chooseGrip: (id: string | undefined) => void;
   readonly masteryId: ReadonlySignal<string | undefined>;
+  readonly pushDistance: (id: string) => 0 | 5 | 10;
+  readonly choosePush: (id: string, feet: 0 | 5 | 10) => void;
   readonly chooseMastery: (id: string | undefined) => void;
   readonly submitAttack: (command: Extract<CommandInput, { type: 'CombatAttack' }>) => void;
   /** Foes you could attack now (the session checks reach). */
@@ -1259,7 +1261,10 @@ export function createCombatModel(deps: {
   );
   type StrikeOption = 'grip' | 'mastery' | 'savage' | 'great' | 'trip' | 'withdraw';
   const nextStrike = signal<
-    ({ view: PlayerView; id: string } & Partial<Record<StrikeOption, boolean>>) | undefined
+    | ({ view: PlayerView; id: string; pushFeet?: 0 | 5 | 10 } & Partial<
+        Record<StrikeOption, boolean>
+      >)
+    | undefined
   >(undefined);
   const selected = computed(() => {
     const choice = nextStrike.value;
@@ -1306,12 +1311,16 @@ export function createCombatModel(deps: {
         ...(option === 'grip' ? { great: false } : {}),
       };
   }
+  function pushDistance(id: string) {
+    return selected.value?.id === id ? (selected.value.pushFeet ?? 0) : 0;
+  }
   function submitAttack(command: Extract<CommandInput, { type: 'CombatAttack' }>) {
     const { attackId, characterId, turnId } = command.payload;
     const active = characterId === yourTurn.value && turnId === encounter.value?.turn?.turnId;
     const weapon = active
       ? encounter.value?.attacks.find((w) => w.attackId === attackId)
       : undefined;
+    const pushFeet = pushDistance(attackId);
     const options = {
       ...(active && reckless.value ? { reckless: true as const } : {}),
       ...(weapon?.twoHandedDamage && gripId.value === attackId ? { twoHanded: true as const } : {}),
@@ -1337,6 +1346,7 @@ export function createCombatModel(deps: {
       ...(masteryId.value === attackId && weapon?.slow ? { slow: true as const } : {}),
       ...(masteryId.value === attackId && weapon?.grazeDamage ? { graze: true as const } : {}),
       ...(masteryId.value === attackId && weapon?.toppleDc ? { topple: true as const } : {}),
+      ...(pushFeet && weapon?.pushTargets?.includes(command.payload.targetId) ? { pushFeet } : {}),
     };
     recklessView.value = undefined;
     nextStrike.value = undefined;
@@ -1423,6 +1433,19 @@ export function createCombatModel(deps: {
     submitAttack,
     chooseGrip: (id) => chooseStrikeOption('grip', id),
     chooseMastery: (id) => chooseStrikeOption('mastery', id),
+    pushDistance,
+    choosePush(id, feet) {
+      const current = view();
+      if (
+        !current ||
+        !yourTurn.value ||
+        !current.encounter?.attacks.find((w) => w.attackId === id)?.pushTargets?.length
+      )
+        return;
+      const prior = selected.value;
+      chosenAttack.value = id;
+      nextStrike.value = { ...(prior?.id === id ? prior : {}), view: current, id, pushFeet: feet };
+    },
     chooseSavage: (id) => chooseStrikeOption('savage', id),
     chooseAttack(id) {
       if (selected.value?.id !== id) nextStrike.value = undefined;

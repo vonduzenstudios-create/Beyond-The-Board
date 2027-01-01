@@ -57,6 +57,7 @@ import { playerIssuer } from '../src';
 import {
   attackEdges,
   opportunityAttacks,
+  masteryPushDirection,
   readiedAttacks,
   findAttack,
   continueCombat,
@@ -72,6 +73,7 @@ import shieldItem from '../../../content/items/shield.json';
 import arrows from '../../../content/items/arrows.json';
 import staffFocus from '../../../content/items/arcane-focus-staff.json';
 import quarterstaff from '../../../content/items/quarterstaff.json';
+import warhammer from '../../../content/items/warhammer.json';
 import bolts from '../../../content/items/bolts.json';
 import lightCrossbow from '../../../content/items/light-crossbow.json';
 import club from '../../../content/items/club.json';
@@ -342,6 +344,7 @@ function content(
       shieldItem,
       staffFocus,
       quarterstaff,
+      warhammer,
       arrows,
       bolts,
       lightCrossbow,
@@ -3243,6 +3246,146 @@ describe('Savage Attacker (#359)', () => {
     expect(dice.total).toBe(Math.max(a! + b!, c! + d!) + 4);
     expect(events.reduce(applyEvent, before)).toEqual(t.state);
   });
+});
+describe('Push mastery (#517)', () => {
+  function ready(
+    trained = true,
+    block?: number,
+    immune = false,
+    size: 'small' | 'large' | 'huge' = 'small',
+  ) {
+    const base = (FIGHTER as { character: { choices: object; equipment: { item: string }[] } })
+      .character;
+    const fighter = {
+      ...FIGHTER,
+      character: {
+        ...base,
+        equipment: [...base.equipment, { item: 'warhammer' }],
+        choices: {
+          ...base.choices,
+          ...(trained ? { 'fighter.weapon-mastery': ['warhammer', 'shortbow', 'club'] } : {}),
+        },
+      },
+    };
+    const adventure = arena();
+    const cells = adventure.placements as { cell: number[]; templateId: string }[];
+    cells[1]!.cell = [3, size === 'small' ? 1 : 2];
+    if (size !== 'small') {
+      cells[3]!.cell = [1, 3];
+      cells[3]!.templateId = 'spare-rat';
+    }
+    if (block) cells[3]!.cell = [block, 1];
+    const rat = {
+      ...RAT,
+      size,
+      combat: {
+        ...(RAT['combat'] as object),
+        initiative: -10,
+        hitPoints: 50,
+        ...(immune ? { damageDefenses: { immunities: ['bludgeoning'] } } : {}),
+      },
+    };
+    const bundle = content({ adventure, creatures: [fighter, { ...RAT, id: 'spare-rat' }], rat }),
+      t = table(1, bundle),
+      id = 'hero-2';
+    startFight(t, { 'hero-1': 1, [id]: 20 });
+    const option = PlayerViewSchema.parse(t.session.projectFor('guest')).encounter!.attacks.find(
+      (w) => w.attackId === 'warhammer',
+    );
+    const attack = (pushFeet?: 5 | 10, slow = false) =>
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          ...turnOf(t, id),
+          characterId: id,
+          attackId: 'warhammer',
+          targetId: 'rat-1',
+          ...(pushFeet ? { pushFeet } : {}),
+          ...(slow ? { slow: true as const } : {}),
+        },
+      });
+    return { t, bundle, option, attack };
+  }
+  it('requires training, alignment and one mastery, with actor-only eligibility and no landing hints', () => {
+    const bare = ready(false),
+      before = bare.t.state;
+    expect(bare.option?.pushTargets).toBeUndefined();
+    bare.t.rejected(bare.attack(5), 'not-now');
+    expect(bare.t.state).toBe(before);
+    const { t, attack, option } = ready();
+    expect(option?.pushTargets).toEqual(['rat-1']);
+    expect(t.session.projectFor('host').encounter!.attacks).toEqual([]);
+    t.rejected(attack(10, true), 'not-now');
+    const target = t.state.creatures['rat-1']!;
+    const direction = (col: number, row: number) =>
+      masteryPushDirection(t.session.world, t.state.creatures['hero-2']!, {
+        ...target,
+        position: positionForAnchor({ col, row }, 1),
+      });
+    expect(direction(5, 2)).toBeUndefined();
+    expect(direction(5, 3)).toEqual({ dx: 1, dy: 1 });
+    expect(direction(1, 1)).toEqual({ dx: -1, dy: 0 });
+  });
+  it('pushes along the nearest side of a Large foe and refuses a Huge one without cost', () => {
+    const large = ready(true, undefined, false, 'large');
+    expect(large.option?.pushTargets).toEqual(['rat-1']);
+    large.t.ok(large.attack(5));
+    rollPending(large.t, d20(18));
+    expect(large.t.state.creatures['rat-1']!.position).toEqual(
+      positionForAnchor({ col: 5, row: 1 }, 2),
+    );
+    const huge = ready(true, undefined, false, 'huge'),
+      before = huge.t.state;
+    expect(huge.option?.pushTargets).toEqual([]);
+    huge.t.rejected(huge.attack(5), 'not-now');
+    expect(huge.t.state).toBe(before);
+  });
+  it.each([true, false])(
+    'skips Push when the attack misses or the benefit is declined, choose %s',
+    (choose) => {
+      const { t, attack } = ready();
+      t.ok(attack(choose ? 10 : undefined));
+      const result = rollPending(t, d20(choose ? 1 : 18));
+      expect(t.eventTypes(result)).not.toContain('CreatureMoved');
+      expect(t.state.creatures['rat-1']!.position).toEqual(
+        positionForAnchor({ col: 4, row: 1 }, 1),
+      );
+    },
+  );
+  it.each([
+    [5, undefined, 5, false],
+    [10, undefined, 6, true],
+    [10, 6, 5, false],
+    [10, 5, 4, false],
+  ] as const)(
+    'pushes up to %i feet, blocker %s, final column %i, immune %s',
+    (feet, block, col, immune) => {
+      const { t, attack, option, bundle } = ready(true, block, immune);
+      expect(option?.pushTargets).toEqual(['rat-1']);
+      const budget = t.state.encounter!.turn!.movementLeftFeet;
+      t.ok(attack(feet));
+      expect(t.state.encounter!.roll!.pushFeet).toBe(feet);
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!saved.ok) throw Error(saved.problems.join(', '));
+      const hit = rollPending(t, d20(18));
+      const events = hit.batches.flatMap((b) =>
+        b.events.map((e) => GameEventSchema.parse(e.event)),
+      );
+      expect(events.filter((e) => e.type === 'AttackRolled')).toHaveLength(1);
+      expect(events.filter((e) => e.type === 'CreatureMoved')).toHaveLength(col === 4 ? 0 : 1);
+      expect(events.filter((e) => e.type === 'RngAdvanced')).toHaveLength(0);
+      expect(events.some((e) => e.type === 'CreatureMoved' && e.payload.distanceFeet !== 0)).toBe(
+        false,
+      );
+      expect(t.state.creatures['rat-1']!.position).toEqual(positionForAnchor({ col, row: 1 }, 1));
+      expect(t.state.encounter!.roll).toMatchObject({ kind: 'damage', targetId: 'rat-1' });
+      const damage = rollPending(t, { method: 'manual', dice: [{ sides: 8, value: 4 }] });
+      expect(t.state.encounter!.turn).toMatchObject({ movementLeftFeet: budget, actionUsed: true });
+      expect(t.state.creatures['rat-1']!.expended?.hitPointsLost ?? 0).toBe(immune ? 0 : 7);
+      for (const batch of [...hit.batches, ...damage.batches]) saved.session.replay(batch);
+      expect(saved.session.getState()).toEqual(t.state);
+    },
+  );
 });
 describe('Topple mastery (#494)', () => {
   function ready(seed = 1, trained = true, immune = false) {

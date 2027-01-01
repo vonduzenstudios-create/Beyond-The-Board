@@ -17,6 +17,7 @@ import {
   hasAttackAlly,
   sneakDice,
   cunningTripDc,
+  masteryPushDirection,
   lightAttack,
   versatileAttack,
   continueCombat,
@@ -206,6 +207,18 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
       return reject('unknown-target', 'That creature is already down.');
     const reach = reachProblem(world, state, attacker, target, attack);
     if (reach) return reject('unreachable', reach);
+    if (
+      command.payload.pushFeet &&
+      (!attack.push ||
+        command.payload.slow ||
+        command.payload.graze ||
+        command.payload.topple ||
+        !masteryPushDirection(world, attacker, target))
+    )
+      return reject(
+        'not-now',
+        'Push requires a trained weapon and a Large or smaller target in a straight grid line.',
+      );
     if (command.payload.reckless && !canReckless(world, state, attacker))
       return reject('not-now', 'Declare Reckless Attack with your first attack roll this turn.');
     const declarations = command.payload.reckless
@@ -272,6 +285,7 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         ...(command.payload.slow ? { slow: true as const } : {}),
         ...(command.payload.graze ? { graze: true as const } : {}),
         ...(command.payload.topple && attack.toppleDc ? { toppleDc: attack.toppleDc } : {}),
+        ...(command.payload.pushFeet ? { pushFeet: command.payload.pushFeet } : {}),
         ...(attackAction ? { attackAction } : {}),
         ...(nonlethal ? { nonlethal: true } : {}),
         request: attackRollRequest(world, committed, attacker, target, attack),

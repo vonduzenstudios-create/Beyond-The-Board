@@ -1739,6 +1739,7 @@ function attackResultEvents(
     | 'slow'
     | 'graze'
     | 'toppleDc'
+    | 'pushFeet'
     | 'twoHanded'
     | 'savageAttacker'
     | 'greatWeaponFighting'
@@ -1825,6 +1826,7 @@ function attackResultEvents(
     (outcome.critical && dice.natural === 19 ? ' · Improved Critical' : '') +
     (hit && attack.sap ? ' · Sap' : '') +
     (hit && roll.toppleDc ? ' · Topple' : '') +
+    (hit && roll.pushFeet ? ' · Push up to ' + roll.pushFeet + ' ft' : '') +
     (hit && roll.tripDc ? ' · Cunning Strike · Trip' : '') +
     (hit && roll.cunningWithdraw ? ' · Cunning Strike · Withdraw' : '') +
     (hit && roll.sneakDice
@@ -1899,6 +1901,22 @@ function attackResultEvents(
     return events;
   }
   if (!hit && !roll.spell?.potent) return events;
+  // SRD 5.2.1 p. 90. Push on a hit, including one whose damage will
+  // be resisted. A blocked step never cancels the pending damage roll.
+  if (hit && roll.pushFeet && attack.push && !roll.spell && !roll.reaction) {
+    const direction = masteryPushDirection(world, attacker, target);
+    if (direction)
+      events.push(
+        ...pushAway(
+          world,
+          applyPending(state, events),
+          attacker,
+          target,
+          roll.pushFeet / GRID_STEP_COST_FEET,
+          direction,
+        ),
+      );
+  }
   // Topple triggers on a hit. Resolve it after Shield and before the
   // damage prompt, even if the target will absorb all damage (SRD p. 90).
   if (hit && roll.toppleDc && !roll.spell && !roll.reaction) {
@@ -2219,6 +2237,30 @@ function pendingDamage(
   return events;
 }
 
+/** Use the nearest squares of the two footprints. For oblique shots a
+ * compass step would change the line, so offer only an ordinary attack.
+ * This checks size and alignment without probing the space behind a foe. */
+export function masteryPushDirection(
+  world: SessionWorld,
+  actor: CreatureRecord,
+  target: CreatureRecord,
+) {
+  if (footprintCells(requireTemplate(world, target.templateId).size) > 2) return;
+  const from = cellsOf(world, actor),
+    to = cellsOf(world, target);
+  const gap = (axis: 'col' | 'row') => {
+    const a = from.map((c) => c[axis]),
+      b = to.map((c) => c[axis]);
+    return (
+      Math.max(0, Math.min(...b) - Math.max(...a)) + Math.min(0, Math.max(...b) - Math.min(...a))
+    );
+  };
+  const x = gap('col'),
+    y = gap('row');
+  if ((!x && !y) || (x && y && Math.abs(x) !== Math.abs(y))) return;
+  return { dx: Math.sign(x), dy: Math.sign(y) };
+}
+
 /** Forced movement never spends the target's movement or provokes an attack. */
 function forcedMove(
   world: SessionWorld,
@@ -2226,14 +2268,15 @@ function forcedMove(
   actor: CreatureRecord,
   target: CreatureRecord,
   count: number,
+  direction?: { dx: number; dy: number },
 ): PendingEvent[] {
   const map = currentMap(world, state, target.locationId);
   const { impassable, noStopping } = moverObstacles(world, state, target, 'forced');
   const size = footprintCells(requireTemplate(world, target.templateId).size);
   const from = creatureFootprint(world, actor)[0]!;
   let to = anchorCellAt(target.position, size);
-  const dx = Math.sign(to.col - from.col),
-    dy = Math.sign(to.row - from.row);
+  const dx = direction?.dx ?? Math.sign(to.col - from.col),
+    dy = direction?.dy ?? Math.sign(to.row - from.row);
   const steps: GridCell[] = [];
   for (let i = 0; i < count; i++) {
     const next = { col: to.col + dx, row: to.row + dy };
@@ -2276,8 +2319,9 @@ export function pushAway(
   actor: CreatureRecord,
   target: CreatureRecord,
   count: number,
+  direction?: { dx: number; dy: number },
 ) {
-  const events = forcedMove(world, state, actor, target, count);
+  const events = forcedMove(world, state, actor, target, count, direction);
   return [...events, ...separatedHolds(world, applyPending(state, events))];
 }
 

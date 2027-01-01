@@ -613,8 +613,14 @@ receiving a fresh view clears it. A blocked target cannot consume it.
 
 **Weapon Mastery practice (#496).** Single-class Fighter and Rogue changes
 take effect on Long Rest completion. See [ADR 0031](decisions/0031-character-origins-features-and-choices.md).
-Eligibility follows the weapon catalog and class proficiencies. Push and
-Cleave remain manual. SRD 5.2.1 pp. 48, 62.
+Eligibility follows the weapon catalog and class proficiencies. Cleave
+remains manual. SRD 5.2.1 pp. 48, 62.
+
+**Push (#517).** A trained player may choose up to 5 or 10 feet on a
+direct weapon hit against a Large or smaller foe. A straight row, column
+or diagonal is supported. An obstacle stops forced movement. The normal
+damage roll still follows. Oblique shots and reactions have no Push option.
+SRD 5.2.1 p. 90. Tested with neutral equipment.
 
 **Topple (#494).** A trained player can opt in before a direct weapon attack.
 A hit calls for a Constitution save against 8 + Proficiency Bonus + the

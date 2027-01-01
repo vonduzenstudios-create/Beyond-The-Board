@@ -204,7 +204,13 @@ train a weapon type before you acquire it.
 Select **Keep current training** to discard your edits. Finish the rest
 to apply them. Training a weapon type leaves your gear unchanged. Check
 the Attacks section to see which weapons you carry and which properties
-apply. Push and Cleave are marked **Sheet only**.
+apply. Cleave is marked **Sheet only**.
+
+With a trained Push weapon, choose **Push 5 ft** or **Push 10 ft**
+before a direct attack in initiative or the Spellbook. The list of eligible
+slots includes foes up to Large size in a straight line along the grid.
+A hit pushes the target as far as space allows. Picking a different target
+still attacks, with no push. The choice lasts for one attack.
 
 ## Reactions in initiative
 

@@ -535,6 +535,59 @@ it.each([false, true])(
   },
 );
 
+it.each(['typed', 'button'])(
+  'shares one Push choice with Spellbook and restricts it to the next eligible attack (%s) (#517)',
+  async (route) => {
+    const sent = await mountFight((f) => {
+      f.attacks[0]!.name = 'Warhammer';
+      f.attacks[0]!.pushTargets = ['c1'];
+    });
+    const select = (book = false) =>
+      root.querySelector<HTMLSelectElement>(
+        'select[aria-label="' + (book ? 'Push with ' : 'Next attack · Push with ') + 'Warhammer"]',
+      )!;
+    expect(select().value).toBe('0');
+    expect(root.textContent).toContain('Eligible slots · 2');
+    await act(() => button('Spellbook').click());
+    const pushFeet = route === 'typed' ? 5 : 10;
+    await act(() => {
+      const control = select(true);
+      control.value = String(pushFeet);
+      control.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await act(() => button('Spellbook').click());
+    expect(select().value).toBe(String(pushFeet));
+    expect(sent).toEqual([]);
+    if (route === 'typed') {
+      await draft('I attack wolf 2 with my warhammer.');
+      await act(() => button('Attack').click());
+    } else await act(() => button('Attack Wolf in slot 2 with Warhammer').click());
+    expect(select().value).toBe('0');
+    expect(sent).toMatchObject([
+      {
+        type: 'CombatAttack',
+        payload: { characterId: 'c0', turnId: 45, attackId: 'blade', targetId: 'c1', pushFeet },
+      },
+    ]);
+  },
+);
+it('never adds Push to an ordinary shot at an ineligible target (#517)', async () => {
+  const sent = await mountFight((f) => {
+    f.attacks[1]!.name = 'Heavy Crossbow';
+    f.attacks[1]!.pushTargets = ['c1'];
+  });
+  await act(() => button('Spellbook').click());
+  const select = root.querySelector<HTMLSelectElement>(
+    'select[aria-label="Push with Heavy Crossbow"]',
+  )!;
+  await act(() => {
+    select.value = '10';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await act(() => button('Heavy Crossbow attack against Wolf · 3 · 10 ft').click());
+  expect(sent).toHaveLength(1);
+  expect(sent[0]?.payload).not.toHaveProperty('pushFeet');
+});
 it('shows Topple DC at initiative and in Spellbook, then submits only the choice (#494)', async () => {
   const sent = await mountFight((f) => {
     f.attacks[0]!.name = 'Quarterstaff';

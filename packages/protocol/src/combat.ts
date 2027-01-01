@@ -184,6 +184,7 @@ export const PendingCombatRollSchema = z.object({
   slow: z.literal(true).optional(),
   graze: z.literal(true).optional(),
   toppleDc: z.number().int().positive().optional(),
+  pushFeet: z.union([z.literal(5), z.literal(10)]).optional(),
   twoHanded: z.literal(true).optional(),
   greatWeaponFighting: z.literal(true).optional(),
   savageAttacker: z.literal(true).optional(),
@@ -232,6 +233,8 @@ export const AttackOptionSchema = z.object({
   slow: z.literal(true).optional(),
   grazeDamage: z.number().int().positive().optional(),
   toppleDc: z.number().int().positive().optional(),
+  /** Eligible visible targets only. No information about a landing. */
+  pushTargets: z.array(ContentIdSchema).optional(),
   twoHandedDamage: z.string().optional(),
   greatWeaponFighting: z.literal(true).optional(),
   savageAttacker: z.literal(true).optional(),

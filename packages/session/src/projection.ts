@@ -44,6 +44,7 @@ import {
   hasAttackAlly,
   sneakDice,
   cunningTripDc,
+  masteryPushDirection,
   lightAttack,
   versatileAttack,
   extraAttackIndex,
@@ -769,6 +770,7 @@ export function encounterView(
                 : undefined;
             let dice = 0;
             const tripTargets: string[] = [];
+            const pushTargets: string[] = [];
             let tripDc: number | undefined;
             const targets = ordered.flatMap((c) => {
               if (c.side !== 'foes' || c.fled || unseen(c.creatureId)) return [];
@@ -785,6 +787,8 @@ export function encounterView(
                 return [];
               }
               if (longRange) longRangeTargets.push(c.creatureId);
+              if (weapon.push && masteryPushDirection(world, turnCreature, target))
+                pushTargets.push(c.creatureId);
               groups.add(c.creatureId, cover?.(target, weapon));
               if (aimed && sneakDice(world, aimed, turnCreature, target, weapon))
                 afterAim.push(c.creatureId);
@@ -809,6 +813,7 @@ export function encounterView(
                 ? { savageAttacker: true as const }
                 : {}),
               ...(targetIssues.length ? { targetIssues } : {}),
+              ...(weapon.push ? { pushTargets } : {}),
               ...(enemyClose && weapon.type === 'ranged' ? { enemyClose: true as const } : {}),
               ...(longRangeTargets.length ? { longRangeTargets } : {}),
               ...groups.result(),
