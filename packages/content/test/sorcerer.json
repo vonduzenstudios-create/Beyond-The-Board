@@ -77,11 +77,11 @@
     {
       "level": 2,
       "name": "Font of Magic",
-      "summary": "Track Sorcery Points without converting spell slots.",
+      "summary": "Spend a spell slot to regain Sorcery Points up to your maximum. Creating a new slot is not yet automated.",
       "automation": {
-        "status": "unavailable",
-        "needs": ["spellcasting"]
-      }
+        "status": "applied"
+      },
+      "grants": [{ "kind": "spell-feature", "feature": "font-of-magic" }]
     },
     {
       "level": 2,

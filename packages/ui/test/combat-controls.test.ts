@@ -3567,6 +3567,54 @@ it('clicks and declares the same familiar delivery, keeping direct casts free of
   expect(sent[0]?.payload).toMatchObject({ targetId: 'c2', viaFamiliar: true });
   expect(cast('I cast Cure Wounds on slot 3.')).toEqual(sent[0]);
 });
+it('shows the capped gain in Rest and sends only the slot and current sequence (#619)', async () => {
+  const sent: CommandInput[] = [];
+  const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });
+  const recovery = {
+    exhaustion: 0,
+    constitution: 1,
+    missing: 0,
+    dice: [],
+    magicSlots: [
+      { level: 1, gain: 1 },
+      { level: 3, gain: 2 },
+    ],
+  };
+  const camp = { characterId: 'c0', rested: false, hours: 8, recovery };
+  await act(() => render(h(RestPanel, { camp, combat, seq: 30 }), root));
+  expect(root.textContent).toContain('Spend level 1 slot · +1 Sorcery Point');
+  expect(root.textContent).not.toContain('Spend level 2 slot');
+  expect(sent).toEqual([]);
+  await act(() => button('Spend level 3 slot · +2 Sorcery Points').click());
+  expect(sent).toEqual([
+    {
+      type: 'Recover',
+      payload: {
+        characterId: 'c0',
+        seq: 30,
+        slots: [3],
+        action: 'font-of-magic',
+      },
+    },
+  ]);
+});
+it('offers Font of Magic even after spending both actions and casting (#619)', async () => {
+  const sent = await mountFight((f) => {
+    f.turn!.magicSlots = [{ level: 2, gain: 1 }];
+    f.turn!.actionUsed = true;
+    f.turn!.bonusUsed = true;
+    f.turn!.slotUsed = true;
+  });
+  expect(root.textContent).toContain('Gains stop at your maximum.');
+  await act(() => button('Spend level 2 slot · +1 Sorcery Point').click());
+  expect(sent).toEqual([
+    {
+      type: 'CombatAction',
+      payload: { characterId: 'c0', turnId: 45, fontSeq: 1, action: 'font-of-magic', level: 2 },
+    },
+  ]);
+});
+
 it('chooses exactly one available slot for Font of Inspiration between rests (#590)', async () => {
   const sent: CommandInput[] = [];
   const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });

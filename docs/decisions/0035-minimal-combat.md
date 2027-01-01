@@ -452,6 +452,16 @@ balances together. Other players see the exchange in the log without
 the resource snapshot. This is not a spell cast, so action, bonus action
 and spellcasting restrictions remain unchanged.
 
+### Font of Magic (#619)
+
+Protocol 86 adds a Sorcerer exchange to the existing recovery path.
+Under SRD 5.2.1 p. 66, spending a spell slot for Sorcery Points costs
+no action. The session offers the controller each available level with
+its capped gain. Recheck both pools at the submitted sequence, spend
+the entire slot, and restore at most the missing points. Leave the
+Short Rest feature and spellcasting allowance alone. No client command
+sets the gain. Share the result text and keep balances controller-only.
+
 ### Concentration time (#574)
 
 Protocol 79 adds a display name and remaining rounds for the current

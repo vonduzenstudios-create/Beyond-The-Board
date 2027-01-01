@@ -6,29 +6,54 @@ import type { CreatureRecord } from '../state';
 import { campFor, shortRecovery } from './rest';
 import { accept, reject, type PendingEvent, type CommandDefinition } from './types';
 
-/** Both commands validate the actor and state before reaching this
- * atomic exchange. No action, spell cast, or turn reset (SRD p. 32). */
-export function exchangeInspiration(
+/** Rest and initiative derive the offers from current state. Never accept
+ * an amount from the client. One event transfers both balances without
+ * spending an action or altering the casting allowance (SRD pp. 32, 66). */
+export function exchangeSlot(
   actor: CreatureRecord,
-  options: readonly number[] | undefined,
+  offers: {
+    fontSlots?: readonly number[] | undefined;
+    magicSlots?: readonly { level: number; gain: number }[] | undefined;
+  },
+  action: 'font-of-inspiration' | 'font-of-magic',
   level: number | undefined,
 ) {
-  if (!level || !options?.includes(level))
-    return reject('not-now', 'Font of Inspiration needs an available slot and a spent use.');
+  if (!level) return reject('not-now', 'Choose an available spell slot.');
+  const magic = action === 'font-of-magic';
+  const gain = magic
+    ? offers.magicSlots?.find((s) => s.level === level)?.gain
+    : offers.fontSlots?.includes(level)
+      ? 1
+      : 0;
+  if (!gain)
+    return reject(
+      'not-now',
+      magic
+        ? 'Font of Magic needs an available slot and missing Sorcery Points.'
+        : 'Font of Inspiration needs an available slot and a spent use.',
+    );
   const slot = { kind: 'spell-slot', level } as const;
-  const use = { kind: 'uses', resourceId: 'bardic-inspiration' } as const;
+  const use = {
+    kind: 'uses',
+    resourceId: magic ? 'sorcery-points' : 'bardic-inspiration',
+  } as const;
   const spent = withExpended(actor.expended, slot, expendedOf(actor.expended, slot) + 1);
   return accept({
     type: 'RecoveryChanged',
     audience: { kind: 'party' },
     payload: {
       characterId: actor.entityId,
-      action: 'font-of-inspiration',
-      label:
-        'uses Font of Inspiration · spends a level ' +
-        level +
-        ' slot to restore one Bardic Inspiration',
-      expended: withExpended(spent, use, expendedOf(spent, use) - 1),
+      action,
+      label: magic
+        ? 'uses Font of Magic · spends a level ' +
+          level +
+          ' slot to regain ' +
+          gain +
+          (gain === 1 ? ' Sorcery Point' : ' Sorcery Points')
+        : 'uses Font of Inspiration · spends a level ' +
+          level +
+          ' slot to restore one Bardic Inspiration',
+      expended: withExpended(spent, use, expendedOf(spent, use) - gain),
     },
   });
 }
@@ -81,10 +106,10 @@ export const recover: CommandDefinition<'Recover'> = {
       out.label = 'finishes Short Rest recovery · changes one prepared Wizard spell';
       return accept(event);
     }
-    if (action === 'font-of-inspiration') {
+    if (action === 'font-of-inspiration' || action === 'font-of-magic') {
       if (die !== undefined || manual !== undefined || p.slots?.length !== 1)
-        return reject('out-of-bounds', 'Choose one slot for Font of Inspiration.');
-      return exchangeInspiration(actor, info.fontSlots, p.slots[0]);
+        return reject('out-of-bounds', 'Choose exactly one slot to exchange.');
+      return exchangeSlot(actor, info, action, p.slots[0]);
     }
     if (action === 'arcane') {
       if (info.short !== 'spending' || !info.arcane || info.arcane.unavailable)

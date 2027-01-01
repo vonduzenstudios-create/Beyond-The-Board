@@ -3,6 +3,17 @@ import { WeaponMasterySchema } from '@btb/rules';
 import { z } from 'zod';
 import { CombatSpellSchema } from './combat';
 
+/** Font of Magic. The controller sees the actual gain after the cap. */
+export const MagicSlotsSchema = z
+  .array(
+    z.object({
+      level: z.number().int().min(1).max(5),
+      gain: z.number().int().min(1).max(5),
+    }),
+  )
+  .min(1)
+  .max(5);
+
 export const FamiliarSchema = z.object({
   form: z.enum([
     'bat',
@@ -57,6 +68,7 @@ export const CampSchema = z.object({
       short: z.enum(['resting', 'spending']).optional(),
       memorize: z.literal(true).optional(),
       fontSlots: z.array(z.number().int().min(1).max(5)).min(1).max(5).optional(),
+      magicSlots: MagicSlotsSchema.optional(),
       cunning: z
         .object({
           level: z.number().int().min(1).max(5),

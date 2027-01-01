@@ -13833,6 +13833,148 @@ describe('casting between fights', () => {
     expect(actor().expended?.uses['favored-enemy']).toBeUndefined();
     expect(actor().expended?.spellSlots['2']).toBeUndefined();
   });
+  describe('Font of Magic (#619)', () => {
+    function sorcerer(level = 5) {
+      const bundle = content({
+        creatures: [sorcererData(level)],
+        rat: { ...RAT, combat: { ...(RAT['combat'] as object), initiative: -10 } },
+      });
+      const t = table(1, bundle);
+      const spend = (expended: number, slot?: number) =>
+        t.ok(
+          t.player('host', {
+            type: 'CorrectCharacterResource',
+            payload: {
+              characterId: id,
+              expended,
+              resource: slot
+                ? { kind: 'spell-slot', level: slot }
+                : { kind: 'uses', resourceId: 'sorcery-points' },
+            },
+          }),
+        );
+      const spendSlot = (slots: number[], seq = t.state.lastSeq, who = 'host') =>
+        t.player(who, {
+          type: 'Recover',
+          payload: { characterId: id, seq, slots, action: 'font-of-magic' },
+        });
+      const usage = () => t.state.creatures[id]!.expended;
+      const options = () =>
+        PlayerViewSchema.parse(t.session.projectFor('host')).camps?.find(
+          (c) => c.characterId === id,
+        )?.recovery?.magicSlots;
+      return { t, bundle, usage, options, spend, spendSlot };
+    }
+    it('pays one slot, caps the actual gain and replays the private balances together', () => {
+      const { t, bundle, options, spend, spendSlot, usage } = sorcerer();
+      expect(options()).toBeUndefined();
+      t.rejected(spendSlot([1]), 'not-now');
+      spend(4);
+      spend(3, 2);
+      expect(options()).toEqual([
+        { level: 1, gain: 1 },
+        { level: 3, gain: 3 },
+      ]);
+      const before = t.state;
+      t.rejected(spendSlot([2]), 'not-now');
+      t.rejected(spendSlot([1, 3]), 'out-of-bounds');
+      t.rejected(spendSlot([3], before.lastSeq, 'guest'), 'not-authorized');
+      expect(t.state).toBe(before);
+      const result = t.ok(spendSlot([3]));
+      expect(usage()).toMatchObject({
+        uses: { 'sorcery-points': 1 },
+        spellSlots: { '2': 3, '3': 1 },
+      });
+      expect(options()).toEqual([
+        { level: 1, gain: 1 },
+        { level: 3, gain: 1 },
+      ]);
+      expect(
+        result.batches
+          .flatMap((b) => b.events)
+          .map((r) => r.event)
+          .reduce(applyEvent, before),
+      ).toEqual(t.state);
+      const record = t.session
+        .getEventLog()
+        .find(
+          (r) => r.event.type === 'RecoveryChanged' && r.event.payload.action === 'font-of-magic',
+        )!;
+      expect(projectEventFor(t.session.world, t.state, record, 'host')?.payload).toHaveProperty(
+        'expended',
+      );
+      expect(
+        projectEventFor(t.session.world, t.state, record, 'guest')?.payload,
+      ).not.toHaveProperty('expended');
+      t.rejected(spendSlot([1], before.lastSeq), 'not-now');
+      t.ok(spendSlot([3]));
+      expect(usage()?.uses['sorcery-points']).toBeUndefined();
+      expect(usage()?.spellSlots).toEqual({ '2': 3, '3': 2 });
+      expect(options()).toBeUndefined();
+      t.rejected(spendSlot([1]), 'not-now');
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      expect(saved.ok && saved.session.getState()).toEqual(t.state);
+      t.ok(rest(t, 'begin'));
+      t.ok(rest(t, 'finish'));
+      expect(usage()?.spellSlots['3']).toBeUndefined();
+    });
+    it('requires level two, a free character and a matching resource', () => {
+      const early = sorcerer(1);
+      early.t.rejected(early.spendSlot([1]), 'not-now');
+      const { t, spend, spendSlot, options } = sorcerer(2);
+      spend(1);
+      expect(options()).toEqual([{ level: 1, gain: 1 }]);
+      t.rejected(
+        t.player('host', {
+          type: 'Recover',
+          payload: {
+            characterId: id,
+            seq: t.state.lastSeq,
+            action: 'font-of-inspiration',
+            slots: [1],
+          },
+        }),
+        'not-now',
+      );
+      t.ok(rest(t, 'begin'));
+      expect(options()).toBeUndefined();
+      t.rejected(spendSlot([1]), 'not-now');
+    });
+    it('binds the conversion to an owned turn and snapshot without changing that turn', () => {
+      const { t, spend, spendSlot, usage } = sorcerer();
+      spend(5);
+      startFight(t);
+      const turn = t.state.encounter!.turn!;
+      expect(turn.creatureId).toBe(id);
+      const use = (level: number, fontSeq = t.state.lastSeq, who = 'host', turnId = turn.turnId) =>
+        t.player(who, {
+          type: 'CombatAction',
+          payload: { action: 'font-of-magic', characterId: id, level, fontSeq, turnId },
+        });
+      const read = (who = 'host') =>
+        PlayerViewSchema.parse(t.session.projectFor(who)).encounter?.turn?.magicSlots;
+      expect(read()).toEqual([
+        { level: 1, gain: 1 },
+        { level: 2, gain: 2 },
+        { level: 3, gain: 3 },
+      ]);
+      expect(read('guest')).toBeUndefined();
+      const before = t.state;
+      t.rejected(spendSlot([1]), 'not-now');
+      t.rejected(use(2, before.lastSeq, 'guest'), 'not-authorized');
+      t.rejected(use(2, before.lastSeq, 'host', turn.turnId + 1), 'not-your-turn');
+      t.rejected(use(4), 'not-now');
+      expect(t.state).toBe(before);
+      t.ok(use(2));
+      t.rejected(use(2, before.lastSeq), 'not-now');
+      expect(usage()).toMatchObject({ spellSlots: { '2': 1 }, uses: { 'sorcery-points': 3 } });
+      t.ok(use(3));
+      expect(t.state.encounter!.turn).toEqual(turn);
+      expect(read()).toBeUndefined();
+      t.rejected(use(1), 'not-now');
+    });
+  });
+
   describe('Font of Inspiration (#590)', () => {
     function bard(level = 5) {
       const bundle = content({

@@ -388,6 +388,7 @@ export const CombatActionCommandSchema = command(
       'extend-rage',
       'innate-sorcery',
       'font-of-inspiration',
+      'font-of-magic',
       'second-wind',
       'remarkable-athlete',
       'withdraw',
@@ -506,8 +507,9 @@ export const RecoverCommandSchema = command(
       'cunning',
       'restore-sorcery',
       'font-of-inspiration',
+      'font-of-magic',
     ]),
-    /** Slots to recover together, or a single level to spend on Font of Inspiration. */
+    /** Slots to recover together, or a single slot level to exchange for uses or points. */
     slots: z.array(z.number().int().min(1).max(5)).min(1).max(10).optional(),
     die: z.union([z.literal(6), z.literal(8), z.literal(10), z.literal(12)]).optional(),
     manual: z.number().int().positive().max(12).optional(),
