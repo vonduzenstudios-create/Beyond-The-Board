@@ -834,11 +834,23 @@ it('explains Sap only for the selected mastered weapon', async () => {
 });
 
 it('shows only visible target effects at the nearest occupied square on all weapon choices (#627)', async () => {
+  const ui = createUiState();
   const sent = await mountFight((fight) => {
     fight.combatants[1]!.conditions = ['prone', 'blinded'];
     fight.combatants[2]!.conditions = ['prone', 'paralyzed', 'restrained'];
     fight.combatants[2]!.footprintDistanceFeet = 5;
     fight.attacks[1]!.enemyClose = true;
+  }, ui);
+  await act(() => {
+    const view = ui.view.value!;
+    ui.view.value = {
+      ...view,
+      creatures: view.creatures.map((c) =>
+        c.entityId === 'c2'
+          ? { ...c, size: 'large' as const, position: { x: 1200, y: 0, z: 1200 } }
+          : c,
+      ),
+    };
   });
   const near = ' · Enemy within 5 ft (Disadvantage) · Prone target (Advantage)';
   const one = near + ' · Blinded target (Advantage)';
