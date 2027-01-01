@@ -38,12 +38,9 @@ the six additional class builds used in tests remain separate.
   and initiative slot.
 - **Weapon practice** (#656). Long Rest training explains how to use
   Cleave on a direct hit and warns when the weapon is missing.
-
-### Next task
-
-[#658](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/658)
-Limit the number of path searches for a retreat while keeping the chosen
-exit square, route, movement price and hidden destinations unchanged.
+- **Retreat** (#658). An automatic retreat uses at most two path searches
+  regardless of exit size. Equal-cost routes keep their previous steps,
+  even if the mover has only enough Speed to get partway there.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

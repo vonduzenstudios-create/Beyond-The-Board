@@ -189,6 +189,13 @@ an attack and after readied reactions. Checking several possible firing squares
 uses one weighted path search per target and attack. No partial cover bonus,
 ammunition tracking or change to exploration movement is implied.
 
+For automatic retreat (#658), a weighted search finds the cheapest legal
+anchor in the exit region. Equal costs still favor the first row and then
+the lowest column. For a route longer than one step, a single A* search
+to that anchor preserves the old path even when several routes tie.
+The turn spends only the affordable prefix. An unreachable exit still
+leaves the creature cornered. Command uses its own movement rules.
+
 ## Thunderwave area preview (#264)
 
 An optional array of up to nine visible cells accompanies each projected direction.
