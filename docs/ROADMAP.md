@@ -50,11 +50,14 @@ the six additional class builds used in tests remain separate.
 - **Desktop Perf** (#664). Compare the active draw limit with measured FPS.
   CPU averages use drawn frames, including the first one. Frame intervals
   only count gaps between draws.
+- **Scene measurements** (#666). Desktop Perf reports drawing buffer
+  dimensions and enabled scene objects before culling and occlusion.
+  Closing Perf stops the scene count.
 
 ### Next task
 
-[#666](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/666)
-Show the drawing buffer size and the number of scene objects enabled for rendering.
+[#668](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/668)
+Limit path searches for adjacent melee approaches while preserving existing routes.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

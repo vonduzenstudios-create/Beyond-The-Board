@@ -19,6 +19,7 @@ export {
   type FigurePose,
 } from './figures/figure-builder';
 export { PerfMonitor, type PerfSnapshot } from './perf/perf-monitor';
+export { enabledSceneObjects } from './perf/scene-objects';
 export { XrSessionController, type XrAvailability } from './xr/xr-session';
 export { cellCenterMeters, metersToCell, positionToMeters } from './coords';
 export { WorldPresentation, type LoadedWorldPack } from './world/world-presentation';

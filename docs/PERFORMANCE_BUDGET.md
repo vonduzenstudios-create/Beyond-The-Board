@@ -117,6 +117,12 @@ die is never seen to turn. Not measured on a GPU browser or Quest.
   duration before there is an interval. Subsequent windows include the interval from the
   last draw in the previous window. These measurements omit GPU time and skipped ticks'
   CPU work. Draw calls, triangles, geometries, textures and programs use the last draw.
+- **3D pixels** reports the canvas drawing buffer in pixels. **Scene objects** counts
+  meshes, lines, points and sprites enabled by the visibility hierarchy, the camera's
+  layer mask and the materials in the active draw range. Each object counts once,
+  including instanced and multi-material meshes. Empty batches are excluded. This
+  count precedes frustum culling, portal masking and occlusion. Only the open desktop
+  panel samples the scene, at the monitor's existing refresh interval.
 - The separate VR panel retains its existing display.
 - Record each new baseline here with the date, device, browser version and scene.
 

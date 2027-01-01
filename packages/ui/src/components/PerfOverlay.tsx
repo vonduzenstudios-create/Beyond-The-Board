@@ -17,6 +17,12 @@ export function PerfOverlay({ ui }: { readonly ui: UiState }) {
           <dd>{stats.worstFrameMs.toFixed(1)} ms</dd>
           <dt>CPU</dt>
           <dd>{stats.cpuMs.toFixed(2)} ms</dd>
+          <dt>3D pixels</dt>
+          <dd>
+            {stats.bufferWidth} × {stats.bufferHeight}
+          </dd>
+          <dt title="Enabled for this camera before culling, masks and occlusion">Scene objects</dt>
+          <dd>{stats.sceneObjects}</dd>
           <dt>Draw calls</dt>
           <dd>{stats.drawCalls}</dd>
           <dt>Triangles</dt>

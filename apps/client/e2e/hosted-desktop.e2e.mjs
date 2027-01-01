@@ -288,6 +288,9 @@ async function exercise(browser, base) {
   const width = Number(await canvas.getAttribute('width'));
   const height = Number(await canvas.getAttribute('height'));
   assert.ok(width > 0 && height > 0);
+  const pixels = perf.locator('dt:text-is("3D pixels") + dd');
+  const objects = perf.locator('dt:text-is("Scene objects") + dd');
+  await objects.filter({ hasText: /^[1-9]\d*$/ }).waitFor();
   for (const percent of [75, 50, 100]) {
     await resolution.selectOption(String(percent));
     const w = Math.floor(width * (percent / 100)),
@@ -296,6 +299,7 @@ async function exercise(browser, base) {
       .locator('canvas#scene[width="' + w + '"][height="' + h + '"]')
       .waitFor({ state: 'visible' });
     assert.deepEqual(await canvas.boundingBox(), viewport);
+    await pixels.filter({ hasText: new RegExp('^' + w + ' × ' + h + '$') }).waitFor();
   }
   const pace = page.getByRole('combobox', { name: 'First-person walking speed' });
   assert.equal(await pace.inputValue(), '100');
@@ -930,6 +934,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
+    'Scene objects and actual 3D pixels,',
     'Perf display rate and desktop caps,',
     'Prone attacker warning and removal,',
     'Bane recipient and undo,',
