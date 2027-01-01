@@ -49,6 +49,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
     event.type === 'CastingStarted' ||
     event.type === 'RestChanged' ||
     event.type === 'RecoveryChanged' ||
+    event.type === 'LayOnHandsUsed' ||
     event.type === 'SurvivalResolved' ||
     event.type === 'EquipmentChanged' ||
     (event.type === 'IntentDeclared' && event.payload.intentType !== 'talk')
@@ -189,6 +190,20 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         seq: event.seq,
         holder: { kind: 'party' },
         item: { kind: 'combat-action', creatureId: characterId, label },
+      });
+    }
+    case 'LayOnHandsUsed': {
+      const { characterId, targetId, points } = event.payload;
+      const paid = spendHands(next, characterId, points);
+      return withTranscript(restoreHP(paid, targetId, points), {
+        seq: event.seq,
+        holder: { kind: 'party' },
+        item: {
+          kind: 'combat-action',
+          creatureId: characterId,
+          targetId,
+          label: 'uses Lay On Hands · restores ' + points + ' HP to',
+        },
       });
     }
     case 'SurvivalResolved': {
@@ -794,14 +809,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           expended: withExpended(c.expended, resource, expendedOf(c.expended, resource) + 1),
         }));
       }
-      if (p.handsSpent) {
-        const resource = { kind: 'uses' as const, resourceId: 'lay-on-hands' };
-        const points = p.handsSpent;
-        paid = updateCreature(paid, p.creatureId, (c) => ({
-          ...c,
-          expended: withExpended(c.expended, resource, expendedOf(c.expended, resource) + points),
-        }));
-      }
+      if (p.handsSpent) paid = spendHands(paid, p.creatureId, p.handsSpent);
       if (p.initiateSource)
         paid = updateCreature(paid, p.creatureId, (c) => ({
           ...c,
@@ -819,22 +827,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           temporaryHp: Math.max(c.temporaryHp ?? 0, balance),
         }));
       }
-      if (p.targetId && p.restoredHP) {
-        const amount = p.restoredHP;
-        paid = updateCreature(paid, p.targetId, (c) => {
-          const { expended: old, ...rest } = c;
-          const expended = withExpended(
-            old,
-            { kind: 'hit-points' },
-            Math.max(0, (old?.hitPointsLost ?? 0) - amount),
-          );
-          return {
-            ...rest,
-            survival: undefined,
-            ...(isEmptyExpended(expended) ? {} : { expended }),
-          };
-        });
-      }
+      if (p.targetId && p.restoredHP) paid = restoreHP(paid, p.targetId, p.restoredHP);
       if (p.targetId && (p.aid || p.mageArmor))
         paid = updateCreature(paid, p.targetId, (c) => ({
           ...c,
@@ -1630,6 +1623,26 @@ function applyCreatureMoved(
     presence[key] = (presence[key] ?? 0) + 1;
   }
   return { ...moved, presence };
+}
+
+function spendHands(state: SessionState, id: string, points: number) {
+  const resource = { kind: 'uses' as const, resourceId: 'lay-on-hands' };
+  return updateCreature(state, id, (c) => ({
+    ...c,
+    expended: withExpended(c.expended, resource, expendedOf(c.expended, resource) + points),
+  }));
+}
+
+function restoreHP(state: SessionState, id: string, amount: number) {
+  return updateCreature(state, id, (c) => {
+    const { expended: old, ...rest } = c;
+    const expended = withExpended(
+      old,
+      { kind: 'hit-points' },
+      Math.max(0, (old?.hitPointsLost ?? 0) - amount),
+    );
+    return { ...rest, survival: undefined, ...(isEmptyExpended(expended) ? {} : { expended }) };
+  });
 }
 
 function updateCreature(

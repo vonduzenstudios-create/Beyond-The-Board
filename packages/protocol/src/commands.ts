@@ -487,7 +487,8 @@ export const SurvivalActionCommandSchema = command(
   z.object({
     characterId: ContentIdSchema,
     seq: z.number().int().nonnegative(),
-    action: z.enum(['death-save', 'stabilize', 'use-kit', 'fast-kit', 'wake']),
+    action: z.enum(['death-save', 'stabilize', 'use-kit', 'fast-kit', 'wake', 'lay-on-hands']),
+    heal: z.number().int().positive().optional(),
     targetId: ContentIdSchema.optional(),
   }),
 );

@@ -3,6 +3,54 @@ import type { PlayerView } from '@btb/protocol';
 import { h, render } from 'preact';
 import { expect, it, vi } from 'vitest';
 import { SurvivalPanel } from '../src/components/SurvivalPanel';
+it('offers healing points only to the controller between fights and resets the choice on a new view (#628)', async () => {
+  const root = document.createElement('div');
+  const survival = vi.fn();
+  const actor = {
+    name: 'Helper',
+    entityId: 'helper',
+    controlledBy: 'host',
+    healingTouch: { pool: 7, targets: [{ targetId: 'ally', limit: 3 }] },
+  };
+  const draw = (seq: number, playerId = 'host', fight = false) =>
+    render(
+      h(SurvivalPanel, {
+        combat: { survival },
+        view: {
+          seq,
+          you: { playerId },
+          encounter: fight ? {} : null,
+          creatures: [actor, { entityId: 'ally', name: 'Patient' }],
+        } as unknown as PlayerView,
+      }),
+      root,
+    );
+  draw(41, 'guest');
+  expect(root.querySelector('button')).toBeNull();
+  draw(41, 'host', true);
+  expect(root.querySelector('button')).toBeNull();
+  draw(41);
+  expect(root.textContent).toContain('Lay On Hands · 7 points left');
+  const select = root.querySelector('select')!;
+  expect(select.options).toHaveLength(3);
+  select.value = '3';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await Promise.resolve();
+  expect(survival).not.toHaveBeenCalled();
+  expect(root.textContent).toContain('Spend 3 points · Heal Patient');
+  root.querySelector('button')!.click();
+  expect(survival).toHaveBeenCalledWith({
+    action: 'lay-on-hands',
+    characterId: 'helper',
+    targetId: 'ally',
+    heal: 3,
+    seq: 41,
+  });
+  draw(42);
+  expect(root.textContent).toContain('Spend 1 point · Heal Patient');
+  render(null, root);
+});
+
 it('sends the projected rescuer and sequence and offers recovery only to the owner', () => {
   const root = document.createElement('div');
   const survival = vi.fn();

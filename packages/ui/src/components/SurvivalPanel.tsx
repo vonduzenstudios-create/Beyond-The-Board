@@ -1,6 +1,40 @@
 import type { PlayerView } from '@btb/protocol';
+import { useState } from 'preact/hooks';
 import { healerKitUses } from '@btb/rules';
 import type { CombatModel } from '../view-models/combat';
+
+function TouchChoice({
+  label,
+  limit,
+  spend,
+}: {
+  label: string;
+  limit: number;
+  spend: (points: number) => void;
+}) {
+  const [amount, choose] = useState(1);
+  return (
+    <div class="play__chips">
+      <label>
+        {label}{' '}
+        <select
+          aria-label={'Lay On Hands HP for ' + label}
+          value={amount}
+          onChange={(e) => choose(Number(e.currentTarget.value))}
+        >
+          {Array.from({ length: limit }, (_, i) => (
+            <option value={i + 1} key={i}>
+              {i + 1} HP
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="button" class="button button--small" onClick={() => spend(amount)}>
+        Spend {amount} {amount === 1 ? 'point' : 'points'} · Heal {label}
+      </button>
+    </div>
+  );
+}
 
 export function SurvivalPanel({
   view,
@@ -10,11 +44,46 @@ export function SurvivalPanel({
   combat: Pick<CombatModel, 'survival'>;
 }) {
   const fallen = view.creatures.filter((c) => c.survival);
-  if (!fallen.length) return null;
+  const helpers = view.encounter
+    ? []
+    : view.creatures.filter((c) => c.healingTouch && c.controlledBy === view.you.playerId);
+  if (!fallen.length && !helpers.length) return null;
   const seq = view.seq;
 
   return (
     <section class="play__drawer" aria-label="First aid">
+      {helpers.map((helper) => {
+        const choice = helper.healingTouch!;
+        return (
+          <details key={helper.entityId}>
+            <summary>
+              {helper.name} · Lay On Hands · {choice.pool} {choice.pool === 1 ? 'point' : 'points'}{' '}
+              left
+            </summary>
+            {choice.targets.map(({ targetId, limit }) => {
+              const recipient = view.creatures.find((t) => t.entityId === targetId);
+              return (
+                recipient && (
+                  <TouchChoice
+                    key={seq + '-' + targetId}
+                    label={recipient.name}
+                    limit={limit}
+                    spend={(heal) =>
+                      combat.survival({
+                        seq,
+                        characterId: helper.entityId,
+                        action: 'lay-on-hands',
+                        targetId,
+                        heal,
+                      })
+                    }
+                  />
+                )
+              );
+            })}
+          </details>
+        );
+      })}
       {fallen.map((c) => {
         const s = c.survival!;
         const free = c.canResolveSurvival && c.controlledBy === view.you.playerId;

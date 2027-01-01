@@ -474,6 +474,11 @@ A Thief with a kit can also choose **Fast Hands** to spend a Bonus Action.
 This works even after taking a regular action. Medicine still uses the
 regular action. The Thief must already have a kit.
 
+The neutral Paladin can also spend Lay On Hands points through First
+aid between fights. Select HP and confirm the cost for yourself or a
+wounded party character within touch. The same points pay for healing
+in combat. The campaign has no selectable Paladin yet.
+
 ## Party
 
 If you control characters on different maps, **Play as** shows a notice

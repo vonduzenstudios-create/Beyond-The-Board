@@ -628,6 +628,14 @@ export const EquipmentChangedEventSchema = event(
     label: z.string().min(1),
   }),
 );
+export const LayOnHandsUsedEventSchema = event(
+  'LayOnHandsUsed',
+  z.object({
+    characterId: ContentIdSchema,
+    targetId: ContentIdSchema,
+    points: z.number().int().positive(),
+  }),
+);
 export const SurvivalResolvedEventSchema = event(
   'SurvivalResolved',
   z.object({
@@ -889,6 +897,7 @@ export const GameEventSchema = z.discriminatedUnion('type', [
   RecoveryChangedEventSchema,
   EquipmentChangedEventSchema,
   AmmunitionSpentEventSchema,
+  LayOnHandsUsedEventSchema,
   SurvivalResolvedEventSchema,
   CompanionChangedEventSchema,
   CastingStartedEventSchema,
