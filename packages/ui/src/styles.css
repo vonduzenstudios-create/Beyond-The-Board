@@ -483,6 +483,7 @@ summary:focus-visible {
 #frame-limit-info,
 #render-scale-info,
 #walk-turn-info,
+#walk-mouse-info,
 #walk-pace-info {
   margin: 0.4rem 0 0.9rem;
   color: var(--ink-dim);

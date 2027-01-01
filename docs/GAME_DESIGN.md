@@ -81,7 +81,14 @@ Returning to the table restores the tabletop camera.
 
 **Help → First-person arrow keys** switches between smooth keyboard turning
 and a 45° snap on each press of Left or Right. The camera can still look up
-and down smoothly. Mouse look stays continuous in both modes.
+and down smoothly.
+
+Choose **Drag only** under **Help → First-person mouse** to keep your
+cursor free. Drag the scene or use the arrows to look around. Shift-click
+to pick during exploration. Press Esc with the cursor free to return to
+the table. **Continuous** is the default. It starts mouse look when you
+enter first person outside combat. Click the scene to resume after
+switching back. This preference stays in your browser.
 
 Use **First-person look sensitivity** in Help to slow or speed up mouse
 look and dragging. **Invert vertical look** makes a downward motion look
