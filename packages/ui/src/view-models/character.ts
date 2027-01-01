@@ -351,6 +351,8 @@ function masteryNote(property: WeaponMastery): string {
   switch (property) {
     case 'nick':
       return 'The extra Light attack uses your Attack action and leaves your Bonus Action free.';
+    case 'topple':
+      return 'Choose Topple before a hit to force a Constitution save. On a failure the target falls Prone.';
     case 'graze':
       return 'Choose Graze in Spellbook or beside your selected weapon to deal your positive attack ability modifier in damage on a miss.';
     case 'slow':

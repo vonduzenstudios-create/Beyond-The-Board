@@ -43,6 +43,7 @@ function fromWeapon(
   attack: WeaponAttack,
   mastered: boolean,
   modifier: number,
+  proficiency: number,
 ): CombatAttack | undefined {
   const { weapon, damage } = attack;
   // A Melee weapon is used in melee; throwing it is not supported yet.
@@ -54,6 +55,9 @@ function fromWeapon(
     vex: mastered && weapon.spec.mastery === 'vex',
     sap: mastered && weapon.spec.mastery === 'sap',
     slow: mastered && weapon.spec.mastery === 'slow',
+    ...(mastered && weapon.spec.mastery === 'topple'
+      ? { toppleDc: 8 + proficiency + modifier }
+      : {}),
     ...(mastered && weapon.spec.mastery === 'graze' && modifier > 0
       ? { grazeDamage: modifier }
       : {}),
@@ -107,6 +111,7 @@ export function combatProfile(
         weaponAttack,
         !!masteries?.has(weaponAttack.weapon.id),
         abilityModifier(stats.abilities?.[weaponAttack.ability] ?? 10),
+        stats.proficiencyBonus,
       );
       // Two daggers are one way to attack.
       if (attack && !attacks.some((known) => known.id === attack.id))

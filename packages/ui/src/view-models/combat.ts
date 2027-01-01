@@ -134,7 +134,12 @@ export function sneakText(
   return ' · Sneak Attack +' + (sneak.dice - (effect ? 1 : 0)) + 'd6' + effect;
 }
 
+export function masteryName(weapon: AttackOption) {
+  return weapon.toppleDc ? 'Topple' : weapon.slow ? 'Slow' : 'Graze';
+}
 export function masteryHint(weapon: AttackOption) {
+  if (weapon.toppleDc)
+    return 'Topple on a hit · DC ' + weapon.toppleDc + ' Constitution save or fall Prone.';
   if (weapon.slow)
     return 'Slow on this attack · damage reduces Speed by 10 ft until your next turn.';
   if (weapon.grazeDamage)
@@ -1314,6 +1319,7 @@ export function createCombatModel(deps: {
         : {}),
       ...(masteryId.value === attackId && weapon?.slow ? { slow: true as const } : {}),
       ...(masteryId.value === attackId && weapon?.grazeDamage ? { graze: true as const } : {}),
+      ...(masteryId.value === attackId && weapon?.toppleDc ? { topple: true as const } : {}),
     };
     recklessView.value = undefined;
     nextStrike.value = undefined;

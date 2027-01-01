@@ -9,6 +9,7 @@ import {
   weaponBlocked,
   shotText,
   masteryHint,
+  masteryName,
   sneakText,
   type CombatModel,
   type CombatantRow,
@@ -623,9 +624,7 @@ export function CombatPanel({
           <label class="combat__mastery">
             <input
               type="checkbox"
-              aria-label={
-                'Next attack · ' + (weapon.slow ? 'Slow' : 'Graze') + ' with ' + weapon.name
-              }
+              aria-label={'Next attack · ' + masteryName(weapon) + ' with ' + weapon.name}
               checked={combat.masteryId.value === weapon.attackId}
               onChange={(e) =>
                 combat.chooseMastery(e.currentTarget.checked ? weapon.attackId : undefined)

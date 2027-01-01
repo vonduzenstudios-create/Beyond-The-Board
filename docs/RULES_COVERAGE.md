@@ -610,6 +610,13 @@ Spellbook. Choose a target on the board, in the list or with an attack
 command. The choice applies to one matching attack. Changing weapons or
 receiving a fresh view clears it. A blocked target cannot consume it.
 
+**Topple (#494).** A trained player can opt in before a direct weapon attack.
+A hit calls for a Constitution save against 8 + Proficiency Bonus + the
+attack ability modifier. A failure causes Prone before damage. Immunity
+to the damage type does not prevent Topple. The session records the
+save and condition for replay. Reactions and automated attackers do not
+choose this mastery. SRD 5.2.1 p. 90. Tested with neutral equipment.
+
 **Graze (#323).** Select Graze before attacking with a mastered weapon. On a
 miss, apply the positive modifier of the ability used for the attack as damage
 of the weapon's type. Use no damage die, hit effect or bonus. Reductions,
