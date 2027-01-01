@@ -263,6 +263,11 @@ function run(
     );
   }
 
+  // Check duplicates and issuer authority first. Never enqueue something
+  // attempted during a break or retry it as a new action on resume.
+  if (work.state.pausedByHost && command.type !== 'SetSessionPaused')
+    return refuse(rejection('not-now', 'The host has paused the game.'));
+
   // While another adjudication holds the GM's attention, consequential commands wait their turn.
   if (definition.consequential && work.state.attention !== null) {
     const characterId = definition.consequential.actingCharacter(command);

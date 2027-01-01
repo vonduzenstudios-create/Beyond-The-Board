@@ -998,6 +998,36 @@ function startFight(t: Table, initiative: Record<string, number> = { 'hero-1': 2
   }
 }
 
+it('refuses a break during initiative and preserves a turn during an idle break (#465)', () => {
+  const waiting = table();
+  waiting.ok(
+    waiting.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }),
+  );
+  const pause = (t: Table, paused: boolean) =>
+    t.player('host', { type: 'SetSessionPaused', payload: { seq: t.state.lastSeq, paused } });
+  const pending = waiting.state.encounter!.roll;
+  expect(pending).toBeTruthy();
+  expect(pause(waiting, true)).toMatchObject({
+    outcome: 'rejected',
+    rejection: { code: 'not-now' },
+  });
+  expect(waiting.state.encounter?.roll).toEqual(pending);
+  const t = table();
+  startFight(t);
+  const before = t.state.encounter!;
+  const end = () =>
+    t.player('host', {
+      type: 'EndTurn',
+      payload: { characterId: 'hero-1', turnId: before.turn!.turnId },
+    });
+  t.ok(pause(t, true));
+  t.advance(3600000);
+  expect(end()).toMatchObject({ outcome: 'rejected', rejection: { code: 'not-now' } });
+  t.ok(pause(t, false));
+  expect(t.state.encounter).toEqual(before);
+  t.ok(end());
+});
+
 it('only offers another player the public virtual roll, with the command id removed (#394)', () => {
   const t = table();
   t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }));

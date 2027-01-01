@@ -78,6 +78,11 @@ export const CharacterChosenEventSchema = event(
   }),
 );
 
+export const SessionPauseChangedEventSchema = event(
+  'SessionPauseChanged',
+  z.object({ paused: z.boolean() }),
+);
+
 export const CampaignSettingsChangedEventSchema = event(
   'CampaignSettingsChanged',
   z.object({ overrides: CampaignSettingOverridesSchema }),
@@ -813,6 +818,7 @@ export const EncounterEndedEventSchema = event(
 export const GameEventSchema = z.discriminatedUnion('type', [
   GameMasterSelectedEventSchema,
   CharacterChosenEventSchema,
+  SessionPauseChangedEventSchema,
   CampaignSettingsChangedEventSchema,
   CreatureMovedEventSchema,
   RegionsRevealedEventSchema,

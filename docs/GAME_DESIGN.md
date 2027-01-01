@@ -144,6 +144,12 @@ stays available through an interrupted casting and is consumed on completion.
 
 ## Campaign controls
 
+The host can choose **Pause game** between rolls and rulings, including
+during a combat turn. Everyone returns to the table view. No moves or
+actions will queue during the break. The turn, resources and any typed
+draft stay in place. Reconnecting or loading a paused save keeps the
+break in effect until the host chooses **Resume game**.
+
 The host can adjust check difficulty, DC visibility and automatic roll timing before
 choosing Aldric or by reopening **Change** between fights. The controls use the existing
 session settings. The host can keep or restore defaults without changing other overrides.

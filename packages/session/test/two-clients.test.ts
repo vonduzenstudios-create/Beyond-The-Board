@@ -142,6 +142,43 @@ describe('two clients, one authoritative session', () => {
     expect(session.getState()).toBe(before);
   });
 
+  it('shares the break over the wire and only a host can resume after sync (#465)', () => {
+    const { alice, bob, aliceConnection, bobConnection, send, internalErrors } = setup();
+    send(aliceConnection, selectGm('alpha'));
+    const command = (id: string, paused: boolean): Command => ({
+      id,
+      type: 'SetSessionPaused',
+      payload: { seq: alice.view!.seq, paused },
+    });
+    send(bobConnection, command('guest-pause', true));
+    expect(bob.last()).toMatchObject({
+      outcome: 'rejected',
+      rejection: { code: 'not-authorized' },
+    });
+    send(aliceConnection, command('host-pause', true));
+    for (const player of [alice, bob]) {
+      expect(player.view?.pausedByHost).toBe(true);
+      expect(player.ofType('update').at(-1)?.events).toMatchObject([
+        { type: 'SessionPauseChanged', payload: { paused: true } },
+      ]);
+    }
+    bobConnection.receive(encodeMessage({ type: 'sync' }));
+    expect(bob.last()).toMatchObject({ type: 'welcome', view: { pausedByHost: true } });
+    send(bobConnection, command('guest-resume', false));
+    expect(bob.last()).toMatchObject({
+      outcome: 'rejected',
+      rejection: { code: 'not-authorized' },
+    });
+    send(bobConnection, move('hero-2', 3, 3));
+    expect(bob.last()).toMatchObject({ outcome: 'rejected', rejection: { code: 'not-now' } });
+    send(aliceConnection, command('host-resume', false));
+    expect(alice.view?.pausedByHost).toBeUndefined();
+    expect(bob.view?.pausedByHost).toBeUndefined();
+    send(bobConnection, move('hero-2', 3, 3));
+    expect(bob.ofType('command-result').at(-1)?.outcome).toBe('accepted');
+    expect(internalErrors).toEqual([]);
+  });
+
   it('resends the full view on a sync request (reconnect path)', () => {
     const { alice, aliceConnection, bobConnection, send } = setup();
     send(bobConnection, move('hero-2', 3, 3));

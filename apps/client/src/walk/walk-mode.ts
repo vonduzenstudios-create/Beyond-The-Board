@@ -374,6 +374,7 @@ export class WalkMode {
   available(): boolean {
     return (
       !this.deps.ui.arriving.value &&
+      !this.deps.ui.view.value?.pausedByHost &&
       !!this.deps.ui.view.value?.gameMasterId &&
       this.deps.cameraReady() &&
       !!this.deps.scene.worldPresentation &&
