@@ -50,6 +50,13 @@ export class WorldPresentation {
   readonly boardAnchor = new Object3D();
   private readonly mask: Mesh;
   private readonly scenes = new Map<string, { def: WorldPackScene; root: Group }>();
+  private readonly visibilityNodes: {
+    node: Object3D;
+    region: string | undefined;
+    hiddenWhileIn: readonly string[] | undefined;
+    tableHidden: boolean;
+    walkHidden: boolean;
+  }[] = [];
   private readonly doors = new Map<
     string,
     { pivot: Object3D; axis: 'x' | 'y' | 'z'; open: number; current: number; target: number }[]
@@ -138,10 +145,6 @@ export class WorldPresentation {
       if (!root) continue;
       root.position.set(def.offset[0], 0, def.offset[1]);
       root.visible = false;
-      for (const name of def.tableHidden) {
-        const node = root.getObjectByName(nodeName(name));
-        if (node) node.visible = false;
-      }
       this.scenes.set(def.id, { def, root });
       board.mapFrame.add(root);
     }
@@ -176,6 +179,29 @@ export class WorldPresentation {
         const leaves = this.doors.get(id) ?? [];
         leaves.push({ pivot, axis: def.axis, open: def.openAngle, current: 0, target: 0 });
         this.doors.set(id, leaves);
+      }
+    }
+    // Bind after the door pivots are in place. Keep only this pack's
+    // scene references. Discovery and focus still come from each view.
+    for (const { def, root } of this.scenes.values()) {
+      const names = new Set([
+        ...Object.keys(def.revealedWith),
+        ...Object.keys(def.hiddenWhileIn),
+        ...def.tableHidden,
+        ...def.walkHidden,
+      ]);
+      for (const name of names) {
+        const node = root.getObjectByName(nodeName(name));
+        if (!node) continue;
+        const tableHidden = def.tableHidden.includes(name);
+        if (tableHidden) node.visible = false;
+        this.visibilityNodes.push({
+          node,
+          region: def.revealedWith[name],
+          hiddenWhileIn: def.hiddenWhileIn[name],
+          tableHidden,
+          walkHidden: def.walkHidden.includes(name),
+        });
       }
     }
     board.portalMask = this.mask;
@@ -218,11 +244,6 @@ export class WorldPresentation {
     if (this.lastView) this.sync(this.lastView, this.lastFocus);
   }
 
-  /** Whether a node belongs in the current mode: the table's cutaway or walking. */
-  private shownInMode(def: WorldPackScene, name: string): boolean {
-    return this.walking ? !def.walkHidden.includes(name) : !def.tableHidden.includes(name);
-  }
-
   /**
    * Keeps `root` (the GM's figure and chair) out of the portal: whatever of it lies below the glass
    * is not drawn through the opening, as a solid table top would hide it.
@@ -251,22 +272,12 @@ export class WorldPresentation {
       const active = sceneId && this.scenes.get(sceneId);
       this.board.setWalkFixtures(active ? mapFixtures(active.def, known) : []);
     }
-    for (const { def, root } of this.scenes.values()) {
-      const names = new Set([
-        ...Object.keys(def.revealedWith),
-        ...Object.keys(def.hiddenWhileIn),
-        ...def.tableHidden,
-        ...def.walkHidden,
-      ]);
-      for (const name of names) {
-        const node = root.getObjectByName(nodeName(name));
-        const region = def.revealedWith[name];
-        if (node)
-          node.visible =
-            (!region || known.has(region)) &&
-            this.shownInMode(def, name) &&
-            (this.walking || !focusRegion || !def.hiddenWhileIn[name]?.includes(focusRegion));
-      }
+    for (const part of this.visibilityNodes) {
+      part.node.visible =
+        (!part.region || known.has(part.region)) &&
+        (this.walking
+          ? !part.walkHidden
+          : !part.tableHidden && (!focusRegion || !part.hiddenWhileIn?.includes(focusRegion)));
     }
     for (const [id, leaves] of this.doors) {
       const object = view.objects.find((o) => o.id === id);
@@ -364,6 +375,7 @@ export class WorldPresentation {
     this.mask.traverse((mesh) => {
       if (mesh instanceof Mesh && mesh.material instanceof ShaderMaterial) mesh.material.dispose();
     });
+    this.visibilityNodes.length = 0;
     for (const { root } of this.scenes.values()) root.removeFromParent();
     this.board.portalMask = undefined;
     for (const id of this.doors.keys()) this.board.setPackObject(id, false);

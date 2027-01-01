@@ -120,6 +120,12 @@ Only the vertical component in the map frame changes. The saved tabletop
 camera, scene visibility, host position and walk clearance stay independent.
 Store the preference in this browser only.
 
+Resolve named visibility nodes after attaching the door pivots (#646).
+The references belong to one loaded pack. Each sync still evaluates
+the current camera, focus region and disclosed regions. A replacement
+snapshot with the same sequence can hide a room again. No discovery
+state is carried by the node list.
+
 The default adventure continues to ship its approved pack. Connected play still requests
 only authorized geometry, discards stale replies and clears revoked scenes. Locations
 without a pack retain the procedural tabletop, orbit controls, projected interactions
