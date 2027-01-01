@@ -374,10 +374,20 @@ See `classes.test.ts` and `character-resources.test.ts`. Reckless Attack
 (#344, SRD p. 29) is available from level two on the first direct weapon
 or unarmed attack roll of a turn. Until the next turn starts, the Barbarian
 has Advantage on Strength attacks, and attacks against the Barbarian have
-Advantage even if the first attack missed. The player must opt in. Active
-Rage and Frenzy remain outside this change. The definitions
+Advantage even if the first attack missed. The player must opt in. The definitions
 in `packages/content/test` only describe the test build. A campaign character,
 full rules text for the catalog under ADR 0031 and character art remain separate.
+
+**Rage (#531).** [SRD 5.2.1 pp. 28–29](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=29).
+The neutral Barbarian can spend one use and a Bonus Action without Heavy
+armor. They resist Bludgeoning, Piercing and Slashing damage, add 2 to
+Strength weapon and Unarmed Strike damage and have Advantage on Strength
+checks and saves. Rage ends Concentration and prevents spellcasting.
+
+Rage lasts through the next turn. On that turn extend it with a Bonus
+Action, an attack roll against a foe or a forced enemy save. It stops
+on incapacitation, after 100 rounds or when combat ends. The active
+Primal Knowledge choice and Frenzy are separate.
 
 ## Combat armor and ability checks (#291)
 

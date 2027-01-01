@@ -383,6 +383,8 @@ export const CombatActionCommandSchema = command(
       'shield-auto',
       'uncanny-auto',
       'aim',
+      'rage',
+      'extend-rage',
       'second-wind',
       'remarkable-athlete',
       'withdraw',

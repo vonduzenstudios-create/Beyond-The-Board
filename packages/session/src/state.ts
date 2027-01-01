@@ -412,6 +412,14 @@ export function effectsAtTurn(encounter: EncounterRecord, id: string, round: num
         ['blinded', 'deafened', 'paralyzed', 'poisoned'].includes(effect.kind))
     )
       return true;
+    // Rage remains active through the end of the next turn. Its first
+    // round never moves, so renewal cannot reset the ten-minute cap.
+    if (
+      effect.kind === 'rage' &&
+      encounter.turn?.creatureId === effect.creatureId &&
+      encounter.round > (effect.value ?? effect.round)
+    )
+      return false;
     if (effect.kind === 'aim') return false;
     if (
       effect.kind === 'reaction' ||

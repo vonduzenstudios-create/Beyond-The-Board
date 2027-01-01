@@ -57,11 +57,9 @@
     {
       "level": 1,
       "name": "Rage",
-      "summary": "Track uses separately. The active combat bonuses, restrictions and duration still require adjudication.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["combat", "damage"]
-      }
+      "summary": "Bonus Action without Heavy armor. Gain +2 Strength attack damage, Advantage on Strength checks and saves, and Resistance to Bludgeoning, Piercing and Slashing. No spellcasting or Concentration.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "rage" }]
     },
     {
       "level": 1,

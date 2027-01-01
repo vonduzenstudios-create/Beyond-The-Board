@@ -842,7 +842,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
             ...(encounter.effects ?? []).filter((e) => {
               if (
                 disabled.has(e.creatureId) &&
-                (e.concentration || ['ready', 'dodge', 'grapple'].includes(e.kind))
+                (e.concentration || ['ready', 'dodge', 'grapple', 'rage'].includes(e.kind))
               )
                 return false;
               if (p.escaped && e.kind === 'grapple' && e.targetId === p.creatureId) return false;
@@ -1513,6 +1513,7 @@ function effectsAfterDown(encounter: EncounterRecord, id: string, summoner?: str
         (e.concentration ||
           e.kind === 'grapple' ||
           e.kind === 'ready' ||
+          e.kind === 'rage' ||
           e.kind === 'dodge' ||
           e.kind === 'hidden')
       ) &&

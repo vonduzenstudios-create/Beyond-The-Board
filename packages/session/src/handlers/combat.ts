@@ -329,6 +329,8 @@ export const combatAction: CommandDefinition<'CombatAction'> = {
     const { encounterId, round } = encounter;
     const turn = encounter.turn!;
     const loadout = combatLoadout(world, actor);
+    if (action === 'cast' && effectOn(state, characterId, 'rage'))
+      return reject('not-now', 'You cannot cast a spell during Rage.');
     const special = tactics(context, actor, p, {
       ...loadout,
       shield: loadout.spells.some((s) => s.option.id === 'shield'),

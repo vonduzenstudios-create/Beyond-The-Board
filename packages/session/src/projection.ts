@@ -22,6 +22,7 @@ import {
 } from './combat-tools';
 import { footprintCells, isBloodied, combatSpellRule } from '@btb/rules';
 import { isConscious, profileOf } from './vitality';
+import { activeRage, rageAction, rageDamage } from './rage';
 import { changeCost, gearBusy, gearOf, spellSupplies } from './gear';
 import { recoverable } from './ammunition';
 import { combatLoadout, spellAttack } from './combat-magic';
@@ -612,17 +613,19 @@ export function encounterView(
                 i === all.findIndex((v) => v.kind === e.kind),
             )
             .map((e) =>
-              e.kind === 'reckless'
-                ? 'Reckless Attack · incoming attacks have Advantage'
-                : e.kind === 'shocking-grasp'
-                  ? 'Shocking Grasp · No Opportunity Attacks until next turn'
-                  : e.kind === 'sap'
-                    ? 'Sap · next attack at Disadvantage'
-                    : e.kind === 'slow'
-                      ? 'Slow · Speed reduced by 10 ft'
-                      : e.kind === 'guidance'
-                        ? 'guidance · ' + e.detail?.replaceAll('-', ' ')
-                        : e.kind.replaceAll('-', ' '),
+              e.kind === 'rage'
+                ? 'Rage · physical Resistance · no spells'
+                : e.kind === 'reckless'
+                  ? 'Reckless Attack · incoming attacks have Advantage'
+                  : e.kind === 'shocking-grasp'
+                    ? 'Shocking Grasp · No Opportunity Attacks until next turn'
+                    : e.kind === 'sap'
+                      ? 'Sap · next attack at Disadvantage'
+                      : e.kind === 'slow'
+                        ? 'Slow · Speed reduced by 10 ft'
+                        : e.kind === 'guidance'
+                          ? 'guidance · ' + e.detail?.replaceAll('-', ' ')
+                          : e.kind.replaceAll('-', ' '),
             ),
           ...(creature?.exhaustion ? ['Exhaustion ' + creature.exhaustion] : []),
           ...(creature?.aid ? ['aid'] : []),
@@ -695,6 +698,9 @@ export function encounterView(
             ...(turn.criticalMoveId && athleteFeet >= 5
               ? { criticalMove: { id: turn.criticalMoveId, feet: athleteFeet } }
               : {}),
+            ...(turnCreature && loadout?.rages !== undefined
+              ? { rage: rageAction(world, state, turnCreature, loadout.rages) }
+              : {}),
             ...(loadout?.actionSurge ? { actionSurge: loadout.actionSurge } : {}),
             surged: turn.surged,
             canAim: !!loadout?.steadyAim && !turn.moved && !turn.bonusUsed,
@@ -726,21 +732,23 @@ export function encounterView(
       : null,
     ...(loadout && turnCreature
       ? {
-          spells: loadout.spells.map((prepared) => {
-            const choice = spellChoices(world, state, turnCreature, prepared.option);
-            if (!cover || !choice.targets?.length) return choice;
-            const rule = combatSpellRule(choice.id, choice.level, prepared.characterLevel);
-            if (!rule || rule.mode !== 'attack' || rule.kind === 'weapon') return choice;
-            const attack = spellAttack(prepared, rule);
-            if (attack.type !== 'ranged') return choice;
-            const groups = coverGroups();
-            for (const id of choice.targets) groups.add(id, cover(state.creatures[id]!, attack));
-            return {
-              ...choice,
-              ...(enemyClose ? { enemyClose: true as const } : {}),
-              ...groups.result(),
-            };
-          }),
+          spells: (activeRage(state, turnCreature.entityId) ? [] : loadout.spells).map(
+            (prepared) => {
+              const choice = spellChoices(world, state, turnCreature, prepared.option);
+              if (!cover || !choice.targets?.length) return choice;
+              const rule = combatSpellRule(choice.id, choice.level, prepared.characterLevel);
+              if (!rule || rule.mode !== 'attack' || rule.kind === 'weapon') return choice;
+              const attack = spellAttack(prepared, rule);
+              if (attack.type !== 'ranged') return choice;
+              const groups = coverGroups();
+              for (const id of choice.targets) groups.add(id, cover(state.creatures[id]!, attack));
+              return {
+                ...choice,
+                ...(enemyClose ? { enemyClose: true as const } : {}),
+                ...groups.result(),
+              };
+            },
+          ),
         }
       : {}),
     attacks:
@@ -810,7 +818,15 @@ export function encounterView(
             const grip = offhand ? undefined : versatileAttack(state, turnCreature, weapon);
             return {
               ...option,
-              ...(grip ? { twoHandedDamage: damageText(grip) } : {}),
+              ...(grip
+                ? {
+                    twoHandedDamage: damageText(
+                      grip,
+                      false,
+                      rageDamage(state, turnCreature.entityId, grip),
+                    ),
+                  }
+                : {}),
               ...(!offhand && canGreatWeaponFight(world, state, turnCreature, weapon, !!grip)
                 ? { greatWeaponFighting: true as const }
                 : {}),
@@ -838,7 +854,15 @@ export function encounterView(
               ...(afterAim.length ? { afterAim } : {}),
               ...(extraAttack ? { extraAttack: true } : {}),
               ...(offhand
-                ? { offhand: true, nick: weapon.nick, damage: damageText(weapon, true) }
+                ? {
+                    offhand: true,
+                    nick: weapon.nick,
+                    damage: damageText(
+                      weapon,
+                      true,
+                      rageDamage(state, turnCreature.entityId, weapon),
+                    ),
+                  }
                 : {}),
             };
           })

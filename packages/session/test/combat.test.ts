@@ -22,7 +22,7 @@ import {
 } from '@btb/content/testing';
 import { CommandSchema, GameEventSchema, PlayerViewSchema, type RollInput } from '@btb/protocol';
 import { describe, expect, it } from 'vitest';
-import { edgeOf, initiativeRequest, ROLL_EDGE_LABEL_MAX } from '@btb/rules';
+import { damageAfterDefenses, edgeOf, initiativeRequest, ROLL_EDGE_LABEL_MAX } from '@btb/rules';
 import {
   checkInvariants,
   combatLoadout,
@@ -66,6 +66,7 @@ import {
   rangedCover,
   weaponDamageModifiers,
 } from '../src/combat';
+import { activeRage, renewedRage, rageDefenses } from '../src/rage';
 import { currentMap } from '../src/knowledge';
 import { encounterView } from '../src/projection';
 import chainMail from '../../../content/items/chain-mail.json';
@@ -2337,6 +2338,375 @@ describe('species benefits in combat (#298)', () => {
         round: 1,
       });
       expect(escape().terms).toEqual([{ count: 1, sides: 20 }]);
+    },
+  );
+});
+
+describe('Barbarian Rage (#531)', () => {
+  const id = 'hero-1';
+  function prepared(heavy = false, level = 5) {
+    const hero = barbarianData(
+      level,
+      [
+        { item: 'longsword' },
+        { item: 'shortbow' },
+        { item: 'arrows' },
+        { item: 'chain-mail', equipped: heavy },
+      ],
+      {
+        'barbarian.weapon-mastery': ['dagger', 'greatsword'],
+        ...(level >= 4 ? { 'barbarian.weapon-mastery-4': ['club'] } : {}),
+      },
+    );
+    const bundle = content({
+      creatures: [hero],
+      rat: { ...RAT, combat: { ...(RAT['combat'] as object), hitPoints: 60, initiative: -10 } },
+    });
+    const t = table(1, bundle);
+    startFight(t);
+    const base = () => ({ characterId: id, turnId: t.state.encounter!.turn!.turnId });
+    const rage = (action: 'rage' | 'extend-rage' = 'rage') =>
+      t.player('host', { type: 'CombatAction', payload: { ...base(), action } });
+    const view = (who = 'host') => PlayerViewSchema.parse(t.session.projectFor(who)).encounter!;
+    const approach = () =>
+      t.ok(
+        t.player('host', {
+          type: 'MoveCharacter',
+          payload: { ...base(), destination: { col: 3, row: 2 } },
+        }),
+      );
+    const strike = (attackId: string) =>
+      t.ok(
+        t.player('host', {
+          type: 'CombatAttack',
+          payload: { ...base(), targetId: 'rat-1', attackId },
+        }),
+      );
+    return { t, bundle, base, rage, view, approach, strike };
+  }
+  function next(t: Table, state = t.state) {
+    return applyPending(state, nextTurnEvents(t.session.world, state));
+  }
+  function returnTurn(t: Table) {
+    let state = next(t);
+    for (
+      let i = 0;
+      i < t.state.encounter!.order.length && state.encounter!.turn?.creatureId !== id;
+      i++
+    )
+      state = next(t, state);
+    expect(state.encounter!.turn?.creatureId).toBe(id);
+    return state;
+  }
+  it.each([1, 5])(
+    'spends exactly one use and a Bonus Action at level %i, restores and replays the turn',
+    (level) => {
+      const { t, bundle, rage, view, base } = prepared(false, level);
+      const action = view().turn?.rage;
+      expect(action).toEqual({ action: 'rage', left: level === 1 ? 2 : 3 });
+      expect(view('guest').turn?.rage).toBeUndefined();
+      t.rejected(rage('extend-rage'), 'not-now');
+      const backup = restoreSession(createSaveFile(t.session), bundle);
+      if (!backup.ok) throw Error(backup.problems.join(', '));
+      const result = t.ok(rage());
+      for (const batch of result.batches) backup.session.replay(batch);
+      expect(backup.session.getState()).toEqual(t.state);
+      expect(t.state.creatures[id]?.expended?.uses.rage).toBe(1);
+      expect(t.state.encounter!.turn).toMatchObject({ actionUsed: false, bonusUsed: true });
+      expect(view().turn?.rage).toBeUndefined();
+      expect(view().spells).toEqual([]);
+      expect(
+        view()
+          .combatants.find((c) => c.creatureId === id)
+          ?.conditions?.join(' '),
+      ).toContain('Rage');
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      expect(saved.ok && saved.session.getState()).toEqual(t.state);
+      t.rejected(rage(), 'not-now');
+      t.rejected(
+        t.player('host', {
+          type: 'CombatAction',
+          payload: { ...base(), action: 'cast', spellId: 'shield' },
+        }),
+        'not-now',
+      );
+      const nextTurn = returnTurn(t);
+      const option = encounterView(t.session.world, nextTurn, 'host').turn?.rage;
+      expect(option).toEqual({ action: 'extend-rage', left: level === 1 ? 1 : 2 });
+      expect(activeRage(next(t, nextTurn), id)).toBeUndefined();
+      const extension = combatAction.handle(
+        { world: t.session.world, state: nextTurn, issuer: playerIssuer('host'), at: t.now },
+        {
+          id: 'renew',
+          type: 'CombatAction',
+          payload: {
+            characterId: id,
+            turnId: nextTurn.encounter!.turn!.turnId,
+            action: 'extend-rage',
+          },
+        },
+      );
+      if (!extension.ok) throw Error(extension.rejection.message);
+      const renewed = applyPending(nextTurn, extension.events);
+      expect(renewed.encounter!.turn!.bonusUsed).toBe(true);
+      expect(renewed.creatures[id]?.expended?.uses.rage).toBe(1);
+      expect(activeRage(next(t, renewed), id)).toBeDefined();
+      expect(renewedRage(renewed.encounter!, id)).toBeUndefined();
+    },
+  );
+  it('does not start in Heavy armor, when depleted or after another Bonus Action', () => {
+    const heavy = prepared(true);
+    expect(heavy.view().turn?.rage).toBeUndefined();
+    heavy.t.rejected(heavy.rage(), 'not-now');
+    const { t } = prepared();
+    for (const reason of ['charges', 'bonus']) {
+      const state = SessionStateSchema.parse(t.state);
+      if (reason === 'bonus') state.encounter!.turn!.bonusUsed = true;
+      else state.creatures[id]!.expended = { hitPointsLost: 0, spellSlots: {}, uses: { rage: 3 } };
+      expect(encounterView(t.session.world, state, 'host').turn?.rage).toBeUndefined();
+      const result = combatAction.handle(
+        { world: t.session.world, state, issuer: playerIssuer('host'), at: t.now },
+        {
+          id: 'try',
+          type: 'CombatAction',
+          payload: { characterId: id, turnId: state.encounter!.turn!.turnId, action: 'rage' },
+        },
+      );
+      expect(result.ok).toBe(false);
+    }
+  });
+  it('drops only the actor’s Concentration on entry and blocks an otherwise available spell', () => {
+    const { t } = prepared();
+    const state = SessionStateSchema.parse(t.state);
+    state.encounter!.effects = ['hero-1', 'hero-2'].map((creatureId) => ({
+      kind: 'bless' as const,
+      creatureId,
+      targetId: 'hero-2',
+      round: 1,
+      concentration: true,
+    }));
+    const result = combatAction.handle(
+      { state, world: t.session.world, issuer: playerIssuer('host'), at: t.now },
+      {
+        id: 'begin-rage',
+        type: 'CombatAction',
+        payload: { characterId: id, turnId: state.encounter!.turn!.turnId, action: 'rage' },
+      },
+    );
+    if (!result.ok) throw Error(result.rejection.message);
+    const entered = applyPending(state, result.events);
+    expect(
+      entered.encounter!.effects?.filter((e) => e.concentration).map((e) => e.creatureId),
+    ).toEqual(['hero-2']);
+    const wizardTable = table(
+      1,
+      content({
+        creatures: [
+          {
+            ...wizard,
+            id: 'hero',
+            character: {
+              ...wizard.character,
+              equipment: [{ item: 'spellbook' }, { item: 'quarterstaff' }],
+            },
+          },
+        ],
+      }),
+    );
+    startFight(wizardTable);
+    const caster = SessionStateSchema.parse(wizardTable.state);
+    const world = wizardTable.session.world;
+    const spell = encounterView(world, caster, 'host').spells!.find(
+      (s) => s.id === 'magic-missile',
+    )!;
+    expect(spell).toBeDefined();
+    caster.encounter!.effects = [activeRage(entered, id)!];
+    expect(encounterView(world, caster, 'host').spells).toEqual([]);
+    const blocked = combatAction.handle(
+      { state: caster, world, issuer: playerIssuer('host'), at: t.now },
+      {
+        id: 'blocked',
+        type: 'CombatAction',
+        payload: {
+          characterId: id,
+          turnId: caster.encounter!.turn!.turnId,
+          action: 'cast',
+          targetId: 'rat-1',
+          spellId: spell.id,
+          source: spell.source,
+          level: 1,
+        },
+      },
+    );
+    expect(blocked).toMatchObject({
+      ok: false,
+      rejection: { message: 'You cannot cast a spell during Rage.' },
+    });
+  });
+  it('applies physical Resistance once, combines Strength edges normally, and drops on paralysis', () => {
+    const { t, rage } = prepared();
+    t.ok(rage());
+    const state = SessionStateSchema.parse(t.state),
+      actor = state.creatures[id]!,
+      world = t.session.world;
+    const defenses = rageDefenses(state, id, { resistances: ['piercing'], immunities: ['cold'] });
+    for (const kind of ['piercing', 'slashing', 'bludgeoning'] as const)
+      expect(damageAfterDefenses(9, kind, defenses)).toBe(4);
+    expect(damageAfterDefenses(9, 'fire', defenses)).toBe(9);
+    expect(damageAfterDefenses(9, 'cold', defenses)).toBe(0);
+    expect(savingThrowRequest(world, state, actor, 'strength')).toMatchObject({
+      terms: [{ count: 2, sides: 20 }],
+      edges: [{ label: 'Rage' }],
+    });
+    expect(combatSkillCheck(world, state, actor, 'athletics').terms[0]?.count).toBe(2);
+    expect(combatSkillCheck(world, state, actor, 'acrobatics').terms[0]?.count).toBe(1);
+    state.encounter!.effects!.push({
+      kind: 'poisoned',
+      creatureId: 'rat-1',
+      targetId: id,
+      round: 1,
+    });
+    expect(combatSkillCheck(world, state, actor, 'athletics').terms[0]?.count).toBe(1);
+    t.ok(
+      t.player('host', {
+        type: 'SetCombatCondition',
+        payload: {
+          targetId: id,
+          turnId: t.state.encounter!.turn!.turnId,
+          condition: 'paralyzed',
+          active: true,
+        },
+      }),
+    );
+    expect(activeRage(t.state, id)).toBeUndefined();
+    expect(rageDefenses(t.state, id, undefined)).toBeUndefined();
+  });
+  it.each([
+    ['piercing', 2],
+    ['slashing', 2],
+    ['bludgeoning', 2],
+    ['fire', 5],
+  ] as const)('settles a %s opportunity hit through the full damage path', (type, amount) => {
+    const hero = barbarianData(5, [{ item: 'longsword' }], {
+      'barbarian.weapon-mastery': ['dagger', 'greatsword'],
+      'barbarian.weapon-mastery-4': ['club'],
+    });
+    const rat = {
+      ...RAT,
+      combat: {
+        ...(RAT['combat'] as object),
+        attacks: [
+          { id: 'bite', name: 'Bite', type: 'melee', bonus: 20, damage: { average: 5, type } },
+        ],
+      },
+    };
+    const bundle = content({ creatures: [hero], rat }),
+      t = table(3, bundle);
+    startFight(t);
+    const base = { characterId: id, turnId: t.state.encounter!.turn!.turnId };
+    t.ok(t.player('host', { type: 'CombatAction', payload: { ...base, action: 'rage' } }));
+    for (const col of [3, 2])
+      t.ok(
+        t.player('host', {
+          type: 'MoveCharacter',
+          payload: { ...base, destination: { col, row: 2 } },
+        }),
+      );
+    const hit = t.session
+      .getEventLog()
+      .find((r) => r.event.type === 'DamageDealt' && r.event.payload.targetId === id);
+    expect(hit?.event.payload).toMatchObject({ damageType: type, amount, hitPointsLost: amount });
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(saved.ok && saved.session.getState()).toEqual(t.state);
+  });
+  it('adds two only to Strength damage, without attack Advantage or critical doubling', () => {
+    const { t, view, rage, approach, strike } = prepared();
+    const weapon = (attack: string) => view().attacks.find((a) => a.attackId === attack)!;
+    const ranged = weapon('shortbow').damage;
+    t.ok(rage());
+    expect(weapon('shortbow').damage).toBe(ranged);
+    expect(weapon('longsword').damage).toContain('+ 5');
+    expect(weapon('longsword').twoHandedDamage).toContain('+ 5');
+    approach();
+    strike('longsword');
+    expect(t.state.encounter!.roll?.request.terms[0]?.count).toBe(1);
+    rollPending(t, { method: 'manual', dice: [{ sides: 20, value: 20 }] });
+    const damage = t.state.encounter!.roll!.request;
+    expect(damage.modifiers.filter((m) => m.label === 'Rage')).toEqual([
+      { label: 'Rage', value: 2, provenance: 'srd-5.2.1' },
+    ]);
+    const hit = rollPending(t, {
+      method: 'manual',
+      dice: [
+        { sides: 8, value: 1 },
+        { sides: 8, value: 1 },
+      ],
+    });
+    expect(
+      hit.batches.flatMap((b) => b.events.map((e) => e.event)).find((e) => e.type === 'DamageDealt')
+        ?.payload,
+    ).toMatchObject({ amount: 7 });
+    expect(weapon('unarmed-strike').damage).toBe('6 bludgeoning');
+    strike('unarmed-strike');
+    const punch = rollPending(t, { method: 'manual', dice: [{ sides: 20, value: 16 }] });
+    expect(
+      punch.batches
+        .flatMap((b) => b.events.map((e) => e.event))
+        .find((e) => e.type === 'DamageDealt')?.payload,
+    ).toMatchObject({ amount: 6 });
+  });
+  it.each(['trip', 'miss'])(
+    'extends on a forced save or attack roll (%s), once and within the cap',
+    (how) => {
+      const { t, approach, rage } = prepared();
+      approach();
+      t.ok(rage());
+      const state = returnTurn(t);
+      const game = createGameSession(t.session.world, state);
+      const issuer = playerIssuer('host'),
+        base = { characterId: id, turnId: state.encounter!.turn!.turnId, targetId: 'rat-1' };
+      if (how === 'trip')
+        expect(
+          game.submit(
+            issuer,
+            { id: 'trip', type: 'CombatAction', payload: { ...base, action: 'trip' } },
+            t.now,
+          ).outcome,
+        ).toBe('accepted');
+      else {
+        expect(
+          game.submit(
+            issuer,
+            { id: 'attack', type: 'CombatAttack', payload: { ...base, attackId: 'longsword' } },
+            t.now,
+          ).outcome,
+        ).toBe('accepted');
+        const pending = game.getState().encounter!.roll!;
+        expect(
+          game.submit(
+            issuer,
+            {
+              id: 'miss',
+              type: 'RollCombat',
+              payload: {
+                characterId: id,
+                rollId: pending.rollId,
+                input: { method: 'manual', dice: [{ sides: 20, value: 1 }] },
+              },
+            },
+            t.now,
+          ).outcome,
+        ).toBe('accepted');
+      }
+      const renewed = game.getState();
+      expect(renewed.encounter!.turn?.bonusUsed).toBeFalsy();
+      expect(activeRage(renewed, id)?.value).toBe(2);
+      expect(activeRage(next(t, renewed), id)).toBeDefined();
+      const last = SessionStateSchema.parse(renewed).encounter!;
+      last.round = 100;
+      last.effects!.find((e) => e.kind === 'rage')!.value = 99;
+      expect(renewedRage(last, id)).toBeUndefined();
+      expect(effectsAtTurn(last, id, 101)?.some((e) => e.kind === 'rage')).toBeFalsy();
     },
   );
 });

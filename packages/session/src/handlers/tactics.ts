@@ -1,3 +1,4 @@
+import { rageAction, renewedRage } from '../rage';
 import { ammunitionFor } from '../ammunition';
 import { preserveLifeChoices, divineSparkChoices, layOnHandsChoices } from '../combat-choices';
 import { protectedMove } from './move-character';
@@ -34,6 +35,7 @@ export function tactics(
   actor: CreatureRecord,
   p: CommandOf<'CombatAction'>['payload'],
   features: {
+    rages: number | undefined;
     handsPool: number | undefined;
     preserveLife: { level: number; uses: number } | undefined;
     divineSpark: { uses: number; dc: number; modifier: number; count: number } | undefined;
@@ -56,6 +58,28 @@ export function tactics(
   const held = encounter.effects?.find((e) => e.kind === 'grapple' && e.creatureId === id);
   const invalid = (message: string) => reject('not-now', message);
   switch (action) {
+    case 'rage':
+    case 'extend-rage': {
+      const offer = rageAction(world, state, actor, features.rages);
+      if (!offer || action !== offer.action)
+        return invalid(
+          action === 'rage'
+            ? 'Rage needs a Bonus Action, a use and no Heavy armor.'
+            : 'Extend Rage on your next turn with an available Bonus Action.',
+        );
+      if (action === 'rage')
+        return accept(
+          activity(state, id, 'enters Rage · Bonus Action', {
+            cost: 'bonus',
+            use: 'rage',
+            breakConcentration: true,
+            effect: { ...self, kind: 'rage', duration: 100 },
+          }),
+        );
+      const effect = renewedRage(encounter, id);
+      if (!effect) return invalid('Rage cannot be extended.');
+      return accept(activity(state, id, 'extends Rage · Bonus Action', { cost: 'bonus', effect }));
+    }
     case 'action-surge':
       if (!features.actionSurge || !turn.actionUsed || turn.surged)
         return invalid('Action Surge requires an available use and a spent action.');
@@ -441,6 +465,9 @@ export function tactics(
         : {}),
     }),
   );
+  const renewed = renewedRage(encounter, id);
+  if (renewed)
+    events.push(activity(state, id, 'extends Rage by forcing an enemy save', { effect: renewed }));
   if (!result.success && action === 'shove')
     events.push(...pushAway(world, state, actor, target, 1));
   return accept(...events);

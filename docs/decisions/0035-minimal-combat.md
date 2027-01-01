@@ -290,6 +290,22 @@ The browser checks its chosen path in order. Ignore unaffordable routes
 and protected moves. A later reveal or an actual reaction may change
 the result. No preview consumes a reaction or advances the dice.
 
+## Barbarian Rage (#531)
+
+Protocol 69 adds a Bonus Action to enter or extend Rage in combat.
+Project the available action and remaining charges only to the controller.
+Keep the entry round fixed on the effect. Its value records the latest
+round of extension. Remove Rage when the next turn ends without renewal,
+or after 100 rounds. A miss and a successful enemy save both count.
+Automatic extension uses no action and cannot occur on a foe's turn.
+
+Recheck equipped armor and charges before entry. Armor changes are already
+unavailable in a fight. End the actor's concentration, block spellcasting
+including automatic Shield, and remove Rage on paralysis or going down.
+Keep the Strength damage modifier separate from weapon dice and a Light
+attack's ability modifier. Use the ordinary damage defenses and roll edges.
+See SRD 5.2.1 pp. 28–29. This is a neutral build through level five.
+
 ## Reaction use in initiative (#514)
 
 Project a spent marker only for a controlled, fighting party character.

@@ -1,5 +1,6 @@
 import { characterBuild, type Encounter } from '@btb/content';
 import { pendingSpellAttack } from './combat-magic';
+import { activeRage, rageDamage, rageDefenses, renewedRage } from './rage';
 import { gearOf } from './gear';
 import { ammunitionFor, ammunitionSpent } from './ammunition';
 import { damageSurvival, rollDeathSave, survivalOf } from './survival';
@@ -1829,6 +1830,7 @@ function attackResultEvents(
   );
   if (
     marker &&
+    !activeRage(state, target.entityId) &&
     !effectOn(state, target.entityId, 'paralyzed') &&
     !reactionSpent &&
     !effectOn(state, target.entityId, 'shield') &&
@@ -1929,6 +1931,18 @@ function attackResultEvents(
     },
     audience: seen.audience,
   });
+  // The attack roll is enough, even on a miss. A reaction made on
+  // another creature's turn cannot extend the attacker's Rage.
+  const renewed = renewedRage(encounter, attacker.entityId);
+  if (
+    renewed &&
+    encounter.combatants.some(
+      (c) => c.creatureId === target.entityId && c.side === 'foes' && !c.fled,
+    )
+  )
+    events.push(
+      activity(state, attacker.entityId, 'extends Rage by attacking an enemy', { effect: renewed }),
+    );
   // Graze is damage on a miss. Do not promote the miss to a hit or roll
   // a damage die. Resolve it after the ordinary attack and any Shield reaction.
   if (graze) {
@@ -2017,6 +2031,7 @@ function attackResultEvents(
       }),
     );
   const afterDodge = (amount: number) => (dodge ? Math.floor(amount / 2) : amount);
+  const rageBonus = roll.spell ? 0 : rageDamage(state, attacker.entityId, attack);
   const damage = attack.damage;
   if (damage.kind === 'average') {
     events.push(
@@ -2026,7 +2041,7 @@ function attackResultEvents(
         attacker.entityId,
         target.entityId,
         attack,
-        afterDodge(damage.amount),
+        afterDodge(damage.amount + rageBonus),
         undefined,
         critical,
         roll.nonlethal,
@@ -2037,7 +2052,7 @@ function attackResultEvents(
   }
   const request = damageRequest(
     damage.dice,
-    weaponDamageModifiers(attack, !!roll.bonusAttack),
+    weaponDamageModifiers(attack, !!roll.bonusAttack, rageBonus),
     critical,
   );
   if (roll.greatWeaponFighting) request.greatWeaponFighting = true;
@@ -2188,10 +2203,13 @@ function pendingDamage(
   const hp = hitPointsOf(world, target, profile)!;
   // Graze permits damage reductions, but only the attack ability may
   // increase its damage (SRD 5.2.1 p. 90).
-  const defenses =
+  const defenses = rageDefenses(
+    state,
+    targetId,
     mastery === 'graze'
       ? { ...profile.damageDefenses, vulnerabilities: undefined }
-      : profile.damageDefenses;
+      : profile.damageDefenses,
+  );
   const type = attack.damage.type;
   // A creature immune to this damage does not spend its once-per-turn Resistance spell roll.
   let reduction = 0;
@@ -3221,16 +3239,19 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
 /** SRD 5.2.1 pp. 88–89. The weapon already carries the selected ability.
  * For a Light extra attack omit its positive modifier unless trained. Keep
  * negative modifiers once. Nick only changes the action cost. */
-export function weaponDamageModifiers(attack: CombatAttack, lightExtra: boolean) {
+export function weaponDamageModifiers(attack: CombatAttack, lightExtra: boolean, rageBonus = 0) {
   if (attack.damage.kind !== 'dice') return [];
   const parts = attack.damage.modifier;
-  return lightExtra && !attack.twoWeaponFighting ? parts.filter((m) => m.value < 0) : parts;
+  const base = lightExtra && !attack.twoWeaponFighting ? parts.filter((m) => m.value < 0) : parts;
+  return rageBonus
+    ? [...base, { value: rageBonus, label: 'Rage', provenance: 'srd-5.2.1' as const }]
+    : base;
 }
 
-export function damageText(attack: CombatAttack, lightExtra = false): string {
+export function damageText(attack: CombatAttack, lightExtra = false, rageBonus = 0): string {
   const damage = attack.damage;
-  if (damage.kind === 'average') return `${damage.amount} ${damage.type}`;
-  const modifier = weaponDamageModifiers(attack, lightExtra).reduce(
+  if (damage.kind === 'average') return `${damage.amount + rageBonus} ${damage.type}`;
+  const modifier = weaponDamageModifiers(attack, lightExtra, rageBonus).reduce(
     (sum, part) => sum + part.value,
     0,
   );
@@ -3264,7 +3285,7 @@ export function attackOptions(
       name: attack.name,
       type: attack.type,
       attackBonus: attack.attackBonus.total - 2 * (creature.exhaustion ?? 0),
-      damage: damageText(attack),
+      damage: damageText(attack, false, rageDamage(state, creature.entityId, attack)),
       damageType: attack.damage.type,
       ...(attack.reachFeet !== undefined ? { reachFeet: attack.reachFeet } : {}),
       ...(attack.range ? { range: { normal: attack.range.normal, long: attack.range.long } } : {}),
