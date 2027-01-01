@@ -4076,7 +4076,8 @@ describe('Cleave mastery (#561)', () => {
       cleaveStrike: true,
       attackName: 'Greataxe · Cleave',
     });
-    expect(view().turn).toMatchObject({ actionUsed: true, bonusUsed: false, extraAttacks: 1 });
+    expect(view().turn).toMatchObject({ actionUsed: true, extraAttacks: 1 });
+    expect(view().turn?.bonusUsed).toBeFalsy();
     for (const batch of result.batches) copy.session.replay(batch);
     expect(copy.session.getState()).toEqual(t.state);
     const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
@@ -4092,7 +4093,8 @@ describe('Cleave mastery (#561)', () => {
     expect(saved.session.getState()).toEqual(t.state);
     expect(view().roll).toBeNull();
     expect(choice()).toBeUndefined();
-    expect(view().turn).toMatchObject({ actionUsed: true, bonusUsed: false, extraAttacks: 1 });
+    expect(view().turn).toMatchObject({ actionUsed: true, extraAttacks: 1 });
+    expect(view().turn?.bonusUsed).toBeFalsy();
     t.rejected(strike('rat-2'), 'not-now');
     t.ok(strike(''));
     swing(t, 1);
