@@ -2627,6 +2627,9 @@ it.each(['click', 'type'])(
   async (route) => {
     const sent = await mountFight((f) => {
       f.combatants[1]!.side = 'party';
+      f.combatants[0]!.hitPoints = { current: 18, maximum: 18 };
+      f.combatants[1]!.hitPoints = { current: 0, maximum: 13, temporary: 5 };
+      f.combatants[1]!.status = 'down';
       f.spells!.push({
         ...f.spells![2]!,
         id: 'mass-healing-word',
@@ -2641,14 +2644,23 @@ it.each(['click', 'type'])(
       await act(() => button('Spellbook').click());
       await act(() => button('Mass Healing Word').click());
       expect(button('Cast Mass Healing Word').disabled).toBe(true);
-      const self = () => button('Select Mass Healing Word on Hero · 1');
+      const self = () => button('Select Mass Healing Word on Hero · 1 · Full HP · No healing');
       await act(() => self().click());
       expect(self().disabled).toBe(true);
-      await act(() => button('Select Mass Healing Word on Wolf · 2 · 5 ft').click());
+      const pick = () =>
+        button('Select Mass Healing Word on Wolf · 2 · 5 ft · 0 HP · Missing 13 HP');
+      await act(() => pick().click());
+      const label = 'Ally · Wolf · 2 · 0 HP · Missing 13 HP';
+      expect(root.textContent).toContain(label);
+      await act(() => button('Undo').click());
+      expect(root.textContent).not.toContain(label);
+      await act(() => pick().click());
       expect(sent).toEqual([]);
       await act(() => button('Cast Mass Healing Word').click());
     } else {
       await draft('I cast Mass Healing Word on slot 1 and slot 2.');
+      expect(root.textContent).toContain('Hero · 1 · Full HP · No healing');
+      expect(root.textContent).toContain('Wolf · 2 · 0 HP · Missing 13 HP');
       expect(sent).toEqual([]);
       await act(() => button('Cast').click());
     }
@@ -3704,10 +3716,23 @@ it('addresses the referee about the familiar and selects only a single legal Hel
   companion.turn = false;
   expect(combatOrder('My owl distracts slot 3.', view)?.command).toBeUndefined();
 });
+it('shows missing HP before Healing Word and ignores temporary HP (#631)', async () => {
+  const sent = await mountFight((f) => {
+    f.combatants[0]!.hitPoints = { current: 14, maximum: 21, temporary: 12 };
+  });
+  await act(() => button('Spellbook').click());
+  await act(() => button('Healing Word').click());
+  expect(button('Cast Healing Word on Hero · 1 · Missing 7 HP').disabled).toBe(false);
+  await act(() => button('Spellbook').click());
+  await draft('I cast Healing Word on myself');
+  expect(root.textContent).toContain('Hero · 1 · Missing 7 HP');
+  expect(sent).toEqual([]);
+});
 it('clicks and declares the same familiar delivery, keeping direct casts free of Reaction cost', async () => {
   const ui = createUiState();
   const sent = await mountFight((fight) => {
     fight.combatants[2]!.side = 'party';
+    fight.combatants[2]!.hitPoints = { current: 5, maximum: 10 };
     fight.spells!.push({
       ...fight.spells![2]!,
       id: 'cure-wounds',
@@ -3754,7 +3779,7 @@ it('clicks and declares the same familiar delivery, keeping direct casts free of
   });
   await act(() => button('Spellbook').click());
   await act(() => button('Cure Wounds').click());
-  await act(() => button('Wolf · 3 · 10 ft · Via familiar · Reaction').click());
+  await act(() => button('Wolf · 3 · 10 ft · Missing 5 HP · Via familiar · Reaction').click());
   expect(sent).toEqual([cast('I cast Cure Wounds on slot 3 through my owl.')]);
   expect(sent[0]?.payload).toMatchObject({ targetId: 'c2', viaFamiliar: true });
   expect(cast('I cast Cure Wounds on slot 3.')).toEqual(sent[0]);
