@@ -32,6 +32,7 @@ import { anchorCellAt, positionForAnchor } from '@btb/spatial';
 import { eligibleCharacterTemplates } from '@btb/content';
 import type {
   AdjudicationView,
+  CombatEffect,
   CreatureView,
   EncounterView,
   GameEvent,
@@ -92,6 +93,18 @@ import {
   type SessionState,
 } from './state';
 import { requireLocation, requireTemplate, type SessionWorld } from './world';
+
+/** Party labels show the initiative round of expiry. Do not include caster identities.
+ * Equal wards share a label. Only the currently effective energy choice counts. */
+function wardExpiry(effect: CombatEffect, visible: readonly CombatEffect[], round: number) {
+  let end = 0;
+  for (const other of visible) {
+    if (other.kind !== effect.kind) continue;
+    if (!other.duration) return '';
+    end = Math.max(end, other.round + other.duration);
+  }
+  return end > round ? ' · ends by round ' + end : ' · ends this round';
+}
 
 function occupiedLocations(world: SessionWorld, state: SessionState, player: PlayerRecord) {
   const playerId = player.playerId;
@@ -630,6 +643,14 @@ export function encounterView(
       const creature = state.creatures[c.creatureId];
       const hp = creature ? hitPointsOf(world, creature) : undefined;
       const down = !!creature && !isConscious(world, creature);
+      const visibleEffects = (encounter.effects ?? []).filter(
+        (e) =>
+          e.targetId === c.creatureId &&
+          (e.kind !== 'protection-from-energy' || energyWard(state, c.creatureId) === e) &&
+          !['reaction', 'shield-auto', 'uncanny-auto'].includes(e.kind),
+      );
+      const expires = (effect: CombatEffect) =>
+        c.side === 'party' ? wardExpiry(effect, visibleEffects, encounter.round) : '';
       const status = c.fled ? 'fled' : down ? 'down' : 'fighting';
       const measure =
         attackMap &&
@@ -665,13 +686,7 @@ export function encounterView(
           ? { reactionSpent: true as const }
           : {}),
         conditions: [
-          ...(encounter.effects ?? [])
-            .filter(
-              (e) =>
-                e.targetId === c.creatureId &&
-                (e.kind !== 'protection-from-energy' || energyWard(state, c.creatureId) === e) &&
-                !['reaction', 'shield-auto', 'uncanny-auto'].includes(e.kind),
-            )
+          ...visibleEffects
             .filter(
               (e, i, all) =>
                 (e.kind !== 'sap' &&
@@ -690,13 +705,13 @@ export function encounterView(
                 : e.kind === 'longstrider'
                   ? 'Longstrider · +10 ft Speed'
                   : e.kind === 'protection-from-poison'
-                    ? 'Protection from Poison · Poison resistance and save Advantage'
+                    ? 'Protection from Poison · Poison resistance and save Advantage' + expires(e)
                     : e.kind === 'innate-sorcery'
                       ? 'Innate Sorcery · Sorcerer attacks have Advantage · spell DC +1'
                       : e.kind === 'protection-from-energy'
-                        ? 'Protection from Energy · ' + e.detail + ' resistance'
+                        ? 'Protection from Energy · ' + e.detail + ' resistance' + expires(e)
                         : e.kind === 'shield-of-faith'
-                          ? 'Shield of Faith · +2 AC'
+                          ? 'Shield of Faith · +2 AC' + expires(e)
                           : e.kind === 'rage'
                             ? 'Rage · physical Resistance · no spells'
                             : e.kind === 'reckless'

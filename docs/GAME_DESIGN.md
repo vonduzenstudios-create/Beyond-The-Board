@@ -484,6 +484,10 @@ sheet or **First aid** to act.
 During combat, **Party** also shows the current Armor Class and active
 effects from initiative. For example, you can check which ally has
 Shield of Faith and see their Armor Class change when concentration ends.
+Shield of Faith, Protection from Poison and Protection from Energy show
+the round when the protection is due to end. It may expire partway
+through that round. Losing concentration can end a spell earlier.
+When several energy protections overlap, check the type currently shown.
 
 **Your position** marks the character used for directions. For allies
 in the same known area, Party shows the compass bearing and estimated
