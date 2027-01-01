@@ -127,6 +127,7 @@ export function App({
         <HelpPanel
           bindings={keyBindings}
           renderPercent={ui.renderPercent}
+          frameLimit={ui.frameLimit}
           walkPercent={ui.walkPercent}
           snapTurn={ui.snapTurn}
           lookPercent={ui.lookPercent}

@@ -33,3 +33,38 @@ export function rememberResolution(
 ) {
   return rememberControl(percent, storage, 'btb.renderPercent', [50, 75, 100]);
 }
+export function rememberFrameLimit(
+  limit: UiState['frameLimit'],
+  storage: PreferenceStore = () => localStorage,
+) {
+  return rememberControl(limit, storage, 'btb.frameLimit', [0, 30, 60]);
+}
+
+/** Gate only drawing. Camera, input, session and animation updates still
+ * run each tick. Accumulate from the last deadline to avoid rate drift on
+ * high refresh displays. Drop missed frames rather than queueing them. */
+export class DesktopFrameLimit {
+  private next = 0;
+  private previous = -1;
+  private rate = 0;
+
+  reset() {
+    this.rate = 0;
+  }
+  shouldDraw(now: number, limit: 0 | 30 | 60, bypass: boolean): boolean {
+    if (bypass || limit === 0 || !Number.isFinite(now)) {
+      this.reset();
+      return true;
+    }
+    const period = 1000 / limit;
+    if (this.rate !== limit || now < this.previous) {
+      this.rate = limit;
+      this.next = now;
+    }
+    this.previous = now;
+    // Allow a tenth of a millisecond of timestamp rounding.
+    if (now + 0.1 < this.next) return false;
+    this.next = (now >= this.next + period ? now : this.next) + period;
+    return true;
+  }
+}

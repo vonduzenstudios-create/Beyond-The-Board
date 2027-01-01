@@ -9,6 +9,7 @@ export interface KeyBinding {
 export function HelpPanel({
   bindings,
   renderPercent,
+  frameLimit,
   walkPercent,
   snapTurn,
   lookPercent,
@@ -18,6 +19,7 @@ export function HelpPanel({
 }: {
   readonly bindings: readonly KeyBinding[];
   readonly renderPercent: UiState['renderPercent'];
+  readonly frameLimit: UiState['frameLimit'];
   readonly walkPercent: UiState['walkPercent'];
   readonly snapTurn: UiState['snapTurn'];
   readonly lookPercent: UiState['lookPercent'];
@@ -28,6 +30,27 @@ export function HelpPanel({
   return (
     <aside class="help" aria-label="Controls">
       <h2>Controls</h2>
+      <label class="help__pace">
+        Desktop frame limit
+        <select
+          class="hud__select"
+          aria-label="Desktop frame limit"
+          aria-describedby="frame-limit-info"
+          value={String(frameLimit.value)}
+          onChange={(e) => {
+            const limit = Number(e.currentTarget.value);
+            if (limit === 0 || limit === 30 || limit === 60) frameLimit.value = limit;
+          }}
+        >
+          <option value="0">Display rate · Default</option>
+          <option value="60">60 FPS</option>
+          <option value="30">30 FPS</option>
+        </select>
+      </label>
+      <p id="frame-limit-info">
+        Draw fewer frames to reduce graphics work. Movement keeps its pace. Visible dice throws use
+        the display rate.
+      </p>
       <label class="help__pace">
         Desktop 3D resolution
         <select

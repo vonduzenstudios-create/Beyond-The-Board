@@ -62,8 +62,10 @@ export interface UiState {
   readonly lookPercent: Signal<50 | 75 | 100 | 125 | 150>;
   readonly invertLook: Signal<boolean>;
   readonly watchRolls: Signal<boolean>;
-  /** Personal camera travel speed. Never changes a character's Speed. */
+  /** Desktop rendering only. Zero follows the display. */
+  readonly frameLimit: Signal<0 | 30 | 60>;
   readonly renderPercent: Signal<50 | 75 | 100>;
+  /** Personal camera travel speed. Never changes a character's Speed. */
   readonly walkPercent: Signal<50 | 75 | 100>;
   /**
    * Walking in to the table (slice #95): the choices and the play panel wait until you are
@@ -101,6 +103,7 @@ export function createUiState(): UiState {
     invertLook: signal(false),
     watchRolls: signal(false),
     renderPercent: signal<50 | 75 | 100>(100),
+    frameLimit: signal<0 | 30 | 60>(0),
     walkPercent: signal<50 | 75 | 100>(100),
     arriving: signal(false),
     subtitle: signal(null),
