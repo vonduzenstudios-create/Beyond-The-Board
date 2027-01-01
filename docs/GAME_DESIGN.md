@@ -155,6 +155,11 @@ the pack or drafting a sentence never spends a supply.
 
 ## First aid
 
+A dying character’s initiative row shows successful and failed death saves.
+The session rolls at the start of that character’s turn. Three successes
+mean the character is stable. Three failures mean death. If the fight ends
+first, the controlling player can roll each remaining save in **First aid**.
+
 Nora starts with a Healer’s Kit. When an ally is dying within reach, open
 **First aid**. Spend a kit use for guaranteed stabilization or try a DC 10
 Medicine check. In combat either choice takes an action. The ally stays at
