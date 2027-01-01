@@ -40,7 +40,7 @@ describe('built character inputs to Aldric', () => {
     ['demo-rogue', 'Rogue', 'Thief', 'Sneak Attack'],
     ['demo-cleric', 'Cleric', 'Life Domain', 'Channel Divinity'],
     ['demo-wizard', 'Wizard', 'Evoker', 'Arcane Recovery'],
-    ['test-rogue', 'Rogue', 'Thief', 'Fast Hands'],
+    ['test-rogue', 'Rogue', 'Thief', 'Fast Hands: Healer’s Kit'],
   ])('derives %s from the acting character only', (key, name, subclass, feature) => {
     const { sheet, context } = fixture(key);
     expect(sheet.classes).toEqual([{ name, subclass, level: key === 'test-rogue' ? 3 : 5 }]);
@@ -49,6 +49,11 @@ describe('built character inputs to Aldric', () => {
     expect(sheet.passivePerception).toBe(10 + context.actor.skills.perception);
     expect(Object.keys(sheet.saves)).toHaveLength(6);
     expect(sheet.features).toContainEqual(expect.objectContaining({ name: feature }));
+    if (subclass === 'Thief') {
+      expect(sheet.features).toContainEqual(
+        expect.objectContaining({ name: 'Fast Hands: Other uses' }),
+      );
+    }
     expect(sheet.languages.length).toBeGreaterThan(0);
     expect(sheet.species).toBeTruthy();
     expect(sheet.background).toBeTruthy();
