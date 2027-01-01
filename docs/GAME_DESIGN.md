@@ -280,6 +280,14 @@ The target makes a Constitution save. Roll 2d10 Necrotic damage, plus
 1d10 per slot level above first. Enter the full roll even on a save.
 The game halves the result before applying damage defenses.
 
+In the Training Yard, level-five Eli can prepare **Mirror Image** at a
+Long Rest. Cast it on yourself from the Spellbook or type “I cast Mirror
+Image.” You gain three duplicates for up to ten rounds. When an attack
+would hit you, the game rolls a d6 for each remaining image. If any
+shows 3 or higher, one duplicate takes the hit and disappears. Check the
+combat log for the rolls and initiative for the number left. A Blinded
+attacker ignores the images. Damage without an attack roll still applies.
+
 Eli can prepare **Shatter** at a Long Rest. In the Spellbook select a
 combatant’s square within 60 feet, or type “I cast Shatter at 4, 2.”
 Check for friends within the 10 ft radius. Each creature rolls its own

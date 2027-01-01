@@ -1852,6 +1852,23 @@ export function resolveCombatRoll(
   return [...events, ...continueCombat(world, after([]), at)];
 }
 
+/** SRD 5.2.1 p. 150. Check the hit after Shield. Only one image can
+ * break. The existing attacker profiles have no Blindsight or Truesight.
+ * Familiar forms cannot make attacks. */
+function checkImages(
+  state: SessionState,
+  attackerId: string,
+  targetId: string,
+  events: PendingEvent[],
+) {
+  const n = effectOn(state, targetId, 'mirror-image')?.value;
+  if (!n || n < 1 || n > 3 || effectOn(state, attackerId, 'blinded')) return;
+  const faces = virtualDice(state, damageRequest({ count: n, die: 6 }, [], false), events).map(
+    (d) => d.value,
+  );
+  return { faces, remaining: n - (faces.some((face) => face >= 3) ? 1 : 0) };
+}
+
 /** The AttackRolled event and, on a hit, the damage: rolled by the player or dealt at once. */
 function attackResultEvents(
   world: SessionWorld,
@@ -1946,13 +1963,17 @@ function attackResultEvents(
       );
     }
   }
-  const hit = outcome.hit;
+  const mirrorImage = outcome.hit
+    ? checkImages(state, attacker.entityId, target.entityId, events)
+    : undefined;
+  const diverted = !!mirrorImage && mirrorImage.remaining < mirrorImage.faces.length;
+  const hit = outcome.hit && !diverted;
   const critical =
-    outcome.critical ||
-    (hit &&
-      !!effectOn(state, target.entityId, 'paralyzed') &&
-      distanceFeet(cellsOf(world, attacker), cellsOf(world, target)) <= 5);
-  const graze = !hit && roll.graze && !roll.spell ? attack.grazeDamage : undefined;
+    hit &&
+    (outcome.critical ||
+      (!!effectOn(state, target.entityId, 'paralyzed') &&
+        distanceFeet(cellsOf(world, attacker), cellsOf(world, target)) <= 5));
+  const graze = !outcome.hit && roll.graze && !roll.spell ? attack.grazeDamage : undefined;
   const rageBonus = roll.spell ? 0 : rageDamage(state, attacker.entityId, attack);
   // SRD p. 30. The final hit after Shield spends Frenzy. Damage immunity
   // cannot refund it. Neither an earlier miss nor a Dexterity hit spends it.
@@ -1969,12 +1990,21 @@ function attackResultEvents(
       : 0;
   const attackName =
     attack.name +
+    (mirrorImage
+      ? ' · Mirror Image d6 (' +
+        mirrorImage.faces.join(', ') +
+        ') · ' +
+        (diverted ? 'duplicate hit' : 'no diversion') +
+        ' · ' +
+        mirrorImage.remaining +
+        ' left'
+      : '') +
     (roll.cleaveStrike ? ' · Cleave' : '') +
     (frenzyDice ? ' + Frenzy (' + frenzyDice + 'd6)' : '') +
     (graze ? ' · Graze' : '') +
     (hit && roll.savageAttacker ? ' · Savage Attacker' : '') +
     (hit && roll.greatWeaponFighting ? ' · Great Weapon Fighting' : '') +
-    (outcome.critical && dice.natural === 19 ? ' · Improved Critical' : '') +
+    (critical && outcome.critical && dice.natural === 19 ? ' · Improved Critical' : '') +
     (hit && attack.sap ? ' · Sap' : '') +
     (hit && roll.toppleDc ? ' · Topple' : '') +
     (hit && roll.pushFeet ? ' · Push up to ' + roll.pushFeet + ' ft' : '') +
@@ -2027,6 +2057,7 @@ function attackResultEvents(
       ...(sideOfCombatant(state, target.entityId) === 'party' ? { armorClass: ac } : {}),
       ...(bonus === HALF_COVER_BONUS ? { halfCover: true as const } : {}),
       ...(bonus === THREE_QUARTERS_COVER_BONUS ? { threeQuartersCover: true as const } : {}),
+      ...(mirrorImage ? { mirrorImage } : {}),
       ...(hit && attack.sap ? { sap: true as const } : {}),
       hit,
       critical,
@@ -2046,6 +2077,9 @@ function attackResultEvents(
     events.push(
       activity(state, attacker.entityId, 'extends Rage by attacking an enemy', { effect: renewed }),
     );
+  // An image took the hit. This is neither a hit on the intended
+  // creature nor a miss that can deal Graze or Potent Cantrip damage.
+  if (diverted) return events;
   // Graze is damage on a miss. Do not promote the miss to a hit or roll
   // a damage die. Resolve it after the ordinary attack and any Shield reaction.
   if (graze) {
