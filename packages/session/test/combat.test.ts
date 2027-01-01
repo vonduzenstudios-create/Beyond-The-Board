@@ -7918,7 +7918,7 @@ describe('Mass Healing Word (#547)', () => {
     expect(t.state.creatures[ally]?.expended?.hitPointsLost).toBe(1);
     expect(t.state.creatures[ally]?.survival).toBeUndefined();
     expect(t.state.encounter?.roll ?? null).toBeNull();
-    t.rejected(cast([id]), 'not-now');
+    t.rejected(cast([id]), 'not-your-turn');
     for (const batch of result.batches) copy.session.replay(batch);
     expect(copy.session.getState()).toEqual(t.state);
     expect(checkInvariants(t.session.world, t.state, t.session.getCommandLedger())).toEqual([]);
@@ -7926,7 +7926,8 @@ describe('Mass Healing Word (#547)', () => {
   it('supports one recipient and a virtual roll without a Life Domain bonus', () => {
     const { t, cast } = setup(true);
     t.ok(cast([ally]));
-    expect(t.state.encounter!.roll!.request.modifiers).toMatchObject([{ value: 4 }]);
+    // The Bard has Charisma 17 after the level-four increase.
+    expect(t.state.encounter!.roll!.request.modifiers).toMatchObject([{ value: 3 }]);
     rollPending(t);
     expect(t.state.creatures[id]?.expended?.hitPointsLost).toBe(2);
     expect(t.state.creatures[ally]?.expended?.hitPointsLost ?? 0).toBeLessThan(12);
