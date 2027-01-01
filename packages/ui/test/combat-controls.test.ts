@@ -2325,6 +2325,63 @@ it('previews a cube before casting, including allies, and supports the same dire
   expect(sent[0]).toEqual(sent[1]);
   expect(sent[0]).toMatchObject({ payload: { detail: 'east', spellId: 'thunderwave' } });
 });
+it('shows the additional Aid HP and refuses equal or stronger bonuses by slot (#599)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.combatants[1]!.side = 'party';
+    f.spells!.push({
+      ...f.spells![2]!,
+      id: 'aid',
+      name: 'Aid',
+      kind: 'party',
+      level: 2,
+      slots: [2, 3],
+      rangeFeet: 30,
+      healing: false,
+      bonus: false,
+      limit: 3,
+      targets: ['c0', 'c1'],
+    });
+  }, ui);
+  const applyBonus = async (amount: number) =>
+    act(() => {
+      const view = ui.view.value!;
+      ui.view.value = {
+        ...view,
+        creatures: view.creatures.map((c) =>
+          c.entityId === 'c0' ? { ...c, hitPointBonus: amount } : c,
+        ),
+      };
+    });
+  await applyBonus(5);
+  const order = (s: string) => combatOrder('I cast Aid on ' + s, ui.view.value!);
+  for (const target of ['myself', 'slot 2 and slot 1 at level 2']) {
+    expect(order(target)?.command).toBeUndefined();
+    expect(order(target)?.label).toContain('Equal or stronger Aid');
+  }
+  const both = order('slot 1 and slot 2 at level 3')!;
+  expect(both.label).toContain('Hero · 1 · +5 current and maximum HP');
+  expect(both.label).toContain('Wolf · 2 · +10 current and maximum HP');
+  expect(both.command).toMatchObject({ payload: { level: 3, targets: ['c0', 'c1'] } });
+  await act(() => button('Spellbook').click());
+  await act(() => button('Aid').click());
+  expect(button('Select Aid on Hero · 1 · Aid already +5 HP').disabled).toBe(true);
+  await act(() => button('Select Aid on Wolf · 2 · 5 ft · +5 current and maximum HP').click());
+  const slot = root.querySelector<HTMLSelectElement>('[aria-label="Aid slot"]')!;
+  await act(() => {
+    slot.value = '3';
+    slot.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(button('Cast Aid').disabled).toBe(true);
+  await act(() => button('Select Aid on Hero · 1 · +5 current and maximum HP').click());
+  await act(() => button('Select Aid on Wolf · 2 · 5 ft · +10 current and maximum HP').click());
+  expect(button('Cast Aid').disabled).toBe(false);
+  await applyBonus(10);
+  expect(button('Cast Aid').disabled).toBe(true);
+  expect(order('myself at level 2')?.command).toBeUndefined();
+  expect(sent).toEqual([]);
+});
+
 it.each(['click', 'type'])(
   'confirms two party members for Mass Healing Word by %s (#547)',
   async (route) => {

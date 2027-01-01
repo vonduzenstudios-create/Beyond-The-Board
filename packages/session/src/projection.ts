@@ -141,6 +141,13 @@ function projectLocation(
     .map((creature): CreatureView => {
       const template = requireTemplate(world, creature.templateId);
       const npc = placements.get(creature.entityId)?.npc;
+      // The combat roster also includes escorted allies. This publicly
+      // visible HP increase reveals no allegiance or underlying template.
+      const alliedInCombat =
+        !!creature.aid &&
+        state.encounter?.combatants.some(
+          (c) => c.creatureId === creature.entityId && c.side === 'party' && !c.fled,
+        );
       if (disguiseHolds(world, state, creature.entityId, holders)) {
         // What it passes for, and nothing that tells what it is (ADR 0024, R5): no template (its
         // miniature and voice would say), no allegiance or attitude, no speed. Where it stands
@@ -156,6 +163,7 @@ function projectLocation(
           description: disguise.description,
           effects: [...creature.effects],
           // Who it walks beside is plain to see, whatever it passes for (R6).
+          ...(alliedInCombat ? { hitPointBonus: creature.aid } : {}),
           ...(creature.escortedBy !== undefined ? { escortedBy: creature.escortedBy } : {}),
         };
       }
@@ -234,7 +242,9 @@ function projectLocation(
         ...(creature.faction === 'party' && creature.temporaryHp
           ? { temporaryHp: creature.temporaryHp }
           : {}),
-        ...(creature.faction === 'party' && creature.aid ? { hitPointBonus: creature.aid } : {}),
+        ...((creature.faction === 'party' || alliedInCombat) && creature.aid
+          ? { hitPointBonus: creature.aid }
+          : {}),
         ...(creature.faction === 'party' && creature.expended
           ? {
               expended: {

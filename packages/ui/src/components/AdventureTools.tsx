@@ -8,6 +8,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { signed, type CharacterSheet } from '../view-models/character';
 import {
+  aidHint,
   foesOnlyArea,
   spellSide,
   reachHint,
@@ -1022,7 +1023,11 @@ function SpellRow({
               <button
                 type="button"
                 class="chip"
-                disabled={!picks.length || (split && picks.length !== max)}
+                disabled={
+                  !picks.length ||
+                  (split && picks.length !== max) ||
+                  picks.some((id) => aidHint(combat.tableView.value, spell, id, level)?.problem)
+                }
                 onClick={() => cast(picks[0], choices.length ? word : undefined)}
               >
                 Cast {spell.name}
@@ -1065,12 +1070,13 @@ function SpellRow({
               const far = spell.targets
                 ? !spell.targets.includes(row.creatureId)
                 : row.feet !== undefined && row.feet > spell.rangeFeet;
+              const aid = aidHint(combat.tableView.value, spell, row.creatureId, level);
               const label =
                 row.name +
                 ' · ' +
                 (i + 1) +
                 (row.feet !== undefined ? ' · ' + row.feet + ' ft' : '') +
-                (far ? '' : shotText(spell, row.creatureId));
+                (far ? '' : (aid?.label ?? shotText(spell, row.creatureId)));
               if (spell.familiarTargets?.includes(row.creatureId)) {
                 const routes = spell.directTargets?.includes(row.creatureId)
                   ? [false, true]
@@ -1113,8 +1119,10 @@ function SpellRow({
                   type="button"
                   key={row.creatureId}
                   class="chip chip--target"
+                  title={aid?.problem}
                   disabled={
                     far ||
+                    !!aid?.problem ||
                     (multi && (picks.length >= max || (!split && picks.includes(row.creatureId))))
                   }
                   aria-label={(multi ? 'Select ' : 'Cast ') + spell.name + ' on ' + label}

@@ -40,6 +40,11 @@ export interface SpellRule {
   readonly summary: string;
 }
 
+/** SRD 5.2.1 p. 107. Aid uses the strongest bonus on a target. */
+export function aidBonus(level: number) {
+  return 5 * (level - 1);
+}
+
 export function combatSpellRule(
   id: string,
   level: number,
@@ -103,7 +108,7 @@ export function combatSpellRule(
         { concentration: true },
       );
     case 'aid':
-      return effect(30, 'Up to three · +' + 5 * (level - 1) + ' current and maximum HP · 8 hours', {
+      return effect(30, 'Up to three · +' + aidBonus(level) + ' current and maximum HP · 8 hours', {
         limit: 3,
       });
     case 'mage-armor':

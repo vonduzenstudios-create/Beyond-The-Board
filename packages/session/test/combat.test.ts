@@ -7909,6 +7909,28 @@ describe('a companion at 0 Hit Points (review round 3, Codex)', () => {
     t.narrateAndComplete(a);
   }
 
+  it('shows an escorted ally’s Aid bonus only while on the visible party roster (#599)', () => {
+    const t = table(1, bundle);
+    escortSquire(t);
+    startFight(t);
+    const state = SessionStateSchema.parse(t.state);
+    const current = state.creatures['squire']!;
+    expect(current.faction).toBe('neutral');
+    current.aid = 5;
+    state.creatures['rat-1']!.aid = 10;
+    const read = () =>
+      PlayerViewSchema.parse(createGameSession(t.session.world, state).projectFor('host'))
+        .creatures;
+    expect(read().find((c) => c.entityId === 'squire')?.hitPointBonus).toBe(5);
+    expect(read().find((c) => c.entityId === 'rat-1')?.hitPointBonus).toBeUndefined();
+    const slot = state.encounter!.combatants.find((c) => c.creatureId === 'squire')!;
+    slot.fled = true;
+    expect(read().find((c) => c.entityId === 'squire')?.hitPointBonus).toBeUndefined();
+    state.encounter = null;
+    delete current.escortedBy;
+    expect(read().find((c) => c.entityId === 'squire')?.hitPointBonus).toBeUndefined();
+  });
+
   it('stops following its leader once it drops, and stays behind after the fight', () => {
     const t = table(1, bundle);
     escortSquire(t);
@@ -9648,6 +9670,56 @@ describe('SRD combat actions', () => {
     rollPending(t, manual(4, 3, 1));
     expect(t.state.creatures['rat-1']?.expended?.hitPointsLost).toBe(4);
     expect(t.state.creatures['rat-2']?.expended?.hitPointsLost).toBe(2);
+  });
+  it('reports only the extra Aid HP per target while replacing the full effect (#599)', () => {
+    const { t, turn } = magic(clericFive);
+    const state = SessionStateSchema.parse(t.state);
+    state.creatures['hero-1']!.aid = 5;
+    const game = createGameSession(t.session.world, state),
+      copy = createGameSession(t.session.world, state);
+    const source = game.projectFor('host').encounter!.spells!.find((s) => s.id === 'aid')!.source;
+    const cast = (level: number) =>
+      game.submit(
+        playerIssuer('host'),
+        {
+          id: 'renew-' + level,
+          type: 'CombatAction',
+          payload: {
+            characterId: 'hero-1',
+            turnId: turn.turnId,
+            action: 'cast',
+            spellId: 'aid',
+            source,
+            level,
+            targets: ['hero-2', 'hero-1'],
+          },
+        },
+        t.now,
+      );
+    const hp = (id: string) =>
+      game.projectFor('host').encounter!.combatants.find((c) => c.creatureId === id)!.hitPoints!
+        .current;
+    const self = hp('hero-1'),
+      ally = hp('hero-2');
+    expect(cast(2).outcome).toBe('rejected');
+    expect(game.getState()).toEqual(copy.getState());
+    const result = cast(3);
+    expect(result.outcome).toBe('accepted');
+    expect(
+      result.batches.flatMap((b) =>
+        b.events.flatMap(({ event }) =>
+          event.type === 'CombatActionTaken' && event.payload.aid ? [event.payload] : [],
+        ),
+      ),
+    ).toMatchObject([
+      { targetId: 'hero-2', aid: 10, label: 'grants +10 maximum and current HP to' },
+      { targetId: 'hero-1', aid: 10, label: 'grants +5 maximum and current HP to' },
+    ]);
+    expect(game.getState().creatures['hero-1']!.expended!.spellSlots).toEqual({ 3: 1 });
+    expect(hp('hero-1')).toBe(self + 5);
+    expect(hp('hero-2')).toBe(ally + 10);
+    for (const batch of result.batches) copy.replay(batch);
+    expect(copy.getState()).toEqual(game.getState());
   });
   it.each(['bless', 'aid'])('validates all %s targets first and charges only one slot', (id) => {
     const { t, turn } = magic(cleric);

@@ -693,6 +693,19 @@ async function exercise(browser, base) {
   await page.getByRole('button', { name: 'Spellbook', exact: true }).first().click();
   const spells = page.getByRole('region', { name: 'Combat spells' });
   await spells.getByRole('button', { name: 'Protection from Poison', exact: true }).waitFor();
+  // Check the offered Aid gain without using the slot or the action.
+  const aid = spells.getByRole('button', { name: 'Aid', exact: true });
+  await aid.click();
+  const pickAid = spells.getByRole('button', {
+    name: /^Select Aid on Ava .*\+5 current and maximum HP$/,
+  });
+  const castAid = spells.getByRole('button', { name: 'Cast Aid', exact: true });
+  await pickAid.click();
+  assert.equal(await castAid.isEnabled(), true);
+  assert.equal(await pickAid.isDisabled(), true);
+  await spells.getByRole('button', { name: 'Undo', exact: true }).click();
+  assert.equal(await castAid.isDisabled(), true);
+  await aid.click();
   await spells.getByRole('button', { name: 'Shield of Faith', exact: true }).click();
   await spells.getByRole('button', { name: /^Cast Shield of Faith on Ava/ }).click();
   const statusLine = page.locator('.combat--active .combat__status');
@@ -724,7 +737,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview',
   );
 }
 
