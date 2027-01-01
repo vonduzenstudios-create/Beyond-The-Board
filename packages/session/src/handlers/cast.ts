@@ -91,16 +91,15 @@ export function cast(
     return accept(activity(state, creatureId, label, { ...spend, remove: ['grapple'] }), move);
   }
   const area = option.areas?.find((a) => a.direction === p.detail);
-  const ids =
-    option.kind === 'cube' || option.kind === 'cone'
-      ? (area?.targets ?? [])
-      : (p.targets ?? (p.targetId ? [p.targetId] : []));
+  const ids = option.areas
+    ? (area?.targets ?? [])
+    : (p.targets ?? (p.targetId ? [p.targetId] : []));
   const targetId = ids[0],
     target = targetId && state.creatures[targetId];
   if (!target || !targetId || (!area && ids.some((x) => !option.targets?.includes(x))))
     return reject(
       'unknown-target',
-      area || option.kind === 'cube' || option.kind === 'cone'
+      option.areas
         ? 'Choose a direction containing a creature.'
         : 'Choose a visible target in range with a clear path.',
     );

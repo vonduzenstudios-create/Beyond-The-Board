@@ -142,22 +142,38 @@ export function waveAreas(
   world: SessionWorld,
   state: SessionState,
   actor: CreatureRecord,
-  cone = false,
+  shape: 'cube' | 'cone' | 'line' = 'cube',
 ) {
-  const blocks = cone ? coverBlockers(world, state, actor) : null;
+  const blocks = shape !== 'cube' ? coverBlockers(world, state, actor) : null;
   const origin = creatureFootprint(world, actor)[0]!;
   // The same projected floor the player can see. Even the ray to a revealed
   // square cannot probe a wall or an intervening room the party hasn't seen.
   const map = partyKnownMap(world, state, actor.locationId);
-  return ['north', 'east', 'south', 'west'].map((direction, index) => {
-    const dx = [0, 1, 0, -1][index]!,
-      dy = [-1, 0, 1, 0][index]!;
+  const axes = [
+    ['north', 0, -1],
+    ['east', 1, 0],
+    ['south', 0, 1],
+    ['west', -1, 0],
+  ] as const;
+  const diagonals = [
+    ['northeast', 1, -1],
+    ['southeast', 1, 1],
+    ['southwest', -1, 1],
+    ['northwest', -1, -1],
+  ] as const;
+  // SRD pp. 144, 184. A 5 ft wide line uses exactly one square per
+  // step, with the board's usual five feet for a diagonal step too.
+  const line = shape === 'line';
+  const directions = line ? [...axes, ...diagonals] : [...axes];
+  const reach = line ? 20 : 3;
+  const width = line ? 0 : 1;
+  return directions.map(([direction, dx, dy]) => {
     const cells: GridCell[] = [];
-    for (let forward = 1; forward <= 3; forward++)
-      for (let side = -1; side <= 1; side++) {
+    for (let forward = 1; forward <= reach; forward++)
+      for (let side = -width; side <= width; side++) {
         // SRD 5.2.1 p. 179. Include a square if its center is inside or on the
         // boundary. The cone is as wide as it is long at this distance.
-        if (cone && Math.abs(side) * 2 > forward) continue;
+        if (shape === 'cone' && Math.abs(side) * 2 > forward) continue;
         const cell = {
           col: origin.col + forward * dx - side * dy,
           row: origin.row + forward * dy + side * dx,
@@ -264,8 +280,8 @@ export function spellChoices(
       ...option,
       destinations: teleportSpaces(world, state, actor, needsSight ? 'sight' : 'effect'),
     };
-  if (option.kind === 'cube' || option.kind === 'cone')
-    return { ...option, areas: waveAreas(world, state, actor, option.kind === 'cone') };
+  if (option.kind === 'cube' || option.kind === 'cone' || option.kind === 'line')
+    return { ...option, areas: waveAreas(world, state, actor, option.kind) };
   if (option.kind === 'shield') return option;
   const party = option.healing || option.kind === 'party' || option.kind === 'resistance';
   const marker = option.kind === 'weapon' && effectOn(state, actor.entityId, 'spiritual-weapon');

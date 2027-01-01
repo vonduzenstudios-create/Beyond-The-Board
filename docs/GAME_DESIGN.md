@@ -64,6 +64,10 @@ select a direction to check the cone, including allies and targets with Half
 Cover. Confirm the cast or type “I cast Burning Hands east.” The host rolls
 one damage total and checks a separate Dexterity save for each creature.
 
+A level-five Wizard who prepares Lightning Bolt can aim along any of eight
+compass directions. The preview extends up to 20 squares. Check for allies
+before confirming, or type “I cast Lightning Bolt northeast.”
+
 The [combat tests](../packages/session/test/combat.test.ts) cover costs,
 pending rolls and restored saves. The [controls tests](../packages/ui/test/combat-controls.test.ts)
 cover selections and commands. The [walking tests](../apps/client/test/walk-mode.test.ts)

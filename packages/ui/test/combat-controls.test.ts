@@ -1201,6 +1201,41 @@ it('distinguishes a fire cone from a cube and warns about allies and cover befor
     payload: { spellId: 'burning-hands', detail: 'east', level: 1 },
   });
 });
+it('sends the same diagonal Lightning Bolt from the Spellbook and typed command (#390)', async () => {
+  const sent = await mountFight((f) => {
+    f.spells!.push({
+      ...f.spells![0]!,
+      id: 'lightning-bolt',
+      name: 'Lightning Bolt',
+      level: 3,
+      slots: [3],
+      kind: 'line',
+      areas: [
+        {
+          direction: 'northeast',
+          targets: ['c1', 'c0'],
+          halfCoverTargets: ['c1'],
+          cells: Array.from({ length: 20 }, (_, i) => ({ col: i + 1, row: 20 - i })),
+        },
+      ],
+    });
+  });
+  await act(() => button('Spellbook').click());
+  await act(() => button('Lightning Bolt').click());
+  await act(() =>
+    button('northeast · Wolf · 2 · Half Cover (+2 Dex save), Ally · Hero · 1').click(),
+  );
+  expect(root.textContent).toContain('20 squares');
+  expect(root.textContent).toContain('Allies in blast');
+  expect(sent).toEqual([]);
+  await act(() => button('Cast Lightning Bolt northeast').click());
+  await draft('I cast Lightning Bolt northeast at level 3.');
+  await act(() => button('Cast').click());
+  expect(sent[0]).toEqual(sent[1]);
+  expect(sent[0]).toMatchObject({
+    payload: { spellId: 'lightning-bolt', detail: 'northeast', level: 3 },
+  });
+});
 it('previews a cube before casting, including allies, and supports the same direction in chat', async () => {
   const sent = await mountFight((f) => {
     f.spells!.push({

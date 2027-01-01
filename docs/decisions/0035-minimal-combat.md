@@ -205,6 +205,16 @@ counts. The preview uses the party map and the server resolves the current
 shot against the actual map. No intervening creature identifiers travel with
 the hint. Fixed terrain heights, melee reach and three-quarters cover remain separate.
 
+### Lightning Bolt (#390)
+
+Use the board’s five-foot steps for the line in
+[SRD pp. 144, 184](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=144).
+Offer the eight compass directions and exclude the origin. The first twenty
+steps along that direction form a one-square-wide line on known open ground.
+Keep the clear path requirement and creature cover checks from Burning Hands.
+Targets make separate Dexterity saves against the shared lightning roll.
+The slots and actual targets come from the host.
+
 ### Burning Hands and Dexterity saves (#372)
 
 The [SRD pp. 114 and 179](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=114)

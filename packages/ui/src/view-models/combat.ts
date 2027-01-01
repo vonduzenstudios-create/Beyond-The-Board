@@ -311,7 +311,7 @@ function specialOrder(
       : wait('Choose a weapon to ready.');
   }
   const area =
-    /^(?:cast|use) (thunderwave|burning hands)(?: (?:to the |toward the |facing )?(north|south|east|west))(?: at level (\d))?$/.exec(
+    /^(?:cast|use) (thunderwave|burning hands|lightning bolt)(?: (?:to the |toward the |facing )?((?:north|south)(?:[ -]?(?:east|west))?|east|west))(?: at level (\d))?$/.exec(
       line,
     );
   const teleport =
@@ -328,7 +328,8 @@ function specialOrder(
     const problem = turn && spellProblem(spell, turn, level);
     if (problem) return wait(problem);
     if (area) {
-      const choice = spell.areas?.find((a) => a.direction === area[2]);
+      const direction = area[2]!.replace(/[ -]/, '');
+      const choice = spell.areas?.find((a) => a.direction === direction);
       const targets = choice?.targets;
       if (!targets?.length) return wait('No visible target in that direction.');
       const names = targets.map(
@@ -337,8 +338,8 @@ function specialOrder(
           (choice?.halfCoverTargets?.includes(id) ? ' · ' + DEX_COVER_TEXT : ''),
       );
       return {
-        ...send('cast', { spellId: spell.id, source: spell.source, level, detail: area[2] }),
-        label: spell.name + ' ' + area[2] + ' → ' + names.join(', '),
+        ...send('cast', { spellId: spell.id, source: spell.source, level, detail: direction }),
+        label: spell.name + ' ' + direction + ' → ' + names.join(', '),
       };
     }
     const destination = spell.destinations?.find(
@@ -494,6 +495,8 @@ function actionOrder(
     return wait('Choose a skill. Try “I cast Guidance on myself for Perception”.');
   if (spell?.kind === 'shield')
     return wait('Use “Enable Shield” to react automatically when it will block a hit.');
+  if (spell?.kind === 'line')
+    return wait('Choose a compass direction for Lightning Bolt, such as northeast.');
   if (spell?.kind === 'cube' || spell?.kind === 'cone')
     return wait('Choose north, south, east or west for ' + spell.name + '.');
   if (spell?.kind === 'teleport')

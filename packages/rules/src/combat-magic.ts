@@ -8,6 +8,7 @@ export interface SpellRule {
     | 'teleport'
     | 'cube'
     | 'cone'
+    | 'line'
     | 'shield'
     | 'condition'
     | 'command'
@@ -112,6 +113,15 @@ export function combatSpellRule(
       });
     case 'misty-step':
       return effect(30, 'Teleport to a visible empty space', { kind: 'teleport', bonus: true });
+    case 'lightning-bolt':
+      return {
+        kind: 'line',
+        mode: 'area',
+        type: 'lightning',
+        rangeFeet: 100,
+        dice: { count: level + 5, die: 6 },
+        summary: '100 ft line · ' + (level + 5) + 'd6 lightning · Dex save for half',
+      };
     case 'burning-hands':
       return {
         kind: 'cone',
