@@ -23,7 +23,21 @@ it('uses the worn instance at its original index and never sends a gear change t
   ];
   const character = {
     entityId: 'hero',
-    details: { spellcasting: [], equipment: gear.map((g) => ({ ...g, name: g.item })) },
+    details: {
+      spellcasting: [],
+      equipment: [
+        ...gear.map((g) => ({ ...g, name: g.item })),
+        {
+          name: 'Travel pack',
+          quantity: 1,
+          equipped: false,
+          packed: [
+            { name: 'Rope', quantity: 1 },
+            { name: 'Holy Water', quantity: 0 },
+          ],
+        },
+      ],
+    },
   } as unknown as CharacterSheet;
   const host = document.createElement('div');
   document.body.append(host);
@@ -99,6 +113,24 @@ it('uses the worn instance at its original index and never sends a gear change t
     );
     await draw(false);
     expect(button().disabled).toBe(true);
+    const pack = () => host.querySelector<HTMLDetailsElement>('details.pack-contents')!;
+    expect(pack().textContent).toContain('Rope × 1');
+    expect(pack().querySelector('button')).toBeNull();
+    const inventory = () =>
+      [...host.querySelectorAll('button')].find((b) => b.textContent === 'Inventory')!;
+    await act(() => inventory().click());
+    await act(() => pack().querySelector('summary')!.click());
+    expect(pack().textContent).toContain('Holy Water × 0');
+    const use = () => pack().querySelector('button')!;
+    expect(pack().querySelectorAll('button')).toHaveLength(1);
+    expect(use().textContent).toBe('Use Rope');
+    await act(() => use().click());
+    expect(play.draft.value).toBe('I use my Rope.');
+    expect(sent).toHaveLength(2);
+    await act(() => inventory().click());
+    expect(use().disabled).toBe(true);
+    expect(play.draft.value).toBe('I use my Rope.');
+    expect(sent).toHaveLength(2);
   } finally {
     render(null, host);
     host.remove();

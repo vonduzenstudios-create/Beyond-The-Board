@@ -23,6 +23,7 @@ import type { HandoutReader } from '../view-models/adventure';
 import { currentRegion, groundByRegion, type PlayModel } from '../view-models/play';
 import { ResourceTrackerView } from './ResourceTrackerView';
 import { EventReview } from './EventReview';
+import { PackContents } from './PackContents';
 
 interface Props {
   view: PlayerView;
@@ -177,6 +178,14 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
                         {e.name} × {e.remaining ?? e.quantity * (e.bundleOf ?? 1)}
                         {e.contents && <small>{e.contents}</small>}
                         {e.remaining !== 0 && draft('Use', 'I use my ' + e.name + '.')}
+                        <PackContents
+                          entry={e}
+                          action={
+                            wearer && wearer.entityId === actor
+                              ? (name) => draft('Use ' + name, 'I use my ' + name + '.')
+                              : undefined
+                          }
+                        />
                       </div>
                     ))}
                 </>
@@ -229,6 +238,7 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
                               'I ' + (worn ? 'stow' : 'ready') + ' my ' + e.name + '.',
                             )
                           )}
+                          <PackContents entry={e} />
                         </div>
                       );
                     })}
