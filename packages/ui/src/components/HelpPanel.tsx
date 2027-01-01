@@ -85,8 +85,9 @@ export function HelpPanel({
         </dd>
         <dt>G · Move past a creature</dt>
         <dd>
-          On your combat turn, face a passable creature. If a straight route is available, check the
-          cost and press G to reach the first free square. Attacks of opportunity still apply.
+          Face a companion and release the walking keys. G · Walk past appears when there is a clear
+          route to a free square beyond them. In combat, check the cost beside G · Move. Opportunity
+          Attacks still apply.
         </dd>
         <dt>E · Doors and hatches</dt>
         <dd>
