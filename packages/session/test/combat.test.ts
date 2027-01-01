@@ -8774,6 +8774,93 @@ describe('SRD combat actions', () => {
     method: 'manual',
     dice: Array.from({ length: count }, () => ({ sides, value })),
   });
+  describe('Spare the Dying (#637)', () => {
+    const id = 'spare-the-dying',
+      ally = 'hero-2',
+      actor = 'hero-1';
+    it('stabilizes at 30 feet with no healing, kit, slot or check and restores the timer', () => {
+      const adventure = arena();
+      (adventure['placements'] as { cell: number[] }[])[1]!.cell = [7, 2];
+      const { t, cast, bundle } = magic(clericFive, true, 1, false, RAT, adventure);
+      const view = () => PlayerViewSchema.parse(t.session.projectFor('host')).encounter!;
+      expect(view().spells!.find((s) => s.id === id)).toMatchObject({
+        rangeFeet: 30,
+        level: 0,
+        slots: [0],
+        bonus: false,
+        kind: 'party',
+        targets: [ally],
+      });
+      const before = t.state;
+      t.rejected(cast(id, actor), 'unknown-target');
+      t.rejected(cast(id, 'rat-1'), 'unknown-target');
+      t.rejected(cast(id, ally, 1), 'not-now');
+      expect(t.state).toEqual(before);
+      const copy = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!copy.ok) throw Error(copy.problems.join(', '));
+      const result = t.ok(cast(id, ally));
+      for (const batch of result.batches) copy.session.replay(batch);
+      expect(copy.session.getState()).toEqual(t.state);
+      expect(t.state.creatures[ally]?.survival).toMatchObject({ status: 'stable' });
+      expect(t.state.creatures[ally]?.expended?.hitPointsLost).toBe(12);
+      expect(t.state.creatures[actor]?.expended).toEqual(before.creatures[actor]?.expended);
+      expect(view().turn?.actionUsed).toBe(true);
+      expect(view().turn?.bonusUsed).toBeFalsy();
+      expect(view().turn?.slotUsed).toBeFalsy();
+      expect(view().roll).toBeNull();
+      const events = result.batches.flatMap((b) => b.events).map((r) => r.event);
+      expect(events.filter((e) => e.type === 'SurvivalResolved')).toHaveLength(1);
+      expect(
+        events.some(
+          (e) =>
+            e.type === 'EquipmentChanged' ||
+            e.type === 'CombatRollRequested' ||
+            e.type === 'CombatHealing',
+        ),
+      ).toBe(false);
+      const after = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      expect(after.ok && after.session.getState()).toEqual(t.state);
+    });
+    it.each(['standing', 'stable', 'dead', 'range', 'wall'] as const)(
+      'refuses %s without spending the action or changing recovery',
+      (reason) => {
+        const adventure = arena();
+        if (reason === 'range') (adventure['placements'] as { cell: number[] }[])[1]!.cell = [8, 2];
+        if (reason === 'wall') {
+          (adventure['placements'] as { cell: number[] }[])[1]!.cell = [3, 2];
+          (adventure['locations'] as { map: { layout: string[] } }[])[0]!.map.layout[2] =
+            '#A#AAAABB#';
+        }
+        const { t, turn } = magic(clericFive, reason !== 'standing', 1, false, RAT, adventure);
+        const state = SessionStateSchema.parse(t.state);
+        if (reason === 'stable') state.creatures[ally]!.survival = { status: 'stable', hours: 2 };
+        if (reason === 'dead') state.creatures[ally]!.survival = { status: 'dead' };
+        const session = createGameSession(t.session.world, state);
+        const spell = session.projectFor('host').encounter!.spells!.find((s) => s.id === id)!;
+        expect(spell.targets).toEqual([]);
+        expect(spell.unavailable).toContain('dying ally');
+        const result = session.submit(
+          playerIssuer('host'),
+          {
+            id: 'refuse-spare',
+            type: 'CombatAction',
+            payload: {
+              action: 'cast',
+              turnId: turn.turnId,
+              characterId: actor,
+              targetId: ally,
+              source: spell.source,
+              level: 0,
+              spellId: id,
+            },
+          },
+          t.now,
+        );
+        expect(result.outcome).toBe('rejected');
+        expect(session.getState()).toEqual(state);
+      },
+    );
+  });
   it('concentrates on one skill, validates it and adds a single replayable d4 only to matching checks', () => {
     const { t, turn, bundle } = magic(cleric);
     const option = t.session

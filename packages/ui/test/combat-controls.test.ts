@@ -1192,6 +1192,54 @@ it('keeps ranged spell warnings on the target list and the final typed choice (#
   await act(() => button('Cast').click());
   expect(sent).toEqual([bolt]);
 });
+it.each(['click', 'type'])(
+  'offers Spare the Dying only for the reachable dying ally by %s (#637)',
+  async (route) => {
+    const ui = createUiState();
+    const sent = await mountFight((f) => {
+      f.combatants[1]!.side = 'party';
+      f.combatants[1]!.status = 'down';
+      f.spells!.push({
+        ...f.spells![0]!,
+        id: 'spare-the-dying',
+        name: 'Spare the Dying',
+        source: 'cleric',
+        rangeFeet: 30,
+        kind: 'party',
+        targets: ['c1'],
+        summary: 'Stabilize a dying ally',
+      });
+    }, ui);
+    expect(
+      combatOrder('I cast Spare the Dying on myself.', ui.view.value!)?.command,
+    ).toBeUndefined();
+    if (route === 'click') {
+      await act(() => button('Spellbook').click());
+      await act(() => button('Spare the Dying').click());
+      expect(root.querySelector('[aria-label^="Cast Spare the Dying on Hero"]')).toBeNull();
+      expect(sent).toEqual([]);
+      await act(() => button('Cast Spare the Dying on Wolf · 2 · 5 ft').click());
+    } else {
+      await draft('I cast Spare the Dying on slot 2.');
+      expect(sent).toEqual([]);
+      await act(() => button('Cast').click());
+    }
+    expect(sent).toEqual([
+      {
+        type: 'CombatAction',
+        payload: {
+          action: 'cast',
+          characterId: 'c0',
+          targetId: 'c1',
+          turnId: 45,
+          spellId: 'spare-the-dying',
+          source: 'cleric',
+          level: 0,
+        },
+      },
+    ]);
+  },
+);
 it('clicks a spell and a numbered foe without spending anything on the first click', async () => {
   const sent = await mountFight();
   await act(() => button('Spellbook').click());

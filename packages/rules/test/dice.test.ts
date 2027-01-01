@@ -23,6 +23,22 @@ const persuasionWithAdvantage: DiceRequest = {
   ],
 };
 
+it.each([
+  [1, 15],
+  [4, 15],
+  [5, 30],
+  [10, 30],
+  [11, 60],
+  [16, 60],
+  [17, 120],
+] as const)('Spare the Dying at character level %i reaches %i feet (#637)', (level, feet) => {
+  expect(combatSpellRule('spare-the-dying', 0, level)).toMatchObject({
+    mode: 'effect',
+    kind: 'party',
+    rangeFeet: feet,
+  });
+});
+
 describe('resolveRoll (ADR 0019)', () => {
   it('limits Bane to three distinct targets plus one per higher level (#623)', () => {
     const four = ['a', 'b', 'c', 'd'];

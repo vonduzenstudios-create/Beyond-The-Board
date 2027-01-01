@@ -1118,6 +1118,7 @@ function SpellRow({
               const far = spell.targets
                 ? !spell.targets.includes(row.creatureId)
                 : row.feet !== undefined && row.feet > spell.rangeFeet;
+              if (spell.id === 'spare-the-dying' && far) return null;
               const aid = aidHint(combat.tableView.value, spell, row.creatureId, level);
               const label =
                 row.name +

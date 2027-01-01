@@ -423,6 +423,7 @@ export function spellChoices(
       (!party && !isConscious(world, target))
     )
       return [];
+    if (option.id === 'spare-the-dying' && survivalOf(world, target)?.status !== 'dying') return [];
     if (
       option.id === 'mage-armor' &&
       startingWornEquipment(equippedTemplate(world, target), world.content.items).armor
@@ -468,6 +469,14 @@ export function spellChoices(
   }
   return {
     ...option,
+    ...(option.id === 'spare-the-dying' && !targets.length
+      ? {
+          unavailable:
+            'Spare the Dying needs a dying ally within ' +
+            option.rangeFeet +
+            ' ft and a clear path.',
+        }
+      : {}),
     ...(option.id === 'hold-person' && !targets.length
       ? { unavailable: 'Hold Person needs a visible Humanoid within 60 ft.' }
       : {}),

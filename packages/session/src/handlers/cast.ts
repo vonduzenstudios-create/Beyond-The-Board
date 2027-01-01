@@ -1,4 +1,5 @@
 import { spiritOf } from '../familiar-link';
+import { survivalEvent, recoveryHours } from '../survival';
 import { tacticalRuling } from './tactical-ruling';
 import { applyPending } from '../adjudication/consequences';
 import type { CommandOf, CombatEffect } from '@btb/protocol';
@@ -117,6 +118,13 @@ export function cast(
     return invalid('Out of reach. Choose delivery through your familiar.');
   const groupProblem = !area && spellGroupProblem(rule, ids);
   if (groupProblem) return invalid(groupProblem);
+  if (id === 'spare-the-dying') {
+    // The shared target list already requires a living, dying party
+    // character. Only the stable recovery time needs randomness.
+    events.push(activity(state, creatureId, label + ' on', { ...spend, targetId }));
+    const hours = recoveryHours(state, events);
+    return accept(...events, survivalEvent(target, { status: 'stable', hours }, option.name));
+  }
   if (id === 'bane') {
     // Stop the caster's old concentration before rolling. A recast
     // cannot penalize the saves against its replacement.

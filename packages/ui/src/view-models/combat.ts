@@ -833,6 +833,7 @@ function actionOrder(
     }
     const feet = separation(actor, target, c.footprintDistanceFeet);
     const maneuverProblem = strike ? sizeProblem(actor, target) : undefined;
+    if (spell?.id === 'spare-the-dying' && !spell.targets?.includes(target.entityId)) return [];
     const aid = aidHint(view, spell, target.entityId, level);
     return [
       {

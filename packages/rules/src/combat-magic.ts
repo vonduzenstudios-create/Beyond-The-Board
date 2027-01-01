@@ -82,6 +82,12 @@ export function combatSpellRule(
     ...extra,
   });
   switch (id) {
+    // SRD 5.2.1 p. 163. Each cantrip upgrade doubles the range.
+    case 'spare-the-dying':
+      return effect(
+        15 * 2 ** (count - 1),
+        'Stabilize a dying ally at 0 HP · no healing or Medicine check',
+      );
     case 'light':
       return effect(5, 'Touch an object · 20 ft bright and 20 ft dim light · 1 hour', {
         kind: 'ruling',
