@@ -337,6 +337,10 @@ the bonus die only when needed. The history shows the bonus and whether a
 use was spent. This option skips automatic rolls, open-ended searches and
 questions, and combat actions that resolve their own checks.
 
+A glass or floor throw reserves room for the possible d10. It appears
+as **MIND d10** only when the check needed it. The total already includes
+the extra face. If space is tight, instant and manual rolls still work.
+
 ## Spell supplies
 
 The sheet and Gear show remaining Holy Water, including the flask in

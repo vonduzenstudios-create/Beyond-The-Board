@@ -1158,6 +1158,9 @@ export interface PlayModel {
   readonly status: ReadonlySignal<string>;
   readonly clarification: ReadonlySignal<{ adjudicationId: number; question: string } | null>;
   readonly rollPrompt: ReadonlySignal<RollPrompt | null>;
+  /** Reserve room for the optional Tactical Mind die before throwing.
+   * The prompt and manual dice fields still describe the original check. */
+  readonly throwSlots: ReadonlySignal<readonly DieSides[] | undefined>;
   /** How this roll will be made; starts at the player's default. */
   readonly rollMethod: Signal<RollMethod>;
   /** The player's own default, kept between sessions. */
@@ -1335,6 +1338,10 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       : null;
   };
   const useTacticalMind = computed(() => mindFor.value !== null && mindFor.value === mindKey());
+  const throwSlots = computed<readonly DieSides[] | undefined>(() => {
+    const slots = rollPrompt.value?.slots;
+    return slots && useTacticalMind.value ? [...slots, 10] : slots;
+  });
   const setTacticalMind = (active: boolean) => {
     mindFor.value = active ? mindKey() : null;
     tacticalDie.value = '';
@@ -1585,6 +1592,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     status,
     clarification,
     rollPrompt,
+    throwSlots,
     rollMethod,
     defaultMethod,
     manualValues,
@@ -1843,12 +1851,14 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     rollOnGlass: computed(() => {
       const glass = deps.glass;
       const prompt = rollPrompt.value;
-      if (!glass || !prompt || !glass.available(prompt.slots)) return null;
+      const slots = throwSlots.value;
+      if (!glass || !prompt || !slots || !glass.available(slots)) return null;
       const floor = glass.onFloor?.() ?? false;
       return (motion?: CupMotion) => {
         if (
           rollPrompt.value !== prompt ||
-          !glass.available(prompt.slots) ||
+          throwSlots.value !== slots ||
+          !glass.available(slots) ||
           (glass.onFloor?.() ?? false) !== floor
         )
           return;

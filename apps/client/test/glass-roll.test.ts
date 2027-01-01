@@ -256,6 +256,46 @@ describe('optional shared playback at the table', () => {
     } as GameEvent;
   }
   const live = (...events: GameEvent[]) => ({ ...update(...events), view });
+  it('shows the committed Tactical Mind face separately on glass and floor without another roll (#597)', async () => {
+    await initPhysics();
+    const check = { ...roll, tacticalMindDie: 7, modifierTotal: 12, total: 19, actorId: 'hero' };
+    const original = JSON.stringify(check);
+    const prepare = vi.fn().mockResolvedValue(animation());
+    const glass = new GlassRoll(prepare);
+    glass.expect('ours');
+    glass.receive(update(event('CheckRolled', check)));
+    expect(prepare).toHaveBeenCalledTimes(1);
+    const shown = prepare.mock.calls[0]![0] as import('../src/app/glass-roll').DisplayDice;
+    expect(shown).toMatchObject({ kept: [7, 7], modifierTotal: 5, total: 19, mindIndex: 2 });
+    for (const floor of [undefined, { x: 0, z: 0, side: 4 * CELL }]) {
+      const plan = planThrow(shown, cosmeticRandom(138), floor);
+      expect(plan.map((d) => d.kept)).toEqual([true, false, false]);
+      expect(plan[2]?.caption).toBe('MIND d10');
+      expect(
+        plan.map(
+          (d) =>
+            resultFace(d.shape, visualOrientation(d.trajectory.finalOrientation(), d.symmetry))
+              .label,
+        ),
+      ).toEqual([7, 17, 7]);
+    }
+    expect(JSON.stringify(check)).toBe(original);
+    const observer = new GlassRoll(prepare);
+    const watch = { type: 'CheckRolled', seq: 15, payload: check } as GameEvent;
+    observer.receive(live(watch), true);
+    expect(prepare).toHaveBeenCalledTimes(1);
+    observer.receive(live({ ...watch, seq: 16, watchableRoll: true }), true);
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(prepare.mock.calls[1]![0]).toEqual(shown);
+  });
+  it('never inserts a Tactical Mind die on a check without the committed bonus (#597)', () => {
+    const prepare = vi.fn().mockResolvedValue(animation());
+    const glass = new GlassRoll(prepare);
+    glass.expect('ours');
+    glass.receive(update(event('CheckRolled', roll)));
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(roll, expect.any(AbortSignal), undefined);
+  });
+
   it('offers a fresh public result once and forgets skipped or busy ones', async () => {
     const prepare = vi.fn().mockResolvedValue(animation());
     const glass = new GlassRoll(prepare);
