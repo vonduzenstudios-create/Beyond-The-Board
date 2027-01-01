@@ -7,6 +7,42 @@ Other profiles and past comparisons below describe history only. No roster work 
 
 Phases follow `docs/ARCHITECTURE_REVIEW.md` section 7, as approved on 2026-12-15.
 
+## Desktop progress and next steps, 2027-01-01
+
+The [play guide](GAME_DESIGN.md) describes the current controls. The
+[official playtest](https://vonduzenstudios-create.github.io/Beyond-The-Board/)
+uses the level-three Ratcatcher party. The level-five Training Yard and
+the six additional class builds used in tests remain separate.
+
+- **Cellar movement** (#281, #492, #602, #640). Entering either marked
+  square costs 5 extra feet in combat. Walking outside combat is unchanged.
+  In first person, H faces a known stair or hatch. Wait for G or walk ahead
+  to cross. The GitHub browser checks the return trip and a 5 ft step
+  followed by a 10 ft step against the movement balance.
+- **Combat choices** (#621, #627, #631, #633, #642). Compare visible target
+  conditions on weapon and spell attacks and check missing HP before healing.
+  On otherwise equal immediate attacks, enemies prefer the better roll
+  against a visible target.
+- **Recovery** (#637, #639). Level-five Ava can use Spare the Dying in
+  combat or through First aid between encounters. The ally stays at zero HP.
+  The recovery timer survives saving and reloading.
+
+### Next three tasks in order
+
+1. [#643](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/643) Show when a creature in a spell’s area will fail
+   a Dexterity save automatically. Preserve ally warnings and distinguish
+   Constitution saves.
+2. [#646](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/646) Find named scene objects once per world pack. Check
+   that switching cameras or receiving a replacement view still updates
+   visibility and collision fixtures.
+3. [#647](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/647) Read the map transform once per camera placement.
+   Verify movement between floors, eye level and the return to the table.
+
+Run automated checks on GitHub. After each reviewed merge, confirm Pages
+deployed that commit and check the official client. These checks establish
+software behavior only. Hardware performance and live Aldric behavior need
+separate evidence. The holds on #72, #73 and VR remain in place.
+
 ## Desktop acceptance, 2026-12-30
 
 The owner approved #117 through #123 under the [desktop plan](PHASE_4_DESKTOP_PLAN.md).

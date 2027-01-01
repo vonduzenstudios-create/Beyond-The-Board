@@ -11,7 +11,7 @@ import {
   RELEASE_FIRST,
   reachHint,
   weaponBlocked,
-  weaponTargetHint,
+  attackTargetHint,
   concentrationText,
   movementStatus,
   dashGain,
@@ -811,7 +811,7 @@ export function CombatPanel({
             const blocked = weapon && weaponBlocked(weapon, row.creatureId);
             const cover =
               weapon && !problem && canAttack && row.side === 'foes' && row.status === 'fighting'
-                ? weaponTargetHint(weapon, row)
+                ? attackTargetHint(weapon, row)
                 : '';
             return (
               <li

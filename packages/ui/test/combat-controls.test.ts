@@ -1168,6 +1168,45 @@ it('distinguishes a successful Constitution save from Potent Cantrip (#510)', as
   expect(root.textContent).toContain('Inflict Wounds damage (Constitution save, half damage)');
   expect(root.textContent).not.toContain('Potent Cantrip');
 });
+it('checks visible spell attack conditions at each distance before casting (#642)', async () => {
+  const sent = await mountFight((f) => {
+    f.combatants[1]!.conditions = ['prone', 'paralyzed'];
+    f.combatants[2]!.conditions = ['prone', 'restrained'];
+    f.spells![0]!.halfCoverTargets = ['c2'];
+  });
+  const near = ' · Prone target (Advantage) · Paralyzed target (Advantage) · Hit becomes critical';
+  const far = ' · Half Cover (+2 AC) · Prone target (Disadvantage) · Restrained target (Advantage)';
+  await act(() => button('Spellbook').click());
+  await act(() => button('Fire Bolt').click());
+  expect(button('Cast Fire Bolt on Wolf · 2 · 5 ft' + near).disabled).toBe(false);
+  expect(button('Cast Fire Bolt on Wolf · 3 · 10 ft' + far).disabled).toBe(false);
+  await act(() => button('Spellbook').click());
+  await draft('I cast Fire Bolt on the wolf.');
+  const choices = root.querySelectorAll<HTMLButtonElement>(
+    '[aria-label="Choose action target"] button',
+  );
+  expect(choices[0]!.textContent).toContain(near);
+  expect(choices[1]!.textContent).toContain(far);
+  await draft('I cast Fire Bolt on wolf 3.');
+  expect(root.textContent).toContain('Wolf · 3' + far);
+  expect(sent).toEqual([]);
+  await act(() => button('Cast').click());
+  expect(sent).toEqual([bolt]);
+});
+it('does not suggest a critical Magic Missile or reveal hidden target modifiers (#642)', async () => {
+  const sent = await mountFight((f) => {
+    f.combatants[1]!.conditions = ['paralyzed'];
+    f.combatants[2]!.conditions = ['hidden', 'blinded'];
+  });
+  await draft('I cast Magic Missile at the closest wolf.');
+  expect(root.textContent).not.toContain('Paralyzed target');
+  expect(root.textContent).not.toContain('Hit becomes critical');
+  await draft('I cast Fire Bolt on wolf 3.');
+  expect(root.textContent).toContain('Wolf · 3');
+  expect(root.textContent).not.toContain('Blinded target');
+  expect(sent).toEqual([]);
+});
+
 it('keeps ranged spell warnings on the target list and the final typed choice (#440)', async () => {
   const sent = await mountFight((f) => {
     const spell = f.spells!.find((s) => s.id === 'fire-bolt')!;

@@ -136,12 +136,18 @@ export function shotText(
   return close + range + coverText(weapon, id);
 }
 
+type AttackTarget = Pick<CombatantRow, 'creatureId' | 'feet' | 'conditions'>;
+
+export function spellTargetHint(spell: CombatSpell, level: number, target: AttackTarget) {
+  // Character level affects cantrip damage dice, not which spells roll to hit.
+  return combatSpellRule(spell.id, level, 1)?.mode === 'attack'
+    ? attackTargetHint(spell, target)
+    : shotText(spell, target.creatureId);
+}
+
 /** Known target conditions only. Other sources can cancel these at roll time.
  * Use the nearest occupied square just like the session attack and hit checks. */
-export function weaponTargetHint(
-  weapon: AttackOption,
-  target: Pick<CombatantRow, 'creatureId' | 'feet' | 'conditions'>,
-) {
+export function attackTargetHint(weapon: AttackOption | CombatSpell, target: AttackTarget) {
   const { creatureId, feet, conditions } = target;
   let hint = shotText(weapon, creatureId);
   if (!conditions?.length || conditions.includes('hidden')) return hint;
@@ -850,7 +856,11 @@ function actionOrder(
               cover:
                 aid?.label ??
                 healingHint(view, spell, target.entityId) ??
-                shotText(spell, target.entityId),
+                spellTargetHint(spell, level, {
+                  creatureId: target.entityId,
+                  feet,
+                  conditions: c.conditions,
+                }),
             }
           : {}),
         problem:
@@ -1122,7 +1132,7 @@ export function combatOrder(
     const problem = reachHint(choice, feet, creature.entityId);
     const hint = problem
       ? ''
-      : weaponTargetHint(choice, { creatureId: creature.entityId, feet, conditions });
+      : attackTargetHint(choice, { creatureId: creature.entityId, feet, conditions });
     return {
       name: creature.name,
       slot: number,
