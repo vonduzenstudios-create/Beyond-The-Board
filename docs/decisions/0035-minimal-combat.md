@@ -335,6 +335,15 @@ enemy AC. The tactical tie break prefers the lower cover bonus after
 comparing sight. A shield with a second inner outline distinguishes this
 tier independently of color. Protocol 59 retains old Half Cover data.
 
+### Inflict Wounds (#510)
+
+SRD 5.2.1 p. 143. Use the existing Touch path for a single foe.
+After validating reach and cost, record one Constitution save and
+lock its result into the pending damage roll. Use the paid slot for
+the die count and preserve the original faces through save and replay.
+A successful save halves the total before damage defenses. This spell
+does not use an attack roll, a Dexterity save or Potent Cantrip.
+
 ### Shatter (#490)
 
 Use the same bounded center picker and known lines as Fireball. Measure

@@ -8219,6 +8219,79 @@ describe('SRD combat actions', () => {
       expect(t.state.encounter?.effects).toEqual([]);
     }
   });
+  it.each([1, 2])(
+    'touches a foe with Inflict Wounds, including saves and resistance at slot %i (#510)',
+    (level) => {
+      const choices = cleric.character.choices;
+      const hero = {
+        ...cleric,
+        character: {
+          ...cleric.character,
+          choices: {
+            ...choices,
+            'cleric.prepared': choices['cleric.prepared'].map((id) =>
+              id === 'command' ? 'inflict-wounds' : id,
+            ),
+          },
+        },
+      };
+      const adventure = arena();
+      (adventure.placements as { cell: number[] }[])[2]!.cell = [2, 2];
+      const rat = {
+        ...RAT,
+        combat: {
+          ...(RAT['combat'] as object),
+          hitPoints: 50,
+          initiative: -10,
+          damageDefenses: { resistances: ['necrotic'] },
+        },
+      };
+      const outcomes = new Set<boolean>();
+      for (let seed = 1; seed <= 24 && outcomes.size < 2; seed++) {
+        const { t, bundle, cast } = magic(hero, false, seed, false, rat, adventure);
+        const option = t.session
+          .projectFor('host')
+          .encounter!.spells!.find((s) => s.id === 'inflict-wounds')!;
+        expect(option).toMatchObject({ rangeFeet: 5, targets: ['rat-1'], slots: [1, 2] });
+        expect(option.enemyClose).toBeUndefined();
+        const before = t.state;
+        t.rejected(cast('inflict-wounds', 'rat-2', level), 'unknown-target');
+        t.rejected(cast('inflict-wounds', 'rat-1', 3), 'not-now');
+        expect(t.state).toEqual(before);
+        t.ok(cast('inflict-wounds', 'rat-1', level));
+        expect(t.state.creatures['hero-1']!.expended?.spellSlots[String(level)]).toBe(1);
+        const pending = t.state.encounter!.roll!;
+        expect(pending).toMatchObject({
+          kind: 'damage',
+          attackId: 'inflict-wounds',
+          spell: { level, source: 'cleric' },
+          request: { terms: [{ sides: 10, count: level + 1 }] },
+        });
+        const half = pending.spell!.half;
+        if (typeof half !== 'boolean') throw Error('Missing save result');
+        outcomes.add(half);
+        expect(JSON.stringify(t.state.transcript)).toContain('Constitution save');
+        expect(t.state.encounter!.turn).toMatchObject({ actionUsed: true, slotUsed: true });
+        const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+        if (!saved.ok) throw Error(saved.problems.join(', '));
+        const result = rollPending(t, manual(10, level + 1, 5));
+        for (const batch of result.batches) saved.session.replay(batch);
+        expect(saved.session.getState()).toEqual(t.state);
+        const total = 5 * (level + 1);
+        const hits = result.batches
+          .flatMap((b) => b.events.map((e) => GameEventSchema.parse(e.event)))
+          .flatMap((e) => (e.type === 'DamageDealt' ? [e.payload] : []));
+        expect(hits).toHaveLength(1);
+        expect(hits[0]).toMatchObject({
+          targetId: 'rat-1',
+          damageType: 'necrotic',
+          dice: { total },
+          amount: Math.floor((half ? Math.floor(total / 2) : total) / 2),
+        });
+      }
+      expect(outcomes.size).toBe(2);
+    },
+  );
   it('Spiritual Weapon uses the bonus, attacks in melee and allows an action cantrip', () => {
     const { t, cast } = magic(cleric);
     t.ok(cast('spiritual-weapon'));
@@ -12240,6 +12313,29 @@ describe('casting between fights', () => {
         },
       });
   }
+  it('prepares Inflict Wounds over a Long Rest and downs a foe at touch range (#510)', () => {
+    const adventure = arena();
+    (adventure.placements as { cell: number[] }[])[2]!.cell = [2, 2];
+    const { t } = setup('cleric', false, 1, false, false, adventure);
+    const cast = prepare(t, 'inflict-wounds');
+    t.ok(cast());
+    const result = rollPending(t, {
+      method: 'manual',
+      dice: [
+        { sides: 10, value: 10 },
+        { sides: 10, value: 10 },
+      ],
+    });
+    const events = result.batches.flatMap((b) =>
+      b.events.map((e) => GameEventSchema.parse(e.event)),
+    );
+    expect(
+      events.some(
+        (e) => e.type === 'DamageDealt' && e.payload.targetId === 'rat-1' && e.payload.down,
+      ),
+    ).toBe(true);
+    expect(t.state.creatures[id]?.expended?.spellSlots['1']).toBe(1);
+  });
   it.each(['blinded', 'deafened'])(
     'inflicts %s on a failed save and repeats the save on the affected turn',
     (kind) => {

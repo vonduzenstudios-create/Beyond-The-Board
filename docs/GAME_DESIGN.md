@@ -164,6 +164,12 @@ A level-five Wizard who prepares Lightning Bolt can aim along any of eight
 compass directions. The preview extends up to 20 squares. Check for allies
 before confirming, or type “I cast Lightning Bolt northeast.”
 
+Ava can prepare **Inflict Wounds** at a Long Rest. Pick a foe within
+reach in the Spellbook or type “I cast Inflict Wounds on the wolf.”
+The target makes a Constitution save. Roll 2d10 Necrotic damage, plus
+1d10 per slot level above first. Enter the full roll even on a save.
+The game halves the result before applying damage defenses.
+
 Eli can prepare **Shatter** at a Long Rest. In the Spellbook select a
 combatant’s square within 60 feet, or type “I cast Shatter at 4, 2.”
 Check for friends within the 10 ft radius. Each creature rolls its own
