@@ -1,5 +1,6 @@
 import {
   characterBuild,
+  characterBuildProblems,
   characterWeaponAttacks,
   masteryPractice,
   validPractice,
@@ -49,6 +50,24 @@ export function checkInvariants(
       );
     }
     if (!template) continue;
+    const prep = creature.preparation;
+    if (prep) {
+      const build = template.character;
+      if (
+        !build ||
+        !build.classes.some((c) => c.class + '.prepared' === prep.key) ||
+        characterBuildProblems(
+          {
+            ...template,
+            character: { ...build, choices: { ...build.choices, [prep.key]: prep.ids } },
+          },
+          world.content,
+        ).length
+      ) {
+        problems.push('Invalid spell preparation for ' + creature.entityId);
+        continue;
+      }
+    }
     if (
       creature.masteryWeapons &&
       !validPractice(masteryPractice(template, world.content), creature.masteryWeapons)

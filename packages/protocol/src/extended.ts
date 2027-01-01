@@ -43,7 +43,7 @@ export const PendingCastingSchema = CastingSchema.extend({
 });
 export const MasteryWeaponsSchema = z.array(ContentIdSchema).min(2).max(4);
 export const PreparationSchema = z.object({
-  key: z.enum(['cleric.prepared', 'wizard.prepared']),
+  key: z.enum(['cleric.prepared', 'wizard.prepared', 'paladin.prepared', 'ranger.prepared']),
   ids: z.array(ContentIdSchema).max(30),
 });
 export const RestSchema = z.object({
@@ -95,6 +95,8 @@ export const CampSchema = z.object({
     })
     .optional(),
   preparation: PreparationSchema.extend({
+    /** Only ordinary preparations can change. The host derives this limit. */
+    limit: z.literal(1).optional(),
     choices: z.array(
       z.object({ id: ContentIdSchema, name: z.string(), sheetOnly: z.literal(true).optional() }),
     ),
