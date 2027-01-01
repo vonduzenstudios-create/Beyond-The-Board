@@ -64,6 +64,7 @@ function visibleRoll(event: GameEvent, view: PlayerView) {
     fitsGlass(dice.rawDice.map((d) => d.sides))
   )
     return dice;
+  return undefined;
 }
 
 /** Present only committed rolls. Command ids are personal and a public
