@@ -385,9 +385,10 @@ it('previews difficult ground, prevents an unaffordable drop and adds crawling o
     expect(ui.tooltip.value?.text).not.toContain('Opportunity Attack');
     expect(send).not.toHaveBeenCalled();
     expect(board.setPathPreview).toHaveBeenLastCalledWith([pick.cell], true);
-    const current = ui.view.value!;
+    const current = ui.view.value;
     ui.view.value = {
       ...current,
+      seq: current.seq + 1,
       location: {
         ...current.location,
         map: { ...current.location.map, threeQuartersCover: [[1, 2]] },

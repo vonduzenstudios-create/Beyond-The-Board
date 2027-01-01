@@ -1,7 +1,15 @@
 import type { Figure } from '@btb/content';
 import type { CreatureView, ObjectView } from '@btb/protocol';
 import type { MapView } from '@btb/spatial';
-import { InstancedMesh, LineSegments, Matrix4, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import {
+  BufferGeometry,
+  InstancedMesh,
+  LineSegments,
+  Matrix4,
+  MeshBasicMaterial,
+  Raycaster,
+  Vector3,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 import { BoardView } from '../src/board/board-view';
 import { cellCenterMeters } from '../src/coords';
@@ -226,14 +234,16 @@ describe('doors on the board', () => {
       ],
     });
     const lines = view.root.getObjectByName('half-cover-ground');
-    if (!(lines instanceof LineSegments)) throw Error('Expected cover marks');
+    if (!(lines instanceof LineSegments) || !(lines.geometry instanceof BufferGeometry))
+      throw Error('Expected cover marks');
     // Each outline has six segments. The overlapping cell gets two, not three.
     expect(lines.geometry.getAttribute('position').count).toBe(12 * 5);
     view.setGridVisible(false);
     expect(lines.visible).toBe(false);
     view.setMap({ ...mapView(), threeQuartersCover: [[1, 0]] });
     const remaining = view.root.getObjectByName('half-cover-ground');
-    if (!(remaining instanceof LineSegments)) throw Error('Expected strong cover alone');
+    if (!(remaining instanceof LineSegments) || !(remaining.geometry instanceof BufferGeometry))
+      throw Error('Expected strong cover alone');
     expect(remaining.geometry.getAttribute('position').count).toBe(24);
     view.dispose();
   });
