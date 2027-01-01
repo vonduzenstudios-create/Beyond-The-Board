@@ -57,7 +57,7 @@
     {
       "level": 1,
       "name": "Rage",
-      "summary": "Use a Bonus Action without Heavy armor. Gain +2 to Strength weapon and Unarmed Strike damage, Advantage on Strength checks and saves, and Resistance to Bludgeoning, Piercing and Slashing. Rage ends Concentration and prevents casting. Extend it on your next turn with an attack roll, by forcing an enemy save or with a Bonus Action.",
+      "summary": "Bonus Action without Heavy armor. Gain +2 Strength attack damage, Advantage on Strength checks and saves, and Resistance to Bludgeoning, Piercing and Slashing. No spellcasting or Concentration.",
       "automation": { "status": "applied" },
       "grants": [{ "kind": "combat-feature", "feature": "rage" }]
     },
