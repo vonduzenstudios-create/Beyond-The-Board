@@ -91,6 +91,7 @@ export const CombatEffectSchema = z.object({
     'help',
     'guiding-bolt',
     'ray-of-frost',
+    'shocking-grasp',
     'reaction',
     'familiar-senses',
     'bless',

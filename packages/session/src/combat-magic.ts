@@ -172,7 +172,7 @@ export function spellAttack(prepared: Prepared, rule: SpellRule): CombatAttack {
   return {
     id,
     name,
-    type: rule.kind === 'weapon' ? 'melee' : 'ranged',
+    type: rule.kind === 'weapon' || id === 'shocking-grasp' ? 'melee' : 'ranged',
     provenance: 'srd-5.2.1',
     edges: [],
     range: { normal: rule.rangeFeet, long: rule.rangeFeet },

@@ -54,6 +54,7 @@ import { companionFor } from '../src/handlers/familiar';
 import { playerIssuer } from '../src';
 import {
   attackEdges,
+  opportunityAttacks,
   findAttack,
   continueCombat,
   reachProblem,
@@ -8366,7 +8367,7 @@ describe('casting between fights', () => {
     unarmoredAlly = false,
     adventure = arena(),
   ) {
-    const template = which === 'cleric' ? cleric : wizard;
+    const template = which === 'cleric' ? cleric : which === 'wizard-five' ? wizardFive : wizard;
     const hero = {
       ...template,
       id: 'hero',
@@ -9230,6 +9231,117 @@ describe('casting between fights', () => {
     for (const who of prayer.targets) expect(t.state.creatures[who]?.shortRest).toBe('spending');
     startFight(t);
     for (const who of prayer.targets) expect(t.state.creatures[who]?.shortRest).toBeUndefined();
+  });
+  it.each([1, 16, 20])(
+    'resolves a melee Shocking Grasp roll of %i and only blocks Opportunity Attacks on a hit (#388)',
+    (roll) => {
+      const { t, bundle } = setup('wizard-five');
+      startFight(t);
+      const turn = { characterId: id, turnId: t.state.encounter!.turn!.turnId };
+      const view = () => PlayerViewSchema.parse(t.session.projectFor('host')).encounter!;
+      const spell = () => view().spells!.find((s) => s.id === 'shocking-grasp')!;
+      const cast = () =>
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            ...turn,
+            action: 'cast',
+            source: 'wizard',
+            level: 0,
+            spellId: 'shocking-grasp',
+            targetId: 'rat-1',
+          },
+        });
+      expect(spell().targets).toEqual([]);
+      t.rejected(cast(), 'unknown-target');
+      t.ok(
+        t.player('host', {
+          type: 'MoveCharacter',
+          payload: { ...turn, destination: { col: 3, row: 1 } },
+        }),
+      );
+      expect(spell().targets).toEqual(['rat-1']);
+      expect(spell().halfCoverTargets).toBeUndefined();
+      t.ok(cast());
+      expect(t.state.encounter!.roll!.request.terms).toEqual([{ count: 1, sides: 20 }]);
+      rollPending(t, d20(roll));
+      const hit = roll !== 1;
+      const count = roll === 20 ? 4 : 2;
+      expect(t.state.encounter!.roll!.request.terms).toEqual([{ count, sides: 8 }]);
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!saved.ok) throw Error(saved.problems.join(', '));
+      const damage = rollPending(t, {
+        method: 'manual',
+        dice: Array.from({ length: count }, () => ({ sides: 8 as const, value: 1 })),
+      });
+      for (const batch of damage.batches) saved.session.replay(batch);
+      expect(saved.session.getState()).toEqual(t.state);
+      const encounter = SessionStateSchema.parse(t.state).encounter!;
+      expect(encounter.turn!.slotUsed).toBeFalsy();
+      expect(t.state.creatures['rat-1']!.expended?.hitPointsLost).toBe(hit ? count : 1);
+      expect(
+        view()
+          .combatants.find((c) => c.creatureId === 'rat-1')!
+          .conditions?.includes('Shocking Grasp · No Opportunity Attacks until next turn'),
+      ).toBe(hit);
+      expect(
+        encounter.effects?.some((e) => e.kind === 'reaction' && e.creatureId === 'rat-1'),
+      ).toBeFalsy();
+      const leave = opportunityAttacks(t.session.world, t.state, t.state.creatures[id]!, [
+        { col: 2, row: 1 },
+      ]);
+      expect(
+        leave.events.some((e) => e.type === 'AttackRolled' && e.payload.attackerId === 'rat-1'),
+      ).toBe(!hit);
+      encounter.order = ['hero-1', 'hero-2', 'rat-1', 'rat-2'];
+      const active = (next: string, round: number) =>
+        !!effectsAtTurn(encounter, next, round)?.some((e) => e.kind === 'shocking-grasp');
+      expect(active('hero-2', encounter.round)).toBe(hit);
+      expect(active('rat-1', encounter.round)).toBe(false);
+      expect(active('rat-2', encounter.round)).toBe(false);
+      encounter.order = ['rat-1', 'hero-1', 'hero-2', 'rat-2'];
+      expect(active('rat-2', encounter.round)).toBe(hit);
+      expect(active('rat-1', encounter.round + 1)).toBe(false);
+    },
+  );
+  it('spends the spirit’s Reaction to deliver the caster’s melee spell attack (#388)', () => {
+    const adventure = arena();
+    (adventure['placements'] as { cell: number[] }[])[2]!.cell = [3, 1];
+    const { t, begin, finish } = setup('wizard-five', true, 1, false, false, adventure);
+    t.ok(begin(summon));
+    t.ok(finish());
+    startFight(t);
+    const view = () => PlayerViewSchema.parse(t.session.projectFor('host'));
+    const spell = view().encounter!.spells!.find((s) => s.id === 'shocking-grasp')!;
+    expect(spell.familiarTargets).toContain('rat-1');
+    expect(spell.directTargets).not.toContain('rat-1');
+    const cast = (viaFamiliar: boolean) =>
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          characterId: id,
+          turnId: t.state.encounter!.turn!.turnId,
+          action: 'cast',
+          source: spell.source,
+          level: 0,
+          spellId: spell.id,
+          targetId: 'rat-1',
+          viaFamiliar,
+        },
+      });
+    t.rejected(cast(false), 'not-now');
+    expect(view().companions![0]!.reactionReady).toBe(true);
+    t.ok(cast(true));
+    expect(view().companions![0]!.reactionReady).toBe(false);
+    expect(t.state.encounter!.roll).toMatchObject({
+      creatureId: id,
+      kind: 'attack',
+      attackId: 'shocking-grasp',
+    });
+    rollPending(t, d20(16));
+    expect(t.state.encounter!.effects).toContainEqual(
+      expect.objectContaining({ kind: 'shocking-grasp', creatureId: id, targetId: 'rat-1' }),
+    );
   });
   it('reaches an unarmored ally only through the familiar and pays both costs exactly once', () => {
     const { t, begin, finish, bundle } = setup('wizard', true, 1, false, true);
