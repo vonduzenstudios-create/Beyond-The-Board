@@ -2,7 +2,13 @@ import { canUsePrimalKnowledge, rageAction, renewedRage } from '../rage';
 import { ammunitionFor } from '../ammunition';
 import { preserveLifeChoices, divineSparkChoices, layOnHandsChoices } from '../combat-choices';
 import { protectedMove } from './move-character';
-import { abilityModifier, damageRequest, resolveRoll, savingThrowModifiers } from '@btb/rules';
+import {
+  abilityModifier,
+  canManeuverAgainst,
+  damageRequest,
+  resolveRoll,
+  savingThrowModifiers,
+} from '@btb/rules';
 import type { CommandOf } from '@btb/protocol';
 import {
   activity,
@@ -455,9 +461,13 @@ export function tactics(
     return invalid('Choose a visible enemy still fighting.');
   const problem = reachProblem(world, state, actor, target, unarmed(world, actor));
   if (problem) return reject('unreachable', problem);
-  const sizes = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'];
-  const size = (c: CreatureRecord) => sizes.indexOf(requireTemplate(world, c.templateId).size);
-  if (size(target) > size(actor) + 1) return invalid('The target is more than one size larger.');
+  if (
+    !canManeuverAgainst(
+      requireTemplate(world, actor.templateId).size,
+      requireTemplate(world, target.templateId).size,
+    )
+  )
+    return invalid('The target is more than one size larger.');
   if (action === 'grapple' && (held || effectOn(state, target.entityId, 'grapple')))
     return invalid('Already grappling. Release the grapple first.');
   const dc = 8 + stats.proficiencyBonus + abilityModifier(stats.abilities?.strength ?? 10);

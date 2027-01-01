@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canManeuverAgainst,
   canMoveThroughOccupant,
   nimblePassage,
   sizeAllowsPassage,
@@ -11,6 +12,14 @@ import {
 } from '../src';
 
 describe('creature size (SRD 5.2.1)', () => {
+  it('checks size categories for unarmed maneuvers (#586)', () => {
+    expect(canManeuverAgainst('tiny', 'medium')).toBe(false);
+    expect(canManeuverAgainst('small', 'medium')).toBe(true);
+    expect(canManeuverAgainst('small', 'large')).toBe(false);
+    expect(canManeuverAgainst('medium', 'large')).toBe(true);
+    expect(canManeuverAgainst('gargantuan', 'gargantuan')).toBe(true);
+    expect(canManeuverAgainst('large', 'tiny')).toBe(true);
+  });
   it.each([
     ['small', 'tiny', false, false],
     ['large', 'small', false, false],

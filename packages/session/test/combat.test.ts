@@ -11430,6 +11430,36 @@ it('spends Second Wind and Action Surge once and limits healing to the missing H
     uses: { 'second-wind': 1, 'action-surge': 1 },
   });
 });
+it('refuses all three oversized maneuvers before any roll or turn change (#586)', () => {
+  const adventure = arena();
+  (adventure['placements'] as { cell: number[] }[])[2]!.cell = [2, 2];
+  const t = table(
+    1,
+    content({ adventure, creatures: [{ ...HERO, size: 'tiny' }], rat: { ...RAT, size: 'medium' } }),
+  );
+  startFight(t);
+  const before = t.state;
+  const length = t.session.getEventLog().length;
+  const turnId = before.encounter!.turn!.turnId;
+  for (const action of ['grapple', 'trip', 'shove'] as const) {
+    t.rejected(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: { characterId: 'hero-1', turnId, action, targetId: 'rat-1' },
+      }),
+      'not-now',
+    );
+    expect(t.state).toBe(before);
+    expect(t.session.getEventLog()).toHaveLength(length);
+  }
+  t.ok(
+    t.player('host', {
+      type: 'CombatAttack',
+      payload: { characterId: 'hero-1', turnId, attackId: 'club', targetId: 'rat-1' },
+    }),
+  );
+});
+
 describe('SRD rogue combat and actions', () => {
   function scout(ally = false, nick = false, threatened = false) {
     const hero = {

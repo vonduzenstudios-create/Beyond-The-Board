@@ -5,6 +5,7 @@ import { signed } from '../view-models/character';
 import type { PlayModel } from '../view-models/play';
 import { survivalText } from '../view-models/resources';
 import {
+  RELEASE_FIRST,
   reachHint,
   weaponBlocked,
   shotText,
@@ -618,6 +619,7 @@ export function CombatPanel({
       <small>
         Unarmed strikes require a clear path within 5 ft. Knockouts use the melee weapon’s reach.
         Grapple needs a free hand.
+        {turn.grappling && ' ' + RELEASE_FIRST}
       </small>
       {combat.rows.value.map(
         (r, i) =>
@@ -627,6 +629,7 @@ export function CombatPanel({
               <legend>
                 {r.name} · {i + 1} {r.feet !== undefined ? ' · ' + r.feet + ' ft' : ''}
                 {turn.blockedAdjacentTargets?.includes(r.creatureId) && ' · Unarmed blocked'}
+                {r.maneuverProblem && ' · ' + r.maneuverProblem}
               </legend>
               <button
                 type="button"
@@ -639,7 +642,7 @@ export function CombatPanel({
               <button
                 type="button"
                 class="chip"
-                disabled={outOfTouch(r)}
+                disabled={outOfTouch(r) || !!r.maneuverProblem}
                 onClick={() => tactic('shove', false, r.creatureId)}
               >
                 Shove
@@ -647,7 +650,7 @@ export function CombatPanel({
               <button
                 type="button"
                 class="chip"
-                disabled={outOfTouch(r)}
+                disabled={outOfTouch(r) || !!r.maneuverProblem}
                 onClick={() => tactic('trip', false, r.creatureId)}
               >
                 Trip
@@ -655,7 +658,7 @@ export function CombatPanel({
               <button
                 type="button"
                 class="chip"
-                disabled={outOfTouch(r)}
+                disabled={outOfTouch(r) || !!r.maneuverProblem || !!turn.grappling}
                 onClick={() => tactic('grapple', false, r.creatureId)}
               >
                 Grapple
@@ -819,10 +822,15 @@ export function CombatPanel({
                       type="button"
                       class="chip chip--target"
                       disabled={!!choice?.problem}
+                      title={choice?.problem}
                       onClick={() => play.declare(choice)}
                     >
                       {choice?.problem
-                        ? 'Too far'
+                        ? choice.tooLarge
+                          ? 'Too large'
+                          : choice.blockedPath
+                            ? 'Blocked'
+                            : 'Too far'
                         : actionKind === 'cast'
                           ? 'Cast'
                           : actionKind === 'help'

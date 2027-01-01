@@ -387,6 +387,74 @@ function button(name: string) {
   return match;
 }
 
+it.each([false, true])(
+  'keeps punches available against larger targets (follow-up %s, #586)',
+  async (followUp) => {
+    const ui = createUiState();
+    const sent = await mountFight((fight) => {
+      fight.turn!.hasAttackAlly = true;
+      if (followUp) {
+        fight.turn!.actionUsed = true;
+        fight.turn!.extraAttacks = 1;
+        fight.attacks[0]!.extraAttack = true;
+      }
+    }, ui);
+    await act(() => {
+      const v = ui.view.value!;
+      ui.view.value = {
+        ...v,
+        creatures: v.creatures.map((c) =>
+          c.entityId === 'c0' ? { ...c, size: 'tiny' as const } : c,
+        ),
+      };
+    });
+    const view = ui.view.value!;
+    const first = (label: string) =>
+      [...root.querySelectorAll('button')].find((b) => b.textContent.trim() === label)!;
+    for (const label of ['Shove', 'Trip', 'Grapple']) {
+      expect(first(label).disabled).toBe(true);
+      const order = combatOrder('I ' + label.toLowerCase() + ' the wolf 2', view);
+      expect(order?.command).toBeUndefined();
+      expect(order?.label).toContain('More than one size larger');
+    }
+    expect(root.textContent).toContain('Cannot Shove, Trip or Grapple.');
+    if (!followUp)
+      expect(combatOrder('I distract the wolf 2', view)?.command).toMatchObject({
+        payload: { action: 'help' },
+      });
+    await draft('I grapple the wolf');
+    const option = button('Wolf · 2 · 5 ft · Too large');
+    expect(option.disabled).toBe(true);
+    expect(option.title).toContain('More than one size larger');
+    expect(root.querySelector('.combat__order')?.textContent).toContain('Too large');
+    await draft('');
+    expect(first('Punch').disabled).toBe(false);
+    await act(() => first('Punch').click());
+    expect(sent).toMatchObject([
+      { type: 'CombatAttack', payload: { targetId: 'c1', attackId: 'unarmed-strike' } },
+    ]);
+  },
+);
+
+it('explains when to release a hold and keeps other maneuvers available (#586)', async () => {
+  const ui = createUiState();
+  await mountFight((fight) => {
+    fight.turn!.grappling = true;
+  }, ui);
+  const blocked = (label: string) =>
+    [...root.querySelectorAll('button')].find((b) => b.textContent.trim() === label)!.disabled;
+  expect(blocked('Grapple')).toBe(true);
+  expect(blocked('Trip')).toBe(false);
+  expect(blocked('Shove')).toBe(false);
+  const order = combatOrder('I grapple the wolf 2', ui.view.value!);
+  expect(order?.command).toBeUndefined();
+  expect(order?.label).toContain('Release your grapple');
+  expect(root.textContent).toContain('Release your grapple before starting another.');
+  expect(combatOrder('I trip the wolf 2', ui.view.value!)?.command).toMatchObject({
+    payload: { action: 'trip' },
+  });
+});
+
 it('offers follow-up maneuvers at the same reach as a punch, without reopening other actions', async () => {
   const ui = createUiState();
   const sent = await mountFight((fight) => {
