@@ -84,9 +84,9 @@ export function App({
       <>
         <div class="overlay">
           <section class="fatal" aria-labelledby="pause-title">
-            <h2 id="pause-title" role="status">
-              Game paused
-            </h2>
+            <div role="status">
+              <h2 id="pause-title">Game paused</h2>
+            </div>
             {view.you.isHost && actions.setPaused ? (
               <button type="button" class="button" onClick={() => actions.setPaused?.(false)}>
                 Resume game
