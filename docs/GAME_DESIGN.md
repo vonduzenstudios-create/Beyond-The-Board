@@ -113,7 +113,9 @@ before confirming, or type “I cast Lightning Bolt northeast.”
 
 With Fireball prepared, pick a listed combatant’s square as the center,
 or type “I cast Fireball at 4, 2.” Check the highlighted blast before
-confirming. Even the caster can be hit within the 20 ft radius.
+confirming. Even the caster can be hit within the 20 ft radius. The tabletop
+shows the entire known blast, up to 49 squares in an open room. The marks
+turn red if the preview includes allies.
 
 The [combat tests](../packages/session/test/combat.test.ts) cover costs,
 pending rolls and restored saves. The [controls tests](../packages/ui/test/combat-controls.test.ts)

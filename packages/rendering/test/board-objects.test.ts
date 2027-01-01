@@ -1,9 +1,10 @@
 import type { Figure } from '@btb/content';
 import type { CreatureView, ObjectView } from '@btb/protocol';
 import type { MapView } from '@btb/spatial';
-import { Raycaster, Vector3 } from 'three';
+import { InstancedMesh, Matrix4, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { BoardView } from '../src/board/board-view';
+import { cellCenterMeters } from '../src/coords';
 import { doorEdgeOf, DoorView, panelAngle } from '../src/board/object-view';
 import { createSharedMaterials } from '../src/materials';
 
@@ -146,6 +147,44 @@ describe('doors on the board', () => {
     view.syncObjects([door({ state: 'open' })], false);
     expect(view.drawnWalls).toHaveLength(all.length - 1);
     expect(view.objectView('oak-door')).toBeInstanceOf(DoorView);
+  });
+
+  it('draws every projected square of a full Fireball or Lightning Bolt (#453)', () => {
+    const view = board([]);
+    view.setMap({
+      width: 20,
+      height: 9,
+      rows: Array.from({ length: 9 }, () => 'A'.repeat(20)),
+      walls: [],
+      regions: [{ key: 'A', id: 'a', name: 'A' }],
+    });
+    const tiles = view.root.getObjectByName('spell-area');
+    if (!(tiles instanceof InstancedMesh)) throw new Error('No spell area');
+    const material = tiles.material;
+    if (!(material instanceof MeshBasicMaterial)) throw new Error('No spell material');
+    const blast = [];
+    for (let row = 0; row < 9; row++) {
+      for (let col = 0; col < 9; col++) {
+        if ((row - 4) ** 2 + (col - 4) ** 2 <= 16) blast.push({ col, row });
+      }
+    }
+    const line = Array.from({ length: 20 }, (_, col) => ({ col, row: 4 }));
+    for (const cells of [blast, line, line.slice(0, 1)]) {
+      view.setSpellArea(cells, cells === blast);
+      expect(tiles.count).toBe(cells.length);
+      expect(material.color.getHex()).toBe(cells === blast ? 0xff684d : 0x49c6fc);
+      const matrix = new Matrix4();
+      for (const [i, cell] of cells.entries()) {
+        tiles.getMatrixAt(i, matrix);
+        const pos = new Vector3().setFromMatrixPosition(matrix);
+        const expected = cellCenterMeters(cell);
+        expect(pos.x).toBeCloseTo(expected.x);
+        expect(pos.z).toBeCloseTo(expected.z);
+      }
+    }
+    view.setSpellArea([], false);
+    expect(tiles.count).toBe(0);
+    view.dispose();
   });
 
   it('keeps the blast preview separate from movement and clears it on map changes', () => {

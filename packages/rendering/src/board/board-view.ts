@@ -1,6 +1,6 @@
 import { METERS_PER_CELL } from '@btb/core';
 import type { Figure } from '@btb/content';
-import type { CreatureView, ObjectView } from '@btb/protocol';
+import { MAX_SPELL_AREA_CELLS, type CreatureView, type ObjectView } from '@btb/protocol';
 import {
   edgeCells,
   gridMapFromView,
@@ -124,7 +124,7 @@ export class BoardView {
     this.pathMarkers.renderOrder = 3;
     const tile = new PlaneGeometry(METERS_PER_CELL * 0.92, METERS_PER_CELL * 0.92);
     tile.rotateX(-Math.PI / 2);
-    this.spellArea = new InstancedMesh(tile, materials.overlay.clone(), 9);
+    this.spellArea = new InstancedMesh(tile, materials.overlay.clone(), MAX_SPELL_AREA_CELLS);
     this.spellArea.name = 'spell-area';
     this.spellArea.count = 0;
     this.spellArea.renderOrder = 3;
@@ -440,7 +440,7 @@ export class BoardView {
     const p = new Vector3(),
       m = new Matrix4();
     for (const cell of cells) {
-      if (tiles.count >= 9) break;
+      if (tiles.count >= tiles.instanceMatrix.count) break;
       if (!isFloor(this.gridMap, cell)) continue;
       cellCenterMeters(cell, p).setY(0.035);
       tiles.setMatrixAt(tiles.count++, m.makeTranslation(p.x, p.y, p.z));

@@ -30,6 +30,8 @@ export const CombatChoiceSchema = z.enum([
   'thaumaturgy',
 ]);
 export type CombatChoice = z.infer<typeof CombatChoiceSchema>;
+/** Largest current area is the 49 cell centers within a 20 ft radius. */
+export const MAX_SPELL_AREA_CELLS = 49;
 export const CombatSpellSchema = z.object({
   kind: z
     .enum([
@@ -67,7 +69,7 @@ export const CombatSpellSchema = z.object({
         targets: z.array(ContentIdSchema),
         cells: z
           .array(z.object({ col: z.number().int(), row: z.number().int() }))
-          .max(49)
+          .max(MAX_SPELL_AREA_CELLS)
           .optional(),
       }),
     )
