@@ -65,6 +65,7 @@ import { Arrival } from './arrival';
 import {
   rememberResolution,
   rememberFrameLimit,
+  rememberBackgroundLimit,
   rememberReadingSize,
   DesktopFrameLimit,
 } from './desktop-preferences';
@@ -153,6 +154,7 @@ export async function bootstrap({
   const ui = createUiState();
   rememberResolution(ui.renderPercent);
   rememberFrameLimit(ui.frameLimit);
+  rememberBackgroundLimit(ui.limitBackground);
   rememberReadingSize(ui.readingPercent);
   rememberWalkingSpeed(ui.walkPercent);
   rememberSnapTurn(ui.snapTurn);
@@ -994,6 +996,7 @@ export async function bootstrap({
         timestamp,
         ui.frameLimit.peek(),
         !desktop() || renderer.xr.isPresenting || glass.active,
+        ui.limitBackground.peek() && !document.hasFocus(),
       )
     )
       return;
