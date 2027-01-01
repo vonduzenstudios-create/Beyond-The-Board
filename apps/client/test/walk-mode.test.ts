@@ -1046,13 +1046,41 @@ it('keeps an unaffordable step at the source and rejects a stale view or bearing
   expect(t.sent).toEqual([]);
   t.walk.exit();
 });
-it.each(['prop', 'stairs', 'exploration'] as const)(
+it.each([false, true])(
+  'steps once on difficult ground while exploring, diagonal %s (#544)',
+  (diagonal) => {
+    const t = singleStep(30, 1, true, diagonal);
+    const view = t.ui.view.value!;
+    t.ui.view.value = { ...view, encounter: null };
+    // Stale tactical prices must never initiate a different exploration step.
+    t.key('g');
+    t.frames(1);
+    const label = 'G · Step ' + (diagonal ? 'northeast' : 'east');
+    expect(t.hint.textContent).toContain(label);
+    expect(t.hint.textContent).not.toContain(' ft');
+    t.key('g', true);
+    expect(t.sent).toEqual([]);
+    t.key('g');
+    t.frames(1);
+    t.key('g');
+    expect(t.sent).toHaveLength(1);
+    expect(t.sent[0]).toMatchObject({
+      type: 'MoveCharacter',
+      payload: { characterId: 'hero-1', destination: t.dest, immediateOnly: true },
+    });
+    expect(t.sent[0]!.payload).not.toHaveProperty('turnId');
+    expect(t.scene.camera.position.x).toBeCloseTo(t.start);
+    expect(t.hint.textContent).not.toContain(label);
+    t.walk.exit();
+  },
+);
+it.each(['prop', 'stairs', 'exploration prop'] as const)(
   'never offers G to step onto %s (#476)',
   (kind) => {
     const t = singleStep();
     const view = t.ui.view.value!;
     expect(t.hint.textContent).toContain('G · Step east');
-    if (kind === 'prop')
+    if (kind !== 'stairs')
       Object.assign(t.scene.board, {
         walkFixtures: [
           {
@@ -1070,7 +1098,7 @@ it.each(['prop', 'stairs', 'exploration'] as const)(
         ? {
             location: { ...view.location, stairs: [{ from: 'study', via: 'hall', label: 'Down' }] },
           }
-        : kind === 'exploration'
+        : kind === 'exploration prop'
           ? { encounter: null }
           : {}),
     };

@@ -107,7 +107,7 @@ export function walkBearing(yaw: number): string {
   return bearings[((eighth % 8) + 8) % 8]!;
 }
 
-/** A deliberate combat step or a straight route past passable occupants.
+/** A deliberate single step or a straight route past passable occupants.
  * Outside combat, also allow a deliberate step onto a known stair run.
  * Never choose a detour, predict the far side or quote a combat stair price. */
 function passageAhead(view: PlayerView, mover: CreatureView, grid: GridMap, bearing: string) {
@@ -150,7 +150,7 @@ function passageAhead(view: PlayerView, mover: CreatureView, grid: GridMap, bear
       return;
     line.push(cell);
     if (noStopping.has(key)) continue;
-    if (i === 1 && !view.encounter?.turn) return;
+    if (view.encounter && !view.encounter.turn) return;
     const path = pathTo(cell);
     if (!path || path.cells.length !== i || !path.cells.every((c, j) => cellsEqual(c, line[j]!)))
       return;
@@ -875,7 +875,9 @@ export class WalkMode {
         hint += !turn
           ? route.stair
             ? ' · G · Take stairs'
-            : ' · G · Walk past · ' + route.steps + ' squares ' + bearing
+            : route.steps === 1
+              ? ' · G · Step ' + bearing
+              : ' · G · Walk past · ' + route.steps + ' squares ' + bearing
           : route.steps === 1
             ? route.feet <= turn.movementLeftFeet
               ? ' · G · Step ' + bearing + ' · ' + route.feet + ' ft'
