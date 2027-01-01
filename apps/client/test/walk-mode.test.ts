@@ -2049,7 +2049,7 @@ it('commits a short stop before returning to the table and restores the accepted
   t.walk.exit();
 });
 
-it.each(['i', 'M', 'j'])(
+it.each(['i', 'M', 'j', 'B', 'k'])(
   'stops held movement and frees the cursor for %s without selecting a target (#447, #577)',
   (key) => {
     const t = table(false, undefined, false);

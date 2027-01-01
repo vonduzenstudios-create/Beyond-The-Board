@@ -27,6 +27,7 @@ import {
 import type { HandoutReader } from '../view-models/adventure';
 import {
   adventureShortcut,
+  shortcutForPanel,
   currentRegion,
   groundByRegion,
   nearbyBearing,
@@ -226,17 +227,22 @@ export function AdventureTools({
   return (
     <section class="adventure-tools" aria-label="Adventure tools">
       <div class="adventure-nav">
-        {tabs.map((name) => (
-          <button
-            key={name}
-            type="button"
-            class="chip"
-            aria-expanded={tab === name}
-            onClick={() => setTab(tab === name ? '' : name)}
-          >
-            {name}
-          </button>
-        ))}
+        {tabs.map((name) => {
+          const key = shortcutForPanel(name);
+          return (
+            <button
+              key={name}
+              type="button"
+              class="chip"
+              aria-expanded={tab === name}
+              aria-keyshortcuts={key}
+              title={key ? name + ' (' + key + ')' : undefined}
+              onClick={() => setTab(tab === name ? '' : name)}
+            >
+              {name}
+            </button>
+          );
+        })}
       </div>
       {landmark && (
         <div class="nearby-pin" role="group" aria-label="Pinned direction">

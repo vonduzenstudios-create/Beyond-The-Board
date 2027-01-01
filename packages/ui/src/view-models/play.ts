@@ -1004,17 +1004,20 @@ export function groundByRegion(map: PlayerView['location']['map']) {
 }
 
 /** The camera and the panels must agree which keys need a free cursor. */
+const panelKeys = [
+  ['M', 'Travel'],
+  ['I', 'Nearby'],
+  ['J', 'Journal'],
+  ['B', 'Inventory'],
+  ['K', 'Equipment'],
+] as const;
 export function adventureShortcut(key: string) {
-  switch (key.toLowerCase()) {
-    case 'm':
-      return 'Travel';
-    case 'i':
-      return 'Nearby';
-    case 'j':
-      return 'Journal';
-    default:
-      return undefined;
-  }
+  const letter = key.toUpperCase();
+  return panelKeys.find(([shortcut]) => shortcut === letter)?.[1];
+}
+
+export function shortcutForPanel(name: string) {
+  return panelKeys.find(([, panel]) => name === panel)?.[0];
 }
 
 export function currentRegion(view: PlayerView, actor: string | undefined) {
