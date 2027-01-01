@@ -62,6 +62,23 @@ function weaponSets(result: CombatDice) {
   return winner ? { n, winner } : undefined;
 }
 
+/** An Advantage or Disadvantage pair can be followed by bonus dice.
+ * Require the whole committed sequence, including each trailing face,
+ * before marking either d20. Never infer a kept die from the total. */
+function d20Choice({ rawDice, kept, savageSetSize }: CombatDice) {
+  const [a, b, ...extra] = rawDice;
+  if (
+    savageSetSize ||
+    a?.sides !== 20 ||
+    b?.sides !== 20 ||
+    kept.length !== 1 + extra.length ||
+    (kept[0] !== a.value && kept[0] !== b.value) ||
+    extra.some((d, i) => d.sides === 20 || d.sides === 100 || d.value !== kept[i + 1])
+  )
+    return;
+  return { face: kept[0], tie: a.value === b.value };
+}
+
 function dieStyle(set: string | undefined, index: number) {
   return (set ? set === 'A' : index % 2 === 0) ? IVORY : CRIMSON;
 }
@@ -116,15 +133,12 @@ export function* planThrowSteps(
       random,
     );
     const plan = yield* planGroupRoll(table, requests, throws);
-    const choice =
-      result.rawDice.length === 2 &&
-      result.rawDice.every((d) => d.sides === 20) &&
-      result.kept.length === 1;
+    const choice = d20Choice(result);
     const sets = weaponSets(result);
     return plan.dice.map((die, i) => {
       const set = sets && i < 2 * sets.n ? (i < sets.n ? 'A' : 'B') : undefined;
-      const kept = sets ? set === sets.winner : choice && die.target === result.kept[0];
-      const tie = !sets && choice && result.rawDice[0]!.value === result.rawDice[1]!.value;
+      const kept = sets ? set === sets.winner : !!choice && i < 2 && die.target === choice.face;
+      const tie = !!choice && i < 2 && choice.tie;
       return {
         ...die,
         kept,
@@ -138,7 +152,9 @@ export function* planThrowSteps(
             ? 'TIE'
             : kept
               ? 'KEPT'
-              : die.shape.name,
+              : choice && i >= 2
+                ? 'BONUS ' + die.shape.name
+                : die.shape.name,
       };
     });
   } finally {

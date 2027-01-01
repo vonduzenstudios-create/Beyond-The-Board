@@ -548,6 +548,11 @@ longer results across the top row first, then the bottom row. A gold
 ring shows which weapon set counts for Savage Attacker. In first person
 the floor still fits at most four dice. A percentile pair takes two places.
 
+For Advantage or Disadvantage the gold ring marks the d20 that counts.
+A tie marks both dice, but only one contributes to the total. An extra
+die such as Bless appears separately as **BONUS** even if it shows the
+same number as the kept d20.
+
 To watch other players, turn on **Help → Watch public dice on glass**.
 At the table a new public virtual roll from another player on your board
 can play when the glass is free. The same faces can take different paths
