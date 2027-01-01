@@ -334,8 +334,9 @@ export function HelpPanel({
           </dd>
           <dt>G · One combat step</dt>
           <dd>
-            Release WASD. Face a clear square on your turn and check the price beside G · Step.
-            Press G once to move there. Use ordinary walking for stairs in combat.
+            Release WASD. Face a clear square on your turn. Check the cost and how much movement you
+            would have left beside G · Step. Press G once to move there. Use ordinary walking for
+            stairs in combat.
           </dd>
           <dt>G · Take stairs</dt>
           <dd>
