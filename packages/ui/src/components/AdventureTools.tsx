@@ -33,6 +33,7 @@ import { ConversationHistory } from './ConversationHistory';
 import { PackContents } from './PackContents';
 import { PartyPanel } from './PartyPanel';
 import { JournalNotes } from './JournalNotes';
+import { QuestJournal } from './QuestJournal';
 
 interface Props {
   view: PlayerView;
@@ -79,7 +80,7 @@ export function AdventureTools({
     return () => window.removeEventListener('keydown', keydown);
   }, [shortcutsPaused, handouts]);
   const [review, setReview] = useState<
-    'notes' | 'personal' | 'dice' | 'combat' | 'conversation' | 'events'
+    'notes' | 'quests' | 'personal' | 'dice' | 'combat' | 'conversation' | 'events'
   >('notes');
   useEffect(() => {
     if (tab !== 'Journal' || (!view.you.isHost && review === 'events')) setReview('notes');
@@ -351,6 +352,14 @@ export function AdventureTools({
                 <button
                   type="button"
                   class="chip"
+                  aria-pressed={review === 'quests'}
+                  onClick={() => setReview('quests')}
+                >
+                  Quests
+                </button>
+                <button
+                  type="button"
+                  class="chip"
                   aria-pressed={review === 'personal'}
                   onClick={() => setReview('personal')}
                 >
@@ -391,7 +400,12 @@ export function AdventureTools({
                   </button>
                 )}
               </div>
-              {review === 'conversation' ? (
+              {review === 'quests' ? (
+                <QuestJournal
+                  key={JSON.stringify([view.sessionId, view.adventureId, view.you.playerId])}
+                  view={view}
+                />
+              ) : review === 'conversation' ? (
                 <ConversationHistory
                   key={JSON.stringify([view.sessionId, view.adventureId, view.you.playerId])}
                   log={play.log.value}

@@ -17,6 +17,117 @@ const click = async (host: HTMLElement, name: string) => {
 };
 
 it.each([true, false])(
+  'reads current party objectives during combat without changing the draft, host %s (#503)',
+  async (isHost) => {
+    const ui = createUiState(),
+      sent: CommandInput[] = [];
+    const play = createPlayModel({
+      ui,
+      submit: (cmd: CommandInput) => sent.push(cmd),
+      hostNow: () => 0,
+    });
+    const host = document.createElement('div'),
+      handouts = createHandoutReader();
+    document.body.append(host);
+    const show = async (playerId: string, adventureId: string, complete = false, empty = false) => {
+      const view = {
+        sessionId: 'day',
+        adventureId,
+        seq: complete ? 12 : 10,
+        gameMasterId: 'aldric',
+        you: { playerId, isHost, characterIds: [] },
+        creatures: [],
+        location: { id: 'arch' },
+        objects: [],
+        queue: [],
+        transcript: [],
+        chronicle: [{ private: true, text: 'Private reply' }],
+        journal: [{ private: true, text: 'Private note' }],
+        handouts: [{ id: 'letter', private: true, title: 'Unrelated handout' }],
+        objectives: empty
+          ? []
+          : [
+              { id: 'one', text: 'Meet the guide', complete, optional: false },
+              { id: 'two', text: 'Mark a crossing', complete: true, optional: true },
+              { id: 'three', text: 'Light a lantern', complete: false, optional: true },
+            ],
+        adventureState: empty ? [] : [{ id: 'signal', label: 'Signal', value: 'Green' }],
+        ending: complete && !empty ? { id: 'done', text: 'Reached the gate' } : null,
+        encounter: {
+          encounterId: 'field',
+          round: 1,
+          combatants: [],
+          attacks: [],
+          turn: null,
+          roll: null,
+        },
+      } as unknown as PlayerView;
+      await act(() => {
+        ui.view.value = view;
+        render(
+          h(AdventureTools, { view, play, character: undefined, combat: undefined, handouts }),
+          host,
+        );
+      });
+    };
+    const rows = () =>
+      [...host.querySelectorAll('[aria-label="Party objectives"] li p')].map((p) => p.textContent);
+    const pick = async (status: string) => {
+      await act(() => {
+        const select = host.querySelector<HTMLSelectElement>('[aria-label="Objective status"]')!;
+        select.value = status;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    };
+    const input = () =>
+      host.querySelector<HTMLInputElement>('[aria-label="Search quest journal"]')!;
+    const search = async (term: string) => {
+      await act(() => {
+        input().value = term;
+        input().dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    };
+    try {
+      await show('reader', 'first');
+      play.draft.value = 'Unsent plan';
+      await click(host, 'Journal');
+      await click(host, 'Quests');
+      expect(rows()).toEqual(['Meet the guide', 'Mark a crossing', 'Light a lantern']);
+      expect(host.textContent).toContain('1 of 3 complete');
+      expect(host.textContent).not.toMatch(/Private|Unrelated/);
+      await pick('optional');
+      expect(rows()).toEqual(['Mark a crossing', 'Light a lantern']);
+      expect(host.textContent).toContain('Done · Optional');
+      await pick('complete');
+      expect(rows()).toEqual(['Mark a crossing']);
+      await pick('open');
+      await search(' GUIDE ');
+      expect(rows()).toEqual(['Meet the guide']);
+      await show('reader', 'first', true);
+      expect(host.textContent).toContain('No matching quest entries.');
+      await click(host, 'Clear filters');
+      expect(host.textContent).toContain('2 of 3 complete');
+      expect(host.textContent).toContain('Reached the gate');
+      await search('green');
+      expect(rows()).toEqual([]);
+      expect(host.textContent).toContain('Signal');
+      expect(host.textContent).not.toContain('Reached the gate');
+      await show('another', 'first');
+      expect(input().value).toBe('');
+      await pick('optional');
+      await search('lantern');
+      await show('another', 'second', false, true);
+      expect(input().value).toBe('');
+      expect(host.textContent).toContain('No party objectives or updates yet.');
+      expect(play.draft.value).toBe('Unsent plan');
+      expect(sent).toEqual([]);
+    } finally {
+      await act(() => render(null, host));
+      host.remove();
+    }
+  },
+);
+it.each([true, false])(
   'separates personal notes by recipient and clears private search on switch, host %s (#467)',
   async (isHost) => {
     const ui = createUiState(),
