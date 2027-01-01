@@ -17,7 +17,7 @@ import { isConscious, hitPointsOf } from './vitality';
 import { survivalOf } from './survival';
 import type { CreatureRecord, SessionState } from './state';
 import { requireTemplate, type SessionWorld } from './world';
-import { equippedTemplate } from './gear';
+import { equippedTemplate, spellSupplies } from './gear';
 
 function channelProblem(
   world: SessionWorld,
@@ -319,10 +319,10 @@ export function spellChoices(
   if (option.kind === 'ruling') return option;
   if (option.id === 'protection-from-evil-and-good') {
     const water = world.content.items.get('holy-water');
-    const carried = startingCarriedEntries(equippedTemplate(world, actor), world.content.items);
-    const flasks =
-      carried?.reduce((n, e) => n + (e.itemId === 'holy-water' ? e.quantity : 0), 0) ?? 0;
-    if ((water?.costCp ?? 0) < 2500 || flasks <= (actor.holyWaterSpent ?? 0))
+    if (
+      (water?.costCp ?? 0) < 2500 ||
+      !spellSupplies(world, actor).some((s) => s.item === 'holy-water' && s.remaining > 0)
+    )
       return {
         ...option,
         targets: [],

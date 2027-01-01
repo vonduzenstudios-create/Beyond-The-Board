@@ -600,9 +600,31 @@ export function characterLoad(
   template: CreatureTemplate,
   catalog: CharacterCatalog,
   spentAmmo?: readonly number[],
+  supplies?: readonly { item: 'holy-water' | 'incense'; remaining: number }[],
 ): Load | undefined {
   if (!template.character) return undefined;
   const entries = carriedEntries(template.character.equipment, catalog.items, spentAmmo);
+  // These balances already include loose items, pack contents and separately
+  // acquired components. Replace the matching starting lines exactly once.
+  if (supplies?.length) {
+    const balances = new Map<string, number>();
+    for (const s of supplies) balances.set(s.item, (balances.get(s.item) ?? 0) + s.remaining);
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const id = entries[i]!.itemId;
+      if (id && balances.has(id)) entries.splice(i, 1);
+    }
+    for (const [itemId, quantity] of balances) {
+      const item = catalog.items.get(itemId);
+      if (item && quantity)
+        entries.push({
+          itemId,
+          label: item.name,
+          quantity,
+          unitLb: item.weightLb,
+          provenance: item.provenance,
+        });
+    }
+  }
   // The final Strength: an increase from the character's origins raises its capacity (C3a).
   const strength = creatureStatistics(template, catalog).abilities?.strength ?? 10;
   // Powerful Build counts the character as larger (C3b).

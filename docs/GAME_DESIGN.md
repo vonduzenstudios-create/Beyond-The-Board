@@ -101,6 +101,13 @@ the distance. Signed coordinates work in text too, for example “I cast
 Misty Step to -2, 1” when that square is available. The host checks the
 destination when you cast.
 
+## Spell supplies
+
+The sheet and Gear show remaining Holy Water, including the flask in
+Ava’s Priest’s Pack. Using a flask for Protection from Evil and Good
+reduces carried weight by one pound. A portion of incense for Find Familiar
+stays available through an interrupted casting and is consumed on completion.
+
 ## Campaign controls
 
 The host can adjust check difficulty, DC visibility and automatic roll timing before

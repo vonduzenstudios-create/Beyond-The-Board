@@ -1,4 +1,5 @@
 import { TERMS } from '@btb/core';
+import type { CreatureView } from '@btb/protocol';
 import {
   characterAbilityScores,
   characterArmorTraining,
@@ -193,6 +194,7 @@ export interface CharacterDetails {
     /** Ammunition is sold and listed in bundles: pieces per bundle (Arrows: 20, p. 96). */
     readonly bundleOf?: number;
     readonly remaining?: number;
+    readonly contents?: string;
   }[];
   /** "518 GP". */
   readonly coins: string;
@@ -232,6 +234,7 @@ export function characterSheet(
   catalog?: OriginCatalog,
   recovery?: {
     spentAmmo?: readonly number[] | undefined;
+    spellSupplies?: CreatureView['spellSupplies'];
     exhaustion?: number | undefined;
     dice?: readonly { die: number; left: number; count: number }[] | undefined;
   },
@@ -240,7 +243,7 @@ export function characterSheet(
   const stats = creatureStatistics(template, catalog);
   const abilities = abilitySummary(stats);
   const printed = isCharacterCatalog(catalog)
-    ? characterDetails(template, catalog, recovery?.spentAmmo)
+    ? characterDetails(template, catalog, recovery?.spentAmmo, recovery?.spellSupplies)
     : undefined;
   const base =
     printed && recovery?.spentAmmo
@@ -359,6 +362,7 @@ function characterDetails(
   template: CreatureTemplate,
   catalog: CharacterCatalog,
   spentAmmo?: readonly number[],
+  supplies?: CreatureView['spellSupplies'],
 ): CharacterDetails | undefined {
   const character = template.character;
   if (!character) return undefined;
@@ -371,7 +375,37 @@ function characterDetails(
   const contributions: readonly Contribution[] =
     templateBuild(template, catalog)?.contributions ?? [];
   const scoreParts = characterAbilityScores(template, catalog)?.parts;
-  const load = characterLoad(template, catalog, spentAmmo);
+  const load = characterLoad(template, catalog, spentAmmo, supplies);
+  const equipment: CharacterDetails['equipment'][number][] = character.equipment.map(
+    (entry, index) => {
+      const definition = catalog.items.get(entry.item);
+      const stock = supplies?.filter((s) => s.index === index);
+      const direct = stock?.find((s) => s.item === entry.item);
+      const packed =
+        definition?.kind === 'pack' && stock?.length
+          ? stock
+              .map((s) => (catalog.items.get(s.item)?.name ?? s.item) + ' × ' + s.remaining)
+              .join(' · ')
+          : undefined;
+      return {
+        name: definition?.name ?? entry.item,
+        quantity: entry.quantity,
+        equipped: entry.equipped,
+        ...(definition?.kind === 'ammunition' ? { bundleOf: definition.ammunition.count } : {}),
+        ...(direct ? { remaining: direct.remaining } : {}),
+        ...(packed ? { contents: 'In pack · ' + packed } : {}),
+      };
+    },
+  );
+  for (const s of supplies ?? []) {
+    if (s.index === undefined)
+      equipment.push({
+        name: catalog.items.get(s.item)?.name ?? s.item,
+        quantity: 1,
+        equipped: false,
+        remaining: s.remaining,
+      });
+  }
   const masteries = new Set(build?.weaponMasteries.keys() ?? []);
   const initiative = characterInitiative(template, catalog);
 
@@ -530,15 +564,7 @@ function characterDetails(
           : attack.edges.map((edge) => `${capitalize(edge.effect)} (${edge.label})`),
       };
     }),
-    equipment: character.equipment.map((entry) => {
-      const definition = catalog.items.get(entry.item);
-      return {
-        name: definition?.name ?? entry.item,
-        quantity: entry.quantity,
-        equipped: entry.equipped,
-        ...(definition?.kind === 'ammunition' ? { bundleOf: definition.ammunition.count } : {}),
-      };
-    }),
+    equipment,
     coins: coinsText(character.coins),
     ...(load
       ? {

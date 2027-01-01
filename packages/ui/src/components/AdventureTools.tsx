@@ -175,6 +175,7 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
                     .map((e, i) => (
                       <div class="adventure-row" key={i}>
                         {e.name} × {e.remaining ?? e.quantity * (e.bundleOf ?? 1)}
+                        {e.contents && <small>{e.contents}</small>}
                         {e.remaining !== 0 && draft('Use', 'I use my ' + e.name + '.')}
                       </div>
                     ))}
@@ -204,6 +205,7 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
                       return (
                         <div key={gear?.instanceId ?? i} class="adventure-row">
                           {e.name} × {e.remaining ?? e.quantity * (e.bundleOf ?? 1)}
+                          {e.contents && <small>{e.contents}</small>}
                           {e.remaining === 0 ? null : gear?.cost && wearer && combat ? (
                             <button
                               type="button"

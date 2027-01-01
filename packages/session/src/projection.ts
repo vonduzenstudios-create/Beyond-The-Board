@@ -16,7 +16,7 @@ import {
 } from './combat-tools';
 import { footprintCells, isBloodied, combatSpellRule } from '@btb/rules';
 import { isConscious, profileOf } from './vitality';
-import { changeCost, gearBusy, gearOf } from './gear';
+import { changeCost, gearBusy, gearOf, spellSupplies } from './gear';
 import { recoverable } from './ammunition';
 import { combatLoadout, spellAttack } from './combat-magic';
 import { anchorCellAt, positionForAnchor } from '@btb/spatial';
@@ -149,6 +149,7 @@ function projectLocation(
         creature.controlledBy === playerId && creature.faction === 'party' && template.character
           ? gearOf(world, creature).map((entry) => ({ ...entry, cost: changeCost(world, entry) }))
           : undefined;
+      const supplies = gear ? spellSupplies(world, creature) : undefined;
       const recoverableAmmo =
         gear &&
         creature.searchLocation === creature.locationId &&
@@ -168,6 +169,7 @@ function projectLocation(
           : [];
       return {
         ...(gear ? { gear } : {}),
+        ...(supplies?.length ? { spellSupplies: supplies } : {}),
         ...(recoverableAmmo ? { recoverableAmmo } : {}),
         ...(gear && !gearBusy(state, creature) && isConscious(world, creature)
           ? { canEquip: true as const }

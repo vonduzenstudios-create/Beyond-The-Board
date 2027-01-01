@@ -1,4 +1,5 @@
 import { canDeliver, spiritOf } from '../familiar-link';
+import { spellSupplies } from '../gear';
 import type { Companion, CommandOf } from '@btb/protocol';
 import {
   anchorCellAt,
@@ -325,7 +326,7 @@ export const familiarOrder: CommandDefinition<'FamiliarOrder'> = {
       if (
         (!bookRitual && !spells.some((s) => s.option.id === 'find-familiar')) ||
         (world.content.items.get('incense')?.costCp ?? 0) < 1000 ||
-        (owner.incenseAcquired ?? 0) > (owner.incenseSpent ?? 0)
+        spellSupplies(world, owner).some((s) => s.item === 'incense' && s.remaining > 0)
       )
         return deny('Check your familiar spell and incense first.');
       return accept({

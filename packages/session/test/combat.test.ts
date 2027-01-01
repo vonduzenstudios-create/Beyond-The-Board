@@ -360,6 +360,14 @@ function content(
       dagger,
       shortsword,
       holyWater,
+      {
+        ...holyWater,
+        id: 'flask-pack',
+        name: 'Flask pack',
+        kind: 'pack',
+        provenance: 'homebrew',
+        contents: [{ item: 'holy-water', quantity: 1 }],
+      },
       holySymbol,
       incense,
       spellbookItem,
@@ -5907,7 +5915,7 @@ describe('SRD combat actions', () => {
     which: typeof wizard | typeof wizardFive | typeof cleric = wizard,
     allyDown = false,
     seed = 1,
-    water = false,
+    water: boolean | 'packed' = false,
     rat: Record<string, unknown> = RAT,
     adventure = arena(),
   ) {
@@ -5916,7 +5924,10 @@ describe('SRD combat actions', () => {
       id: 'hero',
       character: {
         ...which.character,
-        equipment: [{ item: 'club' }, ...(water ? [{ item: 'holy-water' }] : [])],
+        equipment: [
+          { item: 'club' },
+          ...(water ? [{ item: water === 'packed' ? 'flask-pack' : 'holy-water' }] : []),
+        ],
       },
     };
     const bundle = content({
@@ -6013,6 +6024,36 @@ describe('SRD combat actions', () => {
     expect(t.record(id).roll?.total).toBeGreaterThanOrEqual(14);
     expect(everythingSent(t, bundle)).toContain('guidance');
   });
+  it.each([true, 'packed'] as const)(
+    'tracks a flask just for its owner through consumption and restore (%s)',
+    (water) => {
+      const { t, cast, bundle } = magic(cleric, false, 1, water);
+      const count = (view: ReturnType<typeof t.session.projectFor>) =>
+        PlayerViewSchema.parse(view).creatures.find((c) => c.entityId === 'hero-1')!.spellSupplies;
+      expect(count(t.session.projectFor('host'))).toEqual([
+        { index: 1, item: 'holy-water', remaining: 1 },
+      ]);
+      expect(count(t.session.projectFor('guest'))).toBeUndefined();
+      t.ok(cast('protection-from-evil-and-good', 'hero-1'));
+      expect(count(t.session.projectFor('host'))).toEqual([
+        { index: 1, item: 'holy-water', remaining: 0 },
+      ]);
+      expect(count(t.session.projectFor('guest'))).toBeUndefined();
+      expect(
+        t.session
+          .projectFor('host')
+          .encounter?.spells?.find((s) => s.id === 'protection-from-evil-and-good')?.unavailable,
+      ).toContain('25 GP');
+      const restored = restoreSession(
+        JSON.parse(JSON.stringify(createSaveFile(t.session))),
+        bundle,
+      );
+      if (!restored.ok) throw Error(restored.problems.join(', '));
+      expect(count(restored.session.projectFor('host'))).toEqual(
+        count(t.session.projectFor('host')),
+      );
+    },
+  );
   it('checks expensive materials before paying, then consumes one and wards only against listed types', () => {
     const missing = magic(cleric);
     missing.t.rejected(missing.cast('protection-from-evil-and-good', 'hero-1'), 'not-now');
@@ -9984,6 +10025,36 @@ describe('casting between fights', () => {
     expect(t.state.creatures[id]?.resting?.hours).toBe(9);
     t.ok(rest(t, 'finish'));
   });
+  it.each([true, false])(
+    'reports the remaining incense after interruption and completion, starting gear=%s',
+    (starting) => {
+      const { t, begin, finish } = setup('wizard', starting);
+      const balances = (who = 'host') =>
+        PlayerViewSchema.parse(t.session.projectFor(who)).creatures.find((c) => c.entityId === id)!
+          .spellSupplies;
+      if (!starting) {
+        expect(balances()).toBeUndefined();
+        t.ok(order(t, 'incense'));
+      }
+      t.rejected(order(t, 'incense'), 'not-now');
+      const stock = { item: 'incense', ...(starting ? { index: 1 } : {}) };
+      expect(balances()).toEqual([{ ...stock, remaining: 1 }]);
+      expect(balances('guest')).toBeUndefined();
+      t.ok(begin(summon));
+      t.ok(finish(false));
+      expect(balances()).toEqual([{ ...stock, remaining: 1 }]);
+      t.ok(begin(summon));
+      t.ok(finish());
+      expect(balances()).toEqual([{ ...stock, remaining: 0 }]);
+      t.ok(order(t, 'incense'));
+      t.rejected(order(t, 'incense'), 'not-now');
+      expect(balances()).toEqual([
+        ...(starting ? [{ ...stock, remaining: 0 }] : []),
+        { item: 'incense', remaining: 1 },
+      ]);
+      expect(balances('guest')).toBeUndefined();
+    },
+  );
   it('keeps a single movable spirit through Trance, saves, dismissal and recall without refunding incense', () => {
     const { t, begin, finish, bundle } = setup('wizard');
     t.rejected(order(t, 'incense', {}, 'guest'), 'not-authorized');
