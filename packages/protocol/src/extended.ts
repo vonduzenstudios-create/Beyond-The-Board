@@ -61,6 +61,9 @@ export const CampSchema = z.object({
           unavailable: z.string().optional(),
         })
         .optional(),
+      sorcery: z
+        .object({ count: z.number().int().min(0).max(10), unavailable: z.string().optional() })
+        .optional(),
       arcane: z
         .object({
           budget: z.number().int().min(1).max(10),

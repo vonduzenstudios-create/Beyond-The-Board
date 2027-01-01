@@ -1893,6 +1893,35 @@ it('confirms a Magical Cunning rite without letting the client choose the count 
   expect(root.textContent).toContain('Finish a Long Rest.');
   expect(root.textContent).not.toContain('Confirm one-minute rite');
 });
+it('offers Sorcerous Restoration without forcing it at full HP', async () => {
+  const sent: CommandInput[] = [];
+  const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });
+  const recovery = {
+    short: 'spending' as const,
+    exhaustion: 0,
+    constitution: 2,
+    missing: 0,
+    dice: [{ count: 5, left: 5, die: 6 }],
+    sorcery: { count: 2 },
+  };
+  const camp = { characterId: 'c0', rested: false, hours: 8, recovery };
+  await act(() => render(h(RestPanel, { camp, combat, seq: 17 }), root));
+  expect(sent).toEqual([]);
+  await act(() => button('Regain 2 Sorcery Points').click());
+  const used = {
+    ...camp,
+    recovery: { ...recovery, sorcery: { count: 0, unavailable: 'No further use.' } },
+  };
+  await act(() => render(h(RestPanel, { camp: used, combat, seq: 18 }), root));
+  expect(root.textContent).toContain('No further use.');
+  expect(root.textContent).not.toContain('Regain 2 Sorcery');
+  await act(() => button('Done with Hit Dice · Finish recovery').click());
+  expect(sent).toEqual([
+    { type: 'Recover', payload: { characterId: 'c0', action: 'restore-sorcery', seq: 17 } },
+    { type: 'Recover', payload: { characterId: 'c0', action: 'done', seq: 18 } },
+  ]);
+});
+
 it('offers Arcane Recovery at full HP and sends one selection with the current sequence', async () => {
   const sent: CommandInput[] = [];
   const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });

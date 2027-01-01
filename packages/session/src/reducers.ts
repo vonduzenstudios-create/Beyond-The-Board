@@ -202,7 +202,8 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
             exhaustion: p.level || undefined,
             ...(p.level === 6 ? { resting: undefined, shortRest: undefined } : {}),
           };
-        if (p.action === 'arcane' || p.action === 'cunning') return { ...c, expended: p.expended };
+        if (p.action === 'arcane' || p.action === 'cunning' || p.action === 'restore-sorcery')
+          return { ...c, expended: p.expended };
         if (p.action === 'spend' && p.die)
           return { ...c, hitDiceUsed: [...(c.hitDiceUsed ?? []), p.die], expended: p.expended };
         if (p.action === 'finish') return { ...c, shortRest: 'spending', expended: p.expended };

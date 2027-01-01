@@ -342,8 +342,11 @@ The single-class builder checks two distinct Metamagic choices. Innate
 Sorcery, Sorcery Points and Sorcerous Restoration have separate limits.
 
 [SRD 5.2.1 pp. 64–70](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=64).
-The playable roster stays unchanged. Slot conversion and activating the
-Sorcerer powers remain separate. Short Rest never spends restoration by itself.
+The level-five neutral Sorcerer can restore up to two spent Sorcery Points
+when completing a Short Rest (#422, p. 66). It takes an explicit choice,
+once per Long Rest. A player can finish recovery without spending it.
+The playable roster stays unchanged. Slot conversion, Innate Sorcery and
+active Metamagic remain separate.
 
 ## Barbarian build mechanics (#283)
 

@@ -642,6 +642,7 @@ export const RecoveryChangedEventSchema = event(
       'exhaustion',
       'arcane',
       'cunning',
+      'restore-sorcery',
     ]),
     die: z.number().int().positive().optional(),
     roll: z.number().int().positive().optional(),

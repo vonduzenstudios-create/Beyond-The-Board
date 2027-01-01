@@ -85,6 +85,32 @@ export const recover: CommandDefinition<'Recover'> = {
       return accept(event);
     }
     if (p.slots) return reject('out-of-bounds', 'Choose spell slots only for Arcane Recovery.');
+    if (action === 'restore-sorcery') {
+      const option = info.sorcery;
+      if (info.short !== 'spending' || !option?.count || option.unavailable)
+        return deny(
+          option?.unavailable ?? 'Choose Sorcerous Restoration when finishing a Short Rest.',
+        );
+      if (die !== undefined || manual !== undefined)
+        return reject('out-of-bounds', 'Sorcerous Restoration does not use Hit Dice.');
+      const pool = { kind: 'uses' as const, resourceId: 'sorcery-points' };
+      const restored = withExpended(
+        actor.expended,
+        pool,
+        expendedOf(actor.expended, pool) - option.count,
+      );
+      out.expended = withExpended(
+        restored,
+        { kind: 'uses', resourceId: 'sorcerous-restoration' },
+        1,
+      );
+      out.label =
+        'uses Sorcerous Restoration · restores ' +
+        option.count +
+        ' Sorcery ' +
+        (option.count === 1 ? 'Point' : 'Points');
+      return accept(event);
+    }
     if (action === 'cunning') {
       const rite = info.cunning;
       if (!rite?.count || rite.unavailable)

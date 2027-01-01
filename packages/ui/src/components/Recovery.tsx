@@ -19,7 +19,7 @@ export function RecoveryPanel({
   combat: CombatModel;
   seq: number;
 }) {
-  const { dice, short, constitution, missing, exhaustion, arcane } = camp.recovery!;
+  const { dice, short, constitution, missing, exhaustion, arcane, sorcery } = camp.recovery!;
   const [manual, enter] = useState('');
   const [from, replace] = useState('');
   const [to, learn] = useState('');
@@ -88,6 +88,25 @@ export function RecoveryPanel({
       )}
       {short === 'spending' && (
         <>
+          {sorcery && (
+            <section aria-label="Sorcerous Restoration">
+              <strong>Sorcerous Restoration</strong>
+              {sorcery.unavailable ? (
+                <p>{sorcery.unavailable}</p>
+              ) : (
+                <>
+                  <p>Once per Long Rest. Finish recovery without using it to save it for later.</p>
+                  <button
+                    class="chip"
+                    type="button"
+                    onClick={() => combat.recover({ ...base, action: 'restore-sorcery' })}
+                  >
+                    Regain {sorcery.count} Sorcery {sorcery.count === 1 ? 'Point' : 'Points'}
+                  </button>
+                </>
+              )}
+            </section>
+          )}
           {arcane && (
             <section aria-label="Arcane Recovery">
               <strong>Arcane Recovery</strong>
@@ -223,7 +242,7 @@ export function RecoveryPanel({
           <button type="button" class="chip" onClick={() => change('done')}>
             {book
               ? 'Done with Hit Dice · Finish without changing spells'
-              : arcane
+              : arcane || sorcery
                 ? 'Done with Hit Dice · Finish recovery'
                 : 'Done with Hit Dice'}
           </button>

@@ -9680,6 +9680,94 @@ describe('casting between fights', () => {
     expect(actor().expended?.uses ?? {}).toEqual({});
     expect(combatLoadout(t.session.world, actor()).handsPool).toBe(25);
   });
+  describe('Sorcerous Restoration (#422)', () => {
+    function sorcererAtRest(level: number, points: number) {
+      const bundle = content({ creatures: [sorcererData(level)] });
+      const t = table(1, bundle);
+      const cmd = (
+        action: CommandOf<'Recover'>['payload']['action'],
+        extra: Partial<CommandOf<'Recover'>['payload']> = {},
+        who = 'host',
+      ) =>
+        t.player(who, {
+          type: 'Recover',
+          payload: { characterId: id, action, seq: t.state.lastSeq, ...extra },
+        });
+      const option = () =>
+        PlayerViewSchema.parse(t.session.projectFor('host')).camps!.find(
+          (c) => c.characterId === id,
+        )!.recovery?.sorcery;
+      const actor = () => t.state.creatures[id]!;
+      const spend = (resourceId: string, expended: number) =>
+        t.ok(
+          t.player('host', {
+            type: 'CorrectCharacterResource',
+            payload: { characterId: id, resource: { kind: 'uses', resourceId }, expended },
+          }),
+        );
+      spend('innate-sorcery', 1);
+      if (points) spend('sorcery-points', points);
+      return { t, bundle, cmd, option, actor, spend };
+    }
+    const restore = 'restore-sorcery';
+    it.each([1, 2, 5])(
+      'restores the eligible points from a deficit of %i only on request and preserves other uses',
+      (points) => {
+        const { t, bundle, cmd, option, actor, spend } = sorcererAtRest(5, points);
+        expect(option()).toBeUndefined();
+        t.rejected(cmd(restore), 'not-now');
+        t.ok(cmd('begin'));
+        t.rejected(cmd(restore), 'not-now');
+        t.ok(cmd('finish'));
+        expect(option()?.count).toBe(Math.min(2, points));
+        expect(t.session.projectFor('guest').camps?.some((c) => c.characterId === id)).not.toBe(
+          true,
+        );
+        const before = t.state;
+        t.rejected(cmd(restore, {}, 'guest'), 'not-authorized');
+        t.rejected(cmd(restore, { seq: t.state.lastSeq - 1 }), 'not-now');
+        t.rejected(cmd(restore, { slots: [1] }), 'out-of-bounds');
+        t.rejected(cmd(restore, { die: 6 }), 'out-of-bounds');
+        expect(t.state).toEqual(before);
+        const back = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+        if (!back.ok) throw Error(back.problems.join(', '));
+        const result = t.ok(cmd(restore));
+        for (const batch of result.batches) back.session.replay(batch);
+        expect(back.session.getState()).toEqual(t.state);
+        expect(actor().shortRest).toBe('spending');
+        expect(actor().expended?.uses?.['sorcery-points'] ?? 0).toBe(Math.max(0, points - 2));
+        expect(actor().expended?.uses).toMatchObject({
+          'innate-sorcery': 1,
+          'sorcerous-restoration': 1,
+        });
+        expect(option()?.unavailable).toContain('Long Rest');
+        t.rejected(cmd(restore), 'not-now');
+        t.ok(cmd('done'));
+        t.ok(cmd('begin'));
+        t.ok(cmd('finish'));
+        t.rejected(cmd(restore), 'not-now');
+        t.ok(cmd('done'));
+        t.ok(rest(t, 'begin'));
+        t.ok(rest(t, 'finish'));
+        spend('sorcery-points', 2);
+        t.ok(cmd('begin'));
+        t.ok(cmd('finish'));
+        expect(option()).toEqual({ count: 2 });
+      },
+    );
+    it.each([
+      [4, 3],
+      [5, 0],
+    ] as const)('does not spend a use at level %i with %i spent points', (level, points) => {
+      const { t, cmd, option, actor } = sorcererAtRest(level, points);
+      t.ok(cmd('begin'));
+      t.ok(cmd('finish'));
+      if (level < 5) expect(option()).toBeUndefined();
+      else expect(option()?.unavailable).toBe('No Sorcery Points spent.');
+      t.rejected(cmd(restore), 'not-now');
+      expect(actor().expended?.uses?.['sorcerous-restoration']).toBeUndefined();
+    });
+  });
   it('keeps Sorcerous Restoration optional and clears each Sorcerer pool after a Long Rest (#376)', () => {
     const bundle = content({ creatures: [sorcererData()] });
     const t = table(1, bundle);
