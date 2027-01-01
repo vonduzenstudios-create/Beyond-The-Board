@@ -275,6 +275,114 @@ it('inspects only the current known area, preserving the draft and targets (#447
     root.remove();
   }
 });
+it('finds and pins a nearby ally from Party without pointing through an area boundary (#558)', async () => {
+  const ui = createUiState(),
+    sent: CommandInput[] = [];
+  const play = createPlayModel({ ui, submit: (c: CommandInput) => sent.push(c), hostNow: () => 0 });
+  const handouts = createHandoutReader(),
+    root = document.createElement('div');
+  document.body.append(root);
+  const draw = async (col: number, actor = 'hero') => {
+    const view = {
+      you: { playerId: 'p', characterIds: [actor] },
+      gameMasterId: 'aldric',
+      players: [],
+      location: {
+        id: 'scene',
+        map: {
+          minCol: 0,
+          rows: ['AAB'],
+          regions: [
+            { key: 'A', id: 'arch', name: 'Arch' },
+            { key: 'B', id: 'bridge', name: 'Bridge' },
+          ],
+        },
+      },
+      creatures: [
+        {
+          name: 'First',
+          entityId: 'hero',
+          faction: 'party',
+          controlledBy: 'p',
+          position: { x: 300, y: 0, z: 300 },
+        },
+        {
+          name: 'Scout',
+          entityId: 'scout',
+          faction: 'party',
+          controlledBy: null,
+          down: true,
+          position: { x: col * 600 + 300, y: 0, z: 300 },
+        },
+      ],
+      objects: [],
+      journal: [],
+      queue: [],
+      chronicle: [],
+      transcript: [],
+      objectives: [],
+      adventureState: [],
+      handouts: [],
+      encounter: null,
+    } as unknown as PlayerView;
+    await act(() => {
+      ui.view.value = view;
+      render(
+        h(AdventureTools, {
+          view,
+          play,
+          handouts,
+          character: undefined,
+          combat: undefined,
+          facing: ui.walkFacing,
+        }),
+        root,
+      );
+    });
+  };
+  const party = () => root.querySelector('[aria-label="Party on this map"]')!;
+  const toggle = async () =>
+    act(() => [...root.querySelectorAll('button')].find((b) => b.textContent === 'Party')!.click());
+  const pin = () => root.querySelector('[aria-label="Pinned direction"]');
+  try {
+    play.draft.value = 'Help our scout.';
+    play.chosenTargets.value = ['scout'];
+    await draw(1);
+    await toggle();
+    expect(party().textContent).toContain('First · You · Your position');
+    expect(party().textContent).toContain('Arch · 5 ft east');
+    expect(party().textContent).toContain('Down');
+    expect(party().querySelectorAll('button')).toHaveLength(1);
+    await act(() => {
+      ui.walkFacing.value = { actor: 'hero', heading: 'north' };
+    });
+    expect(party().textContent).toContain('5 ft east · To your right');
+    await act(() =>
+      party().querySelector<HTMLButtonElement>('[aria-label="Pin direction to Scout"]')!.click(),
+    );
+    await toggle();
+    expect(pin()?.textContent).toContain('Scout · 5 ft east · To your right');
+    await toggle();
+    expect(party().querySelector('button')?.getAttribute('aria-pressed')).toBe('true');
+    await act(() => {
+      ui.walkFacing.value = { actor: 'other', heading: 'north' };
+    });
+    expect(party().textContent).not.toContain('To your right');
+    await draw(2);
+    expect(party().textContent).toContain('Bridge');
+    expect(party().textContent).not.toMatch(/ft|Pin direction/);
+    expect(pin()).toBeNull();
+    await draw(1, 'absent');
+    expect(party().textContent).not.toMatch(/ft|Pin direction|Your position/);
+    expect(play.draft.value).toBe('Help our scout.');
+    expect(play.chosenTargets.value).toEqual(['scout']);
+    expect(sent).toEqual([]);
+  } finally {
+    await act(() => render(null, root));
+    root.remove();
+  }
+});
+
 it('shows current-map party HP to a guest without interrupting a draft (#456)', async () => {
   const ui = createUiState(),
     sent: CommandInput[] = [],
