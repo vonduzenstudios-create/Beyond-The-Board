@@ -247,9 +247,11 @@ it fires. Damage on the last shot still resolves. A one-minute search after
 combat recovers half the pieces used, rounded down (SRD 5.2.1, pp. 89, 96,
 `srd-5.2.1`). Track each kind separately across loose bundles. The search
 is available once at the battle location until the character's next fight.
-As with armor, the player confirms the time. Bundle load stays at its
-catalog weight. Packed supplies, free hands, Loading and monster ammunition
-are outside this step.
+As with armor, the player confirms the time. The sheet and Gear use the
+remaining pieces to calculate carried weight (#406). Divide bundle weight
+in proportion to the number left and round once per item definition to
+the nearest hundredth of a pound (`implementation`). Packed supplies retain
+their full weight. Monster ammunition stays outside this step.
 
 ## Weapons, ammunition, tools and foci (C3c, ADR 0031)
 

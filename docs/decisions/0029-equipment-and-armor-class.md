@@ -136,6 +136,16 @@ the owner's projections. A search removes the spent pieces it recovers and clear
 the encounter counts. Old gear without counters is full. Only the controller
 sees the inventory. The spend event is server-only.
 
+## Carried ammunition (#406)
+
+The sheet and Gear share a single load calculation using the controller's
+existing spent counters. A partial stack contributes the catalog weight in
+proportion to the pieces left. Combine partial stacks of the same definition
+and round to the nearest hundredth of a pound, with ties up. This is an
+implementation choice. Whole bundles, contents of packs and unspent starting
+equipment retain their catalog values. Recovery changes the same counters.
+No save, protocol or capacity changes are needed.
+
 ## Original consequences
 
 - No change to protocol, saves, session state, GM context or existing adventure content. Wren and

@@ -109,6 +109,46 @@ describe('character weapon attacks (C3c)', () => {
     );
   });
 
+  it('rounds remaining ammunition once per definition and leaves the pack intact', () => {
+    const bolts = {
+      ...arrows,
+      id: 'bolts',
+      name: 'Bolts',
+      weightLb: 1.5,
+      ammunition: { count: 20, type: 'bolt' },
+    };
+    const result = load(
+      [
+        criminalRogueData('r', {
+          equipment: [
+            { item: 'bolts' },
+            { item: 'test-arms-pack' },
+            { item: 'bolts' },
+            { item: 'arrows', quantity: 2 },
+          ],
+        }),
+      ],
+      [bolts],
+    );
+    if (!result.ok) throw new Error(result.problems.map((p) => p.message).join(' '));
+    const current = (spent?: number[]) =>
+      characterLoad(result.bundle.creatures.get('r')!, result.bundle, spent)!;
+    expect(current().carried.totalLb).toBe(11);
+    expect(current([0, 0, 0, 0])).toEqual(current());
+    // A single bolt is 0.075 lb. Two partial stacks with one each weigh 0.15 lb.
+    const two = current([19, 0, 19, 40]);
+    expect(two.carried.totalLb).toBe(6.15);
+    expect(two.carried.lines.find((line) => line.itemId === 'bolts')).toMatchObject({
+      lb: 0.15,
+      provenance: 'implementation',
+    });
+    expect(current([20, 0, 19, 40]).carried.totalLb).toBe(6.08);
+    expect(current([20, 0, 20, 40]).carried.totalLb).toBe(6);
+    expect(current([20, 0, 20, 39]).carried.totalLb).toBe(6.05);
+    expect(two.capacity).toEqual(current().capacity);
+    expect(current().carried.totalLb).toBe(11);
+  });
+
   it('reads a pack as its contents, the same as listing them directly', () => {
     const profile = (equipment: Record<string, unknown>[]) => {
       const bundle = bundleOf(criminalRogueData('r', { equipment }));
