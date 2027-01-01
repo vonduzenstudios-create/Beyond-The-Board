@@ -2523,12 +2523,52 @@ it('keeps long conditions out of the initiative name and health columns', async 
   );
   expect(row.querySelector('.combat__health')?.textContent).not.toContain('protection');
 });
+it.each([false, true])(
+  'quotes effective Speed on a remaining Dash with an ordinary drag price, bonus %s (#583)',
+  async (bonus) => {
+    const sent = await mountFight((fight) => {
+      Object.assign(fight.turn!, {
+        speedFeet: 20,
+        actionUsed: bonus,
+        cunningAction: bonus,
+        movementLeftFeet: 5,
+        grappling: true,
+        movementCostFactor: 2,
+      });
+    });
+    expect(root.querySelector('.combat__status')?.textContent).toContain(
+      'Dragging · 10 ft per ordinary square',
+    );
+    await act(() => button(bonus ? 'Bonus Dash · +20 ft' : 'Dash · +20 ft').click());
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject(
+      bonus
+        ? { type: 'CombatAction', payload: { action: 'dash', bonus: true } }
+        : { type: 'CombatDash' },
+    );
+  },
+);
+it('does not charge a second price for a trained drag while crawling (#583)', async () => {
+  await mountFight((fight) => {
+    Object.assign(fight.turn!, {
+      prone: true,
+      speedFeet: 30,
+      grappling: true,
+      movementCostFactor: 2,
+    });
+  });
+  const status = root.querySelector('.combat__status')?.textContent;
+  expect(status).toContain('Crawling · 10 ft per ordinary square');
+  expect(status).not.toContain('dragging');
+});
+
 it('does not offer Dash or walking when Speed is zero after an attack', async () => {
   await mountFight((fight) => {
     Object.assign(fight.turn!, { speedFeet: 0, actionUsed: true, aimed: true, bonusUsed: true });
     fight.spells = [];
   });
   expect(button('Dash').disabled).toBe(true);
+  expect(root.querySelector('.combat__status')?.textContent).toContain('Steady Aim · Speed 0');
   expect(root.textContent).toContain('No movement left');
   expect(root.textContent).not.toContain('Move or end');
 });

@@ -119,6 +119,12 @@ Disadvantage. Attacks against you have Advantage from within 5 feet
 and Disadvantage from farther away. Crawling costs an extra 5 feet
 per square. **Stand up** shows the cost, half your current Speed.
 
+When crawling or paying extra to drag someone, initiative and the
+first-person compass show the cost of entering an ordinary square.
+Difficult ground adds another 5 feet. When available, **Dash** and
+**Bonus Dash** show how many feet they add at your current Speed.
+They leave the cost per square unchanged.
+
 A typical combat step costs 5 feet, or 10 feet to enter difficult terrain.
 Crawling or dragging can change the price. Normal exploration has no
 movement budget. Travel lists the number of known difficult squares in

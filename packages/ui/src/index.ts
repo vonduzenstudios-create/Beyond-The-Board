@@ -64,6 +64,7 @@ export type {
   VoiceSpeaker,
 } from './view-models/voice';
 export {
+  movementStatus,
   combatLogText,
   combatRollLabel,
   createCombatModel,

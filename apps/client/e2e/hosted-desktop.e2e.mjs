@@ -653,6 +653,14 @@ async function exercise(browser, base) {
   await dropProne.click();
   const stand = page.getByRole('button', { name: 'Stand up · 15 ft', exact: true });
   await stand.waitFor();
+  const crawlPrice = 'Crawling · 10 ft per ordinary square';
+  await page.locator('.combat--active .combat__status').filter({ hasText: crawlPrice }).waitFor();
+  await page.getByRole('button', { name: 'Dash · +30 ft', exact: true }).waitFor();
+  await page.keyboard.press('f');
+  await walking.filter({ hasText: crawlPrice }).waitFor();
+  assert.match(await walking.innerText(), /Difficult ground .*15 ft to enter/);
+  await page.keyboard.press('f');
+  await walking.waitFor({ state: 'hidden' });
   assert.equal((await allowance.innerText()).trim(), startFeet - 15 + ' ft left');
   await stand.click();
   await dropProne.waitFor();
@@ -716,7 +724,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price',
   );
 }
 

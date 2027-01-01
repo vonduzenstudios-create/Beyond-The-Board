@@ -20,7 +20,7 @@ import {
   type GridCell,
   type GridMap,
 } from '@btb/spatial';
-import { adventureShortcut, doorAction, heldKeys, type UiState } from '@btb/ui';
+import { adventureShortcut, doorAction, heldKeys, movementStatus, type UiState } from '@btb/ui';
 import { rememberControl, type PreferenceStore as WalkStorage } from '../app/desktop-preferences';
 import { Color, Euler, Quaternion, Vector3 } from 'three';
 import type { GameClient } from '../net/game-client';
@@ -739,12 +739,14 @@ export class WalkMode {
       turn?.yours && turn.creatureId === character.entityId
         ? turn.movementLeftFeet + ' ft left · WASD to move · Arrows to look · F returns to table'
         : this.walkHint;
+    const motion = turn && turn.creatureId === character.entityId ? movementStatus(turn) : '';
     if (locked || tooShort) {
       this.held.clear();
       if (view.encounter?.roll) hint = 'Waiting for a roll. You can still look around.';
       else if (!turn?.yours || turn.creatureId !== character.entityId)
         hint = 'Waiting for your turn. You can still look around.';
-      else if (locked) hint = 'You cannot move right now. You can still look around.';
+      else if (locked)
+        hint = (motion || 'You cannot move right now') + '. You can still look around.';
       else if (turn) hint = stepHint(minimum, turn.movementLeftFeet);
     } else if (turn?.yours && grid.difficultTerrain && !this.pending && !this.returning) {
       let ground = this.ground;
@@ -766,6 +768,7 @@ export class WalkMode {
       }
       hint += ground.hint;
     }
+    if (!locked && motion) hint += ' · ' + motion;
     if (
       !locked &&
       !tooShort &&

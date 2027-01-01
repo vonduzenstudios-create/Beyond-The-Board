@@ -1651,6 +1651,47 @@ it.each([true, false])(
   },
 );
 
+it('explains only your active movement rule and clears it on roll or turn change (#583)', () => {
+  const t = table(true, undefined, false);
+  const encounter = t.ui.view.value!.encounter!,
+    turn = encounter.turn!;
+  Object.assign(turn, { prone: true, movementCostFactor: 2, speedFeet: 30 });
+  t.frames(1);
+  expect(t.hint.textContent).toContain('Crawling · 10 ft per ordinary square');
+  Object.assign(turn, { grappling: true, movementCostFactor: 3, movementLeftFeet: 5 });
+  t.frames(1);
+  expect(t.hint.textContent).toContain('Crawling and dragging · 15 ft per ordinary square');
+  expect(t.hint.textContent).toContain('This step needs 15 ft');
+  Object.assign(turn, { speedFeet: 0, canEscape: true });
+  t.frames(1);
+  expect(t.hint.textContent).toContain('Grappled · Speed 0');
+  expect(t.hint.textContent).not.toContain('Crawling');
+  turn.aimed = true;
+  t.frames(1);
+  expect(t.hint.textContent).toContain('Steady Aim · Speed 0');
+  turn.paralyzed = true;
+  t.frames(1);
+  expect(t.hint.textContent).toContain('Paralyzed · Speed 0');
+  encounter.roll = {
+    rollId: 1,
+    kind: 'attack',
+    creatureId: 'hero-1',
+    yours: true,
+    deadlineAt: null,
+    request: { purpose: 'attack', terms: [{ count: 1, sides: 20 }], modifiers: [] },
+  };
+  t.frames(1);
+  expect(t.hint.textContent).toContain('Waiting for a roll');
+  expect(t.hint.textContent).not.toContain('Speed 0');
+  encounter.roll = null;
+  turn.yours = false;
+  t.frames(1);
+  expect(t.hint.textContent).toContain('Waiting for your turn');
+  expect(t.hint.textContent).not.toContain('Speed 0');
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
+
 it('keeps the eye still with no movement and requires fresh input after a roll', () => {
   const t = table(true, undefined, false);
   const encounter = t.ui.view.value!.encounter!;
