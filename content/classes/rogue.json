@@ -156,7 +156,7 @@
     },
     {
       "name": "Cunning Strike",
-      "summary": "Choose Trip before a direct Sneak Attack. Trade one damage die for a chance to knock a Large or smaller target Prone. The target makes a Dexterity save after damage. Poison and Withdraw are not available yet.",
+      "summary": "Choose Trip before a direct Sneak Attack. Trade 1d6 to knock a Large or smaller target Prone on a failed Dexterity save after damage. Poison and Withdraw are unavailable.",
       "automation": { "status": "applied" },
       "grants": [{ "kind": "combat-feature", "feature": "cunning-trip" }],
       "level": 5
