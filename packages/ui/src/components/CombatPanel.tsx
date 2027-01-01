@@ -589,9 +589,9 @@ export function CombatPanel({
           characterId: turn.creatureId,
           turnId: turn.turnId,
           action,
-          bonus,
-          targetId,
-          detail,
+          ...(bonus ? { bonus: true } : {}),
+          ...(targetId !== undefined ? { targetId } : {}),
+          ...(detail !== undefined ? { detail } : {}),
         },
       });
   };
