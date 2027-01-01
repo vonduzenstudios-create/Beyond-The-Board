@@ -240,7 +240,7 @@ it('shows current-map party HP to a guest without interrupting a draft (#456)', 
       [...root.querySelectorAll('button')].find((b) => b.textContent === 'Party')!.click(),
     );
     const panel = () => root.querySelector('[aria-label="Party on this map"]')!;
-    const first = () => panel().querySelector('li')!.textContent!;
+    const first = () => panel().querySelector('li')!.textContent;
     expect(first()).toContain('Scout · Walker');
     expect(first()).toContain('Arch');
     expect(first()).toContain('16/23 HP · 3 temporary HP · Exhaustion 1');
