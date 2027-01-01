@@ -15,6 +15,9 @@ it('distinguishes the active cap from measured FPS and shows desktop intervals n
     await act(() => {
       ui.perf.value = {
         drawLimit,
+        bufferWidth: 960,
+        bufferHeight: 540,
+        sceneObjects: 37,
         fps: 29.2,
         frameMs: 34.25,
         worstFrameMs: 34.5,
@@ -35,6 +38,9 @@ it('distinguishes the active cap from measured FPS and shows desktop intervals n
     expect(values).toMatchObject({
       FPS: '29',
       'Draw limit': drawLimit ? drawLimit + ' FPS' : 'Display rate',
+      '3D pixels': '960 × 540',
+      'Scene objects': '37',
+      'Draw calls': '8',
       Worst: '34.5 ms',
       CPU: '2.75 ms',
     });

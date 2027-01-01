@@ -21,6 +21,7 @@ import {
   WorldPresentation,
   type LoadedWorldPack,
   PerfMonitor,
+  enabledSceneObjects,
   TabletopScene,
   XrSessionController,
 } from '@btb/rendering';
@@ -936,8 +937,17 @@ export async function bootstrap({
   effect(resize);
 
   const perf = new PerfMonitor();
+  let drawnLayers = scene.camera.layers.mask;
   perf.subscribe((snapshot) => {
-    if (ui.perfVisible.value) ui.perf.value = { ...snapshot, drawLimit: drawLimit.activeLimit };
+    if (ui.perfVisible.value && desktop() && !snapshot.xrActive) {
+      ui.perf.value = {
+        ...snapshot,
+        drawLimit: drawLimit.activeLimit,
+        bufferWidth: canvas.width,
+        bufferHeight: canvas.height,
+        sceneObjects: enabledSceneObjects(scene.scene, drawnLayers),
+      };
+    }
     if (scene.perfPanel.mesh.visible) scene.perfPanel.draw(snapshot);
   });
 
@@ -996,7 +1006,11 @@ export async function bootstrap({
     )
       return;
     perf.beginFrame(frameStart);
-    renderer.render(scene.scene, glass.camera ?? scene.camera);
+    // The dice animation can finish before Perf samples this draw. Read its
+    // camera only once and keep just the layer mask for the sample.
+    const camera = glass.camera ?? scene.camera;
+    drawnLayers = camera.layers.mask;
+    renderer.render(scene.scene, camera);
     glass.draw(dt);
     if (gated && gate?.isConnected && enter?.disabled && enter.onclick && scene.worldPresentation) {
       gate.classList.add('hall-ready');
