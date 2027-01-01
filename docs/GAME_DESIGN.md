@@ -300,7 +300,11 @@ slot level at the end. For example, “I cast Command Halt on slot 2 and
 slot 3 at level 2.” For Magic Missile or Scorching Ray, name one target
 for every hit or list each hit separately. “I cast Magic Missile on
 slot 2, slot 3 and slot 2” sends two darts to the first foe and one
-to the second. Check the assignment before confirming **Cast**.
+to the second. Check the numbered rays or darts and the initiative
+slot beside each name before confirming **Cast**. Rays show the
+attack modifiers for each target. Darts hit automatically. In the
+Spellbook, **Undo** removes the last assignment. Changing the spell
+slot clears the list.
 
 Cure Wounds, Healing Word and Mass Healing Word show each party
 member’s missing HP before you cast. A character at full health gains
@@ -632,7 +636,8 @@ checks both prepared spells in her Spellbook, casts Shield of Faith
 and compares Armor Class in initiative and Party before and after
 ending concentration. A third game prepares Burning Hands for Eli.
 The browser applies paralysis to visible foes and compares the warning
-on Burning Hands with the Constitution save on Thunderwave.
+on Burning Hands with the Constitution save on Thunderwave. It also
+assigns three rays to one foe, then undoes the third assignment.
 The browser uses a fresh context
 with no connection to a game server. This checks software behavior only.
 Aldric's responses require independent live Haiku evidence. Runner graphics timings

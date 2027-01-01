@@ -3163,8 +3163,12 @@ it('labels the final Bane die in both the manual prompt and the attack log (#623
   ).toContain('13 + 2 − 4 (Bane) + 3 = 14');
 });
 
-it('can split darts and only commits the completed assignment', async () => {
-  const sent = await mountFight();
+it('shows the same ordered targets for typed and clicked darts without attack modifiers (#652)', async () => {
+  const sent = await mountFight((f) => {
+    f.combatants[1]!.conditions = ['paralyzed'];
+    f.combatants[2]!.conditions = ['prone'];
+  });
+  const assigned = 'Dart 1 → Wolf · 2, Dart 2 → Wolf · 3, Dart 3 → Wolf · 2';
   await act(() => button('Spellbook').click());
   await act(() => button('Magic Missile').click());
   await act(() => button('Split darts').click());
@@ -3172,9 +3176,98 @@ it('can split darts and only commits the completed assignment', async () => {
     expect(button('Cast Magic Missile').disabled).toBe(true);
     await act(() => button('Select Magic Missile on ' + name).click());
   }
+  expect(root.textContent).toContain(assigned);
   expect(sent).toEqual([]);
   await act(() => button('Cast Magic Missile').click());
   expect(sent).toMatchObject([{ payload: { targets: ['c1', 'c2', 'c1'], level: 1 } }]);
+  await draft('I cast Magic Missile on slot 2, slot 3 and slot 2.');
+  expect(root.textContent).toContain('Magic Missile · Level 1 · ' + assigned);
+  expect(root.textContent).not.toContain('Hit becomes critical');
+  expect(sent).toHaveLength(1);
+  await act(() => button('Cast').click());
+  expect(sent[1]).toEqual(sent[0]);
+});
+
+it('drops a stale assignment label and prevents a cast when a target leaves the list (#652)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight(undefined, ui);
+  await act(() => button('Spellbook').click());
+  await act(() => button('Magic Missile').click());
+  await act(() => button('Split darts').click());
+  for (let i = 0; i < 3; i++)
+    await act(() => button('Select Magic Missile on Wolf · 2 · 5 ft').click());
+  expect(button('Cast Magic Missile').disabled).toBe(false);
+  const before = ui.view.value!;
+  const fight = before.encounter!;
+  await act(() => {
+    ui.view.value = {
+      ...before,
+      encounter: {
+        ...fight,
+        spells: fight.spells!.map((s) =>
+          s.id === 'magic-missile' ? { ...s, targets: ['c2'] } : s,
+        ),
+      },
+    };
+  });
+  expect(root.textContent).toContain('Dart 1 → Target unavailable');
+  expect(root.textContent).not.toContain('Dart 1 → Wolf');
+  expect(button('Cast Magic Missile').disabled).toBe(true);
+  expect(sent).toEqual([]);
+});
+
+it('keeps each split ray’s attack hint through undo and resets the list on a slot change (#652)', async () => {
+  const sent = await mountFight((f) => {
+    f.combatants[1]!.conditions = ['paralyzed'];
+    f.combatants[2]!.conditions = ['hidden', 'prone'];
+    f.spells!.push({
+      ...f.spells![1]!,
+      id: 'scorching-ray',
+      name: 'Scorching Ray',
+      level: 2,
+      slots: [2, 3],
+      halfCoverTargets: ['c2'],
+    });
+  });
+  const near = ' · Paralyzed target (Advantage) · Hit becomes critical';
+  const far = ' · Half Cover (+2 AC)';
+  await act(() => button('Spellbook').click());
+  await act(() => button('Scorching Ray').click());
+  await act(() => button('Split rays').click());
+  const pick = async (slot: number) =>
+    act(() =>
+      button(
+        'Select Scorching Ray on Wolf · ' + (slot === 2 ? '2 · 5 ft' + near : '3 · 10 ft' + far),
+      ).click(),
+    );
+  await pick(2);
+  await pick(3);
+  await act(() => button('Undo').click());
+  expect(root.textContent).toContain('Ray 1 → Wolf · 2' + near);
+  expect(root.textContent).not.toContain('Ray 2 →');
+  const slot = root.querySelector<HTMLSelectElement>('[aria-label="Scorching Ray slot"]')!;
+  await act(() => {
+    slot.value = '3';
+    slot.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(root.textContent).not.toContain('Ray 1 →');
+  const order = [3, 2, 2, 3];
+  for (const target of order) {
+    expect(button('Cast Scorching Ray').disabled).toBe(true);
+    await pick(target);
+  }
+  const assigned = order
+    .map((id, i) => 'Ray ' + (i + 1) + ' → Wolf · ' + id + (id === 2 ? near : far))
+    .join(', ');
+  expect(root.textContent).toContain(assigned);
+  expect(sent).toEqual([]);
+  await act(() => button('Cast Scorching Ray').click());
+  await draft('I cast Scorching Ray on slot 3, slot 2, slot 2 and slot 3 at level 3.');
+  expect(root.textContent).toContain('Scorching Ray · Level 3 · ' + assigned);
+  expect(sent).toHaveLength(1);
+  await act(() => button('Cast').click());
+  expect(sent[1]).toEqual(sent[0]);
+  expect(sent[1]).toMatchObject({ payload: { level: 3, targets: ['c2', 'c1', 'c1', 'c2'] } });
 });
 
 it('casts Shield of Faith through Spellbook and by name without enabling the Shield reaction (#564)', async () => {

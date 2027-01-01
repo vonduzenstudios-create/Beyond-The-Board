@@ -15,6 +15,7 @@ import {
   reachHint,
   weaponBlocked,
   spellTargetHint,
+  splitCastText,
   attackTargetHint,
   areaTargetHint,
   concentrationText,
@@ -1050,11 +1051,20 @@ function SpellRow({
           )}
           {multi && (
             <>
-              <small>
+              <small aria-live="polite">
                 {split ? 'Assign each hit' : 'Choose up to ' + max} · {picks.length}/{max}{' '}
-                {picks
-                  .map((id) => name(id) + (healingHint(combat.tableView.value, spell, id) ?? ''))
-                  .join(', ')}
+                {split
+                  ? splitCastText(
+                      combat.tableView.value!,
+                      spell,
+                      rule?.rays ? 'Ray' : 'Dart',
+                      picks,
+                    )
+                  : picks
+                      .map(
+                        (id) => name(id) + (healingHint(combat.tableView.value, spell, id) ?? ''),
+                      )
+                      .join(', ')}
               </small>
               <button
                 type="button"
