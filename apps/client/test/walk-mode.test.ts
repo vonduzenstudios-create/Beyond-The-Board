@@ -946,6 +946,37 @@ it('remembers only allowed walking speeds and works with storage disabled', () =
   expect(blocked.value).toBe(50);
   finish();
 });
+it.each([false, true])(
+  'faces a current pin once without spending movement, combat %s (#573)',
+  (combat) => {
+    const t = table(combat, undefined, false);
+    const position = t.scene.camera.position.clone();
+    const { actor, face } = t.ui.walkFacing.value!;
+    const view = t.ui.view.value!;
+    face!({ ...view }, actor, 'east');
+    face!(view, 'another', 'east');
+    face!(view, actor, 'unknown');
+    t.ui.helpOpen.value = true;
+    face!(view, actor, 'east');
+    t.ui.helpOpen.value = false;
+    t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'w' }));
+    face!(view, actor, 'east');
+    t.target.dispatchEvent(Object.assign(new Event('keyup'), { key: 'w' }));
+    t.frames(1);
+    expect(t.ui.walkFacing.value?.heading).toBe('north');
+    face!(view, actor, 'southwest');
+    t.frames(3);
+    expect(t.ui.walkFacing.value?.heading).toBe('southwest');
+    expect(t.hint.textContent).toContain('Facing southwest · ');
+    expect(t.scene.camera.position.distanceTo(position)).toBeCloseTo(0);
+    expect(t.sent).toEqual([]);
+    expect(t.ui.view.value).toBe(view);
+    t.walk.exit();
+    face!(view, actor, 'north');
+    expect(t.ui.walkFacing.value).toBeUndefined();
+  },
+);
+
 it.each([false, true])('snaps once per horizontal keydown without moving, combat %s', (combat) => {
   const t = table(combat, undefined, false);
   const position = t.scene.camera.position.clone();

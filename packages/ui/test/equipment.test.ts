@@ -192,7 +192,16 @@ it('inspects only the current known area, preserving the draft and targets (#447
           .click(),
       );
     const reminder = () => root.querySelector('[aria-label="Pinned direction"]');
+    const turns: string[] = [];
+    const face = (_view: PlayerView, actor: string, direction: string) =>
+      turns.push(actor + ' ' + direction);
+    const turnButton = () =>
+      reminder()?.querySelector<HTMLButtonElement>('[aria-keyshortcuts="P"]');
+    await act(() => {
+      ui.walkFacing.value = { actor: 'west', heading: 'west', face };
+    });
     await pin('Iron gate');
+    expect(turnButton()).toBeNull();
     expect(reminder()?.textContent).toContain('Iron gate · Here');
     await press();
     expect(nearby()).toBeNull();
@@ -215,13 +224,22 @@ it('inspects only the current known area, preserving the draft and targets (#447
     });
     expect(reminder()?.textContent).toContain('5 ft east · Ahead');
     await act(() => {
-      ui.walkFacing.value = { actor: 'west', heading: 'west' };
+      ui.walkFacing.value = { actor: 'west', heading: 'west', face };
     });
     expect(reminder()?.textContent).toContain('5 ft east · Behind you');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', repeat: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', ctrlKey: true }));
+    expect(turns).toEqual([]);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p' }));
+    turnButton()!.click();
+    expect(turns).toEqual(['west east', 'west east']);
     await act(() => {
-      ui.walkFacing.value = { actor: 'east', heading: 'west' };
+      ui.walkFacing.value = { actor: 'east', heading: 'west', face };
     });
     expect(reminder()?.textContent).not.toContain('Behind you');
+    expect(turnButton()).toBeNull();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p' }));
+    expect(turns).toHaveLength(2);
     await act(() => {
       ui.walkFacing.value = undefined;
     });

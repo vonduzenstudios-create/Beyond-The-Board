@@ -424,6 +424,11 @@ updates as you turn. Both directions use the nearest 45°. You still
 need to find a way around obstacles. On the tabletop or when looking
 through a familiar, the pin keeps only your hero’s map bearing.
 
+In first person, release WASD and the arrow keys and choose **P · Face pin**
+or press P. The camera turns once to match that compass direction. You
+stay in place and keep your vertical look angle. If someone moves,
+press P again for their new bearing. No turn is offered for **Here**.
+
 The direction beside a name matches the first-person compass. The distance
 is an estimate across the grid to the nearest listed square in this area.
 A door can have a different direction on each side. **Here** means your

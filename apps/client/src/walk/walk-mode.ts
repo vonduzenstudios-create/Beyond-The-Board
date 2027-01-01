@@ -339,6 +339,33 @@ export class WalkMode {
     document.body.append(this.hint, this.sight);
   }
 
+  private readonly facePin = (view: PlayerView, actor: string, heading: string): void => {
+    const index = bearings.indexOf(heading);
+    const { ui } = this.deps;
+    if (
+      index < 0 ||
+      !this.walking ||
+      this.sharing ||
+      this.crossing ||
+      this.characterId !== actor ||
+      ui.view.peek() !== view ||
+      ui.helpOpen.peek() ||
+      view.pausedByHost ||
+      this.deps.throwing?.() ||
+      typing(document.activeElement) ||
+      this.held.size ||
+      this.looking.size ||
+      this.drag ||
+      this.pending ||
+      this.dirty ||
+      this.returning
+    )
+      return;
+    // Don't let G reuse a prompt from the previous direction.
+    this.passage = undefined;
+    this.walker.yaw = (-index * Math.PI) / 4;
+  };
+
   private showHint(message: string) {
     const heading = walkBearing(this.walker.yaw);
     const facing = this.deps.ui.walkFacing;
@@ -346,7 +373,7 @@ export class WalkMode {
     const actor = this.sharing ? undefined : this.characterId;
     if (!actor) facing.value = undefined;
     else if (previous?.actor !== actor || previous.heading !== heading)
-      facing.value = { actor, heading };
+      facing.value = { actor, heading, face: this.facePin };
     const text = 'Facing ' + heading + ' · ' + message;
     if (this.hint.textContent !== text) this.hint.textContent = text;
   }
