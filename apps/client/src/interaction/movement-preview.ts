@@ -18,6 +18,13 @@ function costFactor(turn: Turn) {
   return turn.movementCostFactor ?? (turn.prone ? 2 : 1);
 }
 
+export function movementBalance(budget: number, cost: number, protectedMove = false) {
+  const left = budget - cost;
+  return left < 0
+    ? -left + ' ft short'
+    : left + (protectedMove ? ' ft unused' : ' ft left after moving');
+}
+
 /** Use the price of the actual preview. Its grid already accounts for
  * passable enemies and only charges overlapping terrain once. */
 export function routePrice(
@@ -30,16 +37,13 @@ export function routePrice(
   const base = steps * GRID_STEP_COST_FEET;
   const penalty = base * (costFactor(turn) - 1);
   const terrain = path.costFeet - base - penalty;
-  const left = budget - path.costFeet;
   return [
     steps + (steps === 1 ? ' square' : ' squares'),
     path.costFeet + ' ft to move',
     ...(penalty > 0 ? ['+' + penalty + ' ft crawling or dragging'] : []),
     ...(terrain > 0 ? ['+' + terrain + ' ft difficult ground'] : []),
     budget + ' ft available',
-    left < 0
-      ? -left + ' ft short'
-      : left + (protectedMove ? ' ft unused' : ' ft left after moving'),
+    movementBalance(budget, path.costFeet, protectedMove),
   ].join(' · ');
 }
 

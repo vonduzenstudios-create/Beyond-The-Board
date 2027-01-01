@@ -1082,6 +1082,7 @@ it.each([
     const t = singleStep(feet, factor, rough, diagonal);
     const bearing = diagonal ? 'northeast' : 'east';
     expect(t.hint.textContent).toContain('G · Step ' + bearing + ' · ' + feet + ' ft');
+    expect(t.hint.textContent).toContain(' · 0 ft left after moving');
     expect(t.hint.textContent).toContain('Opportunity Attack risk on first step ' + bearing);
     expect(t.hint.textContent).not.toContain('G may provoke');
     t.key('g', true);
@@ -1111,6 +1112,7 @@ it.each([
 it('keeps an unaffordable step at the source and rejects a stale view or bearing (#476)', () => {
   const t = singleStep(5, 1, true);
   expect(t.hint.textContent).toContain('Step east requires 10 ft');
+  expect(t.hint.textContent).toContain('5 ft short');
   expect(t.hint.textContent).not.toContain('G · Step');
   t.key('g');
   const view = t.ui.view.value!;
@@ -1121,6 +1123,8 @@ it('keeps an unaffordable step at the source and rejects a stale view or bearing
   t.key('g');
   t.frames(1);
   expect(t.hint.textContent).toContain('G · Step east · 10 ft');
+  expect(t.hint.textContent).toContain('0 ft left after moving');
+  expect(t.hint.textContent).not.toContain('ft short');
   t.key('ArrowLeft');
   t.key('g');
   t.key('ArrowRight');
@@ -1145,6 +1149,7 @@ it.each([false, true])(
     t.key('g');
     t.frames(1);
     const label = 'G · Step ' + (diagonal ? 'northeast' : 'east');
+    expect(t.hint.textContent).not.toContain('ft left after moving');
     expect(t.hint.textContent).toContain(label);
     expect(t.hint.textContent).not.toContain(' ft');
     t.key('g', true);
@@ -1441,9 +1446,19 @@ it('lands across the passage before resuming movement held during confirmation',
   expect(t.sent).toHaveLength(1);
   t.walk.exit();
 });
+it('quotes the full first-person passage and clears the balance when turning away (#602)', () => {
+  const t = passage('down', 20);
+  expect(t.hint.textContent).toContain('15 ft · 5 ft left after moving');
+  t.key('ArrowRight');
+  t.frames(1);
+  expect(t.hint.textContent).not.toContain('15 ft · 5 ft left after moving');
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
 it('requires the full cost even as the player holds a direction', () => {
   const t = passage('down', 10);
   expect(t.hint.textContent).toContain('Moving past requires 15 ft');
+  expect(t.hint.textContent).toContain('5 ft short');
   t.key('g');
   t.key('w'); // After turning east, D would move south into an open square.
   t.frames(12);

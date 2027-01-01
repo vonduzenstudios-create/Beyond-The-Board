@@ -26,7 +26,7 @@ import { Color, Euler, Quaternion, Vector3 } from 'three';
 import type { GameClient } from '../net/game-client';
 import { samePosition, walkPosition } from './walk-position';
 import { Walker, passageClear } from './walker';
-import { firstRiskStep, movementPreview } from '../interaction/movement-preview';
+import { firstRiskStep, movementBalance, movementPreview } from '../interaction/movement-preview';
 import {
   stairDestination,
   stairApproach,
@@ -909,6 +909,7 @@ export class WalkMode {
             : route.feet <= turn.movementLeftFeet
               ? ' · G · Move ' + route.steps + ' squares ' + bearing + ' · ' + route.feet + ' ft'
               : ' · Moving past requires ' + route.feet + ' ft';
+      if (route && turn) hint += ' · ' + movementBalance(turn.movementLeftFeet, route.feet);
       if (route && route.steps > 1 && turn && route.feet <= turn.movementLeftFeet) {
         const step = firstRiskStep(turn, route.line);
         if (step)

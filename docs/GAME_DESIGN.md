@@ -141,8 +141,10 @@ to move one square. Wait for the next prompt before stepping again.
 Stairs and companions have separate prompts on the same key.
 
 For one precise step in combat, release WASD and face an open square.
-**G · Step** shows the direction and price. Press G once and wait for your
-character to move. Each step needs a fresh press.
+**G · Step** shows the direction, price and how much movement you would
+have left. A move past a creature shows the balance for the entire route.
+If you are short, the prompt tells you how many more feet you need.
+Press G once and wait for your character to move. Each step needs a fresh press.
 
 Finish combat before changing maps. If you approach an open staircase
 to a different map during a fight, the compass and tabletop hover explain
