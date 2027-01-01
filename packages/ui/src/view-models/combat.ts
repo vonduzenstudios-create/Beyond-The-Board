@@ -20,6 +20,7 @@ import {
   ENERGY_TYPES,
   skillName,
   footprintCells,
+  GRID_STEP_COST_FEET,
   HALF_COVER_BONUS,
   THREE_QUARTERS_COVER_BONUS,
   coverLabel,
@@ -183,6 +184,31 @@ export function reachHint(weapon: AttackOption, feet: number | undefined, target
 }
 
 type Turn = NonNullable<EncounterView['turn']>;
+
+/** Read only the active controller's movement factors. A grapple can
+ * cost nothing to drag, so the presence of a hold alone isn't enough. */
+export function movementStatus(turn: Turn): string {
+  if (!turn.yours) return '';
+  if (turn.paralyzed) return 'Paralyzed · Speed 0';
+  if (turn.aimed) return 'Steady Aim · Speed 0';
+  if (turn.speedFeet === 0) return turn.canEscape ? 'Grappled · Speed 0' : 'Speed 0';
+  const factor = turn.movementCostFactor ?? (turn.prone ? 2 : 1);
+  if (factor <= 1) return '';
+  const mode = turn.prone ? (factor > 2 ? 'Crawling and dragging' : 'Crawling') : 'Dragging';
+  return mode + ' · ' + GRID_STEP_COST_FEET * factor + ' ft per ordinary square';
+}
+
+export function dashGain(turn: Turn | undefined, bonus = false) {
+  if (
+    !turn?.yours ||
+    turn.paralyzed ||
+    turn.aimed ||
+    !turn.speedFeet ||
+    (bonus ? !turn.cunningAction || turn.bonusUsed : turn.actionUsed)
+  )
+    return '';
+  return ' · +' + turn.speedFeet + ' ft';
+}
 
 export function concentrationText(turn: Turn) {
   const detail = turn.concentrationDetail;

@@ -9,6 +9,8 @@ import {
   weaponBlocked,
   shotText,
   concentrationText,
+  movementStatus,
+  dashGain,
   masteryHint,
   masteryName,
   sneakText,
@@ -561,6 +563,7 @@ export function CombatPanel({
   }
   const yourTurn = combat.yourTurn.value;
   const turn = encounter.turn;
+  const motion = turn && movementStatus(turn);
   const standFeet = Math.floor((turn?.speedFeet ?? 0) / 2);
   const reactionSpent =
     yourTurn && combat.rows.value.some((row) => row.active && row.yours && row.reactionSpent);
@@ -708,7 +711,7 @@ export function CombatPanel({
             )}
             {turn?.bonusUsed ? ' · Bonus spent' : ''}
             {turn?.concentration && ' · Concentrating on ' + concentrationText(turn)}
-            {turn?.aimed && ' · Steady Aim'}
+            {motion && !turn?.paralyzed && ' · ' + motion}
             {weapon?.offhand && (weapon.nick ? ' · Nick' : ' · Light bonus attack')}
             {turn?.disengaged ? ' · Disengaged' : ''}
             {canAttack && weapon ? ' · ' + weapon.name : ''}
@@ -1226,7 +1229,7 @@ export function CombatPanel({
                     disabled={turn.speedFeet === 0}
                     onClick={() => tactic('dash', true)}
                   >
-                    Bonus Dash
+                    Bonus Dash{dashGain(turn, true)}
                   </button>
                   <button type="button" class="chip" onClick={() => tactic('hide', true)}>
                     Bonus Hide
@@ -1275,9 +1278,9 @@ export function CombatPanel({
               class="button button--small button--ghost"
               disabled={turn?.actionUsed || turn?.speedFeet === 0 || turn?.aimed}
               onClick={combat.dash}
-              title="Use your action to double your movement this turn."
+              title="Use your action to add your current Speed to the movement left this turn."
             >
-              Dash
+              Dash{dashGain(turn ?? undefined)}
             </button>
             <button type="button" class="button button--small" onClick={combat.endTurn}>
               End turn
