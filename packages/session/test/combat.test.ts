@@ -2713,7 +2713,7 @@ describe('Barbarian Rage (#531)', () => {
 
 describe('Berserker Frenzy (#534)', () => {
   const id = 'hero-1';
-  function setup(level = 5) {
+  function setup(level = 5, seed = 1) {
     const hero = barbarianData(
       level,
       [{ item: 'longsword' }, { item: 'shortbow' }, { item: 'arrows' }],
@@ -2726,16 +2726,16 @@ describe('Berserker Frenzy (#534)', () => {
       creatures: [hero],
       rat: { ...RAT, combat: { ...(RAT['combat'] as object), hitPoints: 60, initiative: -10 } },
     });
-    const t = table(1, bundle);
-    startFight(t);
-    const base = { characterId: id, turnId: t.state.encounter!.turn!.turnId };
+    const t = table(seed, bundle);
+    startFight(t, { 'hero-1': 20, 'hero-2': 19 });
+    const base = () => ({ characterId: id, turnId: t.state.encounter!.turn!.turnId });
     const rage = () =>
-      t.ok(t.player('host', { type: 'CombatAction', payload: { ...base, action: 'rage' } }));
+      t.ok(t.player('host', { type: 'CombatAction', payload: { ...base(), action: 'rage' } }));
     const approach = () =>
       t.ok(
         t.player('host', {
           type: 'MoveCharacter',
-          payload: { ...base, destination: { col: 3, row: 2 } },
+          payload: { ...base(), destination: { col: 3, row: 2 } },
         }),
       );
     const hit = (value: number, reckless: boolean, attackId = 'longsword', savage = false) => {
@@ -2743,7 +2743,7 @@ describe('Berserker Frenzy (#534)', () => {
         t.player('host', {
           type: 'CombatAttack',
           payload: {
-            ...base,
+            ...base(),
             targetId: 'rat-1',
             attackId,
             ...(reckless ? { reckless: true as const } : {}),
@@ -2769,6 +2769,85 @@ describe('Berserker Frenzy (#534)', () => {
     };
     return { t, bundle, rage, approach, hit, damage };
   }
+  it('refreshes Frenzy on a new turn and requires a fresh Reckless Attack declaration', () => {
+    const { t, rage, approach, hit, damage } = setup();
+    approach();
+    rage();
+    hit(16, true);
+    damage();
+    const first = t.state.encounter!.turn!;
+    expect(first.frenzyUsed).toBe(true);
+    t.ok(t.player('host', { type: 'EndTurn', payload: { characterId: id, turnId: first.turnId } }));
+    untilTurnOf(t, id);
+    const second = t.state.encounter!.turn!;
+    expect(second.creatureId).toBe(id);
+    expect(second.turnId).not.toBe(first.turnId);
+    expect(second.frenzyUsed).toBeUndefined();
+    expect(activeRage(t.state, id)).toBeDefined();
+    expect(
+      t.state.encounter!.effects?.some((e) => e.kind === 'reckless' && e.targetId === id),
+    ).toBe(false);
+    hit(16, true);
+    expect(t.state.encounter!.turn!.frenzyUsed).toBe(true);
+    expect(t.state.encounter!.roll!.request.terms).toEqual([
+      { count: 1, sides: 8 },
+      { count: 2, sides: 6 },
+    ]);
+  });
+  it('keeps Rage and Reckless Attack on a successful off-turn Opportunity Attack without Frenzy', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { t, rage, hit } = setup(5, seed);
+      rage();
+      hit(1, true, 'shortbow');
+      const first = t.state.encounter!.turn!;
+      t.ok(
+        t.player('host', { type: 'EndTurn', payload: { characterId: id, turnId: first.turnId } }),
+      );
+      // Only automated opponents make Opportunity Attacks. Put this
+      // combatant on the opposing side in a copy of the new turn.
+      const state = SessionStateSchema.parse(t.state),
+        fight = state.encounter!,
+        turn = fight.turn!;
+      expect(turn.creatureId).toBe('hero-2');
+      expect(turn.turnId).not.toBe(first.turnId);
+      expect(activeRage(state, id)).toBeDefined();
+      expect(fight.effects?.find((e) => e.kind === 'reckless' && e.targetId === id)?.source).toBe(
+        'rage',
+      );
+      fight.combatants.find((c) => c.creatureId === id)!.side = 'foes';
+      state.creatures[id]!.controlledBy = null;
+      state.creatures[id]!.faction = 'hostile';
+      const game = createGameSession(t.session.world, state);
+      const result = game.submit(
+        playerIssuer('guest'),
+        {
+          id: 'leave-reach',
+          type: 'MoveCharacter',
+          payload: {
+            characterId: turn.creatureId,
+            turnId: turn.turnId,
+            destination: { col: 3, row: 1 },
+          },
+        },
+        t.now,
+      );
+      expect(result.outcome).toBe('accepted');
+      const events = result.batches.flatMap((b) => b.events.map((e) => e.event));
+      const attack = events.find((e) => e.type === 'AttackRolled' && e.payload.attackerId === id);
+      if (attack?.type !== 'AttackRolled') throw Error('Expected an Opportunity Attack');
+      expect(attack.payload).toMatchObject({
+        reaction: true,
+        targetId: 'hero-2',
+        attackId: 'longsword',
+      });
+      if (!attack.payload.hit) continue;
+      expect(attack.payload.frenzyDice).toBeUndefined();
+      expect(attack.payload.attackName).not.toContain('Frenzy');
+      expect(game.getState().encounter?.turn?.frenzyUsed).toBeUndefined();
+      return;
+    }
+    throw Error('Expected a successful Opportunity Attack');
+  });
   it('adds one set after both Savage Attacker sets, records use on the hit and restores the pending damage', () => {
     const { t, bundle, rage, approach, hit, damage } = setup();
     approach();
