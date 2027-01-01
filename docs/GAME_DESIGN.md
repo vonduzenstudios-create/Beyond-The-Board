@@ -134,6 +134,13 @@ rolls and combat, updates, places or narration. The list uses completed entries
 already visible to that player. Private exchanges are excluded. This view cannot
 change history, and its reach is limited to the entries retained in the current view.
 
+## Looking inside a pack
+
+In Inventory, Equipment or your character sheet, expand **Inside the pack**
+to see quantities. Inventory also lets you choose an item such as **Use Rope**.
+That fills the action box. Edit the action before sending it. Looking inside
+the pack or drafting a sentence never spends a supply.
+
 ## First aid
 
 Nora starts with a Healer’s Kit. When an ally is dying within reach, open

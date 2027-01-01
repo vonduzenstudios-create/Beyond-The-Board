@@ -121,11 +121,15 @@ async function exercise(browser, base) {
     .locator('.play__drawer .sheet__section')
     .filter({ has: page.getByText('Equipment', { exact: true }) })
     .first();
-  await equipment.locator('summary').click();
+  await equipment.locator(':scope > summary').click();
   const kit = equipment.locator('li').filter({ hasText: 'Healer’s Kit' });
   await kit.waitFor({ state: 'visible' });
   assert.match(await kit.innerText(), /10 kit uses remaining/);
-  await equipment.locator('summary').click();
+  const pack = equipment.locator('details.pack-contents').first();
+  await pack.locator('summary').click();
+  await pack.getByText('Torch × 10', { exact: true }).waitFor({ state: 'visible' });
+  await pack.getByText('Rations × 10', { exact: true }).waitFor({ state: 'visible' });
+  await equipment.locator(':scope > summary').click();
   const tracker = page.locator('.play__drawer .tracker').first();
   const hp = tracker.locator('.tracker__value').first();
   const original = (await hp.innerText()).trim();
@@ -252,7 +256,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents',
   );
 }
 

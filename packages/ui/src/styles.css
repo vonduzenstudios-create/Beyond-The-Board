@@ -577,6 +577,24 @@ summary:focus-visible {
   padding: 0.35rem 0;
   border-top: 1px solid #ffffff1a;
 }
+.pack-contents {
+  flex: 1 0 100%;
+  min-width: 0;
+  font-size: 0.86rem;
+}
+.pack-contents summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.pack-contents ul {
+  margin: 0.25rem 0;
+  padding-left: 0.75rem;
+  border-left: 1px solid var(--panel-edge);
+  list-style: none;
+}
+.pack-contents li {
+  overflow-wrap: anywhere;
+}
 .play__doors {
   display: flex;
   flex-wrap: wrap;

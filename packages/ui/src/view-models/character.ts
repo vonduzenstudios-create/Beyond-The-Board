@@ -196,6 +196,7 @@ export interface CharacterDetails {
     readonly bundleOf?: number;
     readonly remaining?: number;
     readonly contents?: string;
+    readonly packed?: readonly { name: string; quantity: number }[];
   }[];
   /** "518 GP". */
   readonly coins: string;
@@ -399,6 +400,16 @@ function characterDetails(
         ...(definition?.kind === 'ammunition' ? { bundleOf: definition.ammunition.count } : {}),
         ...(direct ? { remaining: direct.remaining } : {}),
         ...(packed ? { contents: 'In pack · ' + packed } : {}),
+        ...(definition?.kind === 'pack'
+          ? {
+              packed: definition.contents.map((part) => ({
+                name: catalog.items.get(part.item)?.name ?? part.item,
+                quantity:
+                  stock?.find((s) => s.item === part.item)?.remaining ??
+                  part.quantity * entry.quantity,
+              })),
+            }
+          : {}),
       };
     },
   );

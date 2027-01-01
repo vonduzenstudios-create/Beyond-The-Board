@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import { PackContents } from './PackContents';
 import type { RollModifier } from '@btb/rules';
 import {
   provenanceLabel,
@@ -332,6 +333,7 @@ function Rest({ details }: { readonly details: CharacterDetails }) {
                     : ` (bundle of ${e.bundleOf})`)}
               {e.equipped && ' (equipped)'}
               {e.contents && <small> · {e.contents}</small>}
+              <PackContents entry={e} />
             </li>
           ))}
         </ul>

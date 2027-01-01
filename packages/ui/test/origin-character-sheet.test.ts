@@ -86,7 +86,11 @@ describe('desktop character card for a character built from origins', () => {
         ],
       }).details!;
     expect(read(1).equipment).toMatchObject([
-      { name: 'Supply pack', contents: 'In pack · Holy Water × 0' },
+      {
+        name: 'Supply pack',
+        contents: 'In pack · Holy Water × 0',
+        packed: [{ name: 'Holy Water', quantity: 0 }],
+      },
       { name: 'Holy Water', remaining: 1 },
       { name: 'Incense', remaining: 1 },
     ]);
@@ -94,6 +98,45 @@ describe('desktop character card for a character built from origins', () => {
     expect(read(0).load?.carriedLb).toBe(0);
     expect(read(0).equipment[1]?.remaining).toBe(0);
     expect(characterSheet('hero', actor, result.bundle).details?.load?.carriedLb).toBe(2);
+  });
+  it('lists actual contents of stacked packs without adding loose gear or weight (#432)', () => {
+    const rope = {
+      schemaVersion: 1,
+      id: 'rope',
+      name: 'Rope',
+      kind: 'gear',
+      provenance: 'homebrew',
+      weightLb: 2,
+      costCp: 10,
+    };
+    const pack = {
+      ...rope,
+      id: 'rope-pack',
+      name: 'Rope pack',
+      kind: 'pack',
+      weightLb: 6,
+      costCp: 30,
+      contents: [{ item: 'rope', quantity: 3 }],
+    };
+    const data = criminalRogueData('carrier', { equipment: [{ item: pack.id, quantity: 2 }] });
+    const result = loadContent({
+      gameMasters: [],
+      comparisonScenarios: [],
+      adventures: [],
+      creatures: [{ path: 'creatures/carrier.json', data }],
+      items: [rope, pack].map((item) => ({ path: 'items/' + item.id + '.json', data: item })),
+      ...originFiles(),
+    });
+    if (!result.ok) throw new Error(result.problems.map((p) => p.message).join(' '));
+    const details = characterSheet(
+      'hero',
+      result.bundle.creatures.get('carrier')!,
+      result.bundle,
+    ).details!;
+    expect(details.equipment).toEqual([
+      { name: 'Rope pack', quantity: 2, equipped: false, packed: [{ name: 'Rope', quantity: 6 }] },
+    ]);
+    expect(details.load?.carriedLb).toBe(12);
   });
   it('shows final scores and background skills', () => {
     const result = loadContent({
