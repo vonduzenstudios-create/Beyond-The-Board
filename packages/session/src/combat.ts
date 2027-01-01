@@ -1497,7 +1497,7 @@ export function resolveCombatRoll(
             ),
           );
           events.push(
-            ...damageEvent(
+            ...pendingDamage(
               world,
               after([]),
               actor.entityId,
@@ -1513,13 +1513,14 @@ export function resolveCombatRoll(
         }
         // Check final positions only. A wave can move both ends together.
         events.push(...separatedHolds(world, after([])));
+        events.push(...fiendBlessings(world, state, events));
       } else if (roll.attackId === 'magic-missile' && roll.spell?.targets) {
         const darts = roll.spell.targets;
         for (const id of new Set(darts)) {
           const hits = rawDice.filter((_, i) => darts[i] === id);
           const total = hits.reduce((n, d) => n + 1 + d.value, 0);
           events.push(
-            ...damageEvent(
+            ...pendingDamage(
               world,
               after([]),
               actor.entityId,
@@ -1537,6 +1538,7 @@ export function resolveCombatRoll(
             ),
           );
         }
+        events.push(...fiendBlessings(world, state, events));
       } else if (now.creatures[roll.targetId!]) {
         events.push(
           ...damageEvent(
@@ -1934,7 +1936,77 @@ function attackResultEvents(
   return events;
 }
 
-function damageEvent(
+/** SRD p. 76. Check distances at the instant of defeat. Finish all
+ * simultaneous damage before replacing a smaller temporary HP balance,
+ * so the new points cannot absorb damage from the triggering spell. */
+function fiendBlessings(
+  world: SessionWorld,
+  before: SessionState,
+  events: readonly PendingEvent[],
+): PendingEvent[] {
+  const defeats = events.flatMap((e) => {
+    if (
+      e.type !== 'DamageDealt' ||
+      e.payload.unseen ||
+      !e.payload.down ||
+      sideOfCombatant(before, e.payload.targetId) !== 'foes'
+    )
+      return [];
+    const enemy = before.creatures[e.payload.targetId]!;
+    const hp = hitPointsOf(world, enemy);
+    if (!hp || hp.lost >= hp.maximum || e.payload.hitPointsLost !== hp.maximum) return [];
+    return [{ enemy, attacker: e.payload.attackerId }];
+  });
+  if (!defeats.length) return [];
+  const grants: PendingEvent[] = [];
+  let after: SessionState | undefined;
+  for (const entry of before.encounter!.combatants) {
+    if (entry.side !== 'party' || entry.fled) continue;
+    const id = entry.creatureId;
+    const actor = before.creatures[id]!;
+    if (actor.vanished || actor.familiarOf) continue;
+    const template = requireTemplate(world, actor.templateId);
+    const level = template.character?.classes.find((c) => c.class === 'warlock')?.level;
+    if (
+      !level ||
+      !characterBuild(template, world.content)?.combatFeatures.has('dark-ones-blessing')
+    )
+      continue;
+    if (
+      !defeats.some(
+        ({ enemy, attacker }) =>
+          enemy.locationId === actor.locationId &&
+          (attacker === id || distanceFeet(cellsOf(world, actor), cellsOf(world, enemy)) <= 10),
+      )
+    )
+      continue;
+    after ??= applyPending(before, events);
+    const current = after.creatures[id]!;
+    const value = Math.max(
+      1,
+      level + abilityModifier(statsOf(world, actor).abilities?.charisma ?? 10),
+    );
+    if (
+      (current.temporaryHp ?? 0) >= value ||
+      current.exhaustion === 6 ||
+      current.survival?.status === 'dead'
+    )
+      continue;
+    grants.push(
+      activity(after, id, 'gains ' + value + ' temporary HP from Dark One’s Blessing', {
+        blessingHp: value,
+      }),
+    );
+  }
+  return grants;
+}
+
+function damageEvent(...args: Parameters<typeof pendingDamage>): PendingEvent[] {
+  const events = pendingDamage(...args);
+  return [...events, ...fiendBlessings(args[0], args[1], events)];
+}
+
+function pendingDamage(
   world: SessionWorld,
   state: SessionState,
   attackerId: string,

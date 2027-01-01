@@ -1807,6 +1807,120 @@ describe('turns, movement and attacks', () => {
   });
 });
 
+function fiendFight(level: number, own: boolean, near: boolean, prior = 0, knockout = false) {
+  const data = warlockData(level);
+  const warlock = {
+    ...data,
+    character: {
+      ...(data['character'] as object),
+      equipment: [{ item: 'shortbow' }, { item: 'arrows' }, { item: 'arcane-focus-staff' }],
+    },
+  };
+  const adventure = arena();
+  const places = adventure['placements'] as { cell: number[] }[];
+  places[0]!.cell = [near ? 2 : 1, 2];
+  if (knockout) places[1]!.cell = [3, 1];
+  // Keep the second foe in the encounter to exercise an incoming bite.
+  delete (adventure['encounters'] as { retreat?: unknown }[])[0]!.retreat;
+  const rat = {
+    ...RAT,
+    combat: {
+      ...(RAT['combat'] as object),
+      attacks: [
+        {
+          id: 'bite',
+          name: 'Bite',
+          type: 'melee',
+          bonus: 20,
+          damage: { average: 3, type: 'piercing' },
+        },
+      ],
+    },
+  };
+  const bundle = content({ creatures: [warlock], adventure, rat });
+  const t = table(3, bundle);
+  if (prior)
+    t.ok(
+      t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: {
+          characterId: 'hero-1',
+          resource: { kind: 'hit-points', temporary: { from: 0, to: prior, priorLoss: 0 } },
+          expended: 0,
+        },
+      }),
+    );
+  const id = own ? 'hero-1' : 'hero-2',
+    player = own ? 'host' : 'guest';
+  startFight(t, own ? { 'hero-1': 20, 'hero-2': 1 } : { 'hero-1': 1, 'hero-2': 20 });
+  expect(t.state.encounter!.turn!.creatureId).toBe(id);
+  return { t, bundle, id, player };
+}
+
+describe('Dark One’s Blessing (#474)', () => {
+  it.each([
+    { level: 2, own: true, near: false, prior: 0, knockout: false, want: 0 },
+    { level: 3, own: true, near: false, prior: 0, knockout: false, want: 5 },
+    { level: 5, own: true, near: false, prior: 11, knockout: false, want: 11 },
+    { level: 5, own: false, near: true, prior: 2, knockout: false, want: 8 },
+    { level: 5, own: false, near: false, prior: 0, knockout: false, want: 0 },
+    { level: 5, own: false, near: true, prior: 0, knockout: true, want: 0 },
+  ])(
+    'level $level, personal $own, nearby $near, prior $prior, knockout $knockout',
+    ({ level, own, near, prior, knockout, want }) => {
+      const { t, bundle, id, player } = fiendFight(level, own, near, prior, knockout);
+      const turnId = t.state.encounter!.turn!.turnId;
+      t.ok(
+        t.player(player, {
+          type: 'CombatAttack',
+          payload: {
+            characterId: id,
+            targetId: 'rat-1',
+            attackId: knockout ? 'longsword' : 'shortbow',
+            turnId,
+            nonlethal: knockout,
+          },
+        }),
+      );
+      rollPending(t, d20(18));
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!saved.ok) throw Error(saved.problems.join(', '));
+      const result = rollPending(t, {
+        method: 'manual',
+        dice: [{ sides: knockout ? 8 : 6, value: 6 }],
+      });
+      for (const batch of result.batches) saved.session.replay(batch);
+      expect(saved.session.getState()).toEqual(t.state);
+      const events = result.batches.flatMap((b) =>
+        b.events.map((e) => GameEventSchema.parse(e.event)),
+      );
+      expect(events.some((e) => e.type === 'DamageDealt' && e.payload.down)).toBe(true);
+      expect(
+        events.filter((e) => e.type === 'CombatActionTaken' && e.payload.blessingHp),
+      ).toHaveLength(want > prior ? 1 : 0);
+      const observer = PlayerViewSchema.parse(t.session.projectFor('guest'));
+      expect(observer.creatures.find((c) => c.entityId === 'hero-1')!.temporaryHp ?? 0).toBe(want);
+      expect(t.state.creatures['hero-1']!.expended?.hitPointsLost ?? 0).toBe(0);
+      if (level === 3) {
+        for (const col of [3, 2])
+          t.ok(
+            t.player('host', {
+              type: 'MoveCharacter',
+              payload: { characterId: id, turnId, destination: { col, row: 2 } },
+            }),
+          );
+        expect(t.state.creatures['hero-1']!.temporaryHp).toBe(2);
+        expect(t.state.creatures['hero-1']!.expended?.hitPointsLost ?? 0).toBe(0);
+      }
+      const restored = restoreSession(
+        JSON.parse(JSON.stringify(createSaveFile(t.session))),
+        bundle,
+      );
+      expect(restored.ok && restored.session.getState()).toEqual(t.state);
+    },
+  );
+});
+
 describe('Half Cover from a visible combatant (#302)', () => {
   function shot(two = false, large = false, terrain?: number[][], clear = false) {
     const adventure = arena();
@@ -7357,6 +7471,35 @@ describe('SRD combat actions', () => {
       expect(t.state.creatures[targetId]!.position).toEqual(before.creatures[targetId]!.position);
     }
     expect(t.state.creatures['rat-2']!.expended?.hitPointsLost).toBeUndefined();
+  });
+  it('resolves the entire Fireball before replacing the caster’s temporary HP once (#474)', () => {
+    const { t, id, player } = fiendFight(5, true, false, 2);
+    const view = t.session.projectFor(player).encounter!;
+    const option = view.spells!.find((s) => s.id === 'fireball')!;
+    t.ok(
+      t.player(player, {
+        type: 'CombatAction',
+        payload: {
+          characterId: id,
+          turnId: view.turn!.turnId,
+          action: 'cast',
+          source: option.source,
+          spellId: option.id,
+          level: 3,
+          detail: 'at 4, 1',
+        },
+      }),
+    );
+    const result = rollPending(t, manual(6, 8, 2));
+    const events = result.batches.flatMap((b) => b.events.map((e) => e.event));
+    const damage = events.filter((e) => e.type === 'DamageDealt');
+    expect(damage).toHaveLength(4);
+    expect(damage.find((e) => e.payload.targetId === id)?.payload.absorbed).toBe(2);
+    const blessings = events.filter((e) => e.type === 'CombatActionTaken' && e.payload.blessingHp);
+    expect(blessings).toHaveLength(1);
+    expect(events.indexOf(blessings[0]!)).toBeGreaterThan(events.indexOf(damage.at(-1)!));
+    expect([6, 14]).toContain(t.state.creatures[id]!.expended?.hitPointsLost);
+    expect(t.state.creatures[id]!.temporaryHp).toBe(8);
   });
   function fireball(wall = false) {
     const adventure = arena();

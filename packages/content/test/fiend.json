@@ -15,11 +15,9 @@
     {
       "level": 3,
       "name": "Dark One’s Blessing",
-      "summary": "Temporary HP from defeating enemies is not applied automatically.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["combat", "hit-points"]
-      }
+      "summary": "When you bring an enemy to zero HP, or another creature does so within 10 feet of you, gain temporary HP from your Warlock level and Charisma modifier.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "dark-ones-blessing" }]
     },
     {
       "level": 3,
