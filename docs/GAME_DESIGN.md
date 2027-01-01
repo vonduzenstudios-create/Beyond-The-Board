@@ -335,6 +335,14 @@ with no connection to a game server. This checks software behavior only.
 Aldric's responses require independent live Haiku evidence. Runner graphics timings
 do not establish desktop or headset performance.
 
+### Entering damage dice by hand
+
+For **Savage Attacker**, enter the first weapon roll in **Set A** and
+the second in **Set B**. Each set includes its critical dice. Enter any
+**Extra** dice once. With **Great Weapon Fighting**, enter the faces
+you rolled, including 1s and 2s. The game applies the adjustment before
+it compares sets.
+
 ### Throwing dice at the table
 
 Click **Throw on glass**, or hold the button and move the cup with the mouse.

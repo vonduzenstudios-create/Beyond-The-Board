@@ -633,15 +633,32 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
             Roll your real dice and enter each one as it landed. The game adds the modifiers
             {prompt.advantage !== 'none' ? ' and keeps the right die' : ''}.
           </p>
+          {prompt.savageSetSize && (
+            <p class="roll__help">
+              Savage Attacker · Enter set A first, then set B. The higher set counts.
+              {prompt.slots.length > 2 * prompt.savageSetSize ? ' Enter extra dice once.' : ''}
+            </p>
+          )}
+          {prompt.greatWeaponFighting && (
+            <p class="roll__help">
+              Great Weapon Fighting · Enter the faces you rolled. The game counts each 1 or 2 as a
+              3.
+            </p>
+          )}
           <div class="roll__slots">
             {prompt.slots.map((sides, index) => {
               const value = values[index] ?? '';
+              const n = prompt.savageSetSize;
+              const group = !n ? '' : index < n ? 'Set A' : index < 2 * n ? 'Set B' : 'Extra';
+              const number = n && index < 2 * n ? (index % n) + 1 : index + 1 - 2 * (n ?? 0);
               return (
                 <label
                   key={index}
                   class={`roll__slot ${value.trim() === '' ? 'roll__slot--empty' : ''}`}
                 >
-                  <span>d{sides}</span>
+                  <span>
+                    {group ? group + ' · ' : ''}d{sides}
+                  </span>
                   <input
                     {...(index === 0 ? { ref: first } : {})}
                     type="number"
@@ -649,7 +666,7 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
                     min={1}
                     max={sides}
                     value={value}
-                    aria-label={`Die ${index + 1}, a d${sides}`}
+                    aria-label={`${group ? group + ', die' : 'Die'} ${number}, a d${sides}`}
                     onInput={(event) => {
                       const next = [...values];
                       while (next.length < prompt.slots.length) next.push('');
