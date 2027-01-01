@@ -14,8 +14,8 @@ import {
   spellSide,
   reachHint,
   weaponBlocked,
-  shotText,
-  weaponTargetHint,
+  spellTargetHint,
+  attackTargetHint,
   coverText,
   concentrationText,
   masteryHint,
@@ -1129,7 +1129,7 @@ function SpellRow({
                   ? ''
                   : (aid?.label ??
                     healingHint(combat.tableView.value, spell, row.creatureId) ??
-                    shotText(spell, row.creatureId)));
+                    spellTargetHint(spell, level, row)));
               const viaAvailable = spell.familiarTargets?.includes(row.creatureId);
               if (viaAvailable && !multi) {
                 const routes = spell.directTargets?.includes(row.creatureId)
@@ -1274,7 +1274,7 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
                       ? ' · Blocked'
                       : problem
                         ? ' · Out of reach'
-                        : weaponTargetHint(weapon, row);
+                        : attackTargetHint(weapon, row);
                 const label =
                   row.name +
                   ' · ' +
