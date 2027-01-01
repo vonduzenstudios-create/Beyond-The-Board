@@ -290,6 +290,17 @@ The browser checks its chosen path in order. Ignore unaffordable routes
 and protected moves. A later reveal or an actual reaction may change
 the result. No preview consumes a reaction or advances the dice.
 
+## Berserker Frenzy (#534)
+
+Protocol 70 records the number of Frenzy dice on AttackRolled after
+Shield. A Reckless Attack effect marked with Rage as its source
+records the timing of the declaration. Recheck the feature, active
+Rage, attack ability, current turn and previous use on a hit. Record
+use on the turn so it survives restoration and expires on turn change.
+An Unarmed Strike with Frenzy requests dice alongside its normal flat
+modifiers. Weapon damage adds Frenzy after any Savage Attacker sets.
+Keep one damage type and apply defenses to the total. SRD 5.2.1 p. 30.
+
 ## Barbarian Rage (#531)
 
 Protocol 69 adds a Bonus Action to enter or extend Rage in combat.
