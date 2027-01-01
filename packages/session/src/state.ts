@@ -393,7 +393,11 @@ export function effectsAtTurn(encounter: EncounterRecord, id: string, round: num
   const next = order.indexOf(id);
   const previous = encounter.turn ? order.indexOf(encounter.turn.creatureId) : -1;
   return encounter.effects?.filter((effect) => {
-    const source = order.indexOf(effect.creatureId);
+    // SRD p. 162. Shocking Grasp expires at the target's next
+    // initiative position, even if it passes in the current round.
+    const source = order.indexOf(
+      effect.kind === 'shocking-grasp' ? effect.targetId : effect.creatureId,
+    );
     if (source < 0) return false;
     if (
       ['shield-auto', 'uncanny-auto', 'grapple', 'prone', 'hidden'].includes(effect.kind) ||
@@ -405,6 +409,7 @@ export function effectsAtTurn(encounter: EncounterRecord, id: string, round: num
     if (effect.kind === 'aim') return false;
     if (
       effect.kind === 'reaction' ||
+      effect.kind === 'shocking-grasp' ||
       effect.kind === 'shield' ||
       effect.kind === 'command' ||
       effect.kind === 'sap' ||

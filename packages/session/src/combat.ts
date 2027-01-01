@@ -1669,6 +1669,7 @@ function attackResultEvents(
       roll.spell &&
       (attack.id === 'guiding-bolt' ||
         attack.id === 'ray-of-frost' ||
+        attack.id === 'shocking-grasp' ||
         attack.id === 'ray-of-sickness')
         ? {
             effect: {
@@ -2121,6 +2122,7 @@ export function opportunityAttacks(
       if (effectOn(current, enemy.entityId, 'grapple')?.creatureId === mover.entityId) continue;
       if (
         !automated(current, enemy.entityId) ||
+        effectOn(current, enemy.entityId, 'shocking-grasp') ||
         effectOn(current, enemy.entityId, 'paralyzed') ||
         effectOn(current, enemy.entityId, 'blinded') ||
         !isCreatureVisibleToParty(world, current, enemy) ||

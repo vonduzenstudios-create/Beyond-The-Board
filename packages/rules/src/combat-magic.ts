@@ -171,6 +171,17 @@ export function combatSpellRule(
         type: 'poison',
         summary: 'Ranged attack · ' + (level + 1) + 'd8 poison · Poisoned through your next turn',
       };
+    case 'shocking-grasp':
+      return {
+        mode: 'attack',
+        rangeFeet: 5,
+        dice: { count, die: 8 },
+        type: 'lightning',
+        summary:
+          'Melee spell attack · ' +
+          count +
+          'd8 lightning · No Opportunity Attacks on a hit until the target’s next turn',
+      };
     case 'ray-of-frost':
       return {
         mode: 'attack',
