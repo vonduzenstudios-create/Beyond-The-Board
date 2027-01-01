@@ -50,11 +50,9 @@
     },
     {
       "name": "Remarkable Athlete (after a Critical Hit)",
-      "summary": "After you score a Critical Hit, move up to half your Speed without provoking Opportunity Attacks.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["attacks", "combat"]
-      },
+      "summary": "On your turn, after a direct Critical Hit resolves, move up to half your Speed without provoking Opportunity Attacks. Off-turn movement is not automated.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "remarkable-athlete" }],
       "level": 3
     }
   ]

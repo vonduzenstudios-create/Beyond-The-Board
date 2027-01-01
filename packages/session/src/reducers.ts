@@ -26,6 +26,20 @@ import { expendedOf, isEmptyExpended, withExpended } from './resources';
  */
 export function applyEvent(state: SessionState, event: GameEvent): SessionState {
   const next: SessionState = { ...state, lastSeq: event.seq };
+  // A new choice by this actor declines an immediate move. A view refresh,
+  // someone else's reaction, or a refused command does not.
+  const active = state.encounter?.turn;
+  if (
+    active?.criticalMoveId &&
+    ((event.type === 'CreatureMoved' && event.payload.entityId === active.creatureId) ||
+      (event.type === 'CombatActionTaken' && event.payload.creatureId === active.creatureId) ||
+      (event.type === 'CombatDashed' && event.payload.creatureId === active.creatureId) ||
+      (event.type === 'CombatRollRequested' && event.payload.creatureId === active.creatureId) ||
+      (event.type === 'IntentDeclared' && event.payload.actorId === active.creatureId))
+  ) {
+    const { criticalMoveId: _expired, ...turn } = active;
+    next.encounter = { ...state.encounter!, turn };
+  }
   // Outside initiative, end the brief link on the next substantive activity.
   if (
     event.type === 'EncounterStarted' ||
@@ -828,6 +842,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
             encounter.turn?.creatureId === p.creatureId
               ? {
                   ...encounter.turn,
+                  ...(p.offerCriticalMove ? { criticalMoveId: event.seq } : {}),
                   ...(p.use === 'action-surge' ? { actionUsed: false, surged: true } : {}),
                   ...(p.cost === 'bonus'
                     ? { bonusUsed: true }
@@ -1524,9 +1539,10 @@ function applyCreatureMoved(
           turn: {
             ...turn,
             moved: true,
-            movementLeftFeet: event.payload.tacticalShift
-              ? turn.movementLeftFeet
-              : Math.max(0, turn.movementLeftFeet - event.payload.distanceFeet),
+            movementLeftFeet:
+              event.payload.tacticalShift || event.payload.athleteMove
+                ? turn.movementLeftFeet
+                : Math.max(0, turn.movementLeftFeet - event.payload.distanceFeet),
           },
         }))
       : placed;

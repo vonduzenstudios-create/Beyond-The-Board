@@ -1,12 +1,12 @@
 import { ammunitionFor } from '../ammunition';
 import { preserveLifeChoices, divineSparkChoices, layOnHandsChoices } from '../combat-choices';
-import { shiftWithSecondWind } from './move-character';
+import { protectedMove } from './move-character';
 import { abilityModifier, damageRequest, resolveRoll, savingThrowModifiers } from '@btb/rules';
 import type { CommandOf } from '@btb/protocol';
 import {
   activity,
   combatSkillCheck,
-  tacticalShiftFeet,
+  halfSpeedFeet,
   effectOn,
   statsOf,
   save,
@@ -39,6 +39,7 @@ export function tactics(
     divineSpark: { uses: number; dc: number; modifier: number; count: number } | undefined;
     secondWind: number;
     tacticalShift: boolean;
+    remarkableAthlete: boolean;
     actionSurge: number;
     steadyAim: boolean;
     cunningAction: boolean;
@@ -177,6 +178,21 @@ export function tactics(
         },
       );
     }
+    case 'remarkable-athlete': {
+      if (
+        !features.remarkableAthlete ||
+        !p.destination ||
+        !turn.criticalMoveId ||
+        p.criticalMoveId !== turn.criticalMoveId
+      )
+        return invalid('Remarkable Athlete is available only immediately after your critical hit.');
+      const move = protectedMove(world, state, actor, p.destination, p.turnId, {
+        kind: 'athleteMove',
+        feet: halfSpeedFeet(world, state, actor),
+      });
+      if (!move.ok) return move;
+      return accept(activity(state, id, 'moves with Remarkable Athlete'), ...move.events);
+    }
     case 'second-wind': {
       const level = requireTemplate(world, actor.templateId).character?.classes.find(
         (c) => c.class === 'fighter',
@@ -188,14 +204,10 @@ export function tactics(
       const movement: PendingEvent[] = [];
       if (p.destination) {
         if (!features.tacticalShift) return invalid('You do not have Tactical Shift.');
-        const shift = shiftWithSecondWind(
-          world,
-          state,
-          actor,
-          p.destination,
-          p.turnId,
-          tacticalShiftFeet(world, state, actor),
-        );
+        const shift = protectedMove(world, state, actor, p.destination, p.turnId, {
+          kind: 'tacticalShift',
+          feet: halfSpeedFeet(world, state, actor),
+        });
         if (!shift.ok) return shift;
         movement.push(...shift.events);
       }

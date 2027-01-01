@@ -2416,6 +2416,133 @@ describe('Extra Attack and Tactical Shift (#285, #328)', () => {
       payload: { ...turn, turnId, action: 'second-wind', destination: { col, row } },
     });
   }
+  function athlete(
+    game: ReturnType<typeof ready>,
+    id: number,
+    col: number,
+    row: number,
+    who = 'guest',
+  ) {
+    return game.t.player(who, {
+      type: 'CombatAction',
+      payload: {
+        ...game.turn,
+        action: 'remarkable-athlete',
+        criticalMoveId: id,
+        destination: { col, row },
+      },
+    });
+  }
+  function strikeFace(game: ReturnType<typeof ready>, face: number, attack = 'shortsword') {
+    game.t.ok(game.strike(attack));
+    const count = game.t.state.encounter!.roll!.request.terms[0]!.count;
+    rollPending(game.t, {
+      method: 'manual',
+      dice: Array.from({ length: count }, () => ({ sides: 20 as const, value: face })),
+    });
+  }
+  function dealMinimum(game: ReturnType<typeof ready>) {
+    const roll = game.t.state.encounter!.roll!;
+    expect(roll.kind).toBe('damage');
+    rollPending(game.t, {
+      method: 'manual',
+      dice: roll.request.terms.flatMap((term) =>
+        Array.from({ length: term.count }, () => ({ sides: term.sides, value: 1 })),
+      ),
+    });
+  }
+  it.each([19, 20])('offers a protected move only after critical damage on %i (#462)', (face) => {
+    const game = ready(),
+      { t, view, move, bundle } = game;
+    t.ok(move());
+    t.rejected(athlete(game, 1, 1, 1), 'not-now');
+    strikeFace(game, face);
+    expect(view().turn!.criticalMove).toBeUndefined();
+    t.rejected(athlete(game, 1, 1, 1), 'not-now');
+    dealMinimum(game);
+    const offer = view().turn!.criticalMove!;
+    expect(offer).toMatchObject({ feet: 15 });
+    expect(t.session.projectFor('host').encounter!.turn!.criticalMove).toBeUndefined();
+    const before = t.state;
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    expect(saved.session.projectFor('guest').encounter!.turn!.criticalMove).toEqual(offer);
+    const left = view().turn!;
+    t.rejected(athlete(game, offer.id, 1, 1, 'host'), 'not-authorized');
+    t.rejected(athlete(game, offer.id + 1, 1, 1), 'not-now');
+    t.rejected(athlete(game, offer.id, 1, 2), 'occupied');
+    expect(t.state).toEqual(before);
+    t.ok(athlete(game, offer.id, 1, 1));
+    const events = t.session
+      .getEventLog()
+      .filter(({ event }) => event.seq > before.lastSeq)
+      .map(({ event }) => event);
+    expect(events.find((e) => e.type === 'CreatureMoved')?.payload).toMatchObject({
+      athleteMove: true,
+      distanceFeet: 10,
+    });
+    expect(events.some((e) => e.type === 'AttackRolled')).toBe(false);
+    expect(events.reduce(applyEvent, before)).toEqual(t.state);
+    expect(view().turn!.criticalMove).toBeUndefined();
+    expect(view().turn).toMatchObject({
+      movementLeftFeet: 20,
+      extraAttacks: 1,
+      secondWind: left.secondWind,
+    });
+    expect(view().turn!.bonusUsed).toBeFalsy();
+    t.rejected(athlete(game, offer.id, 2, 1), 'not-now');
+  });
+  it('counts difficult terrain without requiring level five, a bonus action or Second Wind', () => {
+    const game = ready(4, true);
+    strikeFace(game, 20, 'shortbow');
+    dealMinimum(game);
+    const { t, view } = game;
+    const offer = view().turn!.criticalMove!;
+    expect(view().turn!.tacticalShiftFeet).toBeUndefined();
+    t.rejected(athlete(game, offer.id, 3, 2), 'out-of-bounds');
+    t.ok(athlete(game, offer.id, 2, 2));
+    expect(view().turn!.movementLeftFeet).toBe(30);
+  });
+  it('declines a critical move on a standalone Dash after Surge and Extra Attack (#462)', () => {
+    const game = ready();
+    const { t, view, turn, surge } = game;
+    strikeFace(game, 1, 'shortbow');
+    t.ok(surge());
+    strikeFace(game, 20, 'shortbow');
+    dealMinimum(game);
+    expect(view().turn!.actionUsed).toBe(false);
+    const offer = view().turn!.criticalMove!;
+    expect(offer.feet).toBe(15);
+    t.ok(t.player('guest', { type: 'CombatDash', payload: turn }));
+    expect(view().turn!.movementLeftFeet).toBe(60);
+    expect(view().turn!.criticalMove).toBeUndefined();
+    t.rejected(athlete(game, offer.id, 2, 1), 'not-now');
+  });
+  it.each(['miss', 'ordinary', 'move', 'surge', 'new hit'] as const)(
+    'cannot bank a critical move across %s',
+    (kind) => {
+      const game = ready(),
+        { t, view } = game;
+      strikeFace(game, kind === 'miss' ? 1 : kind === 'ordinary' ? 15 : 20, 'shortbow');
+      if (kind !== 'miss') dealMinimum(game);
+      if (kind === 'miss' || kind === 'ordinary') {
+        expect(view().turn!.criticalMove).toBeUndefined();
+        t.rejected(athlete(game, t.state.lastSeq, 2, 2), 'not-now');
+        return;
+      }
+      const first = view().turn!.criticalMove!;
+      if (kind === 'move') t.ok(game.move());
+      if (kind === 'surge') t.ok(game.surge());
+      if (kind === 'new hit') {
+        strikeFace(game, 20, 'shortbow');
+        expect(view().turn!.criticalMove).toBeUndefined();
+        dealMinimum(game);
+        expect(view().turn!.criticalMove!.id).not.toBe(first.id);
+      } else expect(view().turn!.criticalMove).toBeUndefined();
+      t.rejected(athlete(game, first.id, 2, 1), 'not-now');
+    },
+  );
+
   it('spends a Bonus Action and one use, shifts past foes and heals without spending movement twice', () => {
     const game = ready(5, false, 6);
     const { t, view, move, bundle, turn } = game;

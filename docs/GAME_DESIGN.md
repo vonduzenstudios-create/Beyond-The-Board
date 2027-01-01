@@ -95,6 +95,13 @@ into Uncanny Dodge. A Life Domain Cleric chooses between individual healing
 or damage with Divine Spark and dividing healing with Preserve Life. Both
 use Channel Divinity.
 
+After a direct critical hit resolves on your turn, **Remarkable Athlete**
+lets a Champion move up to half current Speed. Pick it in initiative and
+click a space, drag the miniature, or type “I use Remarkable Athlete to
+-1, 2.” Difficult terrain still counts. This move costs no Second Wind
+or regular movement and provokes no Opportunity Attacks. Another action
+or ordinary movement ends the choice. Off-turn movement is unavailable.
+
 A level-five Rogue can choose **Cunning Strike** with a weapon in initiative
 or Spellbook. Targets marked **Trip** show one fewer Sneak Attack die.
 On a hit that deals damage, a surviving target must make a Dexterity save

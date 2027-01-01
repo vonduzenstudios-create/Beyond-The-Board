@@ -374,6 +374,7 @@ export const CombatActionCommandSchema = command(
       'uncanny-auto',
       'aim',
       'second-wind',
+      'remarkable-athlete',
       'divine-spark',
       'preserve-life',
       'lay-on-hands',
@@ -385,6 +386,8 @@ export const CombatActionCommandSchema = command(
       'escape',
       'ready-counter',
     ]),
+    /** A new critical hit on the same turn cannot reuse an earlier selection. */
+    criticalMoveId: z.number().int().positive().optional(),
     hands: z
       .object({
         heal: z.number().int().nonnegative().max(100),

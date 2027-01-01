@@ -491,6 +491,7 @@ describe('class and subclass features at level 5', () => {
     expect(
       characterBuild(template('demo-fighter'), loaded)!.combatFeatures.has('improved-critical'),
     ).toBe(true);
+    expect(features.get('Remarkable Athlete (after a Critical Hit)')).toBe('applied');
     expect(features.get('Tactical Shift')).toBe('applied');
     const build = characterBuild(template('demo-fighter'), loaded)!;
     expect(build.feats.map((f) => f.feat.id).sort()).toEqual([

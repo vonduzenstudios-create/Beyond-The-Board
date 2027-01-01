@@ -375,6 +375,8 @@ export const EncounterRecordSchema = z.object({
       /** An attack roll by the active creature on this turn, hit or miss. */
       attacked: z.literal(true).optional(),
       savageUsed: z.literal(true).optional(),
+      /** Sequence of the latest unspent Remarkable Athlete offer on this turn. */
+      criticalMoveId: z.number().int().positive().optional(),
       bonusUsed: z.boolean().optional(),
       slotUsed: z.boolean().optional(),
       disengaged: z.boolean().optional(),

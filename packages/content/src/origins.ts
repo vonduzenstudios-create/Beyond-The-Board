@@ -82,6 +82,7 @@ export const GrantSchema = z.discriminatedUnion('kind', [
       'cunning-trip',
       'action-surge',
       'improved-critical',
+      'remarkable-athlete',
       'extra-attack',
       'two-weapon-fighting',
       'great-weapon-fighting',
