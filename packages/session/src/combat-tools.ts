@@ -41,6 +41,12 @@ export function energyWard(state: SessionState, targetId: string) {
 export function effectOn(state: SessionState, id: string, kind: CombatEffect['kind']) {
   return state.encounter?.effects?.find((e) => e.kind === kind && e.targetId === id);
 }
+
+/** SRD 5.2.1 pp. 65–66. Class list overlap does not make a spell
+ * from Magic Initiate a Sorcerer spell. Always check the paid source. */
+export function innateSorcery(state: SessionState, actorId: string, source?: string) {
+  return source === 'sorcerer' && !!effectOn(state, actorId, 'innate-sorcery');
+}
 /** SRD 5.2.1 p.138. Guidance applies to every check using the selected skill.
  * Duplicate castings never add more than one die. The d4 is separate from advantage. */
 export function guidedCheck(

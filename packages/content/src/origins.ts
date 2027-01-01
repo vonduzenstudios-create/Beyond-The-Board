@@ -102,6 +102,7 @@ export const GrantSchema = z.discriminatedUnion('kind', [
       'reckless-attack',
       'frenzy',
       'rage',
+      'innate-sorcery',
       'primal-knowledge',
       'dwarven-resilience',
       'gnomish-cunning',

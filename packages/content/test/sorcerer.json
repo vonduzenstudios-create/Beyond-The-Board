@@ -70,11 +70,9 @@
     {
       "level": 1,
       "name": "Innate Sorcery",
-      "summary": "Track uses independently of Sorcery Points. Activation remains pending.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["spellcasting"]
-      }
+      "summary": "Bonus Action for 1 minute of Advantage on Sorcerer spell attacks and +1 to the save DC of Sorcerer spells.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "innate-sorcery" }]
     },
     {
       "level": 2,

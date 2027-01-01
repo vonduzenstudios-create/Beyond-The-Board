@@ -918,6 +918,16 @@ export function CombatPanel({
                 <PreserveLife key={turn.turnId + '-' + view?.seq} combat={combat} />
               )}
               {turn.divineSpark && <DivineSpark combat={combat} />}
+              {turn.innateSorcery && !turn.bonusUsed && (
+                <button
+                  type="button"
+                  class="chip"
+                  title="One minute of Advantage on Sorcerer spell attacks and +1 to their save DC."
+                  onClick={() => tactic('innate-sorcery')}
+                >
+                  {'Innate Sorcery · ' + turn.innateSorcery + ' left · Bonus Action'}
+                </button>
+              )}
               {turn.rage && !turn.bonusUsed && (
                 <button
                   type="button"
