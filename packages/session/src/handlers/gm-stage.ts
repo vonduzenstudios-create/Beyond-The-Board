@@ -897,6 +897,7 @@ function commitEvents(
     actor.entityId,
     check.skill,
     diceRequestFor(checkModifiers(world, actor, check), edges),
+    check.ability,
   );
   const timeout = effectiveSettings(world, state).rollTimeoutSeconds;
   const rollDeadlineAt = timeout > 0 ? Math.min(at + timeout * 1000, record.capAt) : null;

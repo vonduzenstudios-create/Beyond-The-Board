@@ -40,16 +40,19 @@ export function guidedCheck(
   actorId: string,
   skill: Skill | undefined,
   request: DiceRequest,
+  ability?: Ability,
 ): DiceRequest {
   request = {
     ...request,
     modifiers: [...request.modifiers, ...exhaustionPenalty(state.creatures[actorId])],
   };
-  if (effectOn(state, actorId, 'poisoned')) {
-    const edges: RollEdge[] = [
-      ...(request.edges ?? []),
-      { effect: 'disadvantage', label: 'Poisoned', provenance: 'srd-5.2.1' },
-    ];
+  const poisoned = effectOn(state, actorId, 'poisoned');
+  const strength = ability === 'strength' && effectOn(state, actorId, 'rage');
+  if (poisoned || strength) {
+    const edges: RollEdge[] = [...(request.edges ?? [])];
+    if (strength) edges.push({ effect: 'advantage', label: 'Rage', provenance: 'srd-5.2.1' });
+    if (poisoned)
+      edges.push({ effect: 'disadvantage', label: 'Poisoned', provenance: 'srd-5.2.1' });
     const base = attackRequest([], edges);
     request = { ...request, edges, terms: [base.terms[0]!, ...request.terms.slice(1)] };
   }
@@ -92,10 +95,16 @@ export function combatSkillCheck(
     build?.combatFeatures.has('powerful-build-escape')
   )
     edges.push({ effect: 'advantage', label: 'Powerful Build', provenance: 'srd-5.2.1' });
-  return guidedCheck(state, actor.entityId, skill, {
-    ...attackRequest(modifiers, edges),
-    purpose: 'ability-check',
-  });
+  return guidedCheck(
+    state,
+    actor.entityId,
+    skill,
+    {
+      ...attackRequest(modifiers, edges),
+      purpose: 'ability-check',
+    },
+    check.ability,
+  );
 }
 
 export function activity(
@@ -227,6 +236,8 @@ export function savingThrowRequest(
     const template = equippedTemplate(world, target);
     const penalties = characterDefenses(template, world.content)?.penalties ?? [];
     edges.push(...armorTestEdges(penalties, ability));
+    if (ability === 'strength' && effectOn(state, target.entityId, 'rage'))
+      edges.push({ effect: 'advantage', label: 'Rage', provenance: 'srd-5.2.1' });
     if (ability === 'dexterity') {
       if (characterBuild(template, world.content)?.combatFeatures.has('danger-sense'))
         edges.push({ effect: 'advantage', label: 'Danger Sense', provenance: 'srd-5.2.1' });

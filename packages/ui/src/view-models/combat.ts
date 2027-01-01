@@ -358,6 +358,9 @@ function specialOrder(
     }
     return send(tactic?.[1] === 'search' ? 'search' : 'study', { detail });
   }
+  if (turn?.rage?.action === 'rage' && (line === 'rage' || line === 'enter rage'))
+    return send('rage');
+  if (turn?.rage?.action === 'extend-rage' && line === 'extend rage') return send('extend-rage');
   if (Object.hasOwn(simpleActions, line)) return send(simpleActions[line]!);
   if (/^(?:use |cast |enable |disable )shield$/.test(line)) {
     if (!fight.spells?.some((s) => s.kind === 'shield')) return wait('Shield is not prepared.');

@@ -875,6 +875,22 @@ export function CombatPanel({
                 <PreserveLife key={turn.turnId + '-' + view?.seq} combat={combat} />
               )}
               {turn.divineSpark && <DivineSpark combat={combat} />}
+              {turn.rage && !turn.bonusUsed && (
+                <button
+                  type="button"
+                  class="chip"
+                  title={
+                    turn.rage.action === 'rage'
+                      ? 'Ends Concentration and prevents spells. +2 Strength attack damage, Advantage on Strength checks and saves, Resistance to Bludgeoning, Piercing and Slashing.'
+                      : 'Extends through your next turn without another use. An attack against a foe or forcing an enemy save can also extend Rage.'
+                  }
+                  onClick={() => tactic(turn.rage!.action)}
+                >
+                  {turn.rage.action === 'rage'
+                    ? 'Rage · ' + turn.rage.left + ' left · Bonus Action'
+                    : 'Extend Rage · Bonus Action'}
+                </button>
+              )}
               {!!turn.actionSurge && turn.actionUsed && !turn.surged && (
                 <button
                   type="button"

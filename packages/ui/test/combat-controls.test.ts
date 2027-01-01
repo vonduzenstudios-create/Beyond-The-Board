@@ -1225,6 +1225,34 @@ it('arms Tactical Shift for this view only and accepts an explicit destination',
     },
   ]);
 });
+it.each(['rage', 'extend-rage'] as const)(
+  'submits only the offered %s action and its turn (#531)',
+  async (action) => {
+    const sent = await mountFight((f) => {
+      f.turn!.rage = { action, left: action === 'rage' ? 2 : 0 };
+    });
+    const start = action === 'rage';
+    const control = button(start ? 'Rage · 2 left · Bonus Action' : 'Extend Rage · Bonus Action');
+    expect(control.title).toContain(start ? 'Concentration' : 'without another use');
+    expect(sent).toEqual([]);
+    await act(() => control.click());
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      type: 'CombatAction',
+      payload: { characterId: 'c0', turnId: 45, action },
+    });
+  },
+);
+it('recognizes a direct declaration to extend Rage and leaves the use count to the host (#531)', async () => {
+  const sent = await mountFight((f) => {
+    f.turn!.rage = { action: 'extend-rage', left: 0 };
+  });
+  await draft('I extend Rage.');
+  await act(() => button('Act').click());
+  expect(sent).toEqual([
+    { type: 'CombatAction', payload: { characterId: 'c0', turnId: 45, action: 'extend-rage' } },
+  ]);
+});
 it('limits Lay On Hands to the available pool and clears the first recipient’s inputs', async () => {
   const sent = await mountFight((f) => {
     f.turn!.layOnHands = {

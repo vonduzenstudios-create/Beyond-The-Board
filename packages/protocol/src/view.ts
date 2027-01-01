@@ -354,6 +354,12 @@ export const EncounterViewSchema = z.object({
       canEscape: z.boolean().optional(),
       canAim: z.boolean().optional(),
       canReckless: z.literal(true).optional(),
+      rage: z
+        .strictObject({
+          action: z.enum(['rage', 'extend-rage']),
+          left: z.number().int().nonnegative(),
+        })
+        .optional(),
       layOnHands: z
         .object({
           pool: z.number().int().nonnegative(),

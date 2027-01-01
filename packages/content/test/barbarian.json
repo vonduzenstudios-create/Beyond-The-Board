@@ -57,11 +57,9 @@
     {
       "level": 1,
       "name": "Rage",
-      "summary": "Track uses separately. The active combat bonuses, restrictions and duration still require adjudication.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["combat", "damage"]
-      }
+      "summary": "Use a Bonus Action without Heavy armor. Gain +2 to Strength weapon and Unarmed Strike damage, Advantage on Strength checks and saves, and Resistance to Bludgeoning, Piercing and Slashing. Rage ends Concentration and prevents casting. Extend it on your next turn with an attack roll, by forcing an enemy save or with a Bonus Action.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "rage" }]
     },
     {
       "level": 1,
