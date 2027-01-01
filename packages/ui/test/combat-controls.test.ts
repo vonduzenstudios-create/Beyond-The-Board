@@ -2064,6 +2064,107 @@ function addTeleport(f: NonNullable<PlayerView['encounter']>) {
   });
 }
 
+it('faces a signed landing in first person without spending the teleport (#617)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight(addTeleport, ui);
+  const turns: string[] = [];
+  const face = (view: PlayerView, actor: string, heading: string) => {
+    expect(view).toBe(ui.view.value);
+    expect(actor).toBe('c0');
+    turns.push(heading);
+  };
+  await act(() => button('Spellbook').click());
+  await act(() => button('Misty Step').click());
+  const select = root.querySelector<HTMLSelectElement>(
+    'select[aria-label="Misty Step destination"]',
+  )!;
+  const pick = (key: string) =>
+    act(() => {
+      select.value = key;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  await pick('-2,1');
+  expect(root.textContent).not.toContain('Face preview');
+  await act(() => {
+    ui.walkFacing.value = { actor: 'c0', heading: 'north', face };
+  });
+  await act(() => button('Face preview · southwest · Behind to your left').click());
+  expect(turns).toEqual(['southwest']);
+  expect(select.value).toBe('-2,1');
+  await act(() => {
+    ui.walkFacing.value = { actor: 'c0', heading: 'southwest', face };
+  });
+  expect(root.textContent).toContain('Face preview · southwest · Ahead');
+  await pick('1,-5');
+  const past = button('Face preview · north · Behind to your right');
+  await pick('');
+  past.click();
+  expect(turns).toEqual(['southwest']);
+  expect(button('Teleport').disabled).toBe(true);
+  await pick('-2,1');
+  await act(() => {
+    ui.walkFacing.value = { actor: 'c1', heading: 'north', face };
+  });
+  expect(root.textContent).not.toContain('Face preview');
+  expect(sent).toEqual([]);
+});
+
+it('faces projected spell directions and sphere centers while preserving the ally warning (#617)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    const base = { ...f.spells![0]!, level: 3, slots: [3] };
+    const targets = ['c1', 'c0'];
+    f.spells!.push(
+      {
+        ...base,
+        id: 'lightning-bolt',
+        name: 'Lightning Bolt',
+        kind: 'line',
+        areas: [{ direction: 'northeast', targets }],
+      },
+      {
+        ...base,
+        id: 'fireball',
+        name: 'Fireball',
+        kind: 'sphere',
+        areas: [
+          { direction: 'at -3, 2', targets },
+          { direction: 'at 0, 0', targets },
+        ],
+      },
+    );
+  }, ui);
+  const turns: string[] = [];
+  const face = (_v: PlayerView, _a: string, h: string) => {
+    turns.push(h);
+  };
+  await act(() => {
+    ui.walkFacing.value = { actor: 'c0', heading: 'north', face };
+  });
+  await act(() => button('Spellbook').click());
+  await act(() => button('Lightning Bolt').click());
+  await act(() => button('northeast · Wolf · 2, Ally · Hero · 1').click());
+  await act(() => button('Face preview · northeast · Ahead to your right').click());
+  expect(button('Cast Lightning Bolt northeast').disabled).toBe(false);
+  expect(root.textContent).toContain('Allies in blast');
+  await act(() => button('Lightning Bolt').click());
+  await act(() => button('Fireball').click());
+  await act(() => button('at 0, 0 · Wolf · 2, Ally · Hero · 1').click());
+  expect(root.textContent).not.toContain('Face preview');
+  await act(() => button('at -3, 2 · Wolf · 2, Ally · Hero · 1').click());
+  const old = button('Face preview · southwest · Behind to your left');
+  await act(() => old.click());
+  expect(turns).toEqual(['northeast', 'southwest']);
+  expect(root.textContent).toContain('Allies in blast');
+  await act(() => {
+    ui.view.value = { ...ui.view.value! };
+  });
+  old.click();
+  expect(root.textContent).not.toContain('Face preview');
+  expect(turns).toEqual(['northeast', 'southwest']);
+  expect(sent).toEqual([]);
+});
+
 it('marks only the current projected landing and forgets it on a new view', async () => {
   const ui = createUiState();
   await mountFight(addTeleport, ui);

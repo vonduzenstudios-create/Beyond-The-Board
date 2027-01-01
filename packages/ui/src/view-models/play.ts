@@ -1039,6 +1039,50 @@ const localCell = (position: { x: number; z: number }) => ({
   row: Math.floor(position.z / CELL_UNITS),
 });
 
+function compassIndex(dx: number, dy: number) {
+  return (Math.round((Math.atan2(dx, -dy) * 4) / Math.PI) + 8) % 8;
+}
+
+function relativeHeading(octant: number, facing?: string) {
+  const from = compass.findIndex((d) => d === facing);
+  return from < 0 ? undefined : relativeHeadings[(octant - from + 8) % 8];
+}
+
+/** Use only the current projected choice. A spell can cross visible
+ * region boundaries. The compass estimates direction, never range. */
+export function spellBearing(
+  view: PlayerView,
+  actor: string,
+  facing: string,
+  choice: string | LocalPoint,
+) {
+  const me = view.creatures.find((c) => c.entityId === actor);
+  if (!me) return;
+  let octant: number;
+  if (typeof choice === 'string') {
+    const center = /^at (-?\d+), (-?\d+)$/.exec(choice);
+    if (center)
+      return spellBearingToCell(localCell(me.position), facing, {
+        col: Number(center[1]),
+        row: Number(center[2]),
+      });
+    octant = compass.findIndex((d) => d === choice);
+    if (octant < 0) return;
+  } else return spellBearingToCell(localCell(me.position), facing, choice);
+  const relative = relativeHeading(octant, facing);
+  if (relative) return { heading: compass[octant]!, relative };
+}
+
+function spellBearingToCell(origin: LocalPoint, facing: string, point: LocalPoint) {
+  if (!Number.isSafeInteger(point.col) || !Number.isSafeInteger(point.row)) return;
+  const x = point.col - origin.col,
+    y = point.row - origin.row;
+  if (!x && !y) return;
+  const octant = compassIndex(x, y);
+  const relative = relativeHeading(octant, facing);
+  if (relative) return { heading: compass[octant]!, relative };
+}
+
 /** A reference to a known square, independent of tactical movement.
  * A wide door may have cells on two sides of an area boundary. */
 export function nearbyBearing(view: PlayerView, actor: string, facing?: string) {
@@ -1058,15 +1102,12 @@ export function nearbyBearing(view: PlayerView, actor: string, facing?: string) 
       if (x === 0 && y === 0) return { label: 'Here', heading: undefined, relative: undefined };
       const distance = Math.max(Math.abs(x), Math.abs(y)) * FEET_PER_CELL;
       if (best && best.distance <= distance) continue;
-      const octant = Math.round((Math.atan2(x, -y) * 4) / Math.PI);
-      best = { distance, octant: (octant + 8) % 8 };
+      best = { distance, octant: compassIndex(x, y) };
     }
     if (!best) return;
     const heading = compass[best.octant]!;
     const label = best.distance + ' ft ' + heading;
-    const from = compass.findIndex((d) => d === facing);
-    const offset = (best.octant - from + 8) % 8;
-    const relative = from < 0 ? undefined : relativeHeadings[offset];
+    const relative = relativeHeading(best.octant, facing);
     return { heading, relative, label: relative ? label + ' · ' + relative : label };
   };
 }
