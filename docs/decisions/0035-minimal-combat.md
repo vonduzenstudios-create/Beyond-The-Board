@@ -398,6 +398,16 @@ enemy AC. The tactical tie break prefers the lower cover bonus after
 comparing sight. A shield with a second inner outline distinguishes this
 tier independently of color. Protocol 59 retains old Half Cover data.
 
+### Mass Healing Word (#547)
+
+Protocol 73 uses the existing spell group picker, distinct-target
+limit and caster sight check. Lock the chosen party members in the
+pending roll. Apply one CombatHealing to the first recipient and one
+free recovery activity per remaining recipient in the same batch.
+This follows Prayer of Healing's one-roll convention. The first
+target's HP cap never reduces the total available to another target.
+Keep party healing, including downed allies, consistent with Healing Word.
+
 ### Inflict Wounds (#510)
 
 SRD 5.2.1 p. 143. Use the existing Touch path for a single foe.

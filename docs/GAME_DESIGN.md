@@ -192,6 +192,13 @@ A level-five Wizard who prepares Lightning Bolt can aim along any of eight
 compass directions. The preview extends up to 20 squares. Check for allies
 before confirming, or type “I cast Lightning Bolt northeast.”
 
+At level 5, Ava always has **Mass Healing Word** available. In the
+Spellbook, select up to six visible party members within 60 feet,
+including yourself. Confirm the group and roll once. The same total
+applies to each ally, up to their maximum HP. It takes a Bonus Action
+and a level 3 slot. You can also type “I cast Mass Healing Word on
+slot 1 and slot 2” using the party’s initiative numbers.
+
 Ava can prepare **Inflict Wounds** at a Long Rest. Pick a foe within
 reach in the Spellbook or type “I cast Inflict Wounds on the wolf.”
 The target makes a Constitution save. Roll 2d10 Necrotic damage, plus

@@ -1466,6 +1466,21 @@ export function resolveCombatRoll(
         },
         audience: { kind: 'party' },
       });
+      // Mass Healing Word uses the same shared roll as group recovery
+      // between encounters. Publish the dice once, then apply each other
+      // recipient's capped recovery without another cast or throw.
+      if (roll.attackId === 'mass-healing-word') {
+        for (const id of roll.spell?.targets?.slice(1) ?? []) {
+          const missing = hitPointsOf(world, state.creatures[id]!)!.lost;
+          const healed = Math.min(missing, Math.max(0, dice.total));
+          events.push(
+            activity(state, roll.creatureId, 'restores ' + healed + ' HP to', {
+              targetId: id,
+              ...(healed ? { restoredHP: healed } : {}),
+            }),
+          );
+        }
+      }
       break;
     }
     case 'damage': {

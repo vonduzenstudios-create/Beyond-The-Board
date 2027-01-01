@@ -268,6 +268,16 @@ export function combatSpellRule(
         type: 'fire',
         summary: level + 1 + ' separate attacks · 2d6 fire each',
       };
+    case 'mass-healing-word':
+      return {
+        mode: 'healing',
+        bonus: true,
+        rangeFeet: 60,
+        limit: 6,
+        dice: { count: level - 1, die: 4 },
+        summary:
+          'Choose up to six visible allies · Share one roll of ' + (level - 1) + 'd4 + modifier HP',
+      };
     case 'healing-word':
       return {
         mode: 'healing',

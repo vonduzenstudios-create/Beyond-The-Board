@@ -454,7 +454,7 @@ function specialOrder(
       : wait('Choose an available Misty Step square in your Spellbook.');
   }
   const group =
-    /^cast (bless|aid|hold person|blindness|deafness|command (?:halt|grovel|approach|flee|drop)|magic missile|scorching ray) (?:on|at) (.+ and .+?)(?: at level (\d))?$/.exec(
+    /^cast (bless|aid|mass healing word|hold person|blindness|deafness|command (?:halt|grovel|approach|flee|drop)|magic missile|scorching ray) (?:on|at) (.+ and .+?)(?: at level (\d))?$/.exec(
       line,
     );
   if (group && turn?.yours && !fight.roll) {
@@ -1049,7 +1049,13 @@ export function combatRollLabel(roll: PendingCombatRoll, view: PlayerView | unde
     case 'attack':
       return `${roll.attackName ?? 'Attack'} against ${name(roll.targetId)}`;
     case 'healing':
-      return roll.attackName + ' healing for ' + name(roll.targetId);
+      return (
+        roll.attackName +
+        ' healing for ' +
+        (roll.spell?.targets?.length
+          ? roll.spell.targets.map(name).join(', ')
+          : name(roll.targetId))
+      );
     case 'damage': {
       const half = roll.uncannyDodge
         ? ' (Uncanny Dodge, half damage)'

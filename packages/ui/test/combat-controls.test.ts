@@ -2005,6 +2005,68 @@ it('previews a cube before casting, including allies, and supports the same dire
   expect(sent[0]).toEqual(sent[1]);
   expect(sent[0]).toMatchObject({ payload: { detail: 'east', spellId: 'thunderwave' } });
 });
+it.each(['click', 'type'])(
+  'confirms two party members for Mass Healing Word by %s (#547)',
+  async (route) => {
+    const sent = await mountFight((f) => {
+      f.combatants[1]!.side = 'party';
+      f.spells!.push({
+        ...f.spells![2]!,
+        id: 'mass-healing-word',
+        name: 'Mass Healing Word',
+        level: 3,
+        slots: [3],
+        limit: 6,
+        targets: ['c0', 'c1'],
+      });
+    });
+    if (route === 'click') {
+      await act(() => button('Spellbook').click());
+      await act(() => button('Mass Healing Word').click());
+      expect(button('Cast Mass Healing Word').disabled).toBe(true);
+      const self = () => button('Select Mass Healing Word on Hero · 1');
+      await act(() => self().click());
+      expect(self().disabled).toBe(true);
+      await act(() => button('Select Mass Healing Word on Wolf · 2 · 5 ft').click());
+      expect(sent).toEqual([]);
+      await act(() => button('Cast Mass Healing Word').click());
+    } else {
+      await draft('I cast Mass Healing Word on slot 1 and slot 2.');
+      expect(sent).toEqual([]);
+      await act(() => button('Cast').click());
+    }
+    expect(sent).toMatchObject([
+      {
+        type: 'CombatAction',
+        payload: {
+          spellId: 'mass-healing-word',
+          source: 'cleric',
+          level: 3,
+          targets: ['c0', 'c1'],
+          turnId: 45,
+        },
+      },
+    ]);
+  },
+);
+it('names the whole healing group in one pending roll (#547)', async () => {
+  await mountFight((f) => {
+    f.roll = {
+      kind: 'healing',
+      attackId: 'mass-healing-word',
+      attackName: 'Mass Healing Word',
+      creatureId: 'c0',
+      targetId: 'c0',
+      rollId: 78,
+      yours: true,
+      deadlineAt: null,
+      spell: { level: 3, source: 'cleric', rays: 1, targets: ['c0', 'c1'] },
+      request: { purpose: 'healing', terms: [{ count: 2, sides: 4 }], modifiers: [] },
+    };
+  });
+  expect(root.textContent).toContain('Mass Healing Word healing for Hero, Wolf');
+});
+
 it('can split darts and only commits the completed assignment', async () => {
   const sent = await mountFight();
   await act(() => button('Spellbook').click());
