@@ -182,6 +182,7 @@ export interface CombatAttack {
   /** SRD p. 90. Proficiency and ability used for the attack, before other bonuses. */
   readonly toppleDc?: number;
   readonly push?: true;
+  readonly cleave?: true;
   /** SRD 5.2.1 p. 90. The selected attack ability, without weapon or roll bonuses. */
   readonly grazeDamage?: number;
   /** SRD 5.2.1 p. 90. Versatile damage, if equipped gear allows it. */

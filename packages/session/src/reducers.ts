@@ -712,13 +712,15 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
                 encounter.turn?.creatureId === roll.creatureId
               ? {
                   ...encounter.turn,
-                  ...(roll.bonusAttack
-                    ? {
-                        lightAttackUsed: true,
-                        lightWeapon: undefined,
-                        ...(roll.nick ? {} : { bonusUsed: true }),
-                      }
-                    : (attackAction ?? { actionUsed: true })),
+                  ...(roll.cleaveStrike
+                    ? { cleaveUsed: true as const }
+                    : roll.bonusAttack
+                      ? {
+                          lightAttackUsed: true,
+                          lightWeapon: undefined,
+                          ...(roll.nick ? {} : { bonusUsed: true }),
+                        }
+                      : (attackAction ?? { actionUsed: true })),
                 }
               : encounter.turn,
       }));

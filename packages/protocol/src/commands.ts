@@ -449,6 +449,7 @@ export const CombatAttackCommandSchema = command(
     graze: z.literal(true).optional(),
     topple: z.literal(true).optional(),
     pushFeet: z.union([z.literal(5), z.literal(10)]).optional(),
+    cleaveTargetId: ContentIdSchema.optional(),
     reckless: z.literal(true).optional(),
     twoHanded: z.literal(true).optional(),
     savageAttacker: z.literal(true).optional(),

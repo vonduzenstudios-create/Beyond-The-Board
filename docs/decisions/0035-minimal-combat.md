@@ -338,6 +338,20 @@ opponent, while Shield and Uncanny Dodge target the reactor. Consume no
 resources in the preview. Leave timing to the existing initiative expiry
 and validation to the host. Familiars keep their separate status.
 
+## Cleave on a direct attack (#561)
+
+SRD 5.2.1 p. 90. Protocol 74 carries an optional second target on the
+first attack and damage requests. The controller sees eligible pairs of
+visible opponents. Verify the choice at declaration and check again
+before making the second swing. A miss ends the sequence. A hit can
+lead into Cleave even when the target resists all damage or falls.
+Only the host creates the follow-up attack request. That request uses
+the turn's one Cleave without spending an action, Bonus Action or
+another attack from Extra Attack. It cannot chain. Recalculate the
+attack against the new target. Leave the positive ability bonus out
+of damage. Rage and Great Weapon Fighting apply normally. Off-turn
+and automatic attacks are separate work.
+
 ## Push on a direct attack (#517)
 
 SRD 5.2.1 p. 90. A trained player chooses a maximum of 5 or 10 feet

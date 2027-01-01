@@ -253,6 +253,13 @@ to apply them. Training a weapon type leaves your gear unchanged. Check
 the Attacks section to see which weapons you carry and which properties
 apply. Cleave is marked **Sheet only**.
 
+For **Cleave**, choose a second foe in initiative or Spellbook, then
+attack one of the listed first targets. Both must be within reach of
+the trained Greataxe or Halberd and within 5 ft of each other. A hit
+allows one extra swing at the second foe. Roll the attack separately.
+You keep any negative ability modifier to the second damage roll.
+The current party starts without those weapons.
+
 With a trained Push weapon, choose **Push 5 ft** or **Push 10 ft**
 before a direct attack in initiative or the Spellbook. The list of eligible
 slots includes foes up to Large size in a straight line along the grid.

@@ -25,6 +25,7 @@ export function WeaponChoices({
   book?: boolean;
 }) {
   if (
+    !weapon.cleaveTargets &&
     !weapon.pushTargets &&
     !weapon.twoHandedDamage &&
     !weapon.savageAttacker &&
@@ -37,6 +38,35 @@ export function WeaponChoices({
   const style = book ? 'play__small' : 'combat__mastery';
   return (
     <>
+      {weapon.cleaveTargets && (
+        <label class={style}>
+          <select
+            class="hud__select"
+            aria-label={(book ? 'Cleave with ' : 'Next attack · Cleave with ') + weapon.name}
+            disabled={!weapon.cleaveTargets.length}
+            value={combat.cleaveTarget(weapon.attackId)}
+            onChange={(e) => combat.chooseCleave(weapon.attackId, e.currentTarget.value)}
+          >
+            <option value="">No Cleave</option>
+            {weapon.cleaveTargets.map(({ second, first }) => {
+              const rows = combat.rows.value;
+              const index = rows.findIndex((r) => r.creatureId === second);
+              if (index < 0) return null;
+              const slots = rows.flatMap((r, i) => (first.includes(r.creatureId) ? [i + 1] : []));
+              return (
+                <option key={second} value={second}>
+                  {rows[index]!.name} · {index + 1} after {slots.join(' or ')}
+                </option>
+              );
+            })}
+          </select>
+          <span>
+            {weapon.cleaveTargets.length
+              ? 'Cleave · Pick the second foe, then attack a listed first slot. A hit gives one extra swing without a positive ability bonus to damage.'
+              : 'Cleave needs two foes in reach within 5 ft of each other.'}
+          </span>
+        </label>
+      )}
       {weapon.pushTargets && (
         <label class={style}>
           <select

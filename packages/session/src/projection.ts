@@ -786,6 +786,7 @@ export function encounterView(
             let dice = 0;
             const tripTargets: string[] = [];
             const pushTargets: string[] = [];
+            const cleaveCandidates: string[] = [];
             let tripDc: number | undefined;
             const targets = ordered.flatMap((c) => {
               if (c.side !== 'foes' || c.fled || unseen(c.creatureId)) return [];
@@ -802,6 +803,7 @@ export function encounterView(
                 return [];
               }
               if (longRange) longRangeTargets.push(c.creatureId);
+              if (weapon.cleave && !turn?.cleaveUsed) cleaveCandidates.push(c.creatureId);
               if (weapon.push && masteryPushDirection(world, turnCreature, target))
                 pushTargets.push(c.creatureId);
               groups.add(c.creatureId, cover?.(target, weapon));
@@ -816,6 +818,15 @@ export function encounterView(
               }
               dice = count;
               return [c.creatureId];
+            });
+            const cleaveTargets = cleaveCandidates.flatMap((second) => {
+              const to = creatureFootprint(world, state.creatures[second]!);
+              const first = cleaveCandidates.filter(
+                (id) =>
+                  id !== second &&
+                  distanceFeet(creatureFootprint(world, state.creatures[id]!), to) <= 5,
+              );
+              return first.length ? [{ second, first }] : [];
             });
             const poisonDc = cunningPoisonDc(world, turnCreature, weapon, dice);
             const grip = offhand ? undefined : versatileAttack(state, turnCreature, weapon);
@@ -838,6 +849,7 @@ export function encounterView(
                 : {}),
               ...(targetIssues.length ? { targetIssues } : {}),
               ...(weapon.push ? { pushTargets } : {}),
+              ...(weapon.cleave && !turn?.cleaveUsed ? { cleaveTargets } : {}),
               ...(enemyClose && weapon.type === 'ranged' ? { enemyClose: true as const } : {}),
               ...(longRangeTargets.length ? { longRangeTargets } : {}),
               ...groups.result(),

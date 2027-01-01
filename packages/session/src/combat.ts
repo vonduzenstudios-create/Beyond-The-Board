@@ -843,6 +843,39 @@ export function adjacentOpen(
   return a.some((p) => b.some((q) => canStep(map, p, q)));
 }
 
+/** SRD 5.2.1 p. 90. The first target may be down by the time the weapon
+ * reaches its second target. Only the second must still be standing. */
+export function cleaveTarget(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  first: CreatureRecord,
+  weapon: CombatAttack,
+  secondId: string,
+) {
+  const fight = state.encounter;
+  if (
+    !fight?.turn ||
+    fight.turn.creatureId !== actor.entityId ||
+    fight.turn.cleaveUsed ||
+    !weapon.cleave ||
+    weapon.type !== 'melee' ||
+    first.entityId === secondId ||
+    !fight.combatants.some((c) => c.creatureId === secondId && c.side === 'foes' && !c.fled)
+  )
+    return;
+  const second = state.creatures[secondId];
+  if (
+    second &&
+    isConscious(world, second) &&
+    isCreatureVisibleToParty(world, state, second) &&
+    !reachProblem(world, state, actor, second, weapon) &&
+    distanceFeet(cellsOf(world, first), cellsOf(world, second)) <= 5
+  )
+    return second;
+  return undefined;
+}
+
 /** Reuse the command's weapon and geometry checks for an already visible opponent. */
 export function attackReaches(
   world: SessionWorld,
@@ -1703,8 +1736,38 @@ export function resolveCombatRoll(
       break;
     }
   }
-  // A miss or completed damage roll advances one ray. No extra action or slot.
   const now = after([]);
+  // Only a hit requests weapon damage. A miss leaves Cleave available
+  // for a later attack this turn. Damage immunity does not undo the hit.
+  if (roll.kind === 'damage' && roll.cleaveTargetId && now.encounter && !now.encounter.roll) {
+    const actor = now.creatures[roll.creatureId],
+      first = now.creatures[roll.targetId!];
+    const weapon = actor && findAttack(world, actor, roll.attackId!, now);
+    const second =
+      actor &&
+      first &&
+      weapon &&
+      cleaveTarget(world, now, actor, first, weapon, roll.cleaveTargetId);
+    if (actor && weapon && second && isConscious(world, actor))
+      events.push({
+        type: 'CombatRollRequested',
+        payload: {
+          encounterId: encounter.encounterId,
+          kind: 'attack',
+          creatureId: actor.entityId,
+          targetId: second.entityId,
+          attackId: weapon.id,
+          attackName: weapon.name + ' · Cleave',
+          cleaveStrike: true,
+          ...(roll.nonlethal ? { nonlethal: true } : {}),
+          ...(roll.request.greatWeaponFighting ? { greatWeaponFighting: true as const } : {}),
+          request: attackRollRequest(world, now, actor, second, weapon),
+          deadlineAt: rollDeadline(world, now, at),
+        },
+        audience: { kind: 'party' },
+      });
+  }
+  // A miss or completed damage roll advances one ray. No extra action or slot.
   if (roll.spell && roll.spell.rays > 1 && !now.encounter?.roll) {
     const actor = now.creatures[roll.creatureId]!;
     const remaining =
@@ -1805,6 +1868,8 @@ function attackResultEvents(
     | 'graze'
     | 'toppleDc'
     | 'pushFeet'
+    | 'cleaveTargetId'
+    | 'cleaveStrike'
     | 'twoHanded'
     | 'savageAttacker'
     | 'greatWeaponFighting'
@@ -1900,6 +1965,7 @@ function attackResultEvents(
       : 0;
   const attackName =
     attack.name +
+    (roll.cleaveStrike ? ' · Cleave' : '') +
     (frenzyDice ? ' + Frenzy (' + frenzyDice + 'd6)' : '') +
     (graze ? ' · Graze' : '') +
     (hit && roll.savageAttacker ? ' · Savage Attacker' : '') +
@@ -2096,7 +2162,7 @@ function attackResultEvents(
         )
       : damageRequest(
           damage.dice,
-          weaponDamageModifiers(attack, !!roll.bonusAttack, rageBonus),
+          weaponDamageModifiers(attack, !!roll.bonusAttack, rageBonus, !!roll.cleaveStrike),
           critical,
         );
   if (roll.greatWeaponFighting) request.greatWeaponFighting = true;
@@ -2143,6 +2209,7 @@ function attackResultEvents(
       ...(roll.twoHanded ? { twoHanded: true as const } : {}),
       ...(roll.tripDc ? { tripDc: roll.tripDc } : {}),
       ...(roll.poisonDc ? { poisonDc: roll.poisonDc } : {}),
+      ...(roll.cleaveTargetId ? { cleaveTargetId: roll.cleaveTargetId } : {}),
       ...(roll.cunningWithdraw ? { cunningWithdraw: true as const } : {}),
       ...(roll.nonlethal ? { nonlethal: true } : {}),
       ...(roll.slow && attack.slow ? { slow: true as const } : {}),
@@ -3289,10 +3356,16 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
 /** SRD 5.2.1 pp. 88–89. The weapon already carries the selected ability.
  * For a Light extra attack omit its positive modifier unless trained. Keep
  * negative modifiers once. Nick only changes the action cost. */
-export function weaponDamageModifiers(attack: CombatAttack, lightExtra: boolean, rageBonus = 0) {
+export function weaponDamageModifiers(
+  attack: CombatAttack,
+  lightExtra: boolean,
+  rageBonus = 0,
+  cleave = false,
+) {
   if (attack.damage.kind !== 'dice') return [];
   const parts = attack.damage.modifier;
-  const base = lightExtra && !attack.twoWeaponFighting ? parts.filter((m) => m.value < 0) : parts;
+  const base =
+    cleave || (lightExtra && !attack.twoWeaponFighting) ? parts.filter((m) => m.value < 0) : parts;
   return rageBonus
     ? [...base, { value: rageBonus, label: 'Rage', provenance: 'srd-5.2.1' as const }]
     : base;

@@ -78,6 +78,8 @@ import arrows from '../../../content/items/arrows.json';
 import staffFocus from '../../../content/items/arcane-focus-staff.json';
 import quarterstaff from '../../../content/items/quarterstaff.json';
 import warhammer from '../../../content/items/warhammer.json';
+import greataxe from '../../../content/items/greataxe.json';
+import halberd from '../../../content/items/halberd.json';
 import bolts from '../../../content/items/bolts.json';
 import lightCrossbow from '../../../content/items/light-crossbow.json';
 import club from '../../../content/items/club.json';
@@ -351,6 +353,8 @@ function content(
       staffFocus,
       quarterstaff,
       warhammer,
+      greataxe,
+      halberd,
       arrows,
       bolts,
       lightCrossbow,
@@ -3973,6 +3977,166 @@ describe('Savage Attacker (#359)', () => {
     expect(events.reduce(applyEvent, before)).toEqual(t.state);
   });
 });
+describe('Cleave mastery (#561)', () => {
+  const id = 'hero-2';
+  function ready(weapon = 'greataxe', second = [4, 2], trained = true, immune = false) {
+    const base = (FIGHTER as { character: { choices: object } }).character;
+    const fighter = {
+      ...FIGHTER,
+      character: {
+        ...base,
+        classes: [{ class: 'fighter', level: 5 }],
+        equipment: [{ item: weapon }],
+        choices: {
+          ...base.choices,
+          'fighter.weapon-mastery': [trained ? weapon : 'longsword', 'shortbow', 'club'],
+          'fighter.weapon-mastery-4': ['light-crossbow'],
+          'fighter.subclass': 'champion',
+          'fighter.feat-4': 'ability-score-improvement',
+          'fighter.feat-4.increase': { strength: 2 },
+        },
+      },
+    };
+    const adventure = arena(),
+      cells = adventure.placements as { cell: number[] }[];
+    cells[1]!.cell = [3, 2];
+    cells[3]!.cell = second;
+    const rat = {
+      ...RAT,
+      combat: {
+        ...(RAT['combat'] as object),
+        initiative: -10,
+        hitPoints: 50,
+        ...(immune ? { damageDefenses: { immunities: ['slashing'] } } : {}),
+      },
+    };
+    const bundle = content({ adventure, creatures: [fighter], rat }),
+      t = table(1, bundle);
+    startFight(t, { 'hero-1': 1, [id]: 20 });
+    const view = () => PlayerViewSchema.parse(t.session.projectFor('guest')).encounter!;
+    const choice = () => view().attacks.find((w) => w.attackId === weapon)?.cleaveTargets;
+    const strike = (second: string) =>
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          ...turnOf(t, id),
+          characterId: id,
+          attackId: weapon,
+          targetId: 'rat-1',
+          ...(second ? { cleaveTargetId: second } : {}),
+        },
+      });
+    return { t, bundle, view, choice, strike };
+  }
+  const swing = (t: Table, value: number) =>
+    rollPending(t, { method: 'manual', dice: [{ sides: 20, value }] });
+  const deal = (t: Table) => rollPending(t, { method: 'manual', dice: [{ sides: 12, value: 1 }] });
+  it('validates the second opponent, mastery, adjacency and reach before committing', () => {
+    const { t, choice, strike } = ready();
+    expect(choice()).toEqual(
+      expect.arrayContaining([
+        { first: ['rat-1'], second: 'rat-2' },
+        { first: ['rat-2'], second: 'rat-1' },
+      ]),
+    );
+    expect(t.session.projectFor('host').encounter!.attacks).toEqual([]);
+    const before = t.state;
+    for (const second of ['rat-1', 'hero-1', id, 'missing']) t.rejected(strike(second), 'not-now');
+    expect(t.state).toEqual(before);
+    const bare = ready('greataxe', [4, 2], false);
+    expect(bare.choice()).toBeUndefined();
+    bare.t.rejected(bare.strike('rat-2'), 'not-now');
+    for (const cell of [
+      [4, 3],
+      [5, 1],
+    ]) {
+      const blocked = ready('greataxe', cell);
+      expect(blocked.choice()).toEqual([]);
+      blocked.t.rejected(blocked.strike('rat-2'), 'not-now');
+    }
+    const reach = ready('halberd', [5, 1]);
+    expect(reach.choice()).toHaveLength(2);
+    reach.t.ok(reach.strike('rat-2'));
+  });
+  it('charges only one normal attack, restores from the first damage and preserves the second attack', () => {
+    const { t, bundle, view, strike, choice } = ready();
+    t.ok(strike('rat-2'));
+    swing(t, 16);
+    expect(view().roll).toMatchObject({
+      kind: 'damage',
+      cleaveTargetId: 'rat-2',
+      request: { modifiers: [{ value: 4 }] },
+    });
+    const copy = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!copy.ok) throw Error(copy.problems.join(', '));
+    const result = deal(t);
+    expect(view().roll).toMatchObject({
+      kind: 'attack',
+      targetId: 'rat-2',
+      cleaveStrike: true,
+      attackName: 'Greataxe · Cleave',
+    });
+    expect(view().turn).toMatchObject({ actionUsed: true, extraAttacks: 1 });
+    expect(view().turn?.bonusUsed).toBeFalsy();
+    for (const batch of result.batches) copy.session.replay(batch);
+    expect(copy.session.getState()).toEqual(t.state);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    const hit = swing(t, 16);
+    expect(view().roll).toMatchObject({
+      kind: 'damage',
+      targetId: 'rat-2',
+      request: { terms: [{ sides: 12, count: 1 }], modifiers: [] },
+    });
+    const damage = deal(t);
+    for (const batch of [...hit.batches, ...damage.batches]) saved.session.replay(batch);
+    expect(saved.session.getState()).toEqual(t.state);
+    expect(view().roll).toBeNull();
+    expect(choice()).toBeUndefined();
+    expect(view().turn).toMatchObject({ actionUsed: true, extraAttacks: 1 });
+    expect(view().turn?.bonusUsed).toBeFalsy();
+    t.rejected(strike('rat-2'), 'not-now');
+    t.ok(strike(''));
+    swing(t, 1);
+    expect(view().turn?.extraAttacks).toBeUndefined();
+    for (let i = 0; i < 2; i++) {
+      const { creatureId: characterId, turnId } = t.state.encounter!.turn!;
+      t.ok(
+        t.player(PLAYER_OF[characterId]!, { type: 'EndTurn', payload: { characterId, turnId } }),
+      );
+    }
+    expect(view().turn?.creatureId).toBe(id);
+    expect(choice()).toHaveLength(2);
+    expect(checkInvariants(t.session.world, t.state, t.session.getCommandLedger())).toEqual([]);
+  });
+  it('triggers on a hit even at zero damage and spends the follow-up on a miss', () => {
+    const { t, view, strike } = ready('greataxe', [4, 2], true, true);
+    t.ok(strike('rat-2'));
+    swing(t, 1);
+    expect(view().roll).toBeNull();
+    t.ok(strike('rat-2'));
+    swing(t, 16);
+    deal(t);
+    expect(view().roll?.cleaveStrike).toBe(true);
+    swing(t, 1);
+    expect(view().roll).toBeNull();
+    expect(t.state.encounter!.turn!.cleaveUsed).toBe(true);
+  });
+  it('keeps negative modifiers and adds Rage independently, even with Two-Weapon Fighting', () => {
+    const { t } = ready(),
+      axe = findAttack(t.session.world, t.state.creatures[id]!, 'greataxe', t.state)!;
+    if (axe.damage.kind !== 'dice') throw Error('expected damage dice');
+    const penalty = { ...axe.damage.modifier[0]!, value: -1 };
+    const trained = {
+      ...axe,
+      twoWeaponFighting: true as const,
+      damage: { ...axe.damage, modifier: [penalty] },
+    };
+    expect(weaponDamageModifiers(axe, false, 2, true).map((m) => m.value)).toEqual([2]);
+    expect(weaponDamageModifiers(trained, false, 2, true).map((m) => m.value)).toEqual([-1, 2]);
+  });
+});
+
 describe('Push mastery (#517)', () => {
   function ready(
     trained = true,

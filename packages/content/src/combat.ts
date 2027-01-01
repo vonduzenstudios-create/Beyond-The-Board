@@ -56,6 +56,7 @@ function fromWeapon(
     sap: mastered && weapon.spec.mastery === 'sap',
     slow: mastered && weapon.spec.mastery === 'slow',
     ...(mastered && weapon.spec.mastery === 'push' ? { push: true as const } : {}),
+    ...(mastered && weapon.spec.mastery === 'cleave' ? { cleave: true as const } : {}),
     ...(mastered && weapon.spec.mastery === 'topple'
       ? { toppleDc: 8 + proficiency + modifier }
       : {}),
