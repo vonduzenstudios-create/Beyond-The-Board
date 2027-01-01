@@ -8148,7 +8148,9 @@ describe('Spare the Dying in First aid (#639)', () => {
     const result = t.ok(use());
     for (const batch of result.batches) saved.session.replay(batch);
     expect(saved.session.getState()).toEqual(t.state);
-    expect(view()?.survival).toMatchObject({ status: 'stable', hours: expect.any(Number) });
+    const timer = view()?.survival;
+    if (timer?.status !== 'stable') throw Error('Expected a stable ally');
+    expect([1, 2, 3, 4]).toContain(timer.hours);
     expect(view()?.spareRescuers).toBeUndefined();
     expect(t.state.creatures[targetId]?.expended?.hitPointsLost).toBe(12);
     expect(t.state.creatures[characterId]).toEqual(before.creatures[characterId]);
