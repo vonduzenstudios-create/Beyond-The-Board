@@ -263,6 +263,12 @@ describe('automated traits', () => {
       provenance: 'srd-5.2.1',
     });
     expect(combatProfile(...args)?.damageDefenses).toEqual({ resistances: ['poison'] });
+    expect(characterBuild(...args)?.combatFeatures.has('dwarven-resilience')).toBe(true);
+    expect(
+      characterBuild(...withBundle(rogue('halfling', {}, { size: 'small' })))?.combatFeatures.has(
+        'dwarven-resilience',
+      ),
+    ).toBe(false);
     expect(
       combatProfile(...withBundle(rogue('halfling', {}, { size: 'small' })))?.damageDefenses,
     ).toBeUndefined();

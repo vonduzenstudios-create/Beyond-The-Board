@@ -556,7 +556,7 @@ export function nextTurnEvents(world: SessionWorld, state: SessionState): Pendin
       )
         continue;
       const ability = kind === 'paralyzed' ? 'wisdom' : 'constitution';
-      const check = save(world, state, target, ability, e.dc, saves);
+      const check = save(world, state, target, ability, e.dc, saves, 0, e.source);
       saves.push(
         activity(
           state,
@@ -1665,6 +1665,8 @@ export function resolveCombatRoll(
             poison ? 'constitution' : 'dexterity',
             cunningSave,
             events,
+            0,
+            poison ? 'cunning-poison' : undefined,
           );
           events.push(
             activity(

@@ -50,6 +50,7 @@ import {
   guidedCheck,
   save,
   savingThrowRequest,
+  virtualDice,
 } from '../src/combat-tools';
 import { waveAreas } from '../src/combat-choices';
 import { combatAction } from '../src/handlers/combat';
@@ -65,6 +66,7 @@ import {
   reachProblem,
   rangedCover,
   weaponDamageModifiers,
+  resolveCombatRoll,
 } from '../src/combat';
 import { activeRage, renewedRage, rageDefenses } from '../src/rage';
 import { currentMap } from '../src/knowledge';
@@ -10698,9 +10700,25 @@ describe('SRD rogue combat and actions', () => {
         method: 'manual',
         dice: Array.from({ length: count }, () => ({ sides: 6 as const, value: 1 })),
       });
-    function toxinBundle(kit = 'poisoners-kit', immune = false) {
+    function toxinBundle(kit = 'poisoners-kit', immune = false, dwarf = false) {
+      const fighter = FIGHTER['character'] as Record<string, unknown>;
+      const choices = Object.fromEntries(
+        Object.entries(fighter['choices'] as Record<string, unknown>).filter(
+          ([name]) => !name.startsWith('species.'),
+        ),
+      );
       return content({
         creatures: [
+          ...(dwarf
+            ? [
+                {
+                  ...FIGHTER,
+                  size: 'medium',
+                  speedFeet: 30,
+                  character: { ...fighter, choices, species: 'dwarf' },
+                },
+              ]
+            : []),
           {
             ...hero,
             character: {
@@ -10789,6 +10807,68 @@ describe('SRD rogue combat and actions', () => {
         expect(t.state.encounter?.effects?.some((e) => e.kind === 'poisoned')).toBeFalsy();
       },
     );
+    it('applies Dwarven Resilience on the first and repeat Poison save only (#557)', () => {
+      const { t, aim } = archer(1, toxinBundle('poisoners-kit', false, true));
+      aim();
+      t.ok(poison(t));
+      hit(t, 16);
+      const world = t.session.world;
+      const state = SessionStateSchema.parse(t.state);
+      const target = state.creatures['hero-2']!;
+      const request = savingThrowRequest(world, state, target, 'constitution', 0, 'cunning-poison');
+      expect(request).toMatchObject({
+        terms: [{ count: 2, sides: 20, keep: { which: 'highest' } }],
+        edges: [{ effect: 'advantage', label: 'Dwarven Resilience', provenance: 'srd-5.2.1' }],
+      });
+      if (typeof request === 'string') throw Error(request);
+      expect(savingThrowRequest(world, state, target, 'constitution')).toMatchObject({
+        terms: [{ count: 1, sides: 20 }],
+      });
+      expect(
+        savingThrowRequest(
+          world,
+          state,
+          state.creatures['rat-1']!,
+          'constitution',
+          0,
+          'cunning-poison',
+        ),
+      ).toMatchObject({ terms: [{ count: 1, sides: 20 }] });
+      // Aim the committed damage at the Dwarf in a copy of the encounter.
+      // This exercises the resolver without enabling attacks on party members.
+      state.encounter!.roll!.targetId = target.entityId;
+      const expected: ReturnType<typeof nextTurnEvents> = [];
+      virtualDice(state, request, expected);
+      const resolved = resolveCombatRoll(
+        world,
+        state,
+        {
+          method: 'manual',
+          dice: Array.from({ length: 3 }, () => ({ sides: 6 as const, value: 1 })),
+        },
+        'player',
+        0,
+      );
+      if (!Array.isArray(resolved)) throw Error(resolved.problem);
+      expect(resolved.filter((e) => e.type === 'RngAdvanced')).toEqual(expected);
+      const fight = state.encounter!;
+      fight.turn!.creatureId = target.entityId;
+      fight.roll = null;
+      fight.effects = [
+        {
+          kind: 'poisoned',
+          source: 'cunning-poison',
+          round: fight.round,
+          creatureId: 'hero-1',
+          targetId: target.entityId,
+          dc: 15,
+          duration: 10,
+        },
+      ];
+      expect(nextTurnEvents(world, state).filter((e) => e.type === 'RngAdvanced')).toEqual(
+        expected,
+      );
+    });
     it('binds Poison to damage through restore and replay, then repeats a failed save each turn (#524)', () => {
       const scenario = toxinBundle(),
         outcomes = new Set<boolean>();

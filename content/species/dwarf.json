@@ -21,17 +21,12 @@
     },
     {
       "name": "Dwarven Resilience",
-      "summary": "Resistance to Poison damage.",
+      "summary": "Resistance to Poison damage. Advantage on saves to avoid or end the Poisoned condition.",
       "automation": { "status": "applied" },
-      "grants": [{ "kind": "damage-resistance", "damageType": "poison" }]
-    },
-    {
-      "name": "Dwarven Resilience (saves)",
-      "summary": "Advantage on saves to avoid or end the Poisoned condition.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["saving-throws", "conditions"]
-      }
+      "grants": [
+        { "kind": "damage-resistance", "damageType": "poison" },
+        { "kind": "combat-feature", "feature": "dwarven-resilience" }
+      ]
     },
     {
       "name": "Dwarven Toughness",
