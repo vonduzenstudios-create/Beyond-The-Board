@@ -319,35 +319,54 @@ export function foesOnlyArea(spell: CombatSpell, fight: EncounterView) {
   return best;
 }
 
-/** Use the assignment order, including repeated targets. A dart never rolls to hit. */
-export function splitCastText(
+/** Resolve the selected IDs again on each view. A slot can change or vanish
+ * while the Spellbook stays open. Preserve repeated ray and dart assignments. */
+export function groupCastPreview(
   view: PlayerView,
   spell: CombatSpell,
-  kind: 'Ray' | 'Dart',
+  level: number,
   ids: readonly string[],
+  detail?: string,
 ) {
   const fight = view.encounter;
-  if (!fight) return '';
+  if (!fight) return { label: 'Target unavailable', available: false };
+  const rule = combatSpellRule(spell.id, level, 1);
+  const kind = rule?.rays ? 'Ray' : rule?.extra ? 'Dart' : undefined;
+  const side = spellSide(spell);
   const actor = view.creatures.find((c) => c.entityId === fight.turn?.creatureId);
-  return ids
+  let available = true;
+  const targets = ids
     .map((id, i) => {
-      const prefix = kind + ' ' + (i + 1) + ' → ';
+      const prefix = kind ? kind + ' ' + (i + 1) + ' → ' : '';
       const index = fight.combatants.findIndex((c) => c.creatureId === id);
       const row = fight.combatants[index];
       const target = view.creatures.find((c) => c.entityId === id);
-      if (!target || row?.status !== 'fighting' || (spell.targets && !spell.targets.includes(id)))
+      const feet = separation(actor, target, row?.footprintDistanceFeet);
+      if (
+        !target ||
+        row?.side !== side ||
+        row.status === 'fled' ||
+        (side === 'foes' && row.status !== 'fighting') ||
+        (spell.targets
+          ? !spell.targets.includes(id)
+          : feet !== undefined && feet > spell.rangeFeet) ||
+        (spell.directTargets && !spell.directTargets.includes(id))
+      ) {
+        available = false;
         return prefix + 'Target unavailable';
+      }
+      const name = (side === 'party' ? 'Ally · ' : '') + target.name + ' · ' + (index + 1);
+      const aid = aidHint(view, spell, id, level);
+      if (aid?.problem) available = false;
       const hint =
         kind === 'Ray'
-          ? attackTargetHint(spell, {
-              creatureId: id,
-              conditions: row.conditions,
-              feet: separation(actor, target, row.footprintDistanceFeet),
-            })
-          : '';
-      return prefix + target.name + ' · ' + (index + 1) + hint;
+          ? attackTargetHint(spell, { creatureId: id, conditions: row.conditions, feet })
+          : (aid?.label ?? healingHint(view, spell, id) ?? '');
+      return prefix + name + hint;
     })
     .join(', ');
+  const effect = detail ? ' · ' + detail.charAt(0).toUpperCase() + detail.slice(1) : '';
+  return { label: spell.name + effect + ' · Level ' + level + ' · ' + targets, available };
 }
 
 /** Healing can replace lost HP only. Initiative already includes active
@@ -716,18 +735,11 @@ function specialOrder(
     if (!rule) return wait('Choose targets in the Spellbook.');
     const groupProblem = spellGroupProblem(rule, ids);
     if (groupProblem) return wait(groupProblem);
-    const order = send('cast', { ...first.payload, targets: ids });
-    if (rule.rays || rule.extra) {
-      const spell = fight.spells?.find(
-        (s) => s.id === spellId && s.source === first.payload.source,
-      );
-      if (!spell) return wait('Check your prepared spells.');
-      const assignments = splitCastText(view, spell, rule.rays ? 'Ray' : 'Dart', ids);
-      return { ...order, label: spell.name + ' · Level ' + level + ' · ' + assignments };
-    }
-    return group[1] === 'aid' || group[1] === 'mass healing word'
-      ? { ...order, label: orders.map((o) => o!.label).join(' · ') }
-      : order;
+    const spell = fight.spells?.find((s) => s.id === spellId && s.source === first.payload.source);
+    if (!spell) return wait('Check your prepared spells.');
+    const preview = groupCastPreview(view, spell, level, ids, first.payload.detail);
+    if (!preview.available) return wait(preview.label);
+    return { ...send('cast', { ...first.payload, targets: ids }), label: preview.label };
   }
   return undefined;
 }

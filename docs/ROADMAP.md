@@ -41,6 +41,14 @@ the six additional class builds used in tests remain separate.
 - **Retreat** (#658). An automatic retreat uses at most two path searches
   regardless of exit size. Equal-cost routes keep their previous steps,
   even if the mover has only enough Speed to get partway there.
+- **Group spells** (#661). Typed and Spellbook confirmations show each
+  recipient's current initiative slot, spell level and chosen effect.
+  Undo can remove a selection that became unavailable.
+
+### Next task
+
+[#662](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/662)
+Show how the attacker's own conditions affect attacks.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

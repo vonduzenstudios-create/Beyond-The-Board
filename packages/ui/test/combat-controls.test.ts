@@ -2843,6 +2843,7 @@ it('shows the additional Aid HP and refuses equal or stronger bonuses by slot (#
   expect(button('Cast Aid').disabled).toBe(true);
   await act(() => button('Select Aid on Hero · 1 · +5 current and maximum HP').click());
   await act(() => button('Select Aid on Wolf · 2 · 5 ft · +10 current and maximum HP').click());
+  expect(root.textContent).toContain(both.label);
   expect(button('Cast Aid').disabled).toBe(false);
   await applyBonus(10);
   expect(button('Cast Aid').disabled).toBe(true);
@@ -2929,6 +2930,14 @@ it('checks typed groups at the selected slot before confirmation (#600)', async 
   const sent = await mountFight((f) => {
     f.spells!.push(
       { ...f.spells![1]!, id: 'command', name: 'Command', kind: 'command', limit: 1 },
+      {
+        ...f.spells![1]!,
+        id: 'blindness-deafness',
+        name: 'Blindness/Deafness',
+        kind: 'condition',
+        level: 2,
+        slots: [2, 3],
+      },
       { ...f.spells![1]!, id: 'scorching-ray', name: 'Scorching Ray', level: 2, slots: [2, 3] },
     );
   }, ui);
@@ -2939,6 +2948,19 @@ it('checks typed groups at the selected slot before confirmation (#600)', async 
   };
   blocked('Command Halt on slot 2 and slot 3', 'up to 1 target');
   blocked('Command Halt on slot 2 and slot 2 at level 2', 'each target only once');
+  expect(order('Command Halt on slot 2 and slot 3 at level 2')?.label).toBe(
+    'Command · Halt · Level 2 · Wolf · 2, Wolf · 3',
+  );
+  for (const [spell, effect] of [
+    ['Blindness', 'Blinded'],
+    ['Deafness', 'Deafened'],
+  ] as const) {
+    const cast = order(spell + ' on slot 3 and slot 2 at level 3');
+    expect(cast?.label).toBe('Blindness/Deafness · ' + effect + ' · Level 3 · Wolf · 3, Wolf · 2');
+    expect(cast?.command).toMatchObject({
+      payload: { detail: effect.toLowerCase(), targets: ['c2', 'c1'] },
+    });
+  }
   expect(order('Command Halt on slot 2 and slot 3 at level 2')?.command).toMatchObject({
     payload: { spellId: 'command', detail: 'halt', targets: ['c1', 'c2'], level: 2 },
   });
@@ -3098,14 +3120,61 @@ it('selects distinct Bane targets in the Spellbook or by initiative slot (#623)'
   await act(() => button('Select Bane on Wolf · 2 · 5 ft').click());
   expect(button('Select Bane on Wolf · 2 · 5 ft').disabled).toBe(true);
   await act(() => button('Select Bane on Wolf · 3 · 10 ft').click());
+  const typed = combatOrder('I cast Bane on slot 2 and slot 3.', ui.view.value!)!;
+  expect(typed.label).toBe('Bane · Level 1 · Wolf · 2, Wolf · 3');
+  expect(root.textContent).toContain(typed.label);
+  expect(combatOrder('I cast Bane on wolf and slot 3.', ui.view.value!)?.command).toBeUndefined();
   expect(sent).toEqual([]);
   await act(() => button('Cast Bane').click());
-  expect(sent).toEqual([combatOrder('I cast Bane on slot 2 and slot 3.', ui.view.value!)?.command]);
+  expect(sent).toEqual([typed.command]);
   expect(sent[0]).toMatchObject({ payload: { spellId: 'bane', level: 1, targets: ['c1', 'c2'] } });
   expect(combatOrder('cast Bane on slot 2 and slot 2', ui.view.value!)?.command).toBeUndefined();
   expect(
     combatOrder('cast Bane on slot 2 and slot 3 at level 2', ui.view.value!)?.command,
   ).toMatchObject({ payload: { level: 2 } });
+});
+it('rechecks selected recipients and the Command word until cast or undo (#661)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.spells = [
+      {
+        ...f.spells![1]!,
+        id: 'command',
+        name: 'Command',
+        kind: 'command',
+        slots: [2],
+        targets: ['c1', 'c2'],
+      },
+    ];
+  }, ui);
+  await act(() => button('Spellbook').click());
+  await act(() => button('Command').click());
+  await act(() => button('Select Command on Wolf · 3 · 10 ft').click());
+  await act(() => button('Select Command on Wolf · 2 · 5 ft').click());
+  const word = root.querySelector<HTMLSelectElement>('[aria-label="Command word"]')!;
+  await act(() => {
+    word.value = 'grovel';
+    word.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(root.textContent).toContain('Command · Grovel · Level 2 · Wolf · 3, Wolf · 2');
+  const before = ui.view.value!;
+  const fight = before.encounter!;
+  // The second pick leaves. The first one's slot changes, but its identity must not.
+  await act(() => {
+    ui.view.value = {
+      ...before,
+      creatures: before.creatures.filter((c) => c.entityId !== 'c1'),
+      encounter: { ...fight, combatants: fight.combatants.filter((c) => c.creatureId !== 'c1') },
+    };
+  });
+  expect(root.textContent).toContain('Command · Grovel · Level 2 · Wolf · 2, Target unavailable');
+  expect(root.textContent).not.toContain('undefined · 0');
+  expect(button('Cast Command').disabled).toBe(true);
+  await act(() => button('Undo').click());
+  expect(root.textContent).not.toContain('Target unavailable');
+  expect(sent).toEqual([]);
+  await act(() => button('Cast Command').click());
+  expect(sent).toMatchObject([{ payload: { detail: 'grovel', level: 2, targets: ['c2'] } }]);
 });
 it('labels the final Bane die in both the manual prompt and the attack log (#623)', async () => {
   await mountFight((f) => {

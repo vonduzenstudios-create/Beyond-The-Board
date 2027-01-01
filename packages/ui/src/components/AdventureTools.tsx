@@ -15,7 +15,7 @@ import {
   reachHint,
   weaponBlocked,
   spellTargetHint,
-  splitCastText,
+  groupCastPreview,
   attackTargetHint,
   areaTargetHint,
   concentrationText,
@@ -792,6 +792,16 @@ function SpellRow({
   const count = rule?.rays ?? rule?.extra;
   const max = split && count ? count : (rule?.limit ?? 1);
   const multi = max > 1;
+  const group =
+    open && multi && picks.length
+      ? groupCastPreview(
+          combat.tableView.value!,
+          spell,
+          level,
+          picks,
+          choices.length ? word : undefined,
+        )
+      : undefined;
   const cast = (
     id?: string,
     detail?: string,
@@ -1053,18 +1063,7 @@ function SpellRow({
             <>
               <small aria-live="polite">
                 {split ? 'Assign each hit' : 'Choose up to ' + max} · {picks.length}/{max}{' '}
-                {split
-                  ? splitCastText(
-                      combat.tableView.value!,
-                      spell,
-                      rule?.rays ? 'Ray' : 'Dart',
-                      picks,
-                    )
-                  : picks
-                      .map(
-                        (id) => name(id) + (healingHint(combat.tableView.value, spell, id) ?? ''),
-                      )
-                      .join(', ')}
+                {group?.label}
               </small>
               <button
                 type="button"
@@ -1078,15 +1077,7 @@ function SpellRow({
                 type="button"
                 class="chip"
                 disabled={
-                  !picks.length ||
-                  (split && picks.length !== max) ||
-                  picks.length > max ||
-                  picks.some(
-                    (id) =>
-                      (spell.targets && !spell.targets.includes(id)) ||
-                      (spell.directTargets && !spell.directTargets.includes(id)) ||
-                      aidHint(combat.tableView.value, spell, id, level)?.problem,
-                  )
+                  !group?.available || (split && picks.length !== max) || picks.length > max
                 }
                 onClick={() => cast(picks[0], choices.length ? word : undefined)}
               >

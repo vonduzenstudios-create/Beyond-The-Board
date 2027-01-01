@@ -813,9 +813,16 @@ async function exercise(browser, base) {
   const castBane = banePicks.getByRole('button', { name: 'Cast Bane', exact: true });
   assert.equal(await castBane.isDisabled(), true);
   const foe = banePicks.locator('button[aria-label^="Select Bane on "]:enabled').first();
+  const recipient = (await foe.getAttribute('aria-label'))
+    .replace('Select Bane on ', '')
+    .replace(/ · \d+ ft.*$/, '');
+  assert.match(recipient, / · \d+$/);
   await foe.click();
+  const selectedBane = banePicks.locator('small[aria-live="polite"]');
+  assert.ok((await selectedBane.innerText()).includes('Bane · Level 1 · ' + recipient));
   assert.equal(await castBane.isEnabled(), true);
   await banePicks.getByRole('button', { name: 'Undo', exact: true }).click();
+  assert.ok(!(await selectedBane.innerText()).includes(recipient));
   assert.equal(await castBane.isDisabled(), true);
   await bane.click();
   // Check the offered Aid gain without using the slot or the action.
@@ -910,6 +917,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
+    'Bane recipient and undo,',
     'Cleave training and missing equipment,',
     'ordered split rays and undo,',
     'Sacred Flame restrained save preview,',
