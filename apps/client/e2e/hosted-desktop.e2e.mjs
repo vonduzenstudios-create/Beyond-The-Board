@@ -354,14 +354,18 @@ async function exercise(browser, base) {
   // and the snap-turn setting selected earlier. No session or camera hooks.
   await page.keyboard.press('f');
   const approach = walking.filter({ hasText: 'Stairs · step south' });
-  await approach.waitFor({ state: 'visible' });
-  const facing = (await approach.innerText()).match(/^Facing ([a-z]+) · /);
-  assert.ok(facing, 'Expected a bearing at the cellar landing');
-  const from = directions.indexOf(facing[1]);
-  assert.ok(from >= 0);
-  const turns = (directions.indexOf('south') - from + directions.length) % directions.length;
-  for (let i = 0; i < turns; i++) await page.keyboard.press('ArrowRight');
-  await approach.filter({ hasText: /^Facing south · / }).waitFor({ state: 'visible' });
+  const faceStairs = async () => {
+    await approach.waitFor({ state: 'visible' });
+    const facing = (await approach.innerText()).match(/^Facing ([a-z]+) · /);
+    assert.ok(facing, 'Expected a bearing at the cellar landing');
+    const from = directions.indexOf(facing[1]);
+    assert.ok(from >= 0);
+    const turns = (directions.indexOf('south') - from + directions.length) % directions.length;
+    for (let i = 0; i < turns; i++) await page.keyboard.press('ArrowRight');
+    await approach.filter({ hasText: /^Facing south · / }).waitFor({ state: 'visible' });
+    await approach.filter({ hasText: 'G · Take stairs' }).waitFor();
+  };
+  await faceStairs();
   await page.keyboard.down('w');
   try {
     await doors.getByRole('button', { name: /^Descend stairs$/i }).waitFor({ timeout: 90000 });
@@ -423,6 +427,19 @@ async function exercise(browser, base) {
   await page.getByRole('searchbox', { name: 'Search journal' }).waitFor();
   await journal.click();
 
+  // Cross again using the precise step. Verify arrival using the other
+  // side's controls and location rather than a movement acknowledgement.
+  await doors.getByRole('button', { name: /^Descend stairs$/i }).click();
+  await doors.getByRole('button', { name: /^Climb back up$/i }).waitFor({ timeout: 90000 });
+  await page.keyboard.press('f');
+  await faceStairs();
+  await page.keyboard.press('g');
+  await doors.getByRole('button', { name: /^Descend stairs$/i }).waitFor({ timeout: 90000 });
+  await walking.filter({ hasNotText: 'Stairs · step south' }).waitFor({ state: 'visible' });
+  await page.keyboard.press('f');
+  await walking.waitFor({ state: 'hidden' });
+  assert.equal((await location.innerText()).trim(), upstairs);
+
   // The round trip above verifies the notice. Check the actual step prices
   // in the same disposable game, using the visible controls and no GM text.
   await doors.getByRole('button', { name: /^Descend stairs$/i }).click();
@@ -483,7 +500,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint',
   );
 }
 

@@ -21,12 +21,12 @@ export function stairApproach(view: PlayerView, grid: GridMap, actor: CreatureVi
   const standing = anchorCellAt(actor.position, 1);
   const region = (cell: GridCell) => grid.regions[regionIndexAt(grid, cell)]?.id;
   for (const run of publishedStairRuns(view.adventureId, view.location.id)) {
-    for (const tile of run) {
+    for (const [index, tile] of run.entries()) {
       if (!canStep(grid, standing, tile)) continue;
       const destination = stairDestination(view, grid, actor, tile);
       if (cellsEqual(destination, tile)) continue;
       const exit = stairs.find((s) => s.from === region(tile) && s.via === region(destination));
-      if (exit) return { tile, label: exit.label };
+      if (exit) return { tile, label: exit.label, treads: run.slice(index) };
     }
   }
   return undefined;

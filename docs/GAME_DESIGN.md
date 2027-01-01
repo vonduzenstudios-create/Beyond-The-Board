@@ -102,6 +102,11 @@ For one precise step in combat, release WASD and face an open square.
 **G · Step** shows the direction and price. Press G once and wait for your
 character to move. Each step needs a fresh press. Use WASD for stairs.
 
+While exploring, follow the stair direction, face the adjacent tread
+and release WASD. **G · Take stairs** uses the same open stair or hatch
+as walking onto it. Press once. The host checks the far landing. Normal
+walking remains available, including in combat.
+
 On a combat turn, **G · Move** shows the cost of crossing passable
 creatures. Check the price before pressing G. Normal reactions still
 apply. To choose a detour, return to the board with F.
@@ -334,11 +339,15 @@ checks the speed control, reopens Help to verify the choice, switches to
 first person, turns with an arrow key and verifies that the on-screen
 bearing changes before returning to the table. On the same page it opens the
 hatch, descends to the cellar, reads the count of difficult squares in Travel
-and verifies that the notice clears upstairs. A second descent checks combat
+and verifies that the notice clears upstairs. It returns once by holding W
+and once by facing the stair and pressing G. A third descent checks combat
 on the same page. The browser enters the initiative dice, turns toward the
 two steps, then uses G for an ordinary step and a difficult one. It compares
 the 5 ft and 10 ft prices with the actual movement spent and verifies that
-the table agrees with first person. The browser uses a fresh context
+the table agrees with first person. In combat, it opens Journal → Quests,
+compares the number of objectives to the exploration drawer, searches,
+clears the filters and verifies the movement budget stays the same.
+The browser uses a fresh context
 with no connection to a game server. This checks software behavior only.
 Aldric's responses require independent live Haiku evidence. Runner graphics timings
 do not establish desktop or headset performance.

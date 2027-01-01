@@ -216,10 +216,14 @@ describe('Walking on the visible hatch and stairs', () => {
     [24, 'w', 22, 18],
     [18, 's', 21, 23],
     [19, 's', 21, 23],
+    [24, 'g', 22, 18],
+    [18, 'g', 21, 23],
+    [19, 'g', 21, 23],
   ] as const)(
     'walks from row %i with %s and stops on the other floor without bouncing',
     (start, key, entry, landing) => {
       const { ui, session, issuer } = setup(start);
+      ui.snapTurn.value = true;
       const events = new EventTarget();
       let hint!: HTMLDivElement;
       vi.stubGlobal('window', events);
@@ -270,11 +274,30 @@ describe('Walking on the visible hatch and stairs', () => {
       walk.enter();
       walk.update(0.05);
       expect(hint.textContent).toContain(
-        'Stairs · step ' + (key === 'w' ? 'north' : 'south') + ' · ',
+        'Stairs · step ' + (start === 24 ? 'north' : 'south') + ' · ',
       );
       expect(sent).not.toHaveBeenCalled();
       const hold = (repeat: boolean) =>
         events.dispatchEvent(Object.assign(new Event('keydown'), { key, repeat }));
+      if (key === 'g') {
+        const turn = () => {
+          events.dispatchEvent(Object.assign(new Event('keydown'), { key: 'ArrowRight' }));
+          walk.update(0.05);
+        };
+        if (start < 23) {
+          expect(hint.textContent).not.toContain('G · Take stairs');
+          hold(false);
+          expect(sent).not.toHaveBeenCalled();
+          for (let i = 0; i < 4; i++) turn();
+        }
+        expect(hint.textContent).toContain('G · Take stairs');
+        hold(true);
+        const first = ui.view.value!;
+        ui.view.value = { ...first };
+        hold(false);
+        expect(sent).not.toHaveBeenCalled();
+        walk.update(0.05);
+      }
       hold(false);
       for (let i = 0; i < 10; i++) walk.update(0.05);
       expect(sent.mock.calls[0]?.[0].payload).toMatchObject({
