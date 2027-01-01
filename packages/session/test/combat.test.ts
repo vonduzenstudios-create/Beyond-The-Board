@@ -5147,6 +5147,35 @@ describe('automated approach (review round 1)', () => {
       ).toBe(!stairs);
     },
   );
+  it('shows only the controller a spent Reaction and refreshes it on the reactor’s next turn (#514)', () => {
+    const t = reactionArena(false);
+    const state = SessionStateSchema.parse(t.state);
+    const encounter = state.encounter!;
+    encounter.order = ['hero-2', 'hero-1', 'rat-1', 'rat-2'];
+    const spent = (who: string) =>
+      encounterView(t.session.world, state, who)
+        .combatants.filter((c) => c.reactionSpent)
+        .map((c) => c.creatureId);
+    expect(spent('host')).toEqual([]);
+    encounter.effects = [
+      { kind: 'reaction', creatureId: 'hero-1', targetId: 'rat-1', round: encounter.round },
+      { kind: 'reaction', creatureId: 'rat-2', targetId: 'hero-2', round: encounter.round },
+      { kind: 'shield-auto', creatureId: 'hero-2', targetId: 'hero-2', round: encounter.round },
+    ];
+    expect(encounter.turn!.creatureId).toBe('hero-2');
+    expect(spent('host')).toEqual(['hero-1']);
+    expect(spent('guest')).toEqual([]);
+    expect(
+      encounterView(t.session.world, state, 'guest').combatants.some((c) =>
+        c.conditions?.includes('reaction'),
+      ),
+    ).toBe(false);
+    encounter.effects = effectsAtTurn(encounter, 'hero-1', encounter.round) ?? [];
+    expect(spent('host')).toEqual([]);
+    expect(encounter.effects.some((e) => e.kind === 'reaction' && e.creatureId === 'rat-2')).toBe(
+      true,
+    );
+  });
   it('only warns of a visible, usable reaction without spending it (#445)', () => {
     const t = reactionArena(false);
     const state = SessionStateSchema.parse(t.state);
@@ -8908,6 +8937,16 @@ describe('SRD combat actions', () => {
         if (first.damage.length !== 2) continue;
         expect(first.damage).toEqual([2, 5]);
         expect(first.reactions).toHaveLength(1);
+        const index = first.events.findIndex(
+          (e) => e.type === 'CombatActionTaken' && e.payload.label.includes('uses Uncanny Dodge'),
+        );
+        const reacted = first.events.slice(0, index + 1).reduce(applyEvent, first.before);
+        const row = (player: string) =>
+          encounterView(t.session.world, reacted, player).combatants.find(
+            (c) => c.creatureId === id,
+          );
+        expect(row('host')?.reactionSpent).toBe(true);
+        expect(row('guest')?.reactionSpent).toBeUndefined();
         expect(first.events.reduce(applyEvent, first.before).creatures[id]).toEqual(
           t.state.creatures[id],
         );

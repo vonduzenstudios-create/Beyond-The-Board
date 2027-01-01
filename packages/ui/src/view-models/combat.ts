@@ -375,6 +375,12 @@ function specialOrder(
     line.replace(/ (?:in response to an attack|against an attack|to counterattack)$/, ''),
   );
   if (ready) {
+    if (
+      turn?.yours &&
+      !fight.roll &&
+      fight.combatants.find((c) => c.creatureId === turn.creatureId)?.reactionSpent
+    )
+      return wait('Your Reaction is spent. Ready is unavailable until your next turn.');
     const weapon = fight.attacks.find((a) =>
       ready[1] ? a.name.toLowerCase() === ready[1] : a.attackId === selected,
     );
@@ -1069,6 +1075,7 @@ export interface CombatantRow {
     | undefined;
   readonly armorClass: number | undefined;
   readonly conditions?: string[] | undefined;
+  readonly reactionSpent?: true | undefined;
   readonly active: boolean;
   readonly yours: boolean;
 }
@@ -1232,6 +1239,7 @@ export function createCombatModel(deps: {
       hitPoints: c.hitPoints,
       armorClass: c.armorClass,
       conditions: c.conditions,
+      reactionSpent: c.reactionSpent,
       active: current.turn?.creatureId === c.creatureId,
       yours: mine(c.creatureId),
     }));

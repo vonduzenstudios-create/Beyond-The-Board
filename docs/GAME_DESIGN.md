@@ -206,6 +206,13 @@ to apply them. Training a weapon type leaves your gear unchanged. Check
 the Attacks section to see which weapons you carry and which properties
 apply. Push and Cleave are marked **Sheet only**.
 
+## Reactions in initiative
+
+Your initiative row shows **Reaction spent** until your next turn. A
+readied attack, Shield or Uncanny Dodge can use that Reaction. Once you
+spend it, both Ready actions are unavailable. Typing a Ready command
+also explains the restriction. Other actions keep their usual costs.
+
 ## Tactical Mind
 
 From level 2, a Fighter can check **Tactical Mind** on an ability check

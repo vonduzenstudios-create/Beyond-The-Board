@@ -586,6 +586,14 @@ export function encounterView(
         ...(!c.fled && (down || effectOn(state, c.creatureId, 'paralyzed'))
           ? { incapacitated: true as const }
           : {}),
+        // A counterattack targets the foe. Attribute its cost to the reactor.
+        ...(status === 'fighting' &&
+        c.side === 'party' &&
+        controls(c.creatureId) &&
+        !creature?.familiarOf &&
+        encounter.effects?.some((e) => e.kind === 'reaction' && e.creatureId === c.creatureId)
+          ? { reactionSpent: true as const }
+          : {}),
         conditions: [
           ...(encounter.effects ?? [])
             .filter(
