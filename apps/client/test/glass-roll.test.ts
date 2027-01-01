@@ -69,6 +69,21 @@ describe('interruptible desktop dice planning (#537)', () => {
       expect(view(await pending)).toEqual(view(planThrow(roll, cosmeticRandom(807))));
     },
   );
+  it('rejects a broken planner and releases its frame callback', async () => {
+    const frames = clock();
+    const failed = new Error('Could not plan this throw');
+    const step = vi.fn<() => number>().mockImplementation(() => {
+      throw failed;
+    });
+    function* broken() {
+      yield;
+      return [step()];
+    }
+    const pending = planInFrames(broken(), new AbortController().signal, frames);
+    expect(frames.next()).toBe(true);
+    await expect(pending).rejects.toBe(failed);
+    expect(frames.next()).toBe(false);
+  });
   it.each(['skip', 'sync', 'view', 'replace'])(
     'closes the suspended generator immediately on %s',
     async (reason) => {

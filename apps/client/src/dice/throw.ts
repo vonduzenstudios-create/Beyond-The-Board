@@ -180,10 +180,12 @@ export function planInFrames<T>(
       try {
         steps.return([]);
       } catch (error) {
-        reject(error);
+        reject(error instanceof Error ? error : new Error('Dice cleanup failed', { cause: error }));
         return;
       }
-      reject(reason);
+      reject(
+        reason instanceof Error ? reason : new Error('Dice planning failed', { cause: reason }),
+      );
     }
     function aborted() {
       stop(new Error('Dice planning canceled'));
