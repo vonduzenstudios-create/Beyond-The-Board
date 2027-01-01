@@ -877,7 +877,7 @@ export function combatOrder(
   };
 }
 
-type CombatItem = Extract<
+export type CombatItem = Extract<
   TranscriptItem,
   { kind: 'combat-action' | 'encounter' | 'initiative' | 'attack' | 'damage' | 'fled' }
 >;

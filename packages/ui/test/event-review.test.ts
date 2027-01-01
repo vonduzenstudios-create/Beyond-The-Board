@@ -270,6 +270,156 @@ it('offers a guest shared dice, excludes text and private rolls, and replaces re
   }
 });
 
+it.each([true, false])(
+  'keeps shared combat separate from private and between-fight entries, host %s (#451)',
+  async (isHost) => {
+    const ui = createUiState(),
+      sent: CommandInput[] = [];
+    const play = createPlayModel({
+      ui,
+      submit: (c: CommandInput) => sent.push(c),
+      hostNow: () => 0,
+    });
+    const handouts = createHandoutReader();
+    const host = document.createElement('div');
+    document.body.append(host);
+    const dice = {
+      initiatedBy: 'player',
+      method: 'virtual',
+      rawDice: [{ sides: 20, value: 11 }],
+      kept: [11],
+      modifierTotal: 3,
+      total: 14,
+    };
+    const activity = (label: string) => ({ kind: 'combat-action', creatureId: 'scout', label });
+    const end = {
+      kind: 'encounter',
+      change: 'ended',
+      name: 'First fight',
+      encounterId: 'one',
+      outcome: 'victory',
+    };
+    const start = {
+      kind: 'encounter',
+      change: 'started',
+      name: 'South bridge',
+      encounterId: 'two',
+    };
+    const attack = {
+      kind: 'attack',
+      attackerId: 'scout',
+      targetId: 'rat',
+      attackName: 'Spear',
+      hit: true,
+      edge: 'none',
+      dice,
+    };
+    const rows = [
+      activity('dodges'),
+      end,
+      activity('stows armor'),
+      start,
+      { kind: 'initiative', creatureId: 'scout', dice },
+      { ...attack, private: true, attackName: 'Hidden weapon' },
+      attack,
+      { kind: 'damage', attackerId: 'scout', targetId: 'rat', amount: 4, damageType: 'piercing' },
+      { kind: 'fled', creatureId: 'rat' },
+      { ...end, name: start.name, encounterId: 'two', outcome: 'foes-fled' },
+      activity('rests'),
+    ];
+    const draw = async (items: unknown[], sessionId = 'a', active = false) => {
+      const view = {
+        seq: 22,
+        sessionId,
+        gameMasterId: 'aldric',
+        you: { playerId: 'owner', isHost, characterIds: ['scout'] },
+        creatures:
+          sessionId === 'a'
+            ? [
+                {
+                  name: 'Scout',
+                  entityId: 'scout',
+                  position: { x: 300, y: 0, z: 300 },
+                  controlledBy: 'owner',
+                },
+                { name: 'Rat', entityId: 'rat', position: { x: 900, y: 0, z: 300 } },
+              ]
+            : [],
+        location: { id: 'field' },
+        objects: [],
+        journal: [],
+        queue: [],
+        objectives: [],
+        adventureState: [],
+        handouts: [],
+        chronicle: [{ adjudicationId: 12, seq: 12, text: 'Invented attack' }],
+        encounter: active
+          ? { name: 'Current fight', combatants: [], attacks: [], round: 2, turn: null, roll: null }
+          : null,
+        transcript: items.map((item, i) => ({
+          item,
+          seq: i + 1,
+          private: !!(item as { private?: boolean }).private,
+        })),
+      } as unknown as PlayerView;
+      await act(() => {
+        ui.view.value = view;
+        render(
+          h(AdventureTools, { view, play, handouts, character: undefined, combat: undefined }),
+          host,
+        );
+      });
+    };
+    const entries = () =>
+      [...host.querySelectorAll('.event-review__entries li')].map((e) => e.textContent);
+    try {
+      await draw(rows);
+      play.draft.value = 'I wait.';
+      await click(host, 'Journal');
+      await click(host, 'Combat log');
+      expect(entries()).toHaveLength(8);
+      expect(entries()[0]).toContain('South bridge');
+      expect(entries()[1]).toContain('Rat flees');
+      expect(entries().at(-1)).toContain('Scout dodges');
+      expect(entries().join(' ')).not.toMatch(/Hidden weapon|stows armor|rests|Invented attack/);
+      const input = host.querySelector<HTMLInputElement>('[aria-label="Search combat log"]')!;
+      await act(() => {
+        input.value = 'first FIGHT';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      expect(entries()).toHaveLength(2);
+      const type = host.querySelector<HTMLSelectElement>('[aria-label="Combat entry type"]')!;
+      await act(() => {
+        type.value = 'attack';
+        type.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(host.textContent).toContain('No matching combat entries.');
+      await act(() => {
+        input.value = 'Scout';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      expect(entries()).toHaveLength(1);
+      expect(entries()[0]).toContain('Spear');
+      await draw([]);
+      expect(host.textContent).toContain('No shared combat entries yet.');
+      await draw([activity('stows armor'), start, attack], 'b', true);
+      await click(host, 'Journal');
+      await click(host, 'Combat log');
+      expect(entries()).toHaveLength(2);
+      expect(entries()[0]).toContain('Someone attacks Someone');
+      expect(entries().join(' ')).not.toContain('Scout');
+      await draw([activity('dodges'), attack], 'b', true);
+      expect(entries()).toHaveLength(2);
+      expect(entries()[1]).toContain('Current fight');
+      expect(play.draft.value).toBe('I wait.');
+      expect(sent).toEqual([]);
+    } finally {
+      render(null, host);
+      host.remove();
+    }
+  },
+);
+
 it('omits provisional text and preserves the event order provided to other panels', async () => {
   const host = document.createElement('div');
   const log = [
