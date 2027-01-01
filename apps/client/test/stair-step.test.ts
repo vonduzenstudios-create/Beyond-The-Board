@@ -234,10 +234,11 @@ describe('Walking on the visible hatch and stairs', () => {
       const submit = vi.fn(),
         setPathPreview = vi.fn(),
         setHover = vi.fn();
-      let miniature = false;
+      let miniature = true;
       const board = {
         pick: () => (miniature ? { kind: 'creature', entityId: 'hero' } : { kind: 'cell', cell }),
         setObjectHover: vi.fn(),
+        setSelected: vi.fn(),
         setHover,
         setPathPreview,
       };
@@ -248,6 +249,9 @@ describe('Walking on the visible hatch and stairs', () => {
         vi.fn(),
       );
       const ray = new Ray();
+      interaction.select(ray);
+      expect(ui.selectedCreatureId.value).toBe('hero');
+      miniature = false;
       interaction.hover(ray, 'mouse');
       const text = 'Finish combat before changing maps.';
       expect(ui.tooltip.value?.text).toBe(text);
