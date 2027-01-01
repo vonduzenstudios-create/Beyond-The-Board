@@ -199,6 +199,11 @@ async function exercise(browser, base) {
   assert.equal(await pace.inputValue(), '100');
   const turning = page.getByRole('combobox', { name: 'First-person arrow keys' });
   assert.equal(await turning.inputValue(), 'smooth');
+  const fov = page.getByRole('combobox', { name: 'First-person field of view' });
+  assert.equal(await fov.inputValue(), '71');
+  await fov.selectOption('60');
+  assert.equal(await fov.inputValue(), '60');
+  await fov.selectOption('85');
   await turning.selectOption('snap');
   const sensitivity = page.getByRole('combobox', { name: 'First-person look sensitivity' });
   const invert = page.getByRole('checkbox', { name: 'Invert vertical look' });
@@ -213,6 +218,7 @@ async function exercise(browser, base) {
   assert.equal(await pace.inputValue(), '50');
   assert.equal(await fps.inputValue(), '30');
   assert.equal(await turning.inputValue(), 'snap');
+  assert.equal(await fov.inputValue(), '85');
   assert.equal(await sensitivity.inputValue(), '75');
   assert.equal(await invert.isChecked(), true);
   await sensitivity.selectOption('100');
@@ -367,7 +373,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens',
   );
 }
 

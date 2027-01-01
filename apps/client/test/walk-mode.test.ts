@@ -28,6 +28,7 @@ import {
   walkBearing,
   rememberWalkingSpeed,
   rememberSnapTurn,
+  rememberFieldOfView,
   rememberPointerLook,
 } from '../src/walk/walk-mode';
 it('chooses only nearby doors ahead of the eye', () => {
@@ -559,6 +560,66 @@ it('only shows the acting hero’s movement and keeps the compass usable when mo
   expect(t.hint.textContent).toContain('Waiting for your turn');
   expect(t.hint.textContent).not.toContain('ft left');
   t.walk.exit();
+});
+
+it('updates the walking lens in place, keeps it across a landing and restores the table on pause (#482)', () => {
+  const t = table(false, undefined, false),
+    camera = t.scene.camera;
+  const eye = camera.position.clone(),
+    orientation = camera.quaternion.clone(),
+    scale = camera.projectionMatrix.elements[5];
+  expect(camera.fov).toBe(71);
+  t.ui.walkFov.value = 85;
+  t.frames(1);
+  expect(camera.fov).toBe(85);
+  expect(camera.projectionMatrix.elements[5]).toBeLessThan(scale);
+  expect(camera.position.equals(eye)).toBe(true);
+  expect(camera.quaternion.angleTo(orientation)).toBeCloseTo(0);
+  Object.assign(t.scene.worldPresentation!, { activeSceneId: 'new-floor' });
+  camera.fov = 55;
+  camera.updateProjectionMatrix();
+  t.frames(1);
+  expect(camera.fov).toBe(85);
+  t.walk.exit();
+  expect(camera.fov).toBe(50);
+  t.ui.walkFov.value = 60;
+  t.walk.enter();
+  t.frames(1);
+  expect(camera.fov).toBe(60);
+  expect(camera.projectionMatrix.elements[5]).toBeGreaterThan(scale);
+  t.ui.view.value = { ...t.ui.view.value!, pausedByHost: true };
+  t.frames(1);
+  expect(t.walk.active).toBe(false);
+  expect(camera.fov).toBe(50);
+  expect(t.sent).toEqual([]);
+});
+it('remembers a supported vertical field of view only for this browser (#482)', () => {
+  const saved = new Map([
+    ['btb.walkFov', '140'],
+    ['btb.lookPercent', '75'],
+  ]);
+  const storage = () => ({
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      saved.set(key, value);
+    },
+  });
+  const ui = createUiState(),
+    stop = rememberFieldOfView(ui.walkFov, storage);
+  expect(ui.walkFov.value).toBe(71);
+  ui.walkFov.value = 85;
+  stop();
+  const next = createUiState(),
+    done = rememberFieldOfView(next.walkFov, storage);
+  expect(next.walkFov.value).toBe(85);
+  done();
+  const off = rememberFieldOfView(next.walkFov, () => {
+    throw Error('Storage disabled');
+  });
+  next.walkFov.value = 60;
+  expect(saved.get('btb.walkFov')).toBe('85');
+  expect(saved.get('btb.lookPercent')).toBe('75');
+  off();
 });
 
 it('keeps a free stop inside the approved square, uses arrows for look and restores the lens', () => {
