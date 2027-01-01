@@ -162,6 +162,20 @@ visibility or prompt changes. Changing perspective after submitting drops
 the gesture and retains the command id until the matching event arrives.
 The floor uses its usual safe landing.
 
+## Watching a public roll (#394)
+
+The recipient's projection may mark another player's virtual roll as
+watchable when the audience is everyone or the party. The existing filters
+for private events, hidden foes and other locations still apply. Command ids
+stay personal. A viewer also needs a player-controlled actor on their current
+board and an idle glass surface. The optional flag is absent from the original
+record. Older clients ignore it.
+
+Each client uses its own cosmetic trajectory for the same committed faces.
+The option defaults off. It never queues a replay, interrupts a local throw
+or replicates pointer input. Snapshots and focus changes discard playback.
+A group of events in the same update can only trigger one throw.
+
 ## Savage Attacker dice (#381)
 
 A damage throw can compare two weapon sets. Use the recorded kept faces

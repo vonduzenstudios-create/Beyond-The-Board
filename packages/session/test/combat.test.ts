@@ -19,7 +19,7 @@ import {
   originFiles,
   rawContent,
 } from '@btb/content/testing';
-import { CommandSchema, PlayerViewSchema, type RollInput } from '@btb/protocol';
+import { CommandSchema, GameEventSchema, PlayerViewSchema, type RollInput } from '@btb/protocol';
 import { describe, expect, it } from 'vitest';
 import { edgeOf, initiativeRequest, ROLL_EDGE_LABEL_MAX } from '@btb/rules';
 import {
@@ -921,6 +921,35 @@ function startFight(t: Table, initiative: Record<string, number> = { 'hero-1': 2
   }
 }
 
+it('only offers another player the public virtual roll, with the command id removed (#394)', () => {
+  const t = table();
+  t.ok(t.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }));
+  const actor = t.state.encounter!.roll!.creatureId;
+  const owner = PLAYER_OF[actor]!;
+  const other = owner === 'host' ? 'guest' : 'host';
+  rollPending(t);
+  const record = t.session
+    .getEventLog()
+    .find((r) => r.event.type === 'InitiativeRolled' && r.event.payload.creatureId === actor)!;
+  const read = (player: string, r = record) => projectEventFor(t.session.world, t.state, r, player);
+  expect(record.event.watchableRoll).toBeUndefined();
+  expect(read(owner)?.causedBy).toBeTruthy();
+  expect(read(owner)?.watchableRoll).toBeUndefined();
+  const shown = GameEventSchema.parse(read(other));
+  expect(shown.causedBy).toBeUndefined();
+  expect(shown.watchableRoll).toBe(true);
+  expect(shown.payload).toEqual(record.event.payload);
+  expect(read(other, { ...record, audience: { kind: 'server' } })).toBeUndefined();
+  const privateResult = read(other, {
+    ...record,
+    audience: { kind: 'players', playerIds: [other] },
+  });
+  expect(privateResult?.type).toBe('InitiativeRolled');
+  expect(privateResult?.watchableRoll).toBeUndefined();
+  const manual = table();
+  startFight(manual);
+  expect(manual.session.eventsFor(other, 0).filter((e) => e.watchableRoll)).toEqual([]);
+});
 function stairArena() {
   const a = arena();
   const room = (a.locations as Record<string, unknown>[])[0]!;

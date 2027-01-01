@@ -795,7 +795,7 @@ export function projectEventFor(
   if (!player) return undefined;
   const occupied = occupiedLocations(world, state, player);
   const own = recorded.issuer.kind === 'player' && recorded.issuer.playerId === playerId;
-  const event = own ? recorded.event : withoutCause(recorded.event);
+  const event = own ? recorded.event : forObserver(recorded);
   if ('encounterId' in event.payload) {
     const id = event.payload.encounterId;
     const encounter = world.adventure.encounters.find((e) => e.id === id);
@@ -945,9 +945,32 @@ function movementSeenByParty(
   };
 }
 
-function withoutCause(event: GameEvent): GameEvent {
-  const { causedBy: _causedBy, ...rest } = event;
-  return rest;
+/** Do not infer a public roll from a missing command ID. Private audiences
+ * and system rolls can also reach the player without one. */
+function forObserver(recorded: RecordedEvent): GameEvent {
+  const { causedBy: _causedBy, watchableRoll: _prior, ...rest } = recorded.event;
+  if (
+    recorded.issuer.kind !== 'player' ||
+    (recorded.audience.kind !== 'party' && recorded.audience.kind !== 'everyone')
+  )
+    return rest;
+  switch (rest.type) {
+    case 'AttackRolled':
+    case 'DamageDealt':
+      if (rest.payload.unseen) return rest;
+  }
+  const dice =
+    rest.type === 'DamageDealt'
+      ? rest.payload.dice
+      : rest.type === 'CheckRolled' ||
+          rest.type === 'AttackRolled' ||
+          rest.type === 'InitiativeRolled' ||
+          rest.type === 'CombatHealing'
+        ? rest.payload
+        : undefined;
+  return dice?.method === 'virtual' && dice.initiatedBy === 'player'
+    ? { ...rest, watchableRoll: true }
+    : rest;
 }
 
 /** The recorded events a player may receive, each projected for them. */

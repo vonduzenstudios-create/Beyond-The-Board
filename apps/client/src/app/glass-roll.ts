@@ -1,5 +1,5 @@
 import type { PerspectiveCamera } from 'three';
-import type { CombatDice, GameEvent } from '@btb/protocol';
+import type { CombatDice, GameEvent, PlayerView } from '@btb/protocol';
 import type { GestureSample } from '@btb/dice';
 import type { DieSides } from '@btb/rules';
 import type { ViewUpdate } from '../net/game-client';
@@ -34,11 +34,44 @@ function diceOf(event: GameEvent): CombatDice | undefined {
   }
 }
 
-/** One invitation to present an already committed roll. No command or log writer here.
- * The projection only preserves the command id for its owner. Never infer a roll from
- * the transcript, the next prompt, a companion's turn or a reconnect snapshot. */
+/** Observers can opt in only for a projected public event by a player
+ * on this board. Do not infer a roll from the absence of a command id. */
+function visibleRoll(event: GameEvent, view: PlayerView) {
+  if (!event.watchableRoll || event.causedBy !== undefined) return;
+  let actor: string;
+  switch (event.type) {
+    case 'CheckRolled':
+      actor = event.payload.actorId;
+      break;
+    case 'InitiativeRolled':
+    case 'CombatHealing':
+      actor = event.payload.creatureId;
+      break;
+    case 'AttackRolled':
+    case 'DamageDealt':
+      if (event.payload.unseen) return;
+      actor = event.payload.attackerId;
+      break;
+    default:
+      return;
+  }
+  const player = view.creatures.find((c) => c.entityId === actor)?.controlledBy;
+  if (!player || player === view.you.playerId) return;
+  const dice = diceOf(event);
+  if (
+    dice?.method === 'virtual' &&
+    dice.initiatedBy === 'player' &&
+    fitsGlass(dice.rawDice.map((d) => d.sides))
+  )
+    return dice;
+  return undefined;
+}
+
+/** Present only committed rolls. Command ids are personal and a public
+ * invitation is specific to one live update. No command or log writer here. */
 export class GlassRoll {
   private pending: { id: string; gesture?: readonly GestureSample[] } | undefined;
+  private seen = 0;
   private loading: Promise<ThrowAnimation> | undefined;
   private animation: ThrowAnimation | undefined;
 
@@ -77,30 +110,54 @@ export class GlassRoll {
     }
   }
 
-  receive({ snapshot, events }: Pick<ViewUpdate, 'snapshot' | 'events'>): void {
-    if (snapshot) return this.skip();
-    if (!this.pending) return;
+  receive(
+    { snapshot, events, view }: Pick<ViewUpdate, 'snapshot' | 'events'> & { view?: PlayerView },
+    watch = false,
+  ): void {
+    if (snapshot) {
+      this.seen = view?.seq ?? 0;
+      return this.skip();
+    }
+    const past = this.seen;
+    for (const event of events) this.seen = Math.max(this.seen, event.seq ?? 0);
+    // Advance even while disabled, skipping or already busy. A batch of
+    // damage events may carry the same dice once per target.
+    if (!this.pending) {
+      if (!watch || !view || this.loading || this.animation) return;
+      for (const event of events) {
+        if (event.seq <= past) continue;
+        const dice = visibleRoll(event, view);
+        if (dice) {
+          this.play(dice);
+          break;
+        }
+      }
+      return;
+    }
     for (const event of events) {
       if (event.causedBy !== this.pending.id) continue;
       const dice = diceOf(event);
       if (!dice || dice.method !== 'virtual' || dice.initiatedBy !== 'player') continue;
       const { gesture } = this.pending;
       this.pending = undefined;
-      const request = gesture ? this.prepare(dice, gesture) : this.prepare(dice);
-      this.loading = request;
-      void request.then(
-        (animation) => {
-          if (request !== this.loading) return animation.dispose();
-          this.loading = undefined;
-          this.animation = animation;
-        },
-        () => {
-          // Physics may be unavailable offline. The normal result is already in chat.
-          if (request === this.loading) this.skip();
-        },
-      );
+      this.play(dice, gesture);
       break;
     }
+  }
+  private play(dice: CombatDice, gesture?: readonly GestureSample[]) {
+    const request = gesture ? this.prepare(dice, gesture) : this.prepare(dice);
+    this.loading = request;
+    void request.then(
+      (animation) => {
+        if (request !== this.loading) return animation.dispose();
+        this.loading = undefined;
+        this.animation = animation;
+      },
+      () => {
+        // Physics may be unavailable offline. The normal result is already in chat.
+        if (request === this.loading) this.skip();
+      },
+    );
   }
 
   draw(dt: number): void {
