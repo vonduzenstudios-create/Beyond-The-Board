@@ -484,6 +484,12 @@ A Thief with a kit can also choose **Fast Hands** to spend a Bonus Action.
 This works even after taking a regular action. Medicine still uses the
 regular action. The Thief must already have a kit.
 
+In the Training Yard, level-five Ava can cast **Spare the Dying**
+on a dying ally within 30 ft during combat. Choose the ally in
+Spellbook or type “I cast Spare the Dying on slot 2.” This cantrip
+costs an action and leaves the ally Stable and unconscious at 0 HP.
+It uses no spell slot, kit or Medicine check.
+
 The neutral Paladin can also spend Lay On Hands points through First
 aid between fights. Select HP and confirm the cost for yourself or a
 wounded party character within touch. The same points pay for healing
