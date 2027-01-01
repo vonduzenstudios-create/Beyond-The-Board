@@ -247,6 +247,12 @@ to spend. The session checks the current sequence, availability, range,
 missing HP and points again. A single LayOnHandsUsed event pays from
 the same pool and applies healing. Conditions still end with combat.
 
+Protocol 90 (#639) lets First aid use Spare the Dying outside combat.
+Only the caster’s controller receives this option. The session checks
+the equipped spell, effect path, range and current survival state again.
+Initiative requires the regular Magic action. Both routes record the
+recovery timer with SurvivalResolved and leave HP at zero.
+
 ## Personal sight on an attack (#417)
 
 For an otherwise legal attack, check the attacker's view of the target

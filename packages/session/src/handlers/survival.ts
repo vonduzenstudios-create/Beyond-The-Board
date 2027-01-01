@@ -3,6 +3,7 @@ import { characterBuild } from '@btb/content';
 import { equippedTemplate, gearOf, gearBusy } from '../gear';
 import { expendedOf, resourceLimitsOf } from '../resources';
 import { clearPath } from '../combat';
+import { combatLoadout } from '../combat-magic';
 import { activity, effectOn, combatSkillCheck, virtualDice } from '../combat-tools';
 import { isCreatureVisibleToParty } from '../knowledge';
 import { recoveryHours, rollDeathSave, survivalEvent, survivalOf } from '../survival';
@@ -93,6 +94,31 @@ export function healingTouch(world: SessionWorld, state: SessionState, actor: Cr
   return targets.length ? { pool, targets } : undefined;
 }
 
+/** SRD 5.2.1 p. 163. During initiative the caster must use CombatAction.
+ * Use the same equipped spells and character-level range in First aid. */
+export function canSpare(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  target: CreatureRecord,
+) {
+  if (
+    gearBusy(state, actor) ||
+    actor.entityId === target.entityId ||
+    actor.faction !== 'party' ||
+    !actor.controlledBy ||
+    actor.vanished ||
+    target.vanished ||
+    actor.locationId !== target.locationId ||
+    !isConscious(world, actor) ||
+    survivalOf(world, target)?.status !== 'dying' ||
+    !isCreatureVisibleToParty(world, state, target)
+  )
+    return false;
+  const spell = combatLoadout(world, actor).spells.find((s) => s.option.id === 'spare-the-dying');
+  return !!spell && clearPath(world, state, actor, target, 'effect', spell.option.rangeFeet);
+}
+
 export const survivalAction: CommandDefinition<'SurvivalAction'> = {
   issuers: { player: 'any' },
   notPermitted: 'Only players can resolve a character’s death saves.',
@@ -124,6 +150,16 @@ export const survivalAction: CommandDefinition<'SurvivalAction'> = {
     if (p.heal !== undefined)
       return reject('out-of-bounds', 'Choose Lay On Hands to spend healing points.');
     const events: PendingEvent[] = [];
+    if (p.action === 'spare-the-dying') {
+      const target = p.targetId && state.creatures[p.targetId];
+      if (!target || !canSpare(world, state, actor, target))
+        return reject('not-now', 'Choose a dying ally in range of Spare the Dying outside combat.');
+      const hours = recoveryHours(state, events);
+      events.push(
+        survivalEvent(target, { status: 'stable', hours }, 'First aid · Spare the Dying'),
+      );
+      return accept(...events);
+    }
     const fastKit = p.action === 'fast-kit';
     if (p.action === 'stabilize' || p.action === 'use-kit' || fastKit) {
       const target = p.targetId && state.creatures[p.targetId];

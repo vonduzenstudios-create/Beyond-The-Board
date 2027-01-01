@@ -156,6 +156,29 @@ export function SurvivalPanel({
                     </button>
                   ) : null;
                 })}
+                {!view.encounter &&
+                  c.spareRescuers?.map((id) => {
+                    const helper = view.creatures.find(
+                      (other) => other.entityId === id && other.controlledBy === view.you.playerId,
+                    );
+                    return helper ? (
+                      <button
+                        key={'spare-' + id}
+                        class="button button--small"
+                        type="button"
+                        onClick={() =>
+                          combat.survival({
+                            seq,
+                            characterId: id,
+                            action: 'spare-the-dying',
+                            targetId: characterId,
+                          })
+                        }
+                      >
+                        {helper.name} · Spare the Dying · Stabilize at 0 HP
+                      </button>
+                    ) : null;
+                  })}
                 {c.rescuers?.map((id) => (
                   <button
                     key={id}

@@ -51,6 +51,48 @@ it('offers healing points only to the controller between fights and resets the c
   render(null, root);
 });
 
+it('offers a cantrip at a distance only to its controller outside initiative (#639)', () => {
+  const root = document.createElement('div'),
+    survival = vi.fn();
+  const draw = (playerId: string, fight = false) =>
+    render(
+      h(SurvivalPanel, {
+        combat: { survival },
+        view: {
+          seq: 42,
+          you: { playerId },
+          encounter: fight ? {} : null,
+          creatures: [
+            { entityId: 'helper', controlledBy: 'host', name: 'Healer' },
+            {
+              entityId: 'patient',
+              name: 'Patient',
+              controlledBy: 'guest',
+              survival: { status: 'dying', successes: 0, failures: 1 },
+              spareRescuers: ['helper'],
+            },
+          ],
+        } as unknown as PlayerView,
+      }),
+      root,
+    );
+  draw('guest');
+  expect(root.querySelector('button')).toBeNull();
+  draw('host', true);
+  expect(root.querySelector('button')).toBeNull();
+  draw('host');
+  expect(root.querySelectorAll('button')).toHaveLength(1);
+  expect(root.textContent).toContain('Healer · Spare the Dying · Stabilize at 0 HP');
+  root.querySelector('button')!.click();
+  expect(survival).toHaveBeenCalledWith({
+    seq: 42,
+    characterId: 'helper',
+    targetId: 'patient',
+    action: 'spare-the-dying',
+  });
+  render(null, root);
+});
+
 it('sends the projected rescuer and sequence and offers recovery only to the owner', () => {
   const root = document.createElement('div');
   const survival = vi.fn();
