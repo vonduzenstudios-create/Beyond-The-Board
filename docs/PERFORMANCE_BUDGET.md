@@ -23,6 +23,15 @@ canvas draws a quarter as many pixels. This leaves draw calls and geometry
 unchanged. Record the setting when comparing runs. The pixel count alone
 does not predict a frame rate. The default remains 100%.
 
+## First-person dice
+
+Without a pending floor roll, the preview skips the walk pose and floor
+search. With a roll pending it compares pose coordinates directly and
+reuses the last clearance result, including blocked landings. A change
+in the player view, mounted fixtures, world or physical dice count also
+invalidates that result. Throw playback checks the floor separately.
+The regression test counts searches. It makes no frame rate claim.
+
 ## Desktop acceptance, 2026-12-30
 
 Measured the [official playtest](https://vonduzenstudios-create.github.io/Beyond-The-Board/)
