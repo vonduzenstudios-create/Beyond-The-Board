@@ -391,12 +391,52 @@ async function exercise(browser, base) {
   await page.getByRole('button', { name: 'Discoveries', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Search journal' }).waitFor();
   await journal.click();
+
+  // The round trip above verifies the notice. Check the actual step prices
+  // in the same disposable game, using the visible controls and no GM text.
+  await doors.getByRole('button', { name: /^Descend stairs$/i }).click();
+  await doors.getByRole('button', { name: /^Climb back up$/i }).waitFor({ timeout: 90000 });
+  await page.getByRole('button', { name: /^Start a fight/ }).click();
+  const roll = page.locator('.roll');
+  await roll.getByRole('radio', { name: 'Enter my own dice' }).click();
+  const d20s = roll.locator('input[type="number"][max="20"]');
+  await d20s.first().waitFor();
+  const count = await d20s.count();
+  assert.ok(count === 1 || count === 2);
+  for (let i = 0; i < count; i++) await d20s.nth(i).fill('20');
+  await roll.getByRole('button', { name: 'Confirm dice' }).click();
+  const allowance = page.locator('.combat--active .combat__status strong').first();
+  await allowance.waitFor();
+  const initial = (await allowance.innerText()).match(/^(\d+) ft left$/);
+  assert.ok(initial, 'Expected movement on the player turn');
+  const startFeet = Number(initial[1]);
+  assert.ok(startFeet >= 15);
+  await page.keyboard.press('f');
+  await walking.filter({ hasText: startFeet + ' ft left' }).waitFor();
+  const combatFacing = (await walking.innerText()).match(/^Facing ([a-z]+) · /);
+  assert.ok(combatFacing);
+  const combatFrom = directions.indexOf(combatFacing[1]);
+  assert.ok(combatFrom >= 0);
+  const west = (directions.indexOf('west') - combatFrom + directions.length) % directions.length;
+  for (let i = 0; i < west; i++) await page.keyboard.press('ArrowRight');
+  let left = startFeet;
+  for (const cost of [5, 10]) {
+    const quote = walking.filter({ hasText: 'G · Step west · ' + cost + ' ft' });
+    await quote.waitFor({ state: 'visible' });
+    if (cost === 10) assert.match(await quote.innerText(), /Difficult ground .*10 ft to enter/);
+    await page.keyboard.press('g');
+    left -= cost;
+    await walking.filter({ hasText: new RegExp('^Facing west · ' + left + ' ft left') }).waitFor();
+  }
+  await page.keyboard.press('f');
+  await walking.waitFor({ state: 'hidden' });
+  assert.equal((await allowance.innerText()).trim(), startFeet - 15 + ' ft left');
   assert.deepEqual(errors, []);
   console.info(
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft',
   );
 }
 
