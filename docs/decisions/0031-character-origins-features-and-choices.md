@@ -302,6 +302,17 @@ automated casting rule, explicitly labeled in both rest panels. Both rest events
 show the changed preparation list only to the character's controller, matching
 the snapshot. The rest announcement remains visible to the party.
 
+### One replacement at a Long Rest (#542)
+
+Protocol 71 adds the Ranger and Paladin preparation keys. Their projected
+Rest options allow one replacement (SRD 5.2.1 pp. 54, 58). Compare sets
+with the current list so changing order spends nothing. Resolve spell
+and weapon choices together when the Long Rest completes. Keep the
+draft local and the committed choices with the controlling player.
+Restoration checks the saved choices against the class build. It does
+not impose a one-change limit relative to the starting build, since a
+character may have finished multiple Long Rests.
+
 ## Consequences
 
 - No change to protocol, saves, session state, events or the GM prompt for existing content. Wren

@@ -29,7 +29,8 @@ export function RestPanel({
   const base = JSON.stringify([characterId, pending?.restId, preparation?.key, preparation?.ids]);
   const [draft, choose] = useState<{ base: string; ids: string[] }>();
   const picks = draft?.base === base ? draft.ids : (preparation?.ids ?? []);
-  const changed = picks.some((id, i) => id !== preparation?.ids[i]);
+  const changes = picks.filter((id) => !preparation?.ids.includes(id)).length;
+  const changed = changes > 0;
   const hours = (pending?.hours ?? camp.hours) + (pending?.interrupted ? 1 : 0);
   const extra = hours - camp.hours;
   return (
@@ -150,12 +151,18 @@ export function RestPanel({
           {preparation && !pending.interrupted && (
             <details>
               <summary>Prepare spells · {picks.length} choices</summary>
-              <p>Change one or more spells. Always-prepared spells stay available.</p>
+              <p>
+                {preparation.limit
+                  ? 'Change up to one spell per Long Rest.'
+                  : 'Change one or more spells.'}{' '}
+                Always-prepared spells stay available.
+              </p>
               {picks.map((id, i) => (
                 <label key={i}>
                   Spell {i + 1}{' '}
                   <select
                     value={id}
+                    aria-label={'Prepared spell ' + (i + 1)}
                     onChange={(e) =>
                       choose({
                         base,
@@ -167,7 +174,14 @@ export function RestPanel({
                       <option
                         key={s.id}
                         value={s.id}
-                        disabled={s.id !== id && picks.includes(s.id)}
+                        disabled={
+                          s.id !== id &&
+                          (picks.includes(s.id) ||
+                            (preparation.limit !== undefined &&
+                              changes >= preparation.limit &&
+                              preparation.ids.includes(id) &&
+                              !preparation.ids.includes(s.id)))
+                        }
                       >
                         {s.name}
                         {s.sheetOnly ? ' · Sheet only' : ''}
@@ -176,6 +190,11 @@ export function RestPanel({
                   </select>
                 </label>
               ))}
+              {changed && (
+                <button type="button" class="chip" onClick={() => choose(undefined)}>
+                  Keep current spells
+                </button>
+              )}
             </details>
           )}
           <div class="play__chips">

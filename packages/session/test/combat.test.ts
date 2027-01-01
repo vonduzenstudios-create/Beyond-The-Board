@@ -101,6 +101,7 @@ import rogue from '../../../content/creatures/demo-rogue-3.json';
 import rogueFive from '../../../content/creatures/demo-rogue.json';
 import wizard from '../../../content/creatures/demo-wizard-3.json';
 import wizardFive from '../../../content/creatures/demo-wizard.json';
+import detectPoison from '../../../content/spells/detect-poison-and-disease.json';
 import shockingGrasp from '../../../content/spells/shocking-grasp.json';
 import cleric from '../../../content/creatures/demo-cleric-3.json';
 import extra0 from '../../../content/spells/minor-illusion.json';
@@ -318,7 +319,7 @@ function content(
     species: origins.species,
     spells: [
       ...origins.spells,
-      ...[extra0, extra1, extra2, extra3, extra5, shockingGrasp].map((data) => ({
+      ...[extra0, extra1, extra2, extra3, extra5, shockingGrasp, detectPoison].map((data) => ({
         path: 'spells/' + data.id + '.json',
         data,
       })),
@@ -11593,6 +11594,118 @@ describe('casting between fights', () => {
       },
     });
   }
+  describe('Ranger and Paladin preparation (#542)', () => {
+    it.each(['ranger', 'paladin'] as const)(
+      'changes one spell and both weapon choices together for a %s',
+      (kind) => {
+        const ranger = kind === 'ranger';
+        const bundle = content({ creatures: [ranger ? rangerData() : paladinData()] }),
+          t = table(1, bundle);
+        const options = () =>
+          PlayerViewSchema.parse(t.session.projectFor('host')).camps!.find(
+            (c) => c.characterId === id,
+          )!.preparation!;
+        const active = () =>
+          combatLoadout(t.session.world, t.state.creatures[id]!).spells.map((s) => s.option.id);
+        const savedList = (who: string) =>
+          PlayerViewSchema.parse(t.session.projectFor(who)).creatures.find((c) => c.entityId === id)
+            ?.preparation;
+        const fresh = ranger ? 'lesser-restoration' : 'prayer-of-healing';
+        const fixed = ranger ? 'hunters-mark' : 'aid';
+        const key = ranger ? ('ranger.prepared' as const) : ('paladin.prepared' as const);
+        t.ok(rest(t, 'begin'));
+        expect(options()).toMatchObject({ key, limit: 1 });
+        expect(options().choices.some((s) => s.id === fixed)).toBe(false);
+        expect(options().choices.find((s) => s.id === 'detect-poison-and-disease')).toMatchObject({
+          sheetOnly: true,
+        });
+        expect(t.session.projectFor('guest').camps?.some((c) => c.characterId === id)).toBe(false);
+        const original = options().ids,
+          ids = [fresh, ...original.slice(1)],
+          preparation = { key, ids };
+        expect(original).toHaveLength(6);
+        expect(original[0]).toBe('cure-wounds');
+        expect(active()).toContain('cure-wounds');
+        const old = t.state;
+        for (const bad of [
+          [fresh, 'detect-poison-and-disease', ...original.slice(2)],
+          [fixed, ...ids.slice(1)],
+          ['magic-missile', ...ids.slice(1)],
+          ['detect-magic', ...ids.slice(1)],
+          ids.slice(1),
+        ]) {
+          t.rejected(rest(t, 'finish', { preparation: { key, ids: bad } }), 'not-now');
+        }
+        t.rejected(rest(t, 'finish', { preparation: { key: 'wizard.prepared', ids } }), 'not-now');
+        t.rejected(rest(t, 'finish', { preparation }, 'guest'), 'not-authorized');
+        expect(t.state).toBe(old);
+        t.ok(rest(t, 'cancel'));
+        expect(savedList('host')).toBeUndefined();
+        t.ok(rest(t, 'begin'));
+        const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+        if (!saved.ok) throw Error(saved.problems.join(', '));
+        const result = t.ok(
+          rest(t, 'finish', { preparation, masteryWeapons: ['shortbow', 'club'] }),
+        );
+        for (const batch of result.batches) saved.session.replay(batch);
+        expect(saved.session.getState()).toEqual(t.state);
+        expect(t.state.creatures[id]!.masteryWeapons).toEqual(['shortbow', 'club']);
+        const record = t.session
+          .getEventLog()
+          .find((r) => r.event.type === 'RestChanged' && r.event.payload.preparation)!;
+        expect(projectEventFor(t.session.world, t.state, record, 'host')?.payload).toHaveProperty(
+          'preparation',
+          preparation,
+        );
+        expect(
+          projectEventFor(t.session.world, t.state, record, 'guest')?.payload,
+        ).not.toHaveProperty('preparation');
+        expect(savedList('guest')).toBeUndefined();
+        expect(savedList('host')).toEqual(preparation);
+        expect(active()).not.toContain('cure-wounds');
+        if (ranger) expect(active()).toContain(fresh);
+        else expect(active()).toContain(fixed);
+        t.ok(rest(t, 'begin', { elapsed16: true }));
+        expect(options().ids).toEqual(ids);
+        const final = [fresh, 'detect-poison-and-disease', ...original.slice(2)];
+        t.ok(rest(t, 'finish', { preparation: { key, ids: final } }));
+        expect(active()).not.toContain('detect-poison-and-disease');
+        const file = createSaveFile(t.session);
+        expect(restoreSession(file, bundle).ok).toBe(true);
+        for (const invalid of [
+          { key, ids: [fixed, ...final.slice(1)] },
+          { key: 'wizard.prepared' as const, ids: final },
+          { key, ids: final.slice(1) },
+        ]) {
+          const modified = JSON.parse(JSON.stringify(file)) as typeof file;
+          modified.state.creatures[id]!.preparation = invalid;
+          expect(restoreSession(modified, bundle).ok).toBe(false);
+        }
+      },
+    );
+    it.each(['ranger', 'paladin'] as const)(
+      'uses %s level one slots, including after a reorder',
+      (name) => {
+        const ranger = name === 'ranger';
+        const t = table(1, content({ creatures: [ranger ? rangerData(1) : paladinData(1)] }));
+        t.ok(rest(t, 'begin'));
+        const list = t.session
+          .projectFor('host')
+          .camps!.find((c) => c.characterId === id)!.preparation!;
+        expect(list.ids).toEqual(['cure-wounds', 'detect-magic']);
+        expect(list.choices.some((s) => s.id === 'lesser-restoration')).toBe(false);
+        t.rejected(
+          rest(t, 'finish', {
+            preparation: { key: list.key, ids: ['lesser-restoration', 'detect-magic'] },
+          }),
+          'not-now',
+        );
+        const ids = ['detect-magic', ranger ? 'alarm' : 'bless'];
+        t.ok(rest(t, 'finish', { preparation: { key: list.key, ids } }));
+        expect(t.state.creatures[id]!.preparation?.ids).toEqual(ids);
+      },
+    );
+  });
   describe('Weapon Mastery practice (#496)', () => {
     function drills(level = 1) {
       const base = (FIGHTER as { character: { choices: object } }).character;

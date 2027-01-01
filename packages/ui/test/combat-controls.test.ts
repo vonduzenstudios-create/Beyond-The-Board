@@ -2683,6 +2683,60 @@ it('shows the Wizard one swap, explains sheet-only choices and keeps declining s
   ]);
 });
 
+it('prepares one replacement at the end of a Ranger Long Rest (#542)', async () => {
+  const sent: CommandInput[] = [];
+  const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });
+  const preparation = {
+    key: 'ranger.prepared' as const,
+    limit: 1 as const,
+    ids: ['cure-wounds', 'alarm'],
+    choices: ['cure-wounds', 'alarm', 'lesser-restoration', 'goodberry'].map((id) => ({
+      id,
+      name: id,
+      ...(id === 'goodberry' ? { sheetOnly: true as const } : {}),
+    })),
+  };
+  const camp = {
+    characterId: 'c0',
+    rested: false,
+    hours: 8,
+    preparation,
+    pending: { restId: 7, hours: 8 },
+  };
+  await act(() => render(h(RestPanel, { camp, combat, seq: 11 }), root));
+  const pick = (index: number) =>
+    root.querySelector<HTMLSelectElement>('[aria-label="Prepared spell ' + index + '"]')!;
+  const select = async () =>
+    act(() => {
+      pick(1).value = 'lesser-restoration';
+      pick(1).dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  expect(root.textContent).toContain('Change up to one spell');
+  expect(root.textContent).toContain('goodberry · Sheet only');
+  await select();
+  const blocked = (i: number) =>
+    pick(i).querySelector<HTMLOptionElement>('[value="goodberry"]')!.disabled;
+  expect(blocked(1)).toBe(false);
+  expect(blocked(2)).toBe(true);
+  await act(() => button('Keep current spells').click());
+  expect(pick(1).value).toBe('cure-wounds');
+  expect(blocked(2)).toBe(false);
+  await select();
+  expect(sent).toEqual([]);
+  await act(() => button('Finish Long Rest').click());
+  expect(sent).toEqual([
+    {
+      type: 'LongRest',
+      payload: {
+        characterId: 'c0',
+        seq: 11,
+        restId: 7,
+        action: 'finish',
+        preparation: { key: 'ranger.prepared', ids: ['lesser-restoration', 'alarm'] },
+      },
+    },
+  ]);
+});
 it('limits Fighter practice, clears a draft and submits only the weapon choices at completion (#496)', async () => {
   const sent: CommandInput[] = [];
   const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });

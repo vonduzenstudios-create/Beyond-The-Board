@@ -307,8 +307,8 @@ chooses six spells and has four level 1 and two level 2 slots.
 
 Hunter’s Mark is always prepared in the build. A separate counter tracks
 two free uses, increasing to three at level five. A Long Rest restores them.
-Casting Hunter’s Mark, the Hunter’s subclass effects, changing preparation
-and Druidic Warrior remain unavailable. The test definitions add no roster
+Casting Hunter’s Mark, the Hunter’s subclass effects and Druidic Warrior
+remain unavailable. The test definitions add no roster
 entry. See [SRD 5.2.1 pp. 57–61 and 141](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=57).
 
 ## Bard and College of Lore build checks (#371)
@@ -344,6 +344,14 @@ combat to heal self or a visible ally within touch. Each point restores
 one missing HP. Five more points can end Poisoned, even at full HP.
 The playable roster is unchanged. Out-of-combat use, Divine Smite, Find
 Steed, Blessed Warrior and oath powers remain separate.
+
+## Ranger and Paladin preparation (#542)
+
+[SRD 5.2.1 pp. 54, 58](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=54).
+At the end of a Long Rest, replace up to one ordinary prepared spell.
+Choose from the class list at a level for which the character has slots.
+Always-prepared spells stay separate. Sheet-only choices do not gain
+casting effects. Both classes use neutral test characters.
 
 ## Sorcerer and Draconic Sorcery build checks (#376)
 

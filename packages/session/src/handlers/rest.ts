@@ -135,9 +135,14 @@ export function campFor(world: SessionWorld, actor: CreatureRecord): Camp | unde
     }
   }
   const caster = build?.spellFeatures.has('spellcasting')
-    ? build.spellcasting.find((s) => s.slots.length && (s.key === 'cleric' || s.key === 'wizard'))
+    ? build.spellcasting.find(
+        (s) => s.slots.length && ['cleric', 'wizard', 'paladin', 'ranger'].includes(s.key),
+      )
     : undefined;
   if (caster) {
+    // SRD 5.2.1 pp. 54 and 58. One ordinary preparation may be replaced
+    // at the end of a Long Rest. The caster's full slot schedule applies.
+    const limited = caster.key === 'paladin' || caster.key === 'ranger';
     const fixed = new Set(caster.prepared.filter((s) => s.alwaysPrepared).map((s) => s.spell.id));
     const ids =
       actor.preparation?.ids ??
@@ -149,9 +154,10 @@ export function campFor(world: SessionWorld, actor: CreatureRecord): Camp | unde
           (spell.level > 0 &&
             caster.slots[spell.level - 1] &&
             !fixed.has(spell.id) &&
-            (caster.key === 'cleric'
-              ? spell.classes.includes('cleric') && combatSpellRule(spell.id, spell.level, 1)
-              : caster.spellbook?.some((entry) => entry.spell.id === spell.id))),
+            (caster.key === 'wizard'
+              ? caster.spellbook?.some((entry) => entry.spell.id === spell.id)
+              : spell.classes.includes(caster.list) &&
+                (limited || combatSpellRule(spell.id, spell.level, 1)))),
       )
       .map(({ name, id, level }) => ({
         id,
@@ -169,7 +175,15 @@ export function campFor(world: SessionWorld, actor: CreatureRecord): Camp | unde
     )
       camp.recovery.memorize = true;
     camp.preparation = {
-      key: caster.key === 'cleric' ? 'cleric.prepared' : 'wizard.prepared',
+      key:
+        caster.key === 'ranger'
+          ? 'ranger.prepared'
+          : caster.key === 'paladin'
+            ? 'paladin.prepared'
+            : caster.key === 'cleric'
+              ? 'cleric.prepared'
+              : 'wizard.prepared',
+      ...(limited ? { limit: 1 as const } : {}),
       ids,
       choices,
     };
@@ -249,6 +263,12 @@ export const longRest: CommandDefinition<'LongRest'> = {
         preparation.ids.some((id) => !options.choices.some((s) => s.id === id)))
     )
       return reject('not-now', 'Choose distinct eligible spells for this character.');
+    if (
+      preparation &&
+      options?.limit &&
+      preparation.ids.filter((id) => !options.ids.includes(id)).length > options.limit
+    )
+      return reject('not-now', 'Change at most one prepared spell per Long Rest.');
     const hours = (actor.resting?.hours ?? camp.hours) + (action === 'extend' ? 1 : 0);
     const label =
       action === 'begin'
