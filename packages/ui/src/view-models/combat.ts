@@ -16,6 +16,7 @@ import { campOrder, extendedOrder } from './extended';
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import { TERMS, UNITS_PER_CELL } from '@btb/core';
 import {
+  areaSaveAbility,
   combatSpellRule,
   spellGroupProblem,
   aidBonus,
@@ -121,6 +122,26 @@ export function coverText(
         ? HALF_COVER_BONUS
         : 0,
     save,
+  );
+}
+
+/** Show visible save effects. An automatic failure applies before any
+ * cover bonus or roll modifiers, as in the session save request. */
+export function areaTargetHint(
+  fight: EncounterView,
+  spell: CombatSpell,
+  choice: NonNullable<CombatSpell['areas']>[number],
+  id: string,
+) {
+  if (areaSaveAbility(spell.id) !== 'dexterity') return '';
+  const cover = coverText(choice, id, true);
+  const target = fight.combatants.find((c) => c.creatureId === id);
+  if (!target || target.conditions?.includes('hidden')) return cover;
+  if (target.conditions?.includes('paralyzed')) return ' · Paralyzed · Automatic Dex save failure';
+  if (target.status === 'down') return ' · Unconscious · Automatic Dex save failure';
+  return (
+    cover +
+    (target.conditions?.includes('restrained') ? ' · Restrained (Dex save Disadvantage)' : '')
   );
 }
 
@@ -581,8 +602,7 @@ function specialOrder(
         ? 'at ' + Number(sphere[2]) + ', ' + Number(sphere[3])
         : area![2]!.replace(/[ -]/, '');
       const choice = spell.areas?.find((a) => a.direction === direction);
-      const targets = choice?.targets;
-      if (!targets?.length)
+      if (!choice?.targets.length)
         return wait(
           sphere
             ? 'Choose a listed ' + spell.name + ' center.'
@@ -590,8 +610,8 @@ function specialOrder(
         );
       const name = (id: string) =>
         view.creatures.find((c) => c.entityId === id)?.name ?? 'Creature';
-      const names = targets.map((id) => name(id) + coverText(choice, id, true));
-      const allies = blastAllies(fight, targets);
+      const names = choice.targets.map((id) => name(id) + areaTargetHint(fight, spell, choice, id));
+      const allies = blastAllies(fight, choice.targets);
       const warning = allies.length
         ? ' · Allies in blast · ' +
           allies.map((id) => name(id) + (id === turn?.creatureId ? ' (caster)' : '')).join(', ')

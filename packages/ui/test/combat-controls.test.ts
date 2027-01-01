@@ -2400,6 +2400,76 @@ it('drops a preview when the projected turn or board changes without sending a c
   expect(sent).toEqual([]);
 });
 
+it('shows forced Dexterity failures and restrained saves before an area cast (#643)', async () => {
+  const sent = await mountFight((f) => {
+    f.combatants[0]!.conditions = ['restrained'];
+    f.combatants[1]!.conditions = ['paralyzed', 'restrained'];
+    f.combatants[2]!.side = 'party';
+    f.combatants[2]!.status = 'down';
+    for (const [id, name, level] of [
+      ['shatter', 'Shatter', 2],
+      ['fireball', 'Fireball', 3],
+    ] as const)
+      f.spells!.push({
+        ...f.spells![0]!,
+        id,
+        name,
+        kind: 'sphere',
+        level,
+        slots: [level],
+        areas: [
+          {
+            direction: 'at 2, 1',
+            targets: ['c0', 'c1', 'c2'],
+            cells: [{ col: 2, row: 1 }],
+            halfCoverTargets: ['c0', 'c1'],
+            threeQuartersCoverTargets: ['c2'],
+          },
+        ],
+      });
+  });
+  const first = ' · Half Cover (+2 Dex save) · Restrained (Dex save Disadvantage)';
+  const second = ' · Paralyzed · Automatic Dex save failure';
+  const third = ' · Unconscious · Automatic Dex save failure';
+  await act(() => button('Spellbook').click());
+  await act(() => button('Fireball').click());
+  await act(() =>
+    button(
+      'at 2, 1 · Ally · Hero · 1' + first + ', Wolf · 2' + second + ', Ally · Wolf · 3' + third,
+    ).click(),
+  );
+  expect(root.textContent).toContain('Allies in blast');
+  await act(() => button('Spellbook').click());
+  await draft('I cast Fireball at 2, 1.');
+  expect(root.textContent).toContain('Hero' + first + ', Wolf' + second + ', Wolf' + third);
+  expect(root.textContent).toContain('Allies in blast');
+  await draft('I cast Shatter at 2, 1.');
+  expect(root.textContent).toContain('Shatter at 2, 1 → Hero, Wolf, Wolf · Allies in blast');
+  expect(root.textContent).not.toContain('Automatic Dex save failure');
+  expect(root.textContent).not.toContain('Dex save Disadvantage');
+  expect(sent).toEqual([]);
+});
+
+it('does not describe a hidden target’s save conditions in a cone (#643)', async () => {
+  const sent = await mountFight((f) => {
+    f.combatants[1]!.conditions = ['hidden', 'paralyzed', 'restrained'];
+    f.spells!.push({
+      ...f.spells![0]!,
+      id: 'burning-hands',
+      name: 'Burning Hands',
+      kind: 'cone',
+      level: 1,
+      slots: [1],
+      areas: [{ direction: 'east', targets: ['c1'] }],
+    });
+  });
+  await draft('I cast Burning Hands east.');
+  expect(root.textContent).toContain('Burning Hands east → Wolf');
+  expect(root.textContent).not.toContain('Automatic Dex save failure');
+  expect(root.textContent).not.toContain('Dex save Disadvantage');
+  expect(sent).toEqual([]);
+});
+
 it('distinguishes a fire cone from a cube and warns about allies and cover before casting (#372)', async () => {
   const sent = await mountFight((f) => {
     for (const [id, name, kind] of [

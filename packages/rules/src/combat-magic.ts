@@ -1,5 +1,21 @@
 import type { DamageDice, DamageType } from './weapons';
 
+/** SRD 5.2.1, individual spell entries. Area damage uses one roll
+ * and separate saves. Other multi-target spells have their own rules. */
+export function areaSaveAbility(id: string | undefined): 'dexterity' | 'constitution' | undefined {
+  switch (id) {
+    case 'thunderwave':
+    case 'shatter':
+      return 'constitution';
+    case 'burning-hands':
+    case 'lightning-bolt':
+    case 'fireball':
+      return 'dexterity';
+    default:
+      return;
+  }
+}
+
 /** SRD 5.2.1 p. 157. One chosen type for Protection from Energy. */
 export const ENERGY_TYPES = [
   'acid',

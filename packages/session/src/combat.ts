@@ -42,6 +42,7 @@ import {
   edgeOf,
   skillModifiers,
   footprintCells,
+  areaSaveAbility,
   GRID_STEP_COST_FEET,
   HALF_COVER_BONUS,
   THREE_QUARTERS_COVER_BONUS,
@@ -1571,16 +1572,10 @@ export function resolveCombatRoll(
       const attack = roll.spell
         ? pendingSpellAttack(world, actor, roll)
         : committedAttack(world, actor, roll.attackId!)!;
-      if (
-        roll.spell?.targets &&
-        (roll.attackId === 'thunderwave' ||
-          roll.attackId === 'burning-hands' ||
-          roll.attackId === 'lightning-bolt' ||
-          roll.attackId === 'fireball' ||
-          roll.attackId === 'shatter')
-      ) {
+      const ability = areaSaveAbility(roll.attackId);
+      if (roll.spell?.targets && ability) {
         const wave = roll.attackId === 'thunderwave';
-        const constitution = wave || roll.attackId === 'shatter';
+        const constitution = ability === 'constitution';
         const prepared = combatLoadout(world, actor).spells.find(
           (s) => s.option.id === roll.attackId && s.option.source === roll.spell!.source,
         )!;
@@ -1599,16 +1594,7 @@ export function resolveCombatRoll(
               : roll.spell.halfCoverTargets?.includes(id)
                 ? HALF_COVER_BONUS
                 : 0;
-          const check = save(
-            world,
-            now,
-            target,
-            constitution ? 'constitution' : 'dexterity',
-            dc,
-            events,
-            covered,
-            roll.attackId,
-          );
+          const check = save(world, now, target, ability, dc, events, covered, roll.attackId);
           events.push(
             activity(
               now,
