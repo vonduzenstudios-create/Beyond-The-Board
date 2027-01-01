@@ -116,11 +116,9 @@
     {
       "level": 5,
       "name": "Sorcerous Restoration",
-      "summary": "Track the limit. Restoring points at the end of a Short Rest remains optional and is unavailable here.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["spellcasting"]
-      }
+      "summary": "When completing a Short Rest, recover up to half your Sorcerer level in spent Sorcery Points, rounded down. Once per Long Rest.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "spell-feature", "feature": "sorcerous-restoration" }]
     }
   ],
   "resources": [

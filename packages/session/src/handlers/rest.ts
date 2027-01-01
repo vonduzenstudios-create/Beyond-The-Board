@@ -66,6 +66,35 @@ export function campFor(world: SessionWorld, actor: CreatureRecord): Camp | unde
     if (budget && budget > 0 && budget <= 10)
       camp.recovery.arcane = arcaneOptions(world, actor, budget);
   }
+  // SRD 5.2.1 p. 66. Only the player finishing recovery can choose this.
+  if (
+    actor.shortRest === 'spending' &&
+    camp.recovery &&
+    build?.spellFeatures.has('sorcerous-restoration')
+  ) {
+    const resource = build.resources.find((r) => r.resource.id === 'sorcerous-restoration');
+    const level = template.character.classes.find((c) => c.class === 'sorcerer')?.level ?? 0;
+    const budget = Math.min(resource?.amount ?? 0, Math.floor(level / 2));
+    if (
+      level >= 5 &&
+      budget > 0 &&
+      build.resources.some((r) => r.resource.id === 'sorcery-points')
+    ) {
+      const used = expendedOf(actor.expended, {
+        kind: 'uses',
+        resourceId: 'sorcerous-restoration',
+      });
+      const spent = expendedOf(actor.expended, { kind: 'uses', resourceId: 'sorcery-points' });
+      camp.recovery.sorcery = {
+        count: used ? 0 : Math.min(spent, budget),
+        ...(used
+          ? { unavailable: 'Finish a Long Rest to use Sorcerous Restoration again.' }
+          : !spent
+            ? { unavailable: 'No Sorcery Points spent.' }
+            : {}),
+      };
+    }
+  }
   // SRD 5.2.1 p. 72. Only the active Pact Magic level can benefit.
   if (
     camp.recovery &&

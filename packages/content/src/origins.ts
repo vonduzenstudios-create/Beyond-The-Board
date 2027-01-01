@@ -110,6 +110,7 @@ export const GrantSchema = z.discriminatedUnion('kind', [
       'memorize-spell',
       'ritual-adept',
       'magical-cunning',
+      'sorcerous-restoration',
     ]),
   }),
   /** A bonus to Initiative (Alert, C3a). */

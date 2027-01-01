@@ -298,6 +298,7 @@ describe('Sorcerer and Draconic Sorcery (#376, SRD 5.2.1 pp. 64–70)', () => {
       expect(limits.hitPointMaximum).toBe(hp);
       expect(characterDefenses(actor, bundle)!.armorClass.total).toBe(ac);
       expect(limits.spellSlots).toEqual(slots);
+      expect(build.spellFeatures.has('sorcerous-restoration')).toBe(level >= 5);
       const caster = build.spellcasting.find((s) => s.key === 'sorcerer')!;
       expect(caster.numbers).toMatchObject({
         ability: 'charisma',
