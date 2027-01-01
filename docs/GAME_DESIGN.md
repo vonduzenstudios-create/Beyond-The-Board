@@ -387,6 +387,10 @@ their known area, controller, tracked HP, temporary HP, exhaustion and
 death saves. The list updates as the party moves. Use the character
 sheet or **First aid** to act.
 
+During combat, **Party** also shows the current Armor Class and active
+effects from initiative. For example, you can check which ally has
+Shield of Faith and see their Armor Class change when concentration ends.
+
 **Your position** marks the character used for directions. For allies
 in the same known area, Party shows the compass bearing and estimated
 grid distance. In first person, it also tells you which way to look.

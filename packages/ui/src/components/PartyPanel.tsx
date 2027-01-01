@@ -37,6 +37,12 @@ export function PartyPanel({
             const regionId = currentRegion(view, member.entityId);
             const area = regionId && view.location.map.regions.find((r) => r.id === regionId)?.name;
             const points = hp.get(member.entityId);
+            const combatant = view.encounter?.combatants.find(
+              (c) => c.side === 'party' && c.creatureId === member.entityId,
+            );
+            const conditions = combatant?.conditions?.filter(
+              (label) => !member.exhaustion || label !== 'Exhaustion ' + member.exhaustion,
+            );
             const self = member.entityId === actor;
             const bearing = !self && area ? guide?.(member) : undefined;
             const health = [
@@ -59,6 +65,8 @@ export function PartyPanel({
                   </p>
                 )}
                 {!!health.length && <p>{health.join(' · ')}</p>}
+                {combatant?.armorClass !== undefined && <p>Armor Class {combatant.armorClass}</p>}
+                {!!conditions?.length && <p>{conditions.join(' · ')}</p>}
                 {bearing && pinControl(member)}
               </li>
             );
