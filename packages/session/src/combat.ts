@@ -3135,7 +3135,8 @@ interface AttackPlan {
 
 /** Prefer melee in reach, then a clear normal-range shot. Preserve the authored
  * weapon order on ties. With the same weapon and distance, compare what
- * the attacker sees, then cover and stable ID. Never inspect HP or AC. */
+ * the attacker sees, then cover, attack modifiers and stable ID.
+ * Never inspect HP or AC. */
 function planAttack(
   world: SessionWorld,
   state: SessionState,
@@ -3156,10 +3157,17 @@ function planAttack(
   const betterTarget = (candidate: CreatureRecord, best: AttackPlan) => {
     const visible = seesAttacker(world, state, mover, candidate);
     if (visible !== seesAttacker(world, state, mover, best.target)) return visible;
-    return (
-      best.attack.type === 'ranged' &&
-      covered(candidate, best.attack) < covered(best.target, best.attack)
-    );
+    if (best.attack.type === 'ranged') {
+      const cover = covered(candidate, best.attack) - covered(best.target, best.attack);
+      if (cover !== 0) return cover < 0;
+    }
+    if (!visible) return false;
+    // Compare real attack conditions only on a visible tie. This neither
+    // rolls the attack nor consumes any once-per-attack effects.
+    const rankByEdge = { advantage: 2, none: 1, disadvantage: 0 };
+    const score = (target: CreatureRecord) =>
+      rankByEdge[edgeOf(attackEdges(world, state, mover, target, best.attack))];
+    return score(candidate) > score(best.target);
   };
   let rank = Infinity,
     bestDistance = Infinity;

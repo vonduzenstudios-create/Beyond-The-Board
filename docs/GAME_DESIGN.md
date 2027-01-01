@@ -179,6 +179,11 @@ one creature spans several squares. “Attack the nearest wolf” uses the
 same measure. A tied distance still needs a choice. A wall may block
 the closest square or force a longer shot.
 
+When two visible targets are equally close and equally protected by
+cover, a foe that can attack either one with the same weapon favors
+a better roll. Dropping Prone can discourage a distant archer, while
+a restrained character may draw an attack from a nearby foe.
+
 **Enemy within 5 ft** warns of Disadvantage on a ranged weapon or spell attack.
 A nearby foe who can see you can interfere even if you aim at someone
 else. You can still take the shot.
