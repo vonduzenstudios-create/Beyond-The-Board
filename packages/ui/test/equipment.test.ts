@@ -8,9 +8,55 @@ import { AdventureTools } from '../src/components/AdventureTools';
 import { createHandoutReader } from '../src/view-models/adventure';
 import type { CharacterSheet } from '../src/view-models/character';
 import { createCombatModel } from '../src/view-models/combat';
-import { createPlayModel, type CommandInput } from '../src/view-models/play';
+import { createPlayModel, nearbyGuide, type CommandInput } from '../src/view-models/play';
 import { createUiState } from '../src/view-models/ui-state';
 
+it('guides from signed cells to the nearest local side of an object (#506)', () => {
+  const at = (col: number, row: number) => ({
+    position: { x: col * 600 + 300, y: 0, z: row * 600 + 300 },
+  });
+  const view = {
+    location: {
+      map: {
+        minCol: -3,
+        rows: ['AAAAA', 'AAAAA', 'AABAA', 'AAAAA', 'AAAAA'],
+        regions: [
+          { key: 'A', id: 'west' },
+          { key: 'B', id: 'east' },
+        ],
+      },
+    },
+    creatures: [{ ...at(-2, 2), entityId: 'hero' }],
+  } as unknown as PlayerView;
+  const guide = nearbyGuide(view, 'hero')!;
+  const toward = (col: number, row: number) =>
+    guide(at(col, row) as PlayerView['creatures'][number]);
+  expect(toward(-2, 2)).toBe('Here');
+  expect(toward(-3, 1)).toBe('5 ft northwest');
+  expect(toward(0, 4)).toBe('10 ft southeast');
+  expect(toward(1, 3)).toBe('15 ft east');
+  expect(toward(-2, 4)).toBe('10 ft south');
+  expect(toward(-1, 2)).toBeUndefined();
+  expect(toward(-5, 1)).toBeUndefined();
+  expect(nearbyGuide(view, 'missing')).toBeUndefined();
+  const gate = {
+    cells: [
+      { col: -1, row: 2 },
+      { col: 0, row: 2 },
+    ],
+  } as PlayerView['objects'][number];
+  expect(guide(gate)).toBe('10 ft east');
+  expect(
+    guide({
+      ...gate,
+      cells: [
+        { col: 1, row: 2 },
+        { col: 0, row: 2 },
+      ],
+    }),
+  ).toBe('10 ft east');
+  expect(guide({ ...gate, carriedBy: 'hero' })).toBeUndefined();
+});
 it('inspects only the current known area, preserving the draft and targets (#447)', async () => {
   const ui = createUiState(),
     sent: CommandInput[] = [];
@@ -110,6 +156,18 @@ it('inspects only the current known area, preserving the draft and targets (#447
     expect(nearby()!.textContent).not.toMatch(/Warden|Box|Hidden sack|mystery/);
     expect(nearby()!.textContent).toContain('Iron gate · closed');
     expect(nearby()!.querySelectorAll('button')).toHaveLength(0);
+    expect(nearby()!.textContent).toContain('Iron gate · closed · Here');
+    const moved = {
+      ...base,
+      location: { ...base.location, map: { ...base.location.map, minCol: -2, rows: ['AAB#'] } },
+      creatures: base.creatures.map((c) =>
+        c.entityId === 'west' ? { ...c, position: { x: -601, y: 0, z: 300 } } : c,
+      ),
+    };
+    await draw(moved);
+    expect(nearby()!.textContent).toContain('Iron gate · closed · 5 ft east');
+    expect(nearby()!.textContent).toContain('Traveller · 5 ft east');
+    expect(nearby()!.textContent).not.toContain('Warden');
     await act(() => nearby()!.querySelector('summary')!.click());
     await draw({ ...base, creatures: base.creatures.filter((c) => c.entityId !== 'mystery') });
     expect(nearby()!.textContent).not.toContain('Traveller');

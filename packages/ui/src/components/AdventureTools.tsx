@@ -23,6 +23,7 @@ import type { HandoutReader } from '../view-models/adventure';
 import {
   currentRegion,
   groundByRegion,
+  nearbyGuide,
   objectsHere,
   heldKeys,
   type PlayModel,
@@ -516,16 +517,25 @@ function Nearby({
     (c) => c.entityId !== actor && currentRegion(view, c.entityId) === here,
   );
   const objects = objectsHere(view, actor).filter((o) => !o.carriedBy);
+  const guide = nearbyGuide(view, actor);
+  const direction = (entry: PlayerView['objects'][number] | PlayerView['creatures'][number]) => {
+    const text = guide?.(entry);
+    return text && <small class="nearby__bearing"> · {text}</small>;
+  };
   return (
     <section class="nearby" aria-label="Known surroundings">
       <h3>{area.name}</h3>
-      <small>Known in this area. Inspecting a description takes no action.</small>
+      <small>
+        Known in this area. Inspecting a description takes no action. Compass distances are grid
+        estimates. Walls and terrain can change the route.
+      </small>
       {creatures.length > 0 && <h4>People and creatures</h4>}
       {creatures.map((c) => (
         <details key={'person-' + c.entityId}>
           <summary>
             {c.name}
             {c.down ? ' · Down' : ''}
+            {direction(c)}
           </summary>
           <p>{c.description || 'No further description.'}</p>
         </details>
@@ -536,6 +546,7 @@ function Nearby({
           <summary>
             {o.name}
             {o.kind === 'door' && o.use !== 'passage' ? ' · ' + o.state : ''}
+            {direction(o)}
           </summary>
           <p>{o.description || 'No further description.'}</p>
         </details>

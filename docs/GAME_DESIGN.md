@@ -307,6 +307,11 @@ The list updates when you change characters or rooms. In first person this
 also releases the cursor. Looking here leaves doors, action drafts and
 targets alone. Press **I** again to close.
 
+The direction beside a name matches the first-person compass. The distance
+is an estimate across the grid to the nearest listed square in this area.
+A door can have a different direction on each side. **Here** means your
+current square. Walls, obstacles and terrain can change the actual route.
+
 ## First-person interactions
 
 During exploration the walking hint names the nearby door in front of you.
