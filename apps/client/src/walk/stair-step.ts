@@ -12,19 +12,42 @@ import {
 
 import { publishedStairRuns } from '../app/published-world';
 
+export const COMBAT_STAIRS = 'Finish combat before changing maps.';
+
+/** Only the projected near threshold matters. Don't consult the far landing. */
+export function isCombatExit(view: PlayerView, grid: GridMap, cell: GridCell) {
+  if (!view.encounter || !view.location.stairs?.length) return false;
+  const region = grid.regions[regionIndexAt(grid, cell)]?.id;
+  return view.location.stairs.some((route) => route.acrossMaps && route.via === region);
+}
+
 /** The known approach only. The host still checks the far landing.
  * Check the edge from our current cell as well as the rest of the run. */
 export function stairApproach(view: PlayerView, grid: GridMap, actor: CreatureView) {
+  return view.encounter ? undefined : openApproach(view, grid, actor);
+}
+
+/** A combat hint explains the closed crossing without offering the trip. */
+export function blockedStairApproach(view: PlayerView, grid: GridMap, actor: CreatureView) {
+  return view.encounter && view.location.stairs?.some((route) => route.acrossMaps)
+    ? openApproach(view, grid, actor)
+    : undefined;
+}
+
+function openApproach(view: PlayerView, grid: GridMap, actor: CreatureView) {
   const stairs = view.location.stairs;
-  if (!stairs?.length || view.encounter || view.attention || footprintCells(actor.size) !== 1)
-    return;
+  if (!stairs?.length || view.attention || footprintCells(actor.size) !== 1) return;
   const standing = anchorCellAt(actor.position, 1);
   const region = (cell: GridCell) => grid.regions[regionIndexAt(grid, cell)]?.id;
   for (const run of publishedStairRuns(view.adventureId, view.location.id)) {
     for (const [index, tile] of run.entries()) {
       if (!canStep(grid, standing, tile)) continue;
       const destination = stairDestination(view, grid, actor, tile);
-      if (cellsEqual(destination, tile)) continue;
+      if (
+        cellsEqual(destination, tile) ||
+        (view.encounter && !isCombatExit(view, grid, destination))
+      )
+        continue;
       const exit = stairs.find((s) => s.from === region(tile) && s.via === region(destination));
       if (exit) return { tile, label: exit.label, treads: run.slice(index) };
     }

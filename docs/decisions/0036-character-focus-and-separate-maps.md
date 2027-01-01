@@ -62,6 +62,11 @@ The host verifies the gate, first contact, availability of the landing and space
 reachable followers. Travel is unavailable during a ruling or encounter. The arrival
 costs no additional tactical movement because it only runs outside combat.
 
+During an encounter, identify a blocked crossing from the near connector
+and its projected `acrossMaps` flag (#526). Suppress automatic walking
+across it and mark the table preview unavailable. Keep same-map movement
+available. The host continues to validate travel independently.
+
 The session commits the approach and arrivals together. Each arrival uses a
 `CreatureMoved` event with an optional `fromLocationId`. Region presence revisions remain
 keyed by location, even where two maps reuse a region ID. The existing save format

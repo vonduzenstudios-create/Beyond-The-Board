@@ -27,7 +27,13 @@ import type { GameClient } from '../net/game-client';
 import { samePosition, walkPosition } from './walk-position';
 import { Walker, passageClear } from './walker';
 import { firstRiskStep, movementPreview } from '../interaction/movement-preview';
-import { stairDestination, stairApproach } from './stair-step';
+import {
+  stairDestination,
+  stairApproach,
+  blockedStairApproach,
+  COMBAT_STAIRS,
+  isCombatExit,
+} from './stair-step';
 
 /** Independent desktop preferences. These stay outside campaign saves. */
 export function rememberWalkingSpeed(
@@ -362,6 +368,16 @@ export class WalkMode {
   }
 
   private stairHint: { view: PlayerView; grid: GridMap; id: string; text: string } | undefined;
+  private combatStairs(view: PlayerView, grid: GridMap, actor: CreatureView) {
+    const cached = this.stairHint;
+    if (cached?.view === view && cached.grid === grid && cached.id === actor.entityId)
+      return cached.text;
+    const approach = blockedStairApproach(view, grid, actor);
+    const text = approach ? ' · ' + approach.label + ' · ' + COMBAT_STAIRS : '';
+    this.stairHint = { view, grid, id: actor.entityId, text };
+    return text;
+  }
+
   private nearbyHint(view: PlayerView, grid: GridMap, actor: CreatureView): string {
     if (view.encounter || view.attention || this.sharing || this.sight.hidden) return this.walkHint;
     const door = this.deps.doorsBlocked?.() ? undefined : facingDoor(view.objects, this.walker);
@@ -771,6 +787,8 @@ export class WalkMode {
       pacePercent: this.deps.ui.walkPercent.value,
     };
     const moving = input.forward !== 0 || input.strafe !== 0;
+    if (turn?.yours && !locked && !tooShort && !this.pending && !this.sight.hidden)
+      hint += this.combatStairs(view, grid, character);
     const offset = (size - 1) / 2;
     const anchor = (x: number, z: number) => ({
       col: Math.floor(x / METERS_PER_CELL - offset),
@@ -797,6 +815,15 @@ export class WalkMode {
             ? (x, z) => {
                 const next = anchor(x, z);
                 if (cellsEqual(next, standing)) return true;
+                // The host rejects changes of map during an encounter. Stop
+                // before predicting the automatic trip or spending movement.
+                if (
+                  view.location.stairs?.length &&
+                  isCombatExit(view, grid, stairDestination(view, grid, character, next))
+                ) {
+                  if (!hint.includes(COMBAT_STAIRS)) hint += ' · ' + COMBAT_STAIRS;
+                  return false;
+                }
                 const cost = combatStepCost(grid, next, size, factor);
                 if (cost <= turn.movementLeftFeet) return true;
                 hint = stepHint(cost, turn.movementLeftFeet);

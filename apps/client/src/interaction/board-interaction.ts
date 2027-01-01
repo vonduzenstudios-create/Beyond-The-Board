@@ -13,7 +13,7 @@ import {
 import type { UiState, CombatModel } from '@btb/ui';
 import { Raycaster, type Ray } from 'three';
 import type { GameClient } from '../net/game-client';
-import { stairDestination } from '../walk/stair-step';
+import { stairDestination, COMBAT_STAIRS, isCombatExit } from '../walk/stair-step';
 
 /**
  * Selecting miniatures, previewing paths and requesting moves; pointing at a visible door or
@@ -119,6 +119,10 @@ export class BoardInteraction implements PointerIntentHandlers {
     const pick = this.pick(ray);
     if (pick?.kind !== 'cell' || !pick.cell) return;
     const destination = stairDestination(view, this.mapFor(view), actor, pick.cell);
+    if (isCombatExit(view, this.mapFor(view), destination)) {
+      this.ui.notify(COMBAT_STAIRS);
+      return;
+    }
     if (!this.previewPath(view, actor, destination)?.withinBudget) {
       this.ui.notify('Choose an unoccupied space within reach.');
       return;
@@ -145,11 +149,16 @@ export class BoardInteraction implements PointerIntentHandlers {
     }
     const cell = pick.cell;
     if (!cell) return;
-    const path = this.previewPath(
-      view,
-      selected,
-      stairDestination(view, this.mapFor(view), selected, cell),
-    );
+    const grid = this.mapFor(view);
+    const destination = stairDestination(view, grid, selected, cell);
+    if (isCombatExit(view, grid, destination)) {
+      this.board.setHover(cell, false);
+      this.board.setPathPreview(null, false);
+      if (source === 'mouse' && pick.kind === 'cell')
+        this.ui.tooltip.value = { text: COMBAT_STAIRS, x: this.pointer.x, y: this.pointer.y };
+      return;
+    }
+    const path = this.previewPath(view, selected, destination);
     const valid = path?.withinBudget ?? false;
     this.board.setHover(cell, valid);
     this.board.setPathPreview(valid && path ? path.cells : null, valid);
@@ -247,6 +256,11 @@ export class BoardInteraction implements PointerIntentHandlers {
   }
 
   private submitMove(view: PlayerView, selected: CreatureView, destination: GridCell): void {
+    if (isCombatExit(view, this.mapFor(view), destination)) {
+      this.board.setPathPreview(null, false);
+      this.ui.notify(COMBAT_STAIRS);
+      return;
+    }
     const turn = view.encounter?.turn;
     this.ui.inspectedCreatureId.value = null;
     if (this.shift?.shifting.value) {

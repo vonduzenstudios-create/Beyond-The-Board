@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBundledContent } from '../src/app/content';
 import { BoardInteraction } from '../src/interaction/board-interaction';
 import type { GameClient } from '../src/net/game-client';
-import { stairApproach, stairDestination } from '../src/walk/stair-step';
+import { stairApproach, stairDestination, blockedStairApproach } from '../src/walk/stair-step';
 import { difficultGroundHint, WalkMode } from '../src/walk/walk-mode';
 
 const world = createWorld(loadBundledContent(), 'ratcatcher');
@@ -186,6 +186,145 @@ describe('Walking on the visible hatch and stairs', () => {
       stairDestination({ ...view, creatures: [actor, blocker] }, grid, actor, tile(19)),
     ).toEqual(tile(19));
     expect(stairDestination(view, grid, actor, { col: 9, row: 19 })).toEqual({ col: 9, row: 19 });
+  });
+  function fighting(start: number, gate: 'open' | 'broken' | 'closed' = 'open') {
+    const context = setup(start, gate);
+    context.ui.view.value = {
+      ...context.view,
+      encounter: {
+        encounterId: 'fight',
+        name: 'fight',
+        round: 1,
+        combatants: [],
+        attacks: [],
+        roll: null,
+        turn: {
+          turnId: 10,
+          creatureId: 'hero',
+          actionUsed: false,
+          yours: true,
+          movementLeftFeet: 30,
+        },
+      },
+    };
+    return { ...context, view: context.ui.view.value };
+  }
+  it.each([18, 24])(
+    'explains the map restriction before a click or drop at row %i (#526)',
+    (start) => {
+      const { ui, view, grid, actor } = fighting(start, 'broken');
+      const cell = tile(start === 18 ? 19 : 23);
+      expect(blockedStairApproach(view, grid, actor)?.tile).toEqual(cell);
+      expect(
+        blockedStairApproach(
+          {
+            ...view,
+            location: {
+              ...view.location,
+              stairs: view.location.stairs!.map(({ from, via, label }) => ({ from, via, label })),
+            },
+          },
+          grid,
+          actor,
+        ),
+      ).toBeUndefined();
+      const closed = fighting(start, 'closed');
+      expect(blockedStairApproach(closed.view, closed.grid, closed.actor)).toBeUndefined();
+      vi.stubGlobal('window', new EventTarget());
+      const submit = vi.fn(),
+        setPathPreview = vi.fn(),
+        setHover = vi.fn();
+      let miniature = true;
+      const board = {
+        pick: () => (miniature ? { kind: 'creature', entityId: 'hero' } : { kind: 'cell', cell }),
+        setObjectHover: vi.fn(),
+        setSelected: vi.fn(),
+        setHover,
+        setPathPreview,
+      };
+      const interaction = new BoardInteraction(
+        board as unknown as TabletopScene['board'],
+        ui,
+        { submit } as unknown as GameClient,
+        vi.fn(),
+      );
+      const ray = new Ray();
+      interaction.select(ray);
+      expect(ui.selectedCreatureId.value).toBe('hero');
+      miniature = false;
+      interaction.hover(ray, 'mouse');
+      const text = 'Finish combat before changing maps.';
+      expect(ui.tooltip.value?.text).toBe(text);
+      expect(setPathPreview).toHaveBeenLastCalledWith(null, false);
+      expect(setHover).toHaveBeenLastCalledWith(cell, false);
+      interaction.select(ray);
+      expect(ui.notices.value.at(-1)?.text).toBe(text);
+      miniature = true;
+      expect(interaction.beginDrag(ray)).toBe(true);
+      miniature = false;
+      interaction.drop(ray);
+      expect(ui.notices.value.filter((n) => n.text === text)).toHaveLength(2);
+      expect(submit).not.toHaveBeenCalled();
+    },
+  );
+  it('holds at an open combat stair without repeated rejected moves and can sidestep (#526)', () => {
+    const { ui } = fighting(18);
+    const events = new EventTarget();
+    let hint!: HTMLDivElement;
+    vi.stubGlobal('window', events);
+    vi.stubGlobal('document', {
+      addEventListener: vi.fn(),
+      createElement: () => ({ style: {} }),
+      body: {
+        append: (node: HTMLDivElement) => {
+          hint = node;
+        },
+      },
+    });
+    const sent = vi.fn<GameClient['submitStep']>(() => () => {});
+    const scene = {
+      camera: new PerspectiveCamera(),
+      scene: new Scene(),
+      board: {
+        mapFrame: new Group(),
+        setCreatureHidden: vi.fn(),
+        creatureFramePosition: () => undefined,
+      },
+      worldPresentation: {
+        manifest: { eyeHeight: 1.6 },
+        sync: vi.fn(),
+        setWalking: vi.fn(),
+        activeSceneId: 'below',
+      },
+    };
+    const walk = new WalkMode({
+      ui,
+      client: { submitStep: sent } as unknown as GameClient,
+      scene: scene as unknown as TabletopScene,
+      canvas: events as unknown as HTMLCanvasElement,
+      cameraReady: () => true,
+      cancelPress: vi.fn(),
+      onModeChange: vi.fn(),
+      useDoor: vi.fn(),
+    });
+    const key = (name: string, type = 'keydown') =>
+      events.dispatchEvent(Object.assign(new Event(type), { key: name }));
+    walk.enter();
+    walk.update(0.05);
+    expect(hint.textContent).toContain('Finish combat before changing maps.');
+    expect(hint.textContent).not.toContain('G · Take stairs');
+    key('s');
+    for (let i = 0; i < 40; i++) walk.update(0.05);
+    expect(sent).not.toHaveBeenCalled();
+    expect(hint.textContent).toContain('30 ft left');
+    key('s', 'keyup');
+    key('a');
+    for (let i = 0; i < 30 && !sent.mock.calls.length; i++) walk.update(0.05);
+    expect(sent.mock.calls[0]?.[0]).toMatchObject({
+      type: 'MoveCharacter',
+      payload: { turnId: 10, destination: { col: 9, row: 18 } },
+    });
+    walk.exit();
   });
   it('keeps the floor preview and click on the same route, even with a broken hatch', () => {
     const { ui } = setup(24, 'broken');
