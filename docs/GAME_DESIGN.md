@@ -198,6 +198,9 @@ destination when you cast.
 
 Begin a **Long Rest** and open **Weapon Mastery**. Nora can change one
 weapon type. Finn can change one or both to weapons he is proficient with.
+The list marks weapon types you carry. Each choice explains its effect
+and warns if that weapon is missing from your equipment. You can still
+train a weapon type before you acquire it.
 Select **Keep current training** to discard your edits. Finish the rest
 to apply them. Training a weapon type leaves your gear unchanged. Check
 the Attacks section to see which weapons you carry and which properties

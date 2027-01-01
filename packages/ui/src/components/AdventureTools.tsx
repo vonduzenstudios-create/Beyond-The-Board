@@ -152,6 +152,11 @@ export function AdventureTools({
             <RestPanel
               key={camp.characterId + '-' + camp.pending?.restId}
               camp={camp}
+              gear={
+                view.creatures.find(
+                  (c) => c.entityId === camp.characterId && c.controlledBy === view.you.playerId,
+                )?.gear
+              }
               combat={combat}
               seq={view.seq}
             />

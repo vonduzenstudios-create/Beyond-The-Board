@@ -1941,6 +1941,14 @@ summary:focus-visible {
   display: block;
   margin-block: 0.4rem;
 }
+.practice-note {
+  display: block;
+  margin-block: 0.2rem 0.65rem;
+  line-height: 1.4;
+}
+.practice-note strong {
+  color: var(--accent);
+}
 .extended-spell input:not([type='checkbox']),
 .extended-spell select {
   max-width: 100%;

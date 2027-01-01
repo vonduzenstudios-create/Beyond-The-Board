@@ -2552,7 +2552,14 @@ it('limits Fighter practice, clears a draft and submits only the weapon choices 
     practice,
     pending: { restId: 11, hours: 8 },
   };
+  const gear = [
+    { instanceId: 'weapon-1', item: 'greatsword', quantity: 1, equipped: false },
+    { instanceId: 'weapon-2', item: 'javelin', quantity: 2, spent: 2, equipped: false },
+  ];
   await act(() => render(h(RestPanel, { camp, combat, seq: 12 }), root));
+  expect(root.textContent).not.toContain('Missing from your equipment.');
+  expect(root.textContent).not.toContain(' · Carried');
+  await act(() => render(h(RestPanel, { camp, combat, seq: 12, gear }), root));
   const pick = (i: number) =>
     root.querySelector<HTMLSelectElement>('[aria-label="Mastery weapon ' + i + '"]')!;
   const drill = async () =>
@@ -2561,11 +2568,22 @@ it('limits Fighter practice, clears a draft and submits only the weapon choices 
       pick(1).dispatchEvent(new Event('change', { bubbles: true }));
     });
   expect(pick(1).value).toBe('greatsword');
+  const note = (i: number) =>
+    root.querySelector('#' + pick(i).getAttribute('aria-describedby'))?.textContent;
+  expect(pick(1).selectedOptions[0]?.textContent).toContain('Carried');
+  expect(note(1)).toContain('Choose Graze');
+  expect(note(1)).not.toContain('Missing');
+  expect(note(3)).toContain('Missing from your equipment.');
+  expect(note(3)).toContain('Choose Slow');
   expect(pick(2).querySelector<HTMLOptionElement>('[value="greatsword"]')!.disabled).toBe(true);
   await drill();
   expect(pick(2).querySelector<HTMLOptionElement>('[value="club"]')!.disabled).toBe(true);
+  expect(note(1)).toContain('Missing from your equipment.');
+  expect(note(1)).toContain('Constitution save');
   await act(() => button('Keep current training').click());
   expect(pick(1).value).toBe('greatsword');
+  expect(note(1)).toContain('Choose Graze');
+  expect(note(1)).not.toContain('Missing');
   await drill();
   expect(sent).toEqual([]);
   await act(() => button('Finish Long Rest').click());
