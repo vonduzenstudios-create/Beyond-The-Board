@@ -359,7 +359,7 @@ export async function bootstrap({
   );
   const glassAvailable = signal(false);
   const onFloor = signal(false);
-  const clearThrow = signal(false);
+  const clearThrowCount = signal(0);
   const glass = new GlassRoll(async (dice, signal, gesture) => {
     const walking = walk.active;
     const { prepareThrow } = await import('../dice/throw');
@@ -719,7 +719,9 @@ export async function bootstrap({
     glass: {
       onFloor: () => onFloor.value,
       available: (slots) =>
-        glassAvailable.value && fitsGlass(slots) && (!onFloor.value || clearThrow.value),
+        glassAvailable.value &&
+        fitsGlass(slots) &&
+        (!onFloor.value || clearThrowCount.value === physicalDice(slots)),
       submit: (command, gesture) => {
         speech.noteLocalCommand(command.type);
         client.submit(command, (id) => glass.expect(id, gesture));
@@ -975,7 +977,7 @@ export async function bootstrap({
     walk.update(dt);
     const eye = walk.throwEye,
       view = ui.view.peek(),
-      slots = play.rollPrompt.peek()?.slots;
+      slots = play.throwSlots.peek();
     const count = slots && physicalDice(slots);
     const floorKey =
       eye && view && count
@@ -984,12 +986,8 @@ export async function bootstrap({
     if (floorKey !== placementKey || scene.worldPresentation !== placementWorld) {
       placementWorld = scene.worldPresentation;
       placementKey = floorKey;
-      clearThrow.value = !!(
-        eye &&
-        view &&
-        count &&
-        throwFloor(view, eye, scene.board.walkFixtures, count)
-      );
+      clearThrowCount.value =
+        eye && view && count && throwFloor(view, eye, scene.board.walkFixtures, count) ? count : 0;
     }
     if (
       !drawLimit.shouldDraw(

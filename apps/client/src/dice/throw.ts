@@ -33,7 +33,7 @@ import {
   Vector3,
   type WebGLRenderer,
 } from 'three';
-import type { ThrowAnimation } from '../app/glass-roll';
+import type { DisplayDice, ThrowAnimation } from '../app/glass-roll';
 import { CRIMSON, IVORY, createDieMesh } from './die-mesh';
 
 const EDGE = 0.2; // metres from the centre to a flat edge, independent of map scale
@@ -94,7 +94,7 @@ export function cupRelease(samples: readonly GestureSample[], random: () => numb
 }
 
 export function* planThrowSteps(
-  result: CombatDice,
+  result: DisplayDice,
   random: () => number,
   floor?: ThrowFloor,
   gesture?: readonly GestureSample[],
@@ -144,17 +144,20 @@ export function* planThrowSteps(
         kept,
         tie,
         set,
-        caption: set
-          ? kept
-            ? set + ' KEPT'
-            : 'SET ' + set
-          : tie
-            ? 'TIE'
-            : kept
-              ? 'KEPT'
-              : choice && i >= 2
-                ? 'BONUS ' + die.shape.name
-                : die.shape.name,
+        caption:
+          i === result.mindIndex
+            ? 'MIND d10'
+            : set
+              ? kept
+                ? set + ' KEPT'
+                : 'SET ' + set
+              : tie
+                ? 'TIE'
+                : kept
+                  ? 'KEPT'
+                  : choice && i >= 2
+                    ? 'BONUS ' + die.shape.name
+                    : die.shape.name,
       };
     });
   } finally {
@@ -302,7 +305,7 @@ function readout(plan: ReturnType<typeof planThrow>) {
 
 /** The hall renders above the portal. First person keeps the scene's depth buffer. */
 export async function prepareThrow(
-  result: CombatDice,
+  result: DisplayDice,
   renderer: WebGLRenderer,
   table: TabletopScene,
   signal: AbortSignal,

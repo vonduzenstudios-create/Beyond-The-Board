@@ -20,9 +20,22 @@ export function fitsGlass(slots: readonly DieSides[]): boolean {
   return slots.length > 0 && physicalDice(slots) <= 8;
 }
 
-function diceOf(event: GameEvent): CombatDice | undefined {
+export type DisplayDice = CombatDice & { readonly mindIndex?: number };
+function diceOf(event: GameEvent): DisplayDice | undefined {
   switch (event.type) {
-    case 'CheckRolled':
+    case 'CheckRolled': {
+      const p = event.payload;
+      if (!p.tacticalMindDie) return p;
+      // The committed total already includes this bonus as a modifier.
+      // Only the presentation splits it into a separate physical die.
+      return {
+        ...p,
+        rawDice: [...p.rawDice, { sides: 10, value: p.tacticalMindDie }],
+        kept: [...p.kept, p.tacticalMindDie],
+        modifierTotal: p.modifierTotal - p.tacticalMindDie,
+        mindIndex: p.rawDice.length,
+      };
+    }
     case 'InitiativeRolled':
     case 'CombatHealing':
     case 'AttackRolled':
@@ -77,7 +90,7 @@ export class GlassRoll {
 
   constructor(
     private readonly prepare: (
-      dice: CombatDice,
+      dice: DisplayDice,
       signal: AbortSignal,
       gesture?: readonly GestureSample[],
     ) => Promise<ThrowAnimation>,
@@ -145,7 +158,7 @@ export class GlassRoll {
       break;
     }
   }
-  private play(dice: CombatDice, gesture?: readonly GestureSample[]) {
+  private play(dice: DisplayDice, gesture?: readonly GestureSample[]) {
     const request = new AbortController();
     this.loading = request;
     void this.prepare(dice, request.signal, gesture).then(

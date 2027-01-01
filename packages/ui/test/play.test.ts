@@ -126,6 +126,55 @@ describe('the play view-model', () => {
     });
   });
 
+  it('reserves space for Tactical Mind without changing the check and guards an old throw (#597)', () => {
+    const ui = createUiState();
+    ui.view.value = view({
+      adjudication: {
+        adjudicationId: 7,
+        actorId: 'hero',
+        status: 'awaiting-roll',
+        roll: {
+          ability: 'charisma',
+          request: ADVANTAGE,
+          deadlineAt: 120_000,
+          yours: true,
+          tacticalMind: true,
+        },
+      } as PlayerView['adjudication'],
+    });
+    const sent: CommandInput[] = [];
+    const setupThrow = (limit: number) =>
+      createPlayModel({
+        ui,
+        hostNow: () => 0,
+        submit: (c) => sent.push(c),
+        glass: {
+          onFloor: () => true,
+          available: (slots) => slots.length <= limit,
+          submit: (c) => sent.push(c),
+        },
+      });
+    const floor = setupThrow(2);
+    const stale = floor.rollOnGlass.value!;
+    floor.setTacticalMind(true);
+    expect(floor.throwSlots.value).toEqual([20, 20, 10]);
+    expect(floor.rollPrompt.value?.slots).toEqual([20, 20]);
+    expect(floor.rollOnGlass.value).toBeNull();
+    stale();
+    expect(sent).toEqual([]);
+    floor.rollVirtual();
+    expect(sent.pop()?.payload).toMatchObject({ tacticalMind: 'virtual' });
+    const room = setupThrow(3);
+    const previous = room.rollOnGlass.value!;
+    room.setTacticalMind(true);
+    previous();
+    expect(sent).toHaveLength(0);
+    room.rollOnGlass.value!();
+    expect(sent).toMatchObject([{ type: 'RollCheck', payload: { tacticalMind: 'virtual' } }]);
+    room.setTacticalMind(false);
+    expect(room.throwSlots.value).toEqual([20, 20]);
+  });
+
   it('offers the same virtual command on glass and ignores a stale throw button', () => {
     const ui = createUiState();
     ui.view.value = view({
