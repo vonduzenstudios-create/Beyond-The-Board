@@ -164,15 +164,18 @@ function projectLocation(
           ? recoverable(world, creature).count
           : 0;
       const survival = survivalOf(world, creature);
-      const rescuers =
+      const rescuersFor = (fastKit = false) =>
         survival?.status === 'dying'
           ? player.characterIds.filter((id) => {
               const actor = state.creatures[id];
               return (
-                actor?.controlledBy === playerId && canStabilize(world, state, actor, creature)
+                actor?.controlledBy === playerId &&
+                canStabilize(world, state, actor, creature, fastKit)
               );
             })
           : [];
+      const rescuers = rescuersFor();
+      const fastKitRescuers = state.encounter ? rescuersFor(true) : [];
       return {
         ...(gear ? { gear } : {}),
         ...(supplies?.length ? { spellSupplies: supplies } : {}),
@@ -191,6 +194,7 @@ function projectLocation(
           ? { canResolveSurvival: true as const }
           : {}),
         ...(rescuers.length ? { rescuers } : {}),
+        ...(fastKitRescuers.length ? { fastKitRescuers } : {}),
         entityId: creature.entityId,
         templateId: creature.templateId,
         name: creature.name ?? template.name,

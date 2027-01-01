@@ -148,6 +148,10 @@ Nora starts with a Healer’s Kit. When an ally is dying within reach, open
 Medicine check. In combat either choice takes an action. The ally stays at
 zero HP until healed or recovered. Equipment shows the remaining kit uses.
 
+A Thief with a kit can also choose **Fast Hands** to spend a Bonus Action.
+This works even after taking a regular action. Medicine still uses the
+regular action. The Thief must already have a kit.
+
 ## First-person interactions
 
 During exploration the walking hint names the nearby door in front of you.

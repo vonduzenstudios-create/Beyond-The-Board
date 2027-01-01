@@ -1,5 +1,6 @@
 import { healerKitUses, resolveRoll } from '@btb/rules';
-import { gearOf } from '../gear';
+import { characterBuild } from '@btb/content';
+import { equippedTemplate, gearOf } from '../gear';
 import { clearPath } from '../combat';
 import { activity, effectOn, combatSkillCheck, virtualDice } from '../combat-tools';
 import { isCreatureVisibleToParty } from '../knowledge';
@@ -15,6 +16,7 @@ export function canStabilize(
   state: SessionState,
   actor: CreatureRecord,
   target: CreatureRecord,
+  fastKit = false,
 ): boolean {
   if (
     actor.entityId === target.entityId ||
@@ -32,10 +34,21 @@ export function canStabilize(
     encounter &&
     (encounter.roll ||
       encounter.turn?.creatureId !== actor.entityId ||
-      encounter.turn.actionUsed ||
+      (fastKit ? encounter.turn.bonusUsed : encounter.turn.actionUsed) ||
       effectOn(state, actor.entityId, 'paralyzed') ||
       !encounter.combatants.some(
         (c) => c.creatureId === target.entityId && c.side === 'party' && !c.fled,
+      ))
+  )
+    return false;
+  // SRD 5.2.1 pp. 64 and 97. This Bonus Action is specific to
+  // the kit's Utilize action. It never pays for a Medicine check.
+  if (
+    fastKit &&
+    (!encounter ||
+      !gearOf(world, actor).some((e) => (healerKitUses(e) ?? 0) > 0) ||
+      !characterBuild(equippedTemplate(world, actor), world.content)?.combatFeatures.has(
+        'fast-hands-kit',
       ))
   )
     return false;
@@ -52,11 +65,12 @@ export const survivalAction: CommandDefinition<'SurvivalAction'> = {
     if (p.seq !== state.lastSeq || state.attention || state.casting || !state.gameMasterId)
       return reject('not-now', 'Check the current situation before acting.');
     const events: PendingEvent[] = [];
-    if (p.action === 'stabilize' || p.action === 'use-kit') {
+    const fastKit = p.action === 'fast-kit';
+    if (p.action === 'stabilize' || p.action === 'use-kit' || fastKit) {
       const target = p.targetId && state.creatures[p.targetId];
-      if (!target || !canStabilize(world, state, actor, target))
+      if (!target || !canStabilize(world, state, actor, target, fastKit))
         return reject('not-now', 'Choose a dying ally within reach while you can act.');
-      if (p.action === 'use-kit') {
+      if (p.action === 'use-kit' || fastKit) {
         const carried = gearOf(world, actor);
         const kit = carried.find((e) => (healerKitUses(e) ?? 0) > 0);
         if (!kit) return reject('not-now', 'No Healer’s Kit uses left.');
@@ -72,10 +86,17 @@ export const survivalAction: CommandDefinition<'SurvivalAction'> = {
         });
         if (state.encounter)
           events.push(
-            activity(state, actor.entityId, 'uses a Healer’s Kit to stabilize', {
-              cost: 'action',
-              targetId: target.entityId,
-            }),
+            activity(
+              state,
+              actor.entityId,
+              fastKit
+                ? 'uses Fast Hands and a Healer’s Kit to stabilize'
+                : 'uses a Healer’s Kit to stabilize',
+              {
+                cost: fastKit ? 'bonus' : 'action',
+                targetId: target.entityId,
+              },
+            ),
           );
         const hours = recoveryHours(state, events);
         events.push(survivalEvent(target, { status: 'stable', hours }, 'First aid · Healer’s Kit'));

@@ -53,6 +53,23 @@ it('sends the projected rescuer and sequence and offers recovery only to the own
     targetId: 'down',
     seq: 42,
   });
+  const fast = withKit(9);
+  draw({
+    ...fast,
+    creatures: [
+      { ...fast.creatures[0]!, rescuers: [], fastKitRescuers: ['helper'] },
+      fast.creatures[1]!,
+    ],
+  });
+  expect(root.querySelectorAll('button')).toHaveLength(1);
+  expect(root.textContent).toContain('Fast Hands · Bonus Action');
+  root.querySelector('button')!.click();
+  expect(survival).toHaveBeenLastCalledWith({
+    action: 'fast-kit',
+    characterId: 'helper',
+    targetId: 'down',
+    seq: 42,
+  });
   draw(withKit(10));
   expect(root.querySelectorAll('button')).toHaveLength(1);
   expect(root.textContent).not.toContain('Healer’s Kit');

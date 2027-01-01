@@ -685,14 +685,16 @@ describe('Rogue and Thief (C3d)', () => {
       'Cunning Action:applied',
       'Rogue Subclass:applied',
       'Steady Aim:applied',
-      'Fast Hands:unavailable',
+      'Fast Hands: Healer’s Kit:applied',
+      'Fast Hands: Other uses:unavailable',
       'Second-Story Work: Climber:calculated',
       'Second-Story Work: Jumper:described',
       'Ability Score Improvement:applied',
       'Cunning Strike:applied',
       'Uncanny Dodge:applied',
     ]);
-    expectLevelOrder(build.features, 'Thief (Rogue)', 3);
+    expectLevelOrder(build.features, 'Thief (Rogue)', 4);
+    expect(build.combatFeatures.has('fast-hands-kit')).toBe(true);
     // Thieves' Tools from both Criminal and Rogue: overlapping fixed grants keep each source.
     expect(build.tools.get('thieves-tools')!.map((s) => s.label)).toEqual([
       'Criminal background',
