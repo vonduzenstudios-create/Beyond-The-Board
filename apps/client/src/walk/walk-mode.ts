@@ -241,7 +241,7 @@ export class WalkMode {
   private run = false;
   private turnId: number | undefined;
   private cancelStep: (() => void) | undefined;
-  private pending: { cell: GridCell; age: number; exact?: Position } | undefined;
+  private pending: { cell: GridCell; age: number; exact?: Position; passage?: true } | undefined;
   private map: { key: string; source: PlayerView['location']['map']; grid: GridMap } | undefined;
   private ground:
     { grid: GridMap; cell: GridCell; size: number; factor: number; hint: string } | undefined;
@@ -587,7 +587,8 @@ export class WalkMode {
       if (answered) {
         this.resetStep();
         this.accepted = confirmed;
-        if (pending.exact || !this.held.size) {
+        // G never predicts a landing. Snap to it before applying new walking input.
+        if (pending.exact || pending.passage || !this.held.size) {
           this.walker.placeAt(confirmed.x * METERS_PER_UNIT, confirmed.z * METERS_PER_UNIT);
           fitStandingPoint(this.walker, scene.board.walkFixtures);
         } else this.dirty = true;
@@ -936,7 +937,7 @@ export class WalkMode {
         return;
       this.clearInput();
       this.passage = undefined;
-      this.pending = { cell: route.destination, age: 0 };
+      this.pending = { cell: route.destination, age: 0, passage: true };
       this.cancelStep = this.deps.client.submitStep(
         {
           type: 'MoveCharacter',

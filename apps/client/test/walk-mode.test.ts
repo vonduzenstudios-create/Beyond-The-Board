@@ -682,11 +682,32 @@ it('does not offer a blocked passage or allow an occupied landing past the known
   expect(t.sent).toEqual([]);
   t.walk.exit();
 });
+it('lands across the passage before resuming movement held during confirmation', () => {
+  const t = passage('ally', 30);
+  t.key('g');
+  t.key('w');
+  t.reply('accepted');
+  t.frames(3);
+  expect(t.scene.camera.position.x).toBeCloseTo(t.start);
+  const view = t.ui.view.value!;
+  const encounter = view.encounter!;
+  t.ui.view.value = {
+    ...view,
+    creatures: view.creatures.map((c) =>
+      c.entityId === 'hero-1' ? { ...c, position: { ...c.position, x: 2100 } } : c,
+    ),
+    encounter: { ...encounter, turn: { ...encounter.turn!, movementLeftFeet: 20 } },
+  };
+  t.frames(1);
+  expect(t.scene.camera.position.x).toBeGreaterThan(2100 * METERS_PER_UNIT);
+  expect(t.sent).toHaveLength(1);
+  t.walk.exit();
+});
 it('requires the full cost even as the player holds a direction', () => {
   const t = passage('down', 10);
   expect(t.hint.textContent).toContain('Moving past requires 15 ft');
   t.key('g');
-  t.hold();
+  t.key('w'); // After turning east, D would move south into an open square.
   t.frames(12);
   t.key('g');
   expect(t.sent).toEqual([]);
