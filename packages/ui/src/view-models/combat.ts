@@ -378,7 +378,7 @@ function specialOrder(
       : wait('Choose a weapon to ready.');
   }
   const sphere =
-    /^(?:cast|use) fireball (?:at |on )?(?:square )?(-?\d+)(?:, ?| )(-?\d+)(?: at level (\d))?$/.exec(
+    /^(?:cast|use) (fireball|shatter) (?:at |on )?(?:square )?(-?\d+)(?:, ?| )(-?\d+)(?: at level (\d))?$/.exec(
       line,
     );
   const area =
@@ -392,25 +392,27 @@ function specialOrder(
   if (area || teleport || sphere) {
     const spell = fight.spells?.find((s) =>
       sphere
-        ? s.id === 'fireball'
+        ? s.id === sphere[1]
         : area
           ? s.id === area[1]!.replace(' ', '-')
           : s.kind === 'teleport',
     );
     if (!spell) return wait('Check your prepared spells.');
-    const slot = area?.[3] ?? teleport?.[3] ?? sphere?.[3];
+    const slot = area?.[3] ?? teleport?.[3] ?? sphere?.[4];
     const level = slot ? Number(slot) : spell.level;
     const problem = turn && spellProblem(spell, turn, level);
     if (problem) return wait(problem);
     if (area || sphere) {
       const direction = sphere
-        ? 'at ' + Number(sphere[1]) + ', ' + Number(sphere[2])
+        ? 'at ' + Number(sphere[2]) + ', ' + Number(sphere[3])
         : area![2]!.replace(/[ -]/, '');
       const choice = spell.areas?.find((a) => a.direction === direction);
       const targets = choice?.targets;
       if (!targets?.length)
         return wait(
-          sphere ? 'Choose a listed Fireball center.' : 'No visible target in that direction.',
+          sphere
+            ? 'Choose a listed ' + spell.name + ' center.'
+            : 'No visible target in that direction.',
         );
       const names = targets.map(
         (id) =>
@@ -578,7 +580,13 @@ function actionOrder(
   if (spell?.kind === 'line')
     return wait('Choose a compass direction for Lightning Bolt, such as northeast.');
   if (spell?.kind === 'sphere')
-    return wait('Choose a Fireball center in the Spellbook or say Fireball at column, row.');
+    return wait(
+      'Choose a ' +
+        spell.name +
+        ' center in the Spellbook or say ' +
+        spell.name +
+        ' at column, row.',
+    );
   if (spell?.kind === 'cube' || spell?.kind === 'cone')
     return wait('Choose north, south, east or west for ' + spell.name + '.');
   if (spell?.kind === 'teleport')

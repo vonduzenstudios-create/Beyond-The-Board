@@ -208,8 +208,19 @@ export function savingThrowRequest(
   target: CreatureRecord,
   ability: Ability,
   cover: CoverBonus = 0,
+  spellId?: string,
 ): DiceRequest | string {
   const edges: RollEdge[] = [];
+  if (
+    spellId === 'shatter' &&
+    ability === 'constitution' &&
+    requireTemplate(world, target.templateId).creatureType === 'construct'
+  )
+    edges.push({
+      effect: 'disadvantage',
+      label: 'Shatter against a Construct',
+      provenance: 'srd-5.2.1',
+    });
   if (ability === 'strength' || ability === 'dexterity') {
     if (effectOn(state, target.entityId, 'paralyzed')) return 'automatic failure (Paralyzed)';
     if (!isConscious(world, target)) return 'automatic failure (Unconscious)';
@@ -248,8 +259,9 @@ export function save(
   dc: number,
   events: PendingEvent[],
   cover: CoverBonus = 0,
+  spellId?: string,
 ) {
-  const request = savingThrowRequest(world, state, target, ability, cover);
+  const request = savingThrowRequest(world, state, target, ability, cover, spellId);
   if (typeof request === 'string') return { total: request, success: false };
   const total = resolveRoll(request, virtualDice(state, request, events)).total;
   return { total, success: total >= dc };

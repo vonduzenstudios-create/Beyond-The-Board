@@ -101,7 +101,7 @@ export function cast(
       'unknown-target',
       option.areas
         ? option.kind === 'sphere'
-          ? 'Choose a listed Fireball center.'
+          ? 'Choose a listed ' + option.name + ' center.'
           : 'Choose a direction containing a creature.'
         : 'Choose a visible target in range with a clear path.',
     );

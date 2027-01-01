@@ -1488,9 +1488,11 @@ export function resolveCombatRoll(
         (roll.attackId === 'thunderwave' ||
           roll.attackId === 'burning-hands' ||
           roll.attackId === 'lightning-bolt' ||
-          roll.attackId === 'fireball')
+          roll.attackId === 'fireball' ||
+          roll.attackId === 'shatter')
       ) {
         const wave = roll.attackId === 'thunderwave';
+        const constitution = wave || roll.attackId === 'shatter';
         const prepared = combatLoadout(world, actor).spells.find(
           (s) => s.option.id === roll.attackId && s.option.source === roll.spell!.source,
         )!;
@@ -1500,7 +1502,7 @@ export function resolveCombatRoll(
         // Resolve farthest first so a row of creatures can be pushed together.
         for (const id of [...roll.spell.targets].sort((a, b) => distance(b) - distance(a))) {
           const target = now.creatures[id]!;
-          const covered = wave
+          const covered = constitution
             ? 0
             : roll.spell.threeQuartersCoverTargets?.includes(id)
               ? THREE_QUARTERS_COVER_BONUS
@@ -1511,16 +1513,17 @@ export function resolveCombatRoll(
             world,
             now,
             target,
-            wave ? 'constitution' : 'dexterity',
+            constitution ? 'constitution' : 'dexterity',
             dc,
             events,
             covered,
+            roll.attackId,
           );
           events.push(
             activity(
               now,
               id,
-              (wave ? 'makes a Constitution save' : 'makes a Dexterity save') +
+              (constitution ? 'makes a Constitution save' : 'makes a Dexterity save') +
                 (covered && typeof check.total === 'number'
                   ? ' · ' + coverLabel(covered) + ' (+' + covered + ')'
                   : '') +

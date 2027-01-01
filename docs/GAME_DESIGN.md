@@ -157,6 +157,13 @@ A level-five Wizard who prepares Lightning Bolt can aim along any of eight
 compass directions. The preview extends up to 20 squares. Check for allies
 before confirming, or type “I cast Lightning Bolt northeast.”
 
+Eli can prepare **Shatter** at a Long Rest. In the Spellbook select a
+combatant’s square within 60 feet, or type “I cast Shatter at 4, 2.”
+Check for friends within the 10 ft radius. Each creature rolls its own
+Constitution save for half the Thunder damage. A Construct rolls with
+Disadvantage. Shatter currently affects creatures only. The spell leaves
+loose objects and scenery intact.
+
 With Fireball prepared, pick a listed combatant’s square as the center,
 or type “I cast Fireball at 4, 2.” Check the highlighted blast before
 confirming. Even the caster can be hit within the 20 ft radius. The tabletop
