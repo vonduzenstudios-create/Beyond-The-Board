@@ -11,6 +11,7 @@ export function HelpPanel({
   bindings,
   renderPercent,
   frameLimit,
+  readingPercent,
   walkPercent,
   snapTurn,
   dragLookOnly,
@@ -24,6 +25,7 @@ export function HelpPanel({
   readonly bindings: readonly KeyBinding[];
   readonly renderPercent: UiState['renderPercent'];
   readonly frameLimit: UiState['frameLimit'];
+  readonly readingPercent: UiState['readingPercent'];
   readonly walkPercent: UiState['walkPercent'];
   readonly snapTurn: UiState['snapTurn'];
   readonly dragLookOnly: UiState['dragLookOnly'];
@@ -119,6 +121,27 @@ export function HelpPanel({
         </label>
         <p id="render-scale-info">
           Lower settings draw fewer pixels and soften the 3D scene. Menus and text keep their size.
+        </p>
+        <label class="help__pace">
+          Reading size
+          <select
+            class="hud__select"
+            aria-label="Reading size"
+            aria-describedby="reading-size-info"
+            value={String(readingPercent.value)}
+            onChange={(e) => {
+              const percent = Number(e.currentTarget.value);
+              if (percent === 100 || percent === 125 || percent === 150)
+                readingPercent.value = percent;
+            }}
+          >
+            <option value="100">100% · Default</option>
+            <option value="125">125%</option>
+            <option value="150">150%</option>
+          </select>
+        </label>
+        <p id="reading-size-info">
+          Enlarge the play log, journal entries, party list and subtitles. Controls keep their size.
         </p>
         <h3 id="controls-walking" tabIndex={-1}>
           Walking

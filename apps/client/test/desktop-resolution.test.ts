@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import {
   rememberResolution,
   rememberFrameLimit,
+  rememberReadingSize,
   DesktopFrameLimit,
 } from '../src/app/desktop-preferences';
 
@@ -46,6 +47,38 @@ it('forgets the old deadline across pauses, clock changes, resizes, dice and XR 
   expect(tick(3, 0)).toBe(true);
   expect(tick(4, 0)).toBe(true);
 });
+it.each([100, 125, 150] as const)(
+  'remembers a reading size of %i independently of rendering (#550)',
+  (percent) => {
+    const saved = new Map([
+      ['btb.readingPercent', '999'],
+      ['btb.renderPercent', '50'],
+    ]);
+    const storage = () => ({
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        saved.set(key, value);
+      },
+    });
+    const ui = createUiState(),
+      stop = rememberReadingSize(ui.readingPercent, storage);
+    expect(ui.readingPercent.value).toBe(100);
+    ui.readingPercent.value = percent === 125 ? 150 : 125;
+    ui.readingPercent.value = percent;
+    stop();
+    expect(saved.get('btb.renderPercent')).toBe('50');
+    const next = createUiState(),
+      end = rememberReadingSize(next.readingPercent, storage);
+    expect(next.readingPercent.value).toBe(percent);
+    end();
+    const off = rememberReadingSize(next.readingPercent, () => {
+      throw Error('denied');
+    });
+    next.readingPercent.value = 150;
+    expect(next.readingPercent.value).toBe(150);
+    off();
+  },
+);
 it('uses only a saved supported frame limit and tolerates blocked storage (#481)', () => {
   const saved = new Map([
     ['btb.frameLimit', '15'],

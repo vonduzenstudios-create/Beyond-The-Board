@@ -62,7 +62,12 @@ import {
   rememberPointerLook,
 } from '../walk/walk-mode';
 import { Arrival } from './arrival';
-import { rememberResolution, rememberFrameLimit, DesktopFrameLimit } from './desktop-preferences';
+import {
+  rememberResolution,
+  rememberFrameLimit,
+  rememberReadingSize,
+  DesktopFrameLimit,
+} from './desktop-preferences';
 import { SpeechDirector } from '../speech/director';
 import { browserEngine } from '../speech/engine';
 import { localSettingsStore } from '../speech/settings';
@@ -148,6 +153,7 @@ export async function bootstrap({
   const ui = createUiState();
   rememberResolution(ui.renderPercent);
   rememberFrameLimit(ui.frameLimit);
+  rememberReadingSize(ui.readingPercent);
   rememberWalkingSpeed(ui.walkPercent);
   rememberSnapTurn(ui.snapTurn);
   rememberLookMode(ui.dragLookOnly);

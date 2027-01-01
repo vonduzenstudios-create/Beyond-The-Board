@@ -33,6 +33,13 @@ export function rememberResolution(
 ) {
   return rememberControl(percent, storage, 'btb.renderPercent', [50, 75, 100]);
 }
+export function rememberReadingSize(
+  percent: UiState['readingPercent'],
+  storage: PreferenceStore = () => localStorage,
+) {
+  return rememberControl(percent, storage, 'btb.readingPercent', [100, 125, 150]);
+}
+
 export function rememberFrameLimit(
   limit: UiState['frameLimit'],
   storage: PreferenceStore = () => localStorage,

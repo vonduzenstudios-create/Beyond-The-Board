@@ -69,7 +69,11 @@ export function PlayPanel({
       ),
   );
   return (
-    <aside class={view.encounter ? 'play play--battle' : 'play'} aria-label="Play">
+    <aside
+      class={view.encounter ? 'play play--battle' : 'play'}
+      aria-label="Play"
+      style={{ '--reading-scale': String(ui.readingPercent.value / 100) }}
+    >
       {combat && <CombatPanel combat={combat} play={play} />}
       {combat && <SurvivalPanel view={view} combat={combat} />}
       {inspected && inspected.controlledBy !== view.you.playerId && (
@@ -264,7 +268,11 @@ export function PlayPanel({
           {view.ending.text}
         </p>
       )}
-      <Log play={play} actor={character?.name ?? 'your character'} />
+      <Log
+        play={play}
+        actor={character?.name ?? 'your character'}
+        readingPercent={ui.readingPercent.value}
+      />
       {play.canSkip.value && (
         <button
           type="button"
@@ -300,7 +308,15 @@ function Status({ play }: { readonly play: PlayModel }) {
   );
 }
 
-function Log({ play, actor }: { readonly play: PlayModel; readonly actor: string }) {
+function Log({
+  play,
+  actor,
+  readingPercent,
+}: {
+  readonly play: PlayModel;
+  readonly actor: string;
+  readonly readingPercent: number;
+}) {
   const log = useRef<HTMLOListElement>(null);
   const atEnd = useRef(true);
   const entries = play.log.value;
@@ -331,7 +347,7 @@ function Log({ play, actor }: { readonly play: PlayModel; readonly actor: string
   useLayoutEffect(() => {
     // Follow new entries inside the log without scrolling the player's controls away.
     if (atEnd.current && log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [entries.length, last?.text.length]);
+  }, [entries.length, last?.text.length, readingPercent]);
   return (
     <ol ref={log} class="play__log" aria-label="What has happened" aria-live="polite">
       {entries.length === 0 && (
