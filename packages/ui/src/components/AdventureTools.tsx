@@ -28,6 +28,7 @@ import {
 } from '../view-models/play';
 import { ResourceTrackerView } from './ResourceTrackerView';
 import { EventReview } from './EventReview';
+import { ConversationHistory } from './ConversationHistory';
 import { PackContents } from './PackContents';
 
 interface Props {
@@ -75,7 +76,9 @@ export function AdventureTools({
     return () => window.removeEventListener('keydown', keydown);
   }, [shortcutsPaused, handouts]);
   const [search, setSearch] = useState('');
-  const [review, setReview] = useState<'notes' | 'dice' | 'combat' | 'events'>('notes');
+  const [review, setReview] = useState<'notes' | 'dice' | 'combat' | 'conversation' | 'events'>(
+    'notes',
+  );
   useEffect(() => {
     if (tab !== 'Journal' || (!view.you.isHost && review === 'events')) setReview('notes');
   }, [tab, view.you.isHost, review]);
@@ -360,6 +363,14 @@ export function AdventureTools({
                 >
                   Combat log
                 </button>
+                <button
+                  type="button"
+                  class="chip"
+                  aria-pressed={review === 'conversation'}
+                  onClick={() => setReview('conversation')}
+                >
+                  Conversation history
+                </button>
                 {view.you.isHost && (
                   <button
                     type="button"
@@ -371,9 +382,14 @@ export function AdventureTools({
                   </button>
                 )}
               </div>
-              {review === 'dice' ||
-              review === 'combat' ||
-              (review === 'events' && view.you.isHost) ? (
+              {review === 'conversation' ? (
+                <ConversationHistory
+                  key={JSON.stringify([view.sessionId, view.adventureId, view.you.playerId])}
+                  log={play.log.value}
+                />
+              ) : review === 'dice' ||
+                review === 'combat' ||
+                (review === 'events' && view.you.isHost) ? (
                 <EventReview
                   key={JSON.stringify([view.sessionId, view.you.playerId, review])}
                   log={play.log.value}

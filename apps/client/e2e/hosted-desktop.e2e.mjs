@@ -318,6 +318,12 @@ async function exercise(browser, base) {
   assert.equal(await combatType.inputValue(), 'attack');
   await fights.getByRole('button', { name: 'Clear filters', exact: true }).click();
   assert.equal(await combatType.inputValue(), 'all');
+  await page.getByRole('button', { name: 'Conversation history', exact: true }).click();
+  const conversation = page.getByRole('region', { name: 'Shared conversations' });
+  const phrase = conversation.getByRole('searchbox', { name: 'Search conversation history' });
+  await phrase.fill('unmatched phrase');
+  await conversation.getByRole('button', { name: 'Clear search', exact: true }).click();
+  assert.equal(await phrase.inputValue(), '');
   await page.getByRole('button', { name: 'Discoveries', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Search journal' }).waitFor();
   await journal.click();
@@ -326,7 +332,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history',
   );
 }
 

@@ -420,6 +420,126 @@ it.each([true, false])(
   },
 );
 
+it.each([true, false])(
+  'pairs public conversations across interleaved records for host %s (#454)',
+  async (isHost) => {
+    const ui = createUiState(),
+      sent: CommandInput[] = [];
+    const play = createPlayModel({
+      ui,
+      submit: (c: CommandInput) => sent.push(c),
+      hostNow: () => 0,
+    });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const handouts = createHandoutReader();
+    const draw = async (sessionId: string, empty = false) => {
+      const entries = Array.from({ length: 14 }, (_, idx) => ({
+        seq: idx + 1,
+        private: idx === 13,
+        item: {
+          kind: 'action',
+          actorId: 'scout',
+          adjudicationId: idx + 1,
+          text: idx === 13 ? 'Private question' : 'Marker ' + (idx + 1) + '.',
+        },
+      }));
+      const view = {
+        seq: 26,
+        sessionId,
+        gameMasterId: 'aldric',
+        you: { playerId: 'reader', isHost, characterIds: ['scout'] },
+        creatures: [
+          {
+            entityId: 'scout',
+            name: 'Scout',
+            controlledBy: 'reader',
+            position: { x: 300, y: 0, z: 300 },
+          },
+        ],
+        location: { id: 'field' },
+        objects: [],
+        journal: [],
+        queue: [],
+        objectives: [],
+        adventureState: [],
+        handouts: [],
+        encounter: null,
+        transcript: empty
+          ? []
+          : [
+              ...entries,
+              {
+                seq: 16,
+                private: false,
+                item: { kind: 'room', text: 'Room prose', regionName: 'Bridge' },
+              },
+            ],
+        chronicle: empty
+          ? []
+          : [
+              { seq: 17, private: false, adjudicationId: 12, text: 'Entry twelve' },
+              { seq: 18, private: true, adjudicationId: 14, text: 'Private response' },
+              { seq: 19, private: false, adjudicationId: 100, text: 'Retained narration' },
+              { seq: 20, private: false, adjudicationId: 11, text: 'Entry eleven' },
+            ],
+      } as unknown as PlayerView;
+      await act(() => {
+        ui.view.value = view;
+        render(
+          h(AdventureTools, { view, play, character: undefined, combat: undefined, handouts }),
+          host,
+        );
+      });
+    };
+    try {
+      await draw('first');
+      await act(() => {
+        play.draft.value = 'Unsent.';
+        play.receiveNarration(13, 'Still streaming', false);
+      });
+      await click(host, 'Journal');
+      await click(host, 'Conversation history');
+      const rows = () =>
+        [...host.querySelectorAll('.event-review__entries li')].map((e) => e.textContent);
+      const field = () =>
+        host.querySelector<HTMLInputElement>('[aria-label="Search conversation history"]')!;
+      const search = async (term: string) =>
+        act(() => {
+          field().value = term;
+          field().dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      expect(rows()).toHaveLength(12);
+      expect(rows().slice(0, 4)).toEqual([
+        'DeclarationScout: Marker 11.NarrationEntry eleven',
+        'NarrationRetained narration',
+        'DeclarationScout: Marker 12.NarrationEntry twelve',
+        'DeclarationScout: Marker 13.',
+      ]);
+      await click(host, 'Show older conversations');
+      expect(rows()).toHaveLength(14);
+      expect(rows().join(' ')).not.toMatch(/Private|Still streaming|Room prose|Unsent/);
+      await search(' TWELVE ');
+      expect(rows()).toEqual(['DeclarationScout: Marker 12.NarrationEntry twelve']);
+      await search('scout: marker 11.');
+      expect(rows()).toEqual(['DeclarationScout: Marker 11.NarrationEntry eleven']);
+      await search('Private');
+      expect(host.textContent).toContain('No matching conversations.');
+      await click(host, 'Clear search');
+      expect(rows()).toHaveLength(12);
+      await search('marker');
+      await draw('second', true);
+      expect(field().value).toBe('');
+      expect(rows()).toEqual([]);
+      expect(host.textContent).toContain('No shared conversations yet.');
+      expect(play.draft.value).toBe('Unsent.');
+      expect(sent).toEqual([]);
+    } finally {
+      await act(() => render(null, host));
+      host.remove();
+    }
+  },
+);
 it('omits provisional text and preserves the event order provided to other panels', async () => {
   const host = document.createElement('div');
   const log = [
