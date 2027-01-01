@@ -39,6 +39,30 @@ it('guides from signed cells to the nearest local side of an object (#506)', () 
   expect(toward(-1, 2)).toBeUndefined();
   expect(toward(-5, 1)).toBeUndefined();
   expect(nearbyGuide(view, 'missing')).toBeUndefined();
+  const north = nearbyGuide(view, 'hero', 'north')!;
+  expect(north(at(-2, 2) as PlayerView['creatures'][number])).toBe('Here');
+  const eastTarget = at(1, 3) as PlayerView['creatures'][number];
+  const clockwise = [
+    'east',
+    'southeast',
+    'south',
+    'southwest',
+    'west',
+    'northwest',
+    'north',
+    'northeast',
+  ];
+  expect(clockwise.map((facing) => nearbyGuide(view, 'hero', facing)!(eastTarget))).toEqual([
+    '15 ft east · Ahead',
+    '15 ft east · Ahead to your left',
+    '15 ft east · To your left',
+    '15 ft east · Behind to your left',
+    '15 ft east · Behind you',
+    '15 ft east · Behind to your right',
+    '15 ft east · To your right',
+    '15 ft east · Ahead to your right',
+  ]);
+  expect(nearbyGuide(view, 'hero', 'unknown')!(eastTarget)).toBe('15 ft east');
   const gate = {
     cells: [
       { col: -1, row: 2 },
@@ -124,6 +148,7 @@ it('inspects only the current known area, preserving the draft and targets (#447
           view,
           play,
           handouts,
+          facing: ui.walkFacing,
           shortcutsPaused,
           character: undefined,
           combat: undefined,
@@ -184,6 +209,21 @@ it('inspects only the current known area, preserving the draft and targets (#447
     expect(nearby()!.textContent).toContain('Iron gate · closed · 5 ft east');
     expect(nearby()!.textContent).toContain('Traveller · 5 ft east');
     expect(reminder()?.textContent).toContain('Iron gate · 5 ft east');
+    await act(() => {
+      ui.walkFacing.value = { actor: 'west', heading: 'east' };
+    });
+    expect(reminder()?.textContent).toContain('5 ft east · Ahead');
+    await act(() => {
+      ui.walkFacing.value = { actor: 'west', heading: 'west' };
+    });
+    expect(reminder()?.textContent).toContain('5 ft east · Behind you');
+    await act(() => {
+      ui.walkFacing.value = { actor: 'east', heading: 'west' };
+    });
+    expect(reminder()?.textContent).not.toContain('Behind you');
+    await act(() => {
+      ui.walkFacing.value = undefined;
+    });
     await pin('Traveller');
     expect(reminder()?.textContent).toContain('Traveller · 5 ft east');
     expect(reminder()?.textContent).not.toContain('Iron gate');

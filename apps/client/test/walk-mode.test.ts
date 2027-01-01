@@ -368,6 +368,7 @@ it.each(['combat', 'ruling', 'familiar'] as const)(
     t.frames(1);
     expect(t.hint.textContent).not.toContain('Oak gate');
     expect(t.hint.textContent).not.toContain('Talk to Guard');
+    if (mode === 'familiar') expect(t.ui.walkFacing.value).toBeUndefined();
     t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 't' }));
     expect(t.talk).not.toHaveBeenCalled();
     t.walk.exit();
@@ -898,8 +899,11 @@ it.each([false, true])('snaps once per horizontal keydown without moving, combat
   key('ArrowRight');
   t.frames(1);
   expect(t.hint.textContent).toContain('Facing northeast · ');
+  expect(t.ui.walkFacing.value?.heading).toBe('northeast');
+  const same = t.ui.walkFacing.value;
   key('ArrowRight', true);
   t.frames(16);
+  expect(t.ui.walkFacing.value).toBe(same);
   expect(t.hint.textContent).toContain('Facing northeast · ');
   t.target.dispatchEvent(Object.assign(new Event('keyup'), { key: 'ArrowRight' }));
   key('ArrowLeft');
@@ -923,7 +927,9 @@ it.each([false, true])('snaps once per horizontal keydown without moving, combat
   expect(t.scene.camera.position.distanceTo(position)).toBeCloseTo(0);
   expect(t.sent).toEqual([]);
   expect(t.ui.view.value).toBe(before);
+  expect(t.ui.walkFacing.value?.heading).toBe('north');
   t.walk.exit();
+  expect(t.ui.walkFacing.value).toBeUndefined();
 });
 it('stores a personal turning preference independently of walking pace', () => {
   const prefs = new Map([

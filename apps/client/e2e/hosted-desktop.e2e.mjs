@@ -336,7 +336,19 @@ async function exercise(browser, base) {
   await page.keyboard.press('i');
   await nearby.waitFor({ state: 'hidden' });
   assert.ok((await pin.innerText()).includes(hatchBearing.trim()));
+  const turnHint = / · (Ahead|Behind|To your)/;
+  const relative = pin.locator('span').filter({ hasText: turnHint });
+  const pinnedText = await relative.innerText();
+  const previous = pinnedText.match(/ · ([A-Za-z ]+)$/);
+  assert.ok(previous);
+  await page.keyboard.press('ArrowRight');
+  await relative
+    .filter({ hasNotText: new RegExp(' · ' + previous[1] + '$') })
+    .waitFor({ state: 'visible' });
+  assert.notEqual(await relative.innerText(), pinnedText);
+  assert.ok((await pin.innerText()).includes(hatchBearing.trim()));
   await page.keyboard.press('f');
+  await relative.waitFor({ state: 'hidden' });
   await walking.waitFor({ state: 'hidden' });
   await page.locator('.walk-sight').waitFor({ state: 'hidden' });
   const inspect = page.getByRole('button', { name: 'Nearby', exact: true });
@@ -344,6 +356,7 @@ async function exercise(browser, base) {
   await hatch.locator('summary').waitFor({ state: 'visible' });
   assert.equal(await hatch.locator('.nearby__bearing').innerText(), hatchBearing);
   assert.ok((await pin.innerText()).includes(hatchBearing.trim()));
+  assert.doesNotMatch(await pin.innerText(), turnHint);
   await pin.getByRole('button', { name: 'Clear direction' }).click();
   await pin.waitFor({ state: 'hidden' });
   await inspect.click();
@@ -553,7 +566,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning',
   );
 }
 

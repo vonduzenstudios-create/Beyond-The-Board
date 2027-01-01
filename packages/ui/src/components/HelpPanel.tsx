@@ -306,7 +306,8 @@ export function HelpPanel({
           <dt>I · Inspect surroundings</dt>
           <dd>
             Open Nearby to review known people, objects and exits. Choose Pin direction to keep one
-            bearing in view. Press I again to close.
+            bearing in view. In first person it also shows which way to turn. Press I again to
+            close.
           </dd>
           <dt>E · Doors and hatches</dt>
           <dd>

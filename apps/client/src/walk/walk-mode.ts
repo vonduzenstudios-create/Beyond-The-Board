@@ -338,7 +338,14 @@ export class WalkMode {
   }
 
   private showHint(message: string) {
-    const text = 'Facing ' + walkBearing(this.walker.yaw) + ' · ' + message;
+    const heading = walkBearing(this.walker.yaw);
+    const facing = this.deps.ui.walkFacing;
+    const previous = facing.peek();
+    const actor = this.sharing ? undefined : this.characterId;
+    if (!actor) facing.value = undefined;
+    else if (previous?.actor !== actor || previous.heading !== heading)
+      facing.value = { actor, heading };
+    const text = 'Facing ' + heading + ' · ' + message;
     if (this.hint.textContent !== text) this.hint.textContent = text;
   }
 
@@ -529,6 +536,7 @@ export class WalkMode {
     }
     this.resetStep();
     this.walking = false;
+    this.deps.ui.walkFacing.value = undefined;
     this.crossing = false;
     this.sharing = false;
     this.clearInput();

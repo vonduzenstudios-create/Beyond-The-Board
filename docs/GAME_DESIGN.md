@@ -359,6 +359,12 @@ updates as you move and stays visible when you switch cameras. Choose
 or losing sight of the entry clears it. This is a local reminder.
 It never walks your character or selects a target for an action.
 
+In first person the pin also says where to look, for example **Ahead to
+your left**. It compares your compass direction to the landmark and
+updates as you turn. Both directions use the nearest 45°. You still
+need to find a way around obstacles. On the tabletop or when looking
+through a familiar, the pin keeps only your hero’s map bearing.
+
 The direction beside a name matches the first-person compass. The distance
 is an estimate across the grid to the nearest listed square in this area.
 A door can have a different direction on each side. **Here** means your
