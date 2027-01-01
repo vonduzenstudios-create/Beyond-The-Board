@@ -631,6 +631,21 @@ async function exercise(browser, base) {
     left -= cost;
     await walking.filter({ hasText: new RegExp('^Facing west · ' + left + ' ft left') }).waitFor();
   }
+  const faceFoe = page
+    .locator('.combat__row--foes .combat__conditions button[aria-label^="Face "]')
+    .first();
+  await faceFoe.waitFor();
+  const heading = (await faceFoe.innerText()).match(/^Face ([a-z]+) · /)?.[1];
+  assert.ok(heading && directions.includes(heading));
+  if (heading === 'west') {
+    await page.keyboard.press('ArrowRight');
+    await walking.filter({ hasNotText: /^Facing west · / }).waitFor();
+  }
+  await faceFoe.click();
+  await walking
+    .filter({ hasText: new RegExp('^Facing ' + heading + ' · ' + left + ' ft left') })
+    .waitFor();
+  assert.match(await faceFoe.innerText(), / · Ahead$/);
   await page.keyboard.press('f');
   await walking.waitFor({ state: 'hidden' });
   assert.equal((await allowance.innerText()).trim(), startFeet - 15 + ' ft left');
@@ -740,7 +755,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant',
   );
 }
 

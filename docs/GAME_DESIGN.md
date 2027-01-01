@@ -516,6 +516,12 @@ their own hints. **T** selects the named conversation partner and focuses
 the text box. It leaves the message for you to write and send. Turning or
 moving can change these targets. The play panel still offers other choices.
 
+On your combat turn, initiative shows **Face** beside visible combatants
+in your current area. Stop walking and click once to turn toward the
+miniature’s compass direction. This keeps your position, attack choices
+and direction pin. The range beside a large creature still measures to
+its nearest square. Turning does not establish a clear path.
+
 Near known stairs, the compass shows the map direction of the next
 step and the travel label. The prompt disappears when the visible route
 is blocked. The session checks the far landing when you move.

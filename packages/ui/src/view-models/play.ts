@@ -1055,7 +1055,7 @@ export function nearbyBearing(view: PlayerView, actor: string, facing?: string) 
       if (regionAt(view, { x: cell.col * CELL_UNITS, z: cell.row * CELL_UNITS }) !== here) continue;
       const x = cell.col - origin.col,
         y = cell.row - origin.row;
-      if (x === 0 && y === 0) return { label: 'Here', heading: undefined };
+      if (x === 0 && y === 0) return { label: 'Here', heading: undefined, relative: undefined };
       const distance = Math.max(Math.abs(x), Math.abs(y)) * FEET_PER_CELL;
       if (best && best.distance <= distance) continue;
       const octant = Math.round((Math.atan2(x, -y) * 4) / Math.PI);
@@ -1066,7 +1066,8 @@ export function nearbyBearing(view: PlayerView, actor: string, facing?: string) 
     const label = best.distance + ' ft ' + heading;
     const from = compass.findIndex((d) => d === facing);
     const offset = (best.octant - from + 8) % 8;
-    return { heading, label: from < 0 ? label : label + ' · ' + relativeHeadings[offset] };
+    const relative = from < 0 ? undefined : relativeHeadings[offset];
+    return { heading, relative, label: relative ? label + ' · ' + relative : label };
   };
 }
 

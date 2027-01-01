@@ -74,7 +74,7 @@ export function PlayPanel({
       aria-label="Play"
       style={{ '--reading-scale': String(ui.readingPercent.value / 100) }}
     >
-      {combat && <CombatPanel combat={combat} play={play} />}
+      {combat && <CombatPanel combat={combat} play={play} facing={ui.walkFacing} />}
       {combat && <SurvivalPanel view={view} combat={combat} />}
       {inspected && inspected.controlledBy !== view.you.playerId && (
         <section class="play__drawer" aria-label="Miniature">

@@ -1862,6 +1862,82 @@ it('keeps initiative visible but waits for a ruling to finish before allowing St
   expect(sent).toMatchObject([{ type: 'CombatAction', payload: { turnId: 45, action: 'aim' } }]);
 });
 
+it('turns only toward a visible initiative row at the current first-person bearing (#612)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight(undefined, ui);
+  const base = ui.view.value!;
+  const view = {
+    ...base,
+    location: {
+      ...base.location,
+      map: { rows: ['AAA'], regions: [{ key: 'A', id: 'hall', name: 'Hall' }] },
+    },
+  } as PlayerView;
+  const turns: unknown[][] = [];
+  const face = (...args: unknown[]) => {
+    turns.push(args);
+  };
+  const rows = () =>
+    root.querySelectorAll<HTMLButtonElement>('.combat__conditions button[aria-label^="Face "]');
+  expect(rows()).toHaveLength(0);
+  await act(() => {
+    ui.view.value = view;
+    ui.walkFacing.value = { actor: 'c0', heading: 'north', face };
+  });
+  expect(rows()).toHaveLength(2);
+  const first = button('Face Wolf · 2 · east · To your right');
+  await act(() => button('Face Wolf · 3 · east · To your right').click());
+  expect(turns).toEqual([[view, 'c0', 'east']]);
+  await act(() => {
+    ui.walkFacing.value = { actor: 'c0', heading: 'east', face };
+  });
+  expect(first.textContent).toContain('Ahead');
+  const fight = view.encounter!;
+  const draw = async (change: Partial<typeof fight>) =>
+    act(() => {
+      ui.view.value = { ...view, encounter: { ...fight, ...change } };
+    });
+  await draw({
+    combatants: fight.combatants.map((c, i) =>
+      i === 1 ? { ...c, conditions: ['hidden'] } : i === 2 ? { ...c, status: 'fled' as const } : c,
+    ),
+  });
+  expect(rows()).toHaveLength(0);
+  first.click();
+  expect(turns).toHaveLength(1);
+  await draw({ turn: { ...fight.turn!, yours: false } });
+  expect(rows()).toHaveLength(0);
+  await draw({
+    roll: {
+      kind: 'initiative',
+      creatureId: 'c0',
+      rollId: 124,
+      yours: true,
+      deadlineAt: null,
+      request: { purpose: 'initiative', terms: [{ sides: 20, count: 1 }], modifiers: [] },
+    },
+  });
+  expect(rows()).toHaveLength(0);
+  await act(() => {
+    ui.view.value = {
+      ...view,
+      location: { ...view.location, map: { ...view.location.map, rows: ['AAB'] } },
+      creatures: view.creatures.filter((c) => c.entityId !== 'c1'),
+    };
+  });
+  expect(rows()).toHaveLength(0);
+  await act(() => {
+    ui.view.value = view;
+    ui.walkFacing.value = { actor: 'c1', heading: 'east', face };
+  });
+  expect(rows()).toHaveLength(0);
+  await act(() => {
+    ui.walkFacing.value = undefined;
+  });
+  expect(rows()).toHaveLength(0);
+  expect(sent).toEqual([]);
+});
+
 it('compares large foes by the nearest occupied square without bypassing walls (#592)', async () => {
   const ui = createUiState();
   const sent = await mountFight((f) => {
