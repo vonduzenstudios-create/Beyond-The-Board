@@ -188,6 +188,15 @@ Keep the Dexterity save DC with the committed roll. Resolve the save only
 after positive damage to a target still fighting. This timing and the
 declaration control are implementation choices. No effect on readied attacks.
 
+## Lay On Hands (#415)
+
+Protocol 49 adds a combat action for the neutral Paladin build. Offer the
+controller a healing limit and Poisoned status per eligible party member.
+Recompute touch and all limits when the action arrives. Commit the pool
+cost, Bonus Action, healing and optional cure in one event. Restore
+consciousness through the usual healing path. There is no roll or spell
+slot. A Long Rest restores all points (SRD 5.2.1 pp. 53–54).
+
 ## Weapon reach feedback (#266)
 
 For the active controller, each weapon can carry optional reach problems against

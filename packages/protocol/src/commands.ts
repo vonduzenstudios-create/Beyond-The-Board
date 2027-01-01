@@ -376,6 +376,7 @@ export const CombatActionCommandSchema = command(
       'second-wind',
       'divine-spark',
       'preserve-life',
+      'lay-on-hands',
       'action-surge',
       'search',
       'study',
@@ -384,6 +385,12 @@ export const CombatActionCommandSchema = command(
       'escape',
       'ready-counter',
     ]),
+    hands: z
+      .object({
+        heal: z.number().int().nonnegative().max(100),
+        curePoison: z.literal(true).optional(),
+      })
+      .optional(),
     allocations: z
       .array(z.object({ targetId: ContentIdSchema, amount: z.number().int().positive() }))
       .min(1)

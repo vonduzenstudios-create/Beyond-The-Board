@@ -6,7 +6,12 @@ import { offersFor } from './offers';
 import { campFor } from './handlers/rest';
 import { companionFor } from './handlers/familiar';
 import { extendedBook } from './handlers/extended';
-import { spellChoices, preserveLifeChoices, divineSparkChoices } from './combat-choices';
+import {
+  spellChoices,
+  preserveLifeChoices,
+  divineSparkChoices,
+  layOnHandsChoices,
+} from './combat-choices';
 import {
   armorClassOf,
   effectOn,
@@ -608,6 +613,9 @@ export function encounterView(
             slotUsed: turn.slotUsed,
             disengaged: turn.disengaged,
             cunningAction: loadout?.cunningAction,
+            ...(loadout?.handsPool !== undefined && turnCreature
+              ? { layOnHands: layOnHandsChoices(world, state, turnCreature, loadout.handsPool) }
+              : {}),
             ...(loadout?.preserveLife?.level && turnCreature
               ? {
                   preserveLife: preserveLifeChoices(

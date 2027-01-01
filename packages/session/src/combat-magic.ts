@@ -125,12 +125,15 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
       }
     }
   }
-  const useCount = (resourceId: 'second-wind' | 'action-surge' | 'channel-divinity') => {
+  const useCount = (
+    resourceId: 'second-wind' | 'action-surge' | 'channel-divinity' | 'lay-on-hands',
+  ) => {
     if (!build?.combatFeatures.has(resourceId)) return 0;
     const max = resourceLimitsOf(world, actor)?.uses.find((r) => r.id === resourceId)?.uses ?? 0;
     return Math.max(0, max - expendedOf(actor.expended, { kind: 'uses', resourceId }));
   };
   return {
+    handsPool: build?.combatFeatures.has('lay-on-hands') ? useCount('lay-on-hands') : undefined,
     preserveLife: build?.combatFeatures.has('preserve-life')
       ? {
           level: clericLevel,

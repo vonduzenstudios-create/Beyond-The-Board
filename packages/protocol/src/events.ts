@@ -701,6 +701,8 @@ export const CombatActionTakenEventSchema = event(
     casting: z.boolean().optional(),
     aid: z.number().int().optional(),
     use: z.enum(['second-wind', 'action-surge', 'channel-divinity']).optional(),
+    /** Total pool cost, including any points used to end Poisoned. */
+    handsSpent: z.number().int().positive().max(100).optional(),
     /** Fixed healing by a feature. Does not create a dice result. */
     restoredHP: z.number().int().positive().optional(),
     mageArmor: z.boolean().optional(),

@@ -73,11 +73,9 @@
     {
       "level": 1,
       "name": "Lay On Hands",
-      "summary": "Track the pool of healing points. Healing and curing Poisoned remain pending.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["combat"]
-      }
+      "summary": "Use a Bonus Action in combat to heal yourself or an ally within touch. Spend five points to remove Poisoned. A Long Rest refills the pool.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "lay-on-hands" }]
     },
     {
       "level": 2,

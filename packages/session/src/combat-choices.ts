@@ -19,6 +19,41 @@ import type { CreatureRecord, SessionState } from './state';
 import { requireTemplate, type SessionWorld } from './world';
 import { equippedTemplate, spellSupplies } from './gear';
 
+/** SRD 5.2.1 pp. 53–54. Lay On Hands is a touch, including self.
+ * Only offer known party members on the same board in this combat. */
+export function layOnHandsChoices(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  pool: number,
+) {
+  const blocked = (unavailable: string) => ({ pool, unavailable, targets: [] });
+  if (!pool) return blocked('Finish a Long Rest to recover Lay On Hands.');
+  if (state.encounter!.turn!.bonusUsed) return blocked('Bonus Action spent.');
+  const targets = state.encounter!.combatants.flatMap((c) => {
+    if (c.fled || c.side !== 'party') return [];
+    const target = state.creatures[c.creatureId];
+    if (
+      !target ||
+      target.vanished ||
+      target.exhaustion === 6 ||
+      target.survival?.status === 'dead' ||
+      !isCreatureVisibleToParty(world, state, target) ||
+      !clearPath(world, state, actor, target, 'effect', 5)
+    )
+      return [];
+    const hp = hitPointsOf(world, target);
+    if (!hp) return [];
+    const poisoned = !!effectOn(state, target.entityId, 'poisoned');
+    const limit = Math.min(pool, hp.lost);
+    if (!limit && (!poisoned || pool < 5)) return [];
+    return [{ targetId: target.entityId, limit, poisoned }];
+  });
+  return targets.length
+    ? { pool, targets, unavailable: undefined }
+    : blocked('No eligible party member within touch.');
+}
+
 function channelProblem(
   world: SessionWorld,
   state: SessionState,

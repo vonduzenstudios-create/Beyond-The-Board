@@ -1,5 +1,5 @@
 import { ammunitionFor } from '../ammunition';
-import { preserveLifeChoices, divineSparkChoices } from '../combat-choices';
+import { preserveLifeChoices, divineSparkChoices, layOnHandsChoices } from '../combat-choices';
 import { shiftWithSecondWind } from './move-character';
 import { abilityModifier, damageRequest, resolveRoll, savingThrowModifiers } from '@btb/rules';
 import type { CommandOf } from '@btb/protocol';
@@ -34,6 +34,7 @@ export function tactics(
   actor: CreatureRecord,
   p: CommandOf<'CombatAction'>['payload'],
   features: {
+    handsPool: number | undefined;
     preserveLife: { level: number; uses: number } | undefined;
     divineSpark: { uses: number; dc: number; modifier: number; count: number } | undefined;
     secondWind: number;
@@ -59,6 +60,46 @@ export function tactics(
       return accept(
         activity(state, id, 'uses Action Surge · one extra action except Magic', { use: action }),
       );
+    case 'lay-on-hands': {
+      if (features.handsPool === undefined) return invalid('You do not have Lay On Hands.');
+      const choice = layOnHandsChoices(world, state, actor, features.handsPool);
+      if (choice.unavailable) return invalid(choice.unavailable);
+      const target = choice.targets.find((t) => t.targetId === p.targetId);
+      const heal = p.hands?.heal ?? 0;
+      const cure = p.hands?.curePoison;
+      const cost = heal + (cure ? 5 : 0);
+      if (
+        !target ||
+        !Number.isInteger(heal) ||
+        heal < 0 ||
+        heal > target.limit ||
+        cost <= 0 ||
+        cost > choice.pool ||
+        (cure && !target.poisoned)
+      )
+        return reject(
+          'out-of-bounds',
+          'Choose a party member within touch and stay within the remaining pool and missing HP.',
+        );
+      const actions = [
+        ...(heal ? ['restores ' + heal + ' HP'] : []),
+        ...(cure ? ['removes Poisoned'] : []),
+      ];
+      return accept(
+        activity(
+          state,
+          id,
+          'uses Lay On Hands · ' + actions.join(' and ') + ' · ' + cost + ' points',
+          {
+            cost: 'bonus',
+            handsSpent: cost,
+            targetId: target.targetId,
+            ...(heal ? { restoredHP: heal } : {}),
+            ...(cure ? { cure: 'poisoned' as const } : {}),
+          },
+        ),
+      );
+    }
     case 'preserve-life': {
       const feature = features.preserveLife;
       if (!feature?.level) return invalid('You do not have Preserve Life.');

@@ -338,6 +338,19 @@ export const EncounterViewSchema = z.object({
       canEscape: z.boolean().optional(),
       canAim: z.boolean().optional(),
       canReckless: z.literal(true).optional(),
+      layOnHands: z
+        .object({
+          pool: z.number().int().nonnegative(),
+          unavailable: z.string().optional(),
+          targets: z.array(
+            z.object({
+              targetId: ContentIdSchema,
+              limit: z.number().int().nonnegative(),
+              poisoned: z.boolean(),
+            }),
+          ),
+        })
+        .optional(),
       preserveLife: z
         .object({
           uses: z.number().int().nonnegative(),
