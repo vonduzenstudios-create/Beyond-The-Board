@@ -2581,6 +2581,10 @@ it('casts Mirror Image only on the acting character with an available slot (#607
     payload: { level: 3, targetId: 'c0' },
   });
   expect(order('I cast Mirror Image on slot 2')).toBeUndefined();
+  expect(order('I cast Mirror Image via my familiar')).toBeUndefined();
+  expect(order('I cast Mirror Image on myself at level 3')).toEqual(
+    order('I cast Mirror Image at level 3'),
+  );
   expect(order('I cast Mirror Image at level 1')).toBeUndefined();
   await act(() => button('Spellbook').click());
   await act(() => button('Mirror Image').click());

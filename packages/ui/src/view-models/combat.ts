@@ -672,7 +672,8 @@ function actionOrder(
     )?.[1];
   if (detail && !cure && !skill && !sense) line = line.replace(' ' + detail + ' ', ' ');
   const cast =
-    /^(?:cast|casting|use) (?:my )?([\p{L} '-]+?)(?: (?:at|on|against|targeting|toward|towards) (?:the )?(?:(nearest|closest|closer) )?([\p{L}\d #·'-]+?))?(?: (?:at |using (?:a )?)?level (\d)(?: slot)?)?$/u.exec(
+    // A final “at level 3” is a slot choice even when no target is written.
+    /^(?:cast|casting|use) (?:my )?([\p{L} '-]+?)(?: (?:at(?! level \d(?: slot)?$)|on|against|targeting|toward|towards) (?:the )?(?:(nearest|closest|closer) )?([\p{L}\d #·'-]+?))?(?: (?:at |using (?:a )?)?level (\d)(?: slot)?)?$/u.exec(
       line,
     );
   const tactic =
@@ -769,13 +770,7 @@ function actionOrder(
       : undefined;
   if (problem) return wait(problem);
   if (strike?.[1] === 'grapple' && turn.grappling) return wait(RELEASE_FIRST);
-  if (spell?.id === 'mirror-image' && !cast?.[3])
-    return {
-      kind: 'combat',
-      label: 'Mirror Image · Level ' + level + ' · Self',
-      command: castCommand(turn, spell, level, turn.creatureId),
-    };
-  const subject = help?.[2] ?? cast?.[3],
+  const subject = help?.[2] ?? cast?.[3] ?? (spell?.id === 'mirror-image' ? 'myself' : undefined),
     nearest = help?.[1] ?? cast?.[2];
   const slot = subject && /^(?:(.+?) (?:in )?)??(?:slot |#|· ?)?(\d+)$/.exec(subject);
   const noun = slot ? slot[1] : subject;
