@@ -1,3 +1,4 @@
+import { Walker } from '../src/walk/walker';
 import { walkPosition } from '../src/walk/walk-position';
 import { FigureSchema, METERS_PER_UNIT } from '@btb/core';
 import finn from '../../../content/creatures/demo-rogue-3.json';
@@ -217,6 +218,63 @@ function table(combat = false, requestPointerLock?: () => Promise<void>, takeSte
       receive(JSON.stringify({ type: 'command-result', commandId: sent[0]!.id, outcome })),
   };
 }
+it('reuses walking footprints only for one unchanged view and actor (#554)', () => {
+  const t = table(false, undefined, false);
+  const view = t.ui.view.value!,
+    hero = view.creatures.find((c) => c.entityId === 'hero-1')!;
+  const other = {
+    ...hero,
+    entityId: 'other',
+    position: { ...hero.position, x: 1800, z: 1200 },
+    size: 'large' as const,
+  };
+  const step = vi.spyOn(Walker.prototype, 'step').mockReturnValue(false);
+  const latest = () => step.mock.calls.at(-1)![3]!;
+  try {
+    t.ui.view.value = { ...view, creatures: [other, hero] };
+    t.hold();
+    t.frames(3);
+    expect(step).toHaveBeenCalledTimes(3);
+    const first = latest();
+    expect(step.mock.calls[0]![3]).toBe(first);
+    expect(first({ col: 1, row: 2 })).toBe(false);
+    for (const row of [1, 2]) for (const col of [2, 3]) expect(first({ col, row })).toBe(true);
+    // A replacement projection, deliberately with the same sequence.
+    const moved = {
+      ...other,
+      size: 'medium' as const,
+      position: { ...other.position, x: 2100, z: 1500 },
+    };
+    const replacement = { ...view, creatures: [moved, hero] };
+    t.ui.view.value = replacement;
+    t.frames(1);
+    expect(latest()).not.toBe(first);
+    expect(latest()({ col: 2, row: 1 })).toBe(false);
+    expect(latest()({ col: 3, row: 2 })).toBe(true);
+    const second = latest();
+    t.walk.exit();
+    t.walk.enter();
+    t.frames(1);
+    t.hold();
+    t.frames(1);
+    expect(latest()).not.toBe(second);
+    t.walk.exit();
+    t.ui.selectedCreatureId.value = moved.entityId;
+    t.walk.enter();
+    t.frames(1);
+    t.hold();
+    t.frames(1);
+    expect(latest()({ col: 3, row: 2 })).toBe(false);
+    expect(latest()({ col: 1, row: 2 })).toBe(true);
+    t.ui.view.value = { ...replacement, seq: view.seq + 1, creatures: [moved] };
+    t.frames(1);
+    expect(latest()({ col: 1, row: 2 })).toBe(false);
+    expect(t.sent).toEqual([]);
+  } finally {
+    step.mockRestore();
+    t.walk.exit();
+  }
+});
 it('drops unsent fractional movement on host pause and blocks entry until resume (#465)', () => {
   const t = table(false, undefined, false);
   const view = t.ui.view.value!;
