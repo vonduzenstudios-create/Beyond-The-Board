@@ -114,6 +114,15 @@ summary:focus-visible {
   gap: 0.5rem;
   white-space: nowrap;
 }
+.hud__next {
+  color: var(--accent);
+  font-weight: 700;
+}
+/* Keep the live region mounted for screen readers without reserving
+ * a second flex gap when no character needs input. */
+.hud__next:empty {
+  position: absolute;
+}
 .hud__focus select {
   max-width: min(18rem, 50vw);
   color: var(--ink);

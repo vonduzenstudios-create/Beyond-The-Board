@@ -5,6 +5,7 @@ import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { expect, it } from 'vitest';
 import { AdventureTools } from '../src/components/AdventureTools';
+import { Hud } from '../src/components/Hud';
 import { PartyPanel } from '../src/components/PartyPanel';
 import { createHandoutReader } from '../src/view-models/adventure';
 import type { CharacterSheet } from '../src/view-models/character';
@@ -414,6 +415,94 @@ it('finds and pins a nearby ally from Party without pointing through an area bou
   } finally {
     await act(() => render(null, root));
     root.remove();
+  }
+});
+
+it('announces a controlled roll or turn on another board without changing focus (#606)', async () => {
+  const ui = createUiState();
+  const root = document.createElement('div');
+  const changes: string[] = [];
+  const idle = () => {};
+  const actions = {
+    focusCharacter: (id: string) => changes.push(id),
+    changeGameMaster: idle,
+    toggleGrid: idle,
+    togglePerf: idle,
+    toggleHelp: idle,
+    resetBoard: idle,
+    enterVr: idle,
+  };
+  const make = (active = 'one', controller = 'me', roster = ['one', 'two']) => {
+    const person = (entityId: string, name: string, controlledBy: string) => ({
+      entityId,
+      name,
+      controlledBy,
+    });
+    const first = {
+      location: { id: 'field', name: 'Field' },
+      creatures: [person('one', 'Scout', 'me')],
+    };
+    const second = {
+      location: { id: 'bridge', name: 'Bridge' },
+      creatures: [person('two', 'Guide', controller), person('three', 'Stranger', 'guest')],
+      encounter: {
+        turn: { yours: true, creatureId: 'two' },
+        roll: null,
+      },
+    };
+    return {
+      ...(active === 'one' ? first : second),
+      locations: [first, second],
+      queue: [],
+      you: { characterIds: roster, playerId: 'me', isHost: false },
+    } as unknown as PlayerView;
+  };
+  const show = async (view: PlayerView) => {
+    await act(() => {
+      ui.view.value = view;
+      render(h(Hud, { ui, gm: undefined, actions }), root);
+    });
+    return root.querySelector('[role=status]')?.textContent ?? '';
+  };
+  try {
+    const view = make();
+    expect(await show(view)).toBe('Turn waiting for Guide · Bridge');
+    const select = root.querySelector('select')!;
+    expect(select.value).toBe('one');
+    expect(select.getAttribute('aria-describedby')).toBe('hud-other-board');
+    const rollView = make();
+    const fight = rollView.locations[1]!.encounter!;
+    fight.roll = { yours: true, creatureId: 'two', kind: 'initiative' } as NonNullable<
+      typeof fight.roll
+    >;
+    expect(await show(rollView)).toBe('Roll waiting for Guide · Bridge');
+    for (const [creatureId, yours] of [
+      ['three', false],
+      ['three', true],
+      ['two', false],
+      ['one', true],
+    ] as const) {
+      const next = make();
+      next.locations[1]!.encounter!.roll = { ...fight.roll, creatureId, yours };
+      expect(await show(next)).toBe('');
+    }
+    expect(await show({ ...view, attention: {} as NonNullable<PlayerView['attention']> })).toBe('');
+    expect(await show(make('two'))).toBe('');
+    expect(await show(make('one', 'guest'))).toBe('');
+    expect(root.querySelector('select')).toBeNull();
+    expect(await show(make('one', 'me', []))).toBe('');
+    expect(root.textContent).not.toContain('Stranger');
+    expect(await show(view)).toContain('Guide');
+    expect(changes).toEqual([]);
+    expect(ui.view.value?.you.characterIds[0]).toBe('one');
+    const pick = root.querySelector('select')!;
+    await act(() => {
+      pick.value = 'two';
+      pick.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(changes).toEqual(['two']);
+  } finally {
+    await act(() => render(null, root));
   }
 });
 

@@ -39,6 +39,29 @@ export function Hud({
         )
         .map((c) => ({ id: c.entityId, name: c.name, location: board.location.name })),
     ) ?? [];
+  // Only the controller's other boards can request a change of focus.
+  // A pending roll takes precedence over the character whose turn it is.
+  const otherBoard =
+    characters.length > 1 && actions.focusCharacter && view && !view.attention
+      ? view.locations.find((board) => board.location.id !== view.location.id && board.encounter)
+      : undefined;
+  const waiting = otherBoard?.encounter;
+  const prompt = waiting?.roll ?? waiting?.turn;
+  const next = prompt?.yours
+    ? otherBoard?.creatures.find(
+        (c) =>
+          c.entityId === prompt.creatureId &&
+          c.controlledBy === view?.you.playerId &&
+          view?.you.characterIds.includes(c.entityId),
+      )
+    : undefined;
+  const notice =
+    next && otherBoard
+      ? (waiting?.roll ? 'Roll waiting for ' : 'Turn waiting for ') +
+        next.name +
+        ' · ' +
+        otherBoard.location.name
+      : undefined;
   const xr = ui.xrStatus.value;
   const vrLabel =
     xr === 'supported'
@@ -55,20 +78,26 @@ export function Hud({
       <span class="hud__brand">{TERMS.productName}</span>
       {view &&
         (characters.length > 1 && actions.focusCharacter ? (
-          <label class="hud__location hud__focus">
-            Play as
-            <select
-              class="hud__select"
-              value={view.you.characterIds[0]}
-              onChange={(event) => actions.focusCharacter?.(event.currentTarget.value)}
-            >
-              {characters.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} · {c.location}
-                </option>
-              ))}
-            </select>
-          </label>
+          <>
+            <label class="hud__location hud__focus">
+              Play as
+              <select
+                class="hud__select"
+                aria-describedby={notice ? 'hud-other-board' : undefined}
+                value={view.you.characterIds[0]}
+                onChange={(event) => actions.focusCharacter?.(event.currentTarget.value)}
+              >
+                {characters.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} · {c.location}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span role="status" id="hud-other-board" class="hud__next">
+              {notice}
+            </span>
+          </>
         ) : (
           <span class="hud__location">{view.location.name}</span>
         ))}
