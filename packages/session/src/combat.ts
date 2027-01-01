@@ -2109,7 +2109,7 @@ function wardStops(
 }
 
 /** Resolve a readied weapon at the trigger's position before any subsequent move. */
-function readiedAttacks(
+export function readiedAttacks(
   world: SessionWorld,
   state: SessionState,
   attacker: CreatureRecord,
@@ -2147,8 +2147,12 @@ function readiedAttacks(
     if (
       !weapon ||
       ammunitionFor(world, reactor, weapon.id)?.left === 0 ||
+      // A readied approach responds to a foe entering visible reach.
+      // An attack on the reactor is a separate, perceptible trigger.
       ('approachFrom' in trigger &&
-        !reachProblem(world, state, reactor, trigger.approachFrom, weapon)) ||
+        (!seesAttacker(world, current, reactor, attacker) ||
+          (seesAttacker(world, state, reactor, trigger.approachFrom) &&
+            !reachProblem(world, state, reactor, trigger.approachFrom, weapon)))) ||
       reachProblem(world, current, reactor, attacker, weapon)
     )
       continue;
@@ -2202,7 +2206,18 @@ export function opportunityAttacks(
   for (const [index, cell] of path.entries()) {
     const before = current.creatures[mover.entityId]!;
     const after = { ...before, position: positionForAnchor(cell, size, mover.position.y) };
-    for (const enemy of opponentsOf(world, current, 'party')) {
+    const foes = opponentsOf(world, current, 'party');
+    // Simulate the reveal at an intermediate step for the next reaction.
+    // MoveCharacter records it once for the actual distance travelled.
+    if (
+      index > 0 &&
+      effectOn(current, mover.entityId, 'hidden') &&
+      foes.some((foe) => canSpotInOpen(world, current, foe, before))
+    )
+      current = applyPending(current, [
+        activity(current, mover.entityId, 'steps into view', { remove: ['hidden'] }),
+      ]);
+    for (const enemy of foes) {
       // A creature being dragged stays beside the mover throughout the path.
       if (effectOn(current, enemy.entityId, 'grapple')?.creatureId === mover.entityId) continue;
       if (
@@ -2227,7 +2242,7 @@ export function opportunityAttacks(
           !reachProblem(world, current, enemy, before, a) &&
           !!reachProblem(world, current, enemy, after, a),
       );
-      if (!attack || !clearPath(world, current, enemy, before)) continue;
+      if (!attack || !seesAttacker(world, current, enemy, before, attack.reachFeet ?? 5)) continue;
       const creatureId = enemy.entityId,
         targetId = mover.entityId;
       const request = attackRollRequest(world, current, enemy, before, attack);

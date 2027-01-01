@@ -919,7 +919,7 @@ export function CombatPanel({
                           disabled={weapon.ammunition?.left === 0}
                           onClick={() => tactic('ready', false, undefined, weapon.attackId)}
                         >
-                          Ready {weapon.name} for approach
+                          Ready {weapon.name} for a visible approach
                         </button>
                       )}
                     </div>

@@ -327,7 +327,7 @@ export function tactics(
           weapon.name +
           (action === 'ready-counter'
             ? ' after a foe attacks them'
-            : ' for a foe moving into reach'),
+            : ' for a foe moving into visible reach'),
         {
           cost: 'action',
           effect: {
