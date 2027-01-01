@@ -572,7 +572,7 @@ it('updates the walking lens in place, keeps it across a landing and restores th
   t.ui.walkFov.value = 85;
   t.frames(1);
   expect(camera.fov).toBe(85);
-  expect(camera.projectionMatrix.elements[5]!).toBeLessThan(scale);
+  expect(camera.projectionMatrix.elements[5]).toBeLessThan(scale);
   expect(camera.position.equals(eye)).toBe(true);
   expect(camera.quaternion.angleTo(orientation)).toBeCloseTo(0);
   Object.assign(t.scene.worldPresentation!, { activeSceneId: 'new-floor' });
@@ -586,7 +586,7 @@ it('updates the walking lens in place, keeps it across a landing and restores th
   t.walk.enter();
   t.frames(1);
   expect(camera.fov).toBe(60);
-  expect(camera.projectionMatrix.elements[5]!).toBeGreaterThan(scale);
+  expect(camera.projectionMatrix.elements[5]).toBeGreaterThan(scale);
   t.ui.view.value = { ...t.ui.view.value!, pausedByHost: true };
   t.frames(1);
   expect(t.walk.active).toBe(false);
