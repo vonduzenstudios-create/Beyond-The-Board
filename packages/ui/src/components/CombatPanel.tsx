@@ -4,7 +4,8 @@ import { useState } from 'preact/hooks';
 import type { CommandOf, AttackOption } from '@btb/protocol';
 import { describeDice, edgeOf, type DiceRequest } from '@btb/rules';
 import { signed } from '../view-models/character';
-import type { PlayModel } from '../view-models/play';
+import { nearbyBearing, type PlayModel } from '../view-models/play';
+import type { UiState } from '../view-models/ui-state';
 import { survivalText } from '../view-models/resources';
 import {
   RELEASE_FIRST,
@@ -567,7 +568,9 @@ const HEALTH: Readonly<Record<CombatantRow['health'], string>> = {
 export function CombatPanel({
   combat,
   play,
+  facing,
 }: {
+  readonly facing?: UiState['walkFacing'];
   readonly combat: CombatModel;
   readonly play: PlayModel;
 }) {
@@ -587,6 +590,12 @@ export function CombatPanel({
     );
   }
   const yourTurn = combat.yourTurn.value;
+  const compass = facing?.value;
+  const look = compass?.actor === yourTurn ? compass?.face : undefined;
+  const guide =
+    look && view && yourTurn && !view.pausedByHost && view.you.characterIds[0] === yourTurn
+      ? nearbyBearing(view, yourTurn, compass?.heading)
+      : undefined;
   const turn = encounter.turn;
   const motion = turn && movementStatus(turn);
   const standFeet = Math.floor((turn?.speedFeet ?? 0) / 2);
@@ -778,6 +787,17 @@ export function CombatPanel({
         )}
         <ol class="combat__order" aria-label="Initiative order">
           {combat.rows.value.map((row, index) => {
+            // Keep the initiative row's own footprint distance. Here we
+            // use only the direction to the visible miniature's square.
+            const target =
+              guide &&
+              !row.active &&
+              row.status === 'fighting' &&
+              !row.conditions?.includes('hidden')
+                ? view?.creatures.find((c) => c.entityId === row.creatureId)
+                : undefined;
+            const bearing = target && guide?.(target);
+            const heading = bearing?.heading;
             const survival =
               row.side === 'party' && row.status === 'down'
                 ? view?.creatures.find((c) => c.entityId === row.creatureId)?.survival
@@ -902,6 +922,35 @@ export function CombatPanel({
                   <strong class="combat__conditions combat__survival">
                     {survivalText(survival)}
                   </strong>
+                )}
+                {view && yourTurn && look && heading && bearing?.relative && (
+                  <span class="combat__conditions">
+                    <button
+                      type="button"
+                      class="chip"
+                      title="Turn toward this combatant without moving"
+                      aria-label={
+                        'Face ' +
+                        row.name +
+                        ' · ' +
+                        (index + 1) +
+                        ' · ' +
+                        heading +
+                        ' · ' +
+                        bearing.relative
+                      }
+                      onClick={() => {
+                        if (
+                          facing?.peek() === compass &&
+                          combat.tableView.peek() === view &&
+                          combat.yourTurn.peek() === yourTurn
+                        )
+                          look(view, yourTurn, heading);
+                      }}
+                    >
+                      Face {heading} · {bearing.relative}
+                    </button>
+                  </span>
                 )}
                 {row.yours && row.reactionSpent && (
                   <span class="combat__conditions">Reaction spent until your next turn</span>
