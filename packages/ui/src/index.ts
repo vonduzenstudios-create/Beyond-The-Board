@@ -19,6 +19,7 @@ export {
 } from './view-models/character-choice';
 export {
   createPlayModel,
+  adventureShortcut,
   doorAction,
   heldKeys,
   suggestIntent,

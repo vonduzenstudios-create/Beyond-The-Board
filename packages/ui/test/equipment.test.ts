@@ -172,10 +172,25 @@ it('inspects only the current known area, preserving the draft and targets (#447
     await press(window, { ctrlKey: true });
     await press(window, { repeat: true });
     expect(nearby()).toBeNull();
+    for (const key of ['m', 'J']) {
+      await press(field, { key });
+      await press(window, { key, repeat: true });
+      await press(window, { key, altKey: true });
+      expect(root.querySelector('.adventure-page')).toBeNull();
+    }
     await draw(base, true);
     await press();
     expect(nearby()).toBeNull();
     await draw(base);
+    await press(window, { key: 'M' });
+    expect(root.textContent).toContain('Known places');
+    await press(window, { key: 'j' });
+    expect(root.textContent).not.toContain('Known places');
+    expect(root.querySelector('[aria-label="Journal view"]')).not.toBeNull();
+    await press(window, { key: 'j' });
+    expect(root.querySelector('.adventure-page')).toBeNull();
+    expect(play.draft.value).toBe('I signal to my friend.');
+    expect(play.chosenTargets.value).toEqual(['gate']);
     await press();
     expect(nearby()!.textContent).toContain('West bank');
     expect(nearby()!.textContent).toContain('Known Traveller');

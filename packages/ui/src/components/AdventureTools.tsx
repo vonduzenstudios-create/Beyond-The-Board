@@ -23,6 +23,7 @@ import {
 } from '../view-models/combat';
 import type { HandoutReader } from '../view-models/adventure';
 import {
+  adventureShortcut,
   currentRegion,
   groundByRegion,
   nearbyBearing,
@@ -95,9 +96,9 @@ export function AdventureTools({
   useEffect(() => setTab(''), [fighting, roll]);
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
-      const key = event.key.toLowerCase();
+      const next = adventureShortcut(event.key);
       if (
-        (key !== 'm' && key !== 'i') ||
+        !next ||
         shortcutsPaused ||
         handouts.current.value ||
         event.isComposing ||
@@ -110,7 +111,7 @@ export function AdventureTools({
           (event.target.isContentEditable || event.target.matches('input,textarea,select')))
       )
         return;
-      const next = key === 'm' ? 'Travel' : 'Nearby';
+      event.preventDefault();
       setTab((old) => (old === next ? '' : next));
     };
     window.addEventListener('keydown', keydown);

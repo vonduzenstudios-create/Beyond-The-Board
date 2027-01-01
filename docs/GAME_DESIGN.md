@@ -411,6 +411,11 @@ move. This shares the reminder from Nearby. Walls can change the route.
 
 ## Inspecting the area
 
+Use **M** for Travel or **J** for Journal in either camera. These keys
+and **I** stop held walking input and free the cursor. Press the same
+key again to close that panel, or switch directly with a different key.
+Click the scene to resume continuous mouse look.
+
 Choose **Nearby** or press **I** from either camera. Expand a name to read
 what you already know about a person, object or exit in your current area.
 The list updates when you change characters or rooms. In first person this

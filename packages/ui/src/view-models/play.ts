@@ -1002,6 +1002,20 @@ export function groundByRegion(map: PlayerView['location']['map']) {
   return counts;
 }
 
+/** The camera and the panels must agree which keys need a free cursor. */
+export function adventureShortcut(key: string) {
+  switch (key.toLowerCase()) {
+    case 'm':
+      return 'Travel';
+    case 'i':
+      return 'Nearby';
+    case 'j':
+      return 'Journal';
+    default:
+      return undefined;
+  }
+}
+
 export function currentRegion(view: PlayerView, actor: string | undefined) {
   const me = view.creatures.find((c) => c.entityId === actor);
   return me && regionAt(view, me.position);
