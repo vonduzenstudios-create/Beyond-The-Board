@@ -129,9 +129,9 @@ development-only page with one d20 that lands on a supplied result by pre-simula
 symmetry, with automated checks and desktop measurements. See ADR 0025. Phase 5 itself stays
 planned and in its place in the sequence.
 
-Desktop dice throwing D2 (2026-12-15, owner request): pick the die up in an opaque dice cup with
-the mouse, carry it and release to throw, with the gesture shaping only the path; **implemented in
-the dice lab, not integrated**, see ADR 0026.
+Desktop dice throwing D2 (2026-12-15, owner request). In play, drag a covered
+cup from Throw on glass and release for a drop or flick (#392). Picking up
+a visible 3D die from the felt remains in the dice lab. See ADR 0026.
 
 Dice D3 (2026-12-16, owner approval, task #76), in the dice lab: part A, the rest of the set (d4,
 d6, d8, d10, d12 and the percentile tens die), landing any supplied result by the same symmetry

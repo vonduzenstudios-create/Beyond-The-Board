@@ -1,5 +1,6 @@
 import type { PerspectiveCamera } from 'three';
 import type { CombatDice, GameEvent } from '@btb/protocol';
+import type { GestureSample } from '@btb/dice';
 import type { DieSides } from '@btb/rules';
 import type { ViewUpdate } from '../net/game-client';
 
@@ -37,11 +38,16 @@ function diceOf(event: GameEvent): CombatDice | undefined {
  * The projection only preserves the command id for its owner. Never infer a roll from
  * the transcript, the next prompt, a companion's turn or a reconnect snapshot. */
 export class GlassRoll {
-  private pending: string | undefined;
+  private pending: { id: string; gesture?: readonly GestureSample[] } | undefined;
   private loading: Promise<ThrowAnimation> | undefined;
   private animation: ThrowAnimation | undefined;
 
-  constructor(private readonly prepare: (dice: CombatDice) => Promise<ThrowAnimation>) {}
+  constructor(
+    private readonly prepare: (
+      dice: CombatDice,
+      gesture?: readonly GestureSample[],
+    ) => Promise<ThrowAnimation>,
+  ) {}
 
   get active(): boolean {
     return !!this.animation;
@@ -50,6 +56,7 @@ export class GlassRoll {
   /** The pending command still belongs to this player across a change of
    * perspective. Once the result is known, never start or replay it elsewhere. */
   changePerspective(): void {
+    if (this.pending) this.pending = { id: this.pending.id };
     if (this.loading || this.animation) this.skip();
   }
 
@@ -58,20 +65,28 @@ export class GlassRoll {
     return this.animation?.camera;
   }
 
-  expect(id: string): void {
+  expect(id: string, gesture?: readonly GestureSample[]): void {
     this.skip();
-    this.pending = id;
+    this.pending = { id };
+    const samples = gesture?.slice(-32);
+    if (
+      samples?.length &&
+      samples.every(({ x, z, t }) => Number.isFinite(x) && Number.isFinite(z) && Number.isFinite(t))
+    ) {
+      this.pending.gesture = samples.map(({ x, z, t }) => ({ x, z, t }));
+    }
   }
 
   receive({ snapshot, events }: Pick<ViewUpdate, 'snapshot' | 'events'>): void {
     if (snapshot) return this.skip();
     if (!this.pending) return;
     for (const event of events) {
-      if (event.causedBy !== this.pending) continue;
+      if (event.causedBy !== this.pending.id) continue;
       const dice = diceOf(event);
       if (!dice || dice.method !== 'virtual' || dice.initiatedBy !== 'player') continue;
+      const { gesture } = this.pending;
       this.pending = undefined;
-      const request = this.prepare(dice);
+      const request = gesture ? this.prepare(dice, gesture) : this.prepare(dice);
       this.loading = request;
       void request.then(
         (animation) => {

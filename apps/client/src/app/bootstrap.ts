@@ -334,11 +334,11 @@ export async function bootstrap({
   const glassAvailable = signal(false);
   const onFloor = signal(false);
   const clearThrow = signal(false);
-  const glass = new GlassRoll(async (dice) => {
+  const glass = new GlassRoll(async (dice, gesture) => {
     const walking = walk.active;
     const { prepareThrow } = await import('../dice/throw');
     if (walking !== walk.active) throw new Error('Perspective changed');
-    if (!walking) return prepareThrow(dice, renderer, scene);
+    if (!walking) return prepareThrow(dice, renderer, scene, undefined, gesture);
     const eye = walk.throwEye,
       view = ui.view.peek();
     const count = physicalDice(dice.rawDice.map((d) => d.sides));
@@ -683,9 +683,9 @@ export async function bootstrap({
       onFloor: () => onFloor.value,
       available: (slots) =>
         glassAvailable.value && fitsGlass(slots) && (!onFloor.value || clearThrow.value),
-      submit: (command) => {
+      submit: (command, gesture) => {
         speech.noteLocalCommand(command.type);
-        client.submit(command, (id) => glass.expect(id));
+        client.submit(command, (id) => glass.expect(id, gesture));
       },
     },
     submit: (command) => {

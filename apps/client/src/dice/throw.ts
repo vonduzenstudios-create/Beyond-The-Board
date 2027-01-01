@@ -1,6 +1,9 @@
 import { MINIATURE_SCALE, type ThrowFloor } from './floor';
 import {
   DEFAULT_TABLE,
+  DEFAULT_GESTURE,
+  throwFromGesture,
+  type GestureSample,
   DiceTable,
   createD10,
   createDie,
@@ -63,7 +66,21 @@ function dieStyle(set: string | undefined, index: number) {
   return (set ? set === 'A' : index % 2 === 0) ? IVORY : CRIMSON;
 }
 
-export function planThrow(result: CombatDice, random: () => number, floor?: ThrowFloor) {
+/** Leave space for the spread of a four-die group on the glass. */
+export function cupRelease(samples: readonly GestureSample[], random: () => number) {
+  return throwFromGesture(samples, samples.at(-1)?.t ?? 0, tray, random, {
+    ...DEFAULT_GESTURE,
+    wallMargin: 0.065,
+    maxSpeed: 1.6,
+  });
+}
+
+export function planThrow(
+  result: CombatDice,
+  random: () => number,
+  floor?: ThrowFloor,
+  gesture?: readonly GestureSample[],
+) {
   const requests = result.rawDice.flatMap(({ sides, value }): DieRequest[] => {
     if (sides !== 100) return [{ shape: createDie(`d${sides}`), target: value }];
     const { tens, units } = splitPercentile(value);
@@ -88,7 +105,9 @@ export function planThrow(result: CombatDice, random: () => number, floor?: Thro
           position: vec(requests.length === 1 ? -size * 0.12 : 0, 0.033, 0),
           linearVelocity: vec(toss.linearVelocity.x * 0.46, 0.09, toss.linearVelocity.z * 0.6),
         }
-      : { ...toss, position: vec(-0.108, 0.068, toss.position.z) };
+      : gesture?.length
+        ? cupRelease(gesture, random).params
+        : { ...toss, position: vec(-0.108, 0.068, toss.position.z) };
     const throws = groupThrows(
       release,
       requests.map((r) => r.shape),
@@ -174,10 +193,11 @@ export async function prepareThrow(
   renderer: WebGLRenderer,
   table: TabletopScene,
   walk?: { floor: ThrowFloor; valid: () => boolean },
+  gesture?: readonly GestureSample[],
 ): Promise<ThrowAnimation> {
   await initPhysics();
   if (walk && !walk.valid()) throw new Error('Throw surface changed');
-  const plan = planThrow(result, Math.random, walk?.floor);
+  const plan = planThrow(result, Math.random, walk?.floor, gesture);
   const overlay = new Scene();
   const light = new DirectionalLight(0xffefd6, 2.2);
   light.position.set(-2, 5, 2);

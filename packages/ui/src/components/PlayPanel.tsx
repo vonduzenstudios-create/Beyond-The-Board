@@ -8,6 +8,7 @@ import type { CombatModel } from '../view-models/combat';
 import { CharacterSheetBody } from './CharacterSheetView';
 import { AdventureTools } from './AdventureTools';
 import { Dictation } from './Dictation';
+import { ThrowButton } from './ThrowButton';
 import { CombatPanel } from './CombatPanel';
 import { SurvivalPanel } from './SurvivalPanel';
 import { ResourceTrackerView } from './ResourceTrackerView';
@@ -661,14 +662,7 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
             Roll {prompt.dice}
           </button>
           {play.rollOnGlass.value && (
-            <button
-              type="button"
-              class="button"
-              onClick={play.rollOnGlass.value}
-              title="Watch the dice land. Press Escape to skip."
-            >
-              {play.rollOnFloor.value ? 'Throw on floor' : 'Throw on glass'}
-            </button>
+            <ThrowButton submit={play.rollOnGlass.value} floor={play.rollOnFloor.value} />
           )}
         </div>
       )}

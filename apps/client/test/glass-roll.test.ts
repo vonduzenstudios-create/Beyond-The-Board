@@ -4,7 +4,7 @@ import { cosmeticRandom, initPhysics, resultFace, visualOrientation } from '@btb
 import type { CombatDice, GameEvent } from '@btb/protocol';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { GlassRoll, fitsGlass, physicalDice } from '../src/app/glass-roll';
-import { planThrow } from '../src/dice/throw';
+import { planThrow, cupRelease } from '../src/dice/throw';
 
 const roll: CombatDice = {
   initiatedBy: 'player',
@@ -64,6 +64,21 @@ describe('the desktop glass watches only one committed command', () => {
     },
   );
 
+  it('keeps a private copy of motion for its own command and drops it on a view change', () => {
+    const prepare = vi.fn().mockResolvedValue(animation());
+    const glass = new GlassRoll(prepare);
+    const samples = [{ x: 0.08, z: 0, t: 1 }];
+    glass.expect('ours', samples);
+    samples[0]!.x = 5;
+    glass.receive(update(event('CheckRolled', roll, 'other')));
+    expect(prepare).not.toHaveBeenCalled();
+    glass.receive(update(event('CheckRolled')));
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(roll, [{ x: 0.08, z: 0, t: 1 }]);
+    glass.expect('next', samples);
+    glass.changePerspective();
+    glass.receive(update(event('AttackRolled', roll, 'next')));
+    expect(prepare).toHaveBeenLastCalledWith(roll);
+  });
   it('discards a pending command and an in-flight load on resync, without losing a newer throw', async () => {
     const stale = animation(),
       next = animation();
@@ -215,6 +230,38 @@ describe('the visible tabletop faces', () => {
     expect(
       planThrow({ ...dice, kept: [3, 4] }, cosmeticRandom(123)).every((d) => !d.kept && !d.set),
     ).toBe(true);
+  });
+  it('uses the gesture to shape a drop or bounded flick and lands both committed faces', () => {
+    const flick = [
+      { t: 0, x: 0, z: 0 },
+      { t: 0.02, x: 0.06, z: -0.06 },
+      { t: 0.04, x: 0.24, z: -0.24 },
+    ];
+    const drop = [...flick, { t: 0.6, x: 0.02, z: 0.01 }];
+    const fast = cupRelease(flick, cosmeticRandom(97));
+    const soft = cupRelease(drop, cosmeticRandom(97));
+    expect(fast.speed).toBe(1.6);
+    expect(fast.params.linearVelocity.x).toBeGreaterThan(0);
+    expect(fast.params.linearVelocity.z).toBeLessThan(0);
+    expect(fast.params.position.x - fast.params.position.z).toBeLessThan(0.192);
+    expect(soft.gentle).toBe(true);
+    for (const [samples, expected] of [
+      [flick, fast],
+      [drop, soft],
+    ] as const) {
+      const plan = planThrow(roll, cosmeticRandom(2026), undefined, samples);
+      const center =
+        plan.reduce((sum, d) => sum + d.trajectory.sample(0).position.x, 0) / plan.length;
+      expect(center).toBeCloseTo(expected.params.position.x, 3);
+      expect(
+        plan.map(
+          (d) =>
+            resultFace(d.shape, visualOrientation(d.trajectory.finalOrientation(), d.symmetry))
+              .label,
+        ),
+      ).toEqual([7, 17]);
+      expect(plan.map((d) => d.kept)).toEqual([true, false]);
+    }
   });
   it('uses committed faces for advantage, disadvantage, ties and 100', () => {
     const faces = (result: CombatDice) =>

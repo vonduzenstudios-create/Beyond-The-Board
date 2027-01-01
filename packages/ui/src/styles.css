@@ -1025,6 +1025,54 @@ summary:focus-visible {
 .roll__button {
   font-size: 1.05rem;
 }
+.roll__throw {
+  cursor: grab;
+  user-select: none;
+}
+.roll__throw:active {
+  cursor: grabbing;
+}
+.roll__gesture {
+  align-self: center;
+}
+.roll__cup {
+  position: fixed;
+  z-index: 200;
+  pointer-events: none;
+  width: 2rem;
+  height: 2.3rem;
+  transform: translate(-50%, -70%);
+  border-radius: 42% 42% 32% 32% / 16% 16% 10% 10%;
+  border: 1px solid #f3cc82;
+  background:
+    linear-gradient(
+      to bottom,
+      transparent 72%,
+      #8c4d24 72% 76%,
+      #efc580 76% 80%,
+      #5e2d1a 80% 85%,
+      transparent 85%
+    ),
+    linear-gradient(100deg, #532718, #a35d35 30%, #784126 62%, #351b14);
+  box-shadow: 0 5px 11px #100a08aa;
+}
+.roll__cup::before {
+  content: '';
+  display: block;
+  height: 23%;
+  border-radius: 50%;
+  border-bottom: 1px solid #ddae66;
+  background: #61311e;
+}
+.roll__cup::after {
+  content: '';
+  display: block;
+  width: 0.43rem;
+  height: 0.43rem;
+  margin: 0.19rem auto;
+  border: 1px solid #efc580;
+  transform: rotate(45deg);
+}
 .roll__default {
   white-space: nowrap;
 }

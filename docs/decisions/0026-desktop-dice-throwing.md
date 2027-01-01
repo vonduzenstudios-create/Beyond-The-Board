@@ -147,6 +147,21 @@ lower when a target is near full health. The optional dice field leaves older
 transcript entries readable. The normal command id, visibility, manual input and
 reconnect rules still apply.
 
+## Dragging from the desktop roll prompt (#392)
+
+In table view a mouse or pen can drag a covered cup directly from Throw
+on glass. No die or face is visible before the session has committed the
+result. The earlier visible pickup and moving 3D cup remain lab features.
+A short click or keyboard activation uses the regular throw.
+
+A CSS pixel of travel represents a millimetre across the tray. The planner
+caps release speed at 1.6 m/s and leaves 65 mm inside the rails to fit a
+group of up to four dice. Keep the last 32 samples in the initiating client
+only. Ignore stale releases and cancel on Escape, lost capture, lost focus,
+visibility or prompt changes. Changing perspective after submitting drops
+the gesture and retains the command id until the matching event arrives.
+The floor uses its usual safe landing.
+
 ## Savage Attacker dice (#381)
 
 A damage throw can compare two weapon sets. Use the recorded kept faces
