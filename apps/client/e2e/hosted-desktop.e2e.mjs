@@ -824,11 +824,52 @@ async function exercise(browser, base) {
   await page.getByRole('button', { name: 'End Concentration', exact: true }).click();
   await concentrating.waitFor({ state: 'hidden' });
   await checkArmor(armor);
+  // Use only the public controls, including the host's condition editor.
+  // Compare the same targets before spending an action or a spell slot.
+  await startAs(/Eli Vale/, /^Play as Eli/i);
+  await restToggle.click();
+  await begin.click();
+  await rest.locator('summary').filter({ hasText: 'Prepare spells' }).click();
+  await prepare(1, 'burning-hands');
+  await rest.getByRole('button', { name: 'Finish Long Rest' }).click();
+  await begin.waitFor();
+  await restToggle.click();
+  await doors.getByRole('button', { name: /^Open cellar hatch$/i }).click();
+  await doors.getByRole('button', { name: /^Descend stairs$/i }).click();
+  await doors.getByRole('button', { name: /^Climb back up$/i }).waitFor({ timeout: 90000 });
+  await page.getByRole('button', { name: /^Start a fight/ }).click();
+  await startTurn();
+  await rulesToggle.click();
+  await rules.getByText('Correct a condition', { exact: true }).click();
+  const foes = await conditionTarget
+    .locator('option')
+    .evaluateAll((options) =>
+      options.filter((o) => o.value && !o.textContent.startsWith('Eli')).map((o) => o.value),
+    );
+  assert.ok(foes.length);
+  for (const id of foes) {
+    await conditionTarget.selectOption(id);
+    await rules.getByRole('button', { name: 'Apply paralyzed', exact: true }).click();
+    await rules.getByRole('button', { name: 'Remove paralyzed', exact: true }).waitFor();
+  }
+  await rulesToggle.click();
+  await page.getByRole('button', { name: 'Spellbook', exact: true }).first().click();
+  await spells.getByRole('button', { name: 'Burning Hands', exact: true }).click();
+  const cone = spells.getByRole('group', { name: 'Burning Hands targets' });
+  const risk = cone.getByRole('button', { name: /Paralyzed · Automatic Dex save failure/ }).first();
+  await risk.click();
+  assert.doesNotMatch(await risk.innerText(), /Cover/);
+  await cone.getByRole('button', { name: /^Cast Burning Hands / }).waitFor();
+  await spells.getByRole('button', { name: 'Thunderwave', exact: true }).click();
+  const cube = spells.getByRole('group', { name: 'Thunderwave targets' });
+  await cube.waitFor();
+  assert.doesNotMatch(await cube.innerText(), /Dex save/);
   assert.deepEqual(errors, []);
   console.info(
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
+    'Burning Hands automatic save warning and Thunderwave comparison,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',
   );
 }

@@ -16,7 +16,7 @@ import {
   weaponBlocked,
   spellTargetHint,
   attackTargetHint,
-  coverText,
+  areaTargetHint,
   concentrationText,
   masteryHint,
   masteryName,
@@ -726,13 +726,14 @@ function SpellRow({
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(spell.level);
   const [description, setDescription] = useState('');
-  const turn = combat.encounter.value!.turn!;
+  const encounter = combat.encounter.value!;
+  const turn = encounter.turn!;
   const levels = spell.slots;
   const level = levels.includes(selected) ? selected : (levels[0] ?? spell.level);
   const problem = spellProblem(spell, turn, level);
   const preview = combat.areaPreview.value;
   const area = preview?.spell === spell ? preview : undefined;
-  const shortcut = open && !problem ? foesOnlyArea(spell, combat.encounter.value!) : undefined;
+  const shortcut = open && !problem ? foesOnlyArea(spell, encounter) : undefined;
   const landing = area?.landing;
   const choice = landing ?? area?.direction;
   const compass = open && choice ? facing?.value : undefined;
@@ -911,7 +912,9 @@ function SpellRow({
               }
             >
               {a.direction} ·{' '}
-              {a.targets.map((id) => name(id) + coverText(a, id, true)).join(', ') || 'Empty'}
+              {a.targets
+                .map((id) => name(id) + areaTargetHint(encounter, spell, a, id))
+                .join(', ') || 'Empty'}
             </button>
           ))}
           {view && area && bearing && look && (

@@ -249,6 +249,11 @@ select a direction to check the cone, including allies and targets with Half
 Cover. Confirm the cast or type “I cast Burning Hands east.” The host rolls
 one damage total and checks a separate Dexterity save for each creature.
 
+Check for **Automatic Dex save failure** beside a Paralyzed or unconscious
+creature before confirming Burning Hands, Lightning Bolt or Fireball.
+Cover cannot help without a roll. Restrained adds Disadvantage to a
+Dexterity save. Thunderwave and Shatter use Constitution instead.
+
 A level-five Wizard who prepares Lightning Bolt can aim along any of eight
 compass directions. The preview extends up to 20 squares. Check for allies
 before confirming, or type “I cast Lightning Bolt northeast.”
@@ -619,7 +624,9 @@ The same page reloads for Ava. She prepares Shield of Faith and
 Protection from Poison at a Long Rest, descends and starts combat.
 The browser checks both spells in her Spellbook, casts Shield of Faith
 and compares Armor Class in initiative and Party before and after
-ending concentration.
+ending concentration. A third game prepares Burning Hands for Eli.
+The browser applies paralysis to visible foes and compares the warning
+on Burning Hands with the Constitution save on Thunderwave.
 The browser uses a fresh context
 with no connection to a game server. This checks software behavior only.
 Aldric's responses require independent live Haiku evidence. Runner graphics timings

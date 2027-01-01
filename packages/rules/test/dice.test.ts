@@ -2,6 +2,7 @@ import { scriptedRandomSource } from '@btb/core';
 import { describe, expect, it } from 'vitest';
 import {
   abilityModifier,
+  areaSaveAbility,
   consequenceWithinBound,
   combatSpellRule,
   spellGroupProblem,
@@ -13,6 +14,28 @@ import {
   rollVirtualDice,
   type DiceRequest,
 } from '../src';
+
+it('maps each damaging area to its save ability and excludes Magic Missile (#643)', () => {
+  expect(
+    [
+      'thunderwave',
+      'shatter',
+      'burning-hands',
+      'lightning-bolt',
+      'fireball',
+      'magic-missile',
+      undefined,
+    ].map(areaSaveAbility),
+  ).toEqual([
+    'constitution',
+    'constitution',
+    'dexterity',
+    'dexterity',
+    'dexterity',
+    undefined,
+    undefined,
+  ]);
+});
 
 const persuasionWithAdvantage: DiceRequest = {
   purpose: 'ability-check',
