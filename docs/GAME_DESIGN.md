@@ -35,6 +35,13 @@ before narration. The updated world determines the party's next choices.
 
 ## Desktop display
 
+**Help → Desktop frame limit** sets a target of 30 or 60 frames per
+second for drawing the 3D scene. Choose 30 to reduce graphics work on
+a busy PC. The default follows the display. Controls and walking use
+the same clock at every setting. Visible dice throws still follow the
+display. This setting stays in this browser and is independent of
+resolution.
+
 **Help → Desktop 3D resolution** adjusts the tabletop and first-person view.
 Choose 75% or 50% to draw fewer pixels. Fine details may look softer. The
 menus stay sharp and the view covers the same area. Choose 100% to restore

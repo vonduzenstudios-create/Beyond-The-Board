@@ -58,7 +58,7 @@ import {
   rememberPointerLook,
 } from '../walk/walk-mode';
 import { Arrival } from './arrival';
-import { rememberResolution } from './desktop-preferences';
+import { rememberResolution, rememberFrameLimit, DesktopFrameLimit } from './desktop-preferences';
 import { SpeechDirector } from '../speech/director';
 import { browserEngine } from '../speech/engine';
 import { localSettingsStore } from '../speech/settings';
@@ -143,6 +143,7 @@ export async function bootstrap({
 
   const ui = createUiState();
   rememberResolution(ui.renderPercent);
+  rememberFrameLimit(ui.frameLimit);
   rememberWalkingSpeed(ui.walkPercent);
   rememberSnapTurn(ui.snapTurn);
   rememberPointerLook(ui);
@@ -898,8 +899,10 @@ export async function bootstrap({
   );
 
   // Sizing and the frame loop. The same loop drives desktop and XR frames.
+  const drawLimit = new DesktopFrameLimit();
   const resize = (): void => {
     if (!desktop() || renderer.xr.isPresenting) return;
+    drawLimit.reset();
     const { clientWidth, clientHeight } = container;
     const ratio = desktopPixelRatio(window.devicePixelRatio, ui.renderPercent.value);
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
@@ -930,7 +933,7 @@ export async function bootstrap({
   const timer = new Timer();
   timer.connect(document);
   renderer.setAnimationLoop((timestamp) => {
-    perf.beginFrame(performance.now());
+    const frameStart = performance.now();
     timer.update(timestamp);
     const dt = Math.min(timer.getDelta(), 0.1);
     glassAvailable.value =
@@ -969,6 +972,15 @@ export async function bootstrap({
         throwFloor(view, eye, scene.board.walkFixtures, count)
       );
     }
+    if (
+      !drawLimit.shouldDraw(
+        timestamp,
+        ui.frameLimit.peek(),
+        !desktop() || renderer.xr.isPresenting || glass.active,
+      )
+    )
+      return;
+    perf.beginFrame(frameStart);
     renderer.render(scene.scene, glass.camera ?? scene.camera);
     glass.draw(dt);
     if (gated && gate?.isConnected && enter?.disabled && enter.onclick && scene.worldPresentation) {

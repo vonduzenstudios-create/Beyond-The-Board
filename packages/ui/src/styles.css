@@ -448,6 +448,7 @@ summary:focus-visible {
   gap: 0.4rem;
 }
 #walk-look-info,
+#frame-limit-info,
 #render-scale-info,
 #walk-turn-info,
 #walk-pace-info {

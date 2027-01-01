@@ -1,7 +1,80 @@
 import { desktopPixelRatio } from '@btb/rendering';
 import { createUiState } from '@btb/ui';
 import { expect, it } from 'vitest';
-import { rememberResolution } from '../src/app/desktop-preferences';
+import {
+  rememberResolution,
+  rememberFrameLimit,
+  DesktopFrameLimit,
+} from '../src/app/desktop-preferences';
+
+it.each([30, 60, 75, 90, 120, 144, 165])(
+  'paces desktop draws on a %i Hz clock independent of simulation (#481)',
+  (hz) => {
+    for (const limit of [0, 30, 60] as const) {
+      const gate = new DesktopFrameLimit();
+      let drawn = 0;
+      for (let i = 0; i < 10 * hz; i++) if (gate.shouldDraw((1000 * i) / hz, limit, false)) drawn++;
+      expect(drawn).toBe(10 * (limit === 0 ? hz : Math.min(hz, limit)));
+    }
+  },
+);
+it('forgets the old deadline across pauses, clock changes, resizes, dice and XR (#481)', () => {
+  const gate = new DesktopFrameLimit();
+  const tick = (ms: number, limit: 0 | 30 | 60 = 30, active = false) =>
+    gate.shouldDraw(ms, limit, active);
+  expect([0, 8, 19, 34, 48, 67, 1000, 1004, 1032, 1034].map((t) => tick(t))).toEqual([
+    true,
+    false,
+    false,
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+  ]);
+  expect(tick(1035, 60)).toBe(true);
+  expect(tick(1036, 60)).toBe(false);
+  expect(tick(1037, 60, true)).toBe(true);
+  expect(tick(1038, 60, true)).toBe(true);
+  expect(tick(1039, 60)).toBe(true);
+  expect(tick(1040, 60)).toBe(false);
+  expect(tick(1, 60)).toBe(true);
+  gate.reset();
+  expect(tick(2, 60)).toBe(true);
+  expect(tick(3, 0)).toBe(true);
+  expect(tick(4, 0)).toBe(true);
+});
+it('uses only a saved supported frame limit and tolerates blocked storage (#481)', () => {
+  const saved = new Map([
+    ['btb.frameLimit', '15'],
+    ['btb.renderPercent', '50'],
+  ]);
+  const storage = () => ({
+    getItem: (k: string) => saved.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      saved.set(k, v);
+    },
+  });
+  const ui = createUiState(),
+    stop = rememberFrameLimit(ui.frameLimit, storage);
+  expect(ui.frameLimit.value).toBe(0);
+  ui.frameLimit.value = 30;
+  stop();
+  ui.frameLimit.value = 60;
+  const next = createUiState(),
+    done = rememberFrameLimit(next.frameLimit, storage);
+  expect(next.frameLimit.value).toBe(30);
+  expect(saved.get('btb.renderPercent')).toBe('50');
+  done();
+  const off = rememberFrameLimit(next.frameLimit, () => {
+    throw Error('Storage disabled');
+  });
+  next.frameLimit.value = 60;
+  expect(saved.get('btb.frameLimit')).toBe('30');
+  off();
+});
 
 it('scales each desktop dimension after capping device density (#442)', () => {
   expect(desktopPixelRatio(1, 100)).toBe(1);

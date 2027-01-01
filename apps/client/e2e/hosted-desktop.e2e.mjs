@@ -172,6 +172,12 @@ async function exercise(browser, base) {
   await page.getByText('G · One combat step', { exact: true }).waitFor({ state: 'visible' });
   await page.getByText('G · Move past a creature', { exact: true }).waitFor({ state: 'visible' });
   await page.getByText(/G · Walk past appears/).waitFor({ state: 'visible' });
+  const fps = page.getByRole('combobox', { name: 'Desktop frame limit' });
+  assert.equal(await fps.inputValue(), '0');
+  for (const rate of ['60', '30']) {
+    await fps.selectOption(rate);
+    assert.equal(await fps.inputValue(), rate);
+  }
   const resolution = page.getByRole('combobox', { name: 'Desktop 3D resolution' });
   assert.equal(await resolution.inputValue(), '100');
   const canvas = page.locator('canvas#scene');
@@ -205,6 +211,7 @@ async function exercise(browser, base) {
   await pace.waitFor({ state: 'hidden' });
   await help.click();
   assert.equal(await pace.inputValue(), '50');
+  assert.equal(await fps.inputValue(), '30');
   assert.equal(await turning.inputValue(), 'snap');
   assert.equal(await sensitivity.inputValue(), '75');
   assert.equal(await invert.isChecked(), true);
@@ -360,7 +367,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit',
   );
 }
 
