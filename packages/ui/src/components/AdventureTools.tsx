@@ -56,10 +56,10 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
     return () => window.removeEventListener('keydown', keydown);
   }, []);
   const [search, setSearch] = useState('');
-  const [review, setReview] = useState(false);
+  const [review, setReview] = useState<'notes' | 'dice' | 'events'>('notes');
   useEffect(() => {
-    if (tab !== 'Journal' || !view.you.isHost) setReview(false);
-  }, [tab, view.you.isHost]);
+    if (tab !== 'Journal' || (!view.you.isHost && review === 'events')) setReview('notes');
+  }, [tab, view.you.isHost, review]);
   const details = character?.details;
   const wearer = view.creatures.find(
     (c) => c.entityId === character?.entityId && c.controlledBy === view.you.playerId,
@@ -301,28 +301,38 @@ export function AdventureTools({ view, play, character, handouts, combat }: Prop
           )}
           {tab === 'Journal' && (
             <>
-              {view.you.isHost && (
-                <div class="adventure-nav" role="group" aria-label="Journal view">
+              <div class="adventure-nav" role="group" aria-label="Journal view">
+                <button
+                  type="button"
+                  class="chip"
+                  aria-pressed={review === 'notes'}
+                  onClick={() => setReview('notes')}
+                >
+                  Discoveries
+                </button>
+                <button
+                  type="button"
+                  class="chip"
+                  aria-pressed={review === 'dice'}
+                  onClick={() => setReview('dice')}
+                >
+                  Dice history
+                </button>
+                {view.you.isHost && (
                   <button
                     type="button"
                     class="chip"
-                    aria-pressed={!review}
-                    onClick={() => setReview(false)}
-                  >
-                    Discoveries
-                  </button>
-                  <button
-                    type="button"
-                    class="chip"
-                    aria-pressed={review}
-                    onClick={() => setReview(true)}
+                    aria-pressed={review === 'events'}
+                    onClick={() => setReview('events')}
                   >
                     Event review
                   </button>
-                </div>
-              )}
-              {view.you.isHost && review ? (
-                <EventReview log={play.log.value} />
+                )}
+              </div>
+              {review === 'dice' ? (
+                <EventReview key={'dice-' + view.you.playerId} log={play.log.value} diceOnly />
+              ) : view.you.isHost && review === 'events' ? (
+                <EventReview key={'events-' + view.you.playerId} log={play.log.value} />
               ) : (
                 <>
                   <h3>Journal · {view.journal.length}</h3>

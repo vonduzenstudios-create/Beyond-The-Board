@@ -141,6 +141,135 @@ it('reviews the public record without sending a command, changing the draft or e
   }
 });
 
+it('offers a guest shared dice, excludes text and private rolls, and replaces results on reconnect', async () => {
+  const ui = createUiState(),
+    sent: CommandInput[] = [];
+  const play = createPlayModel({ ui, submit: (command) => sent.push(command), hostNow: () => 0 });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const dice = {
+    initiatedBy: 'player',
+    method: 'virtual',
+    rawDice: [{ sides: 20, value: 9 }],
+    kept: [9],
+    modifierTotal: 4,
+    total: 13,
+  };
+  const rows = [
+    {
+      kind: 'roll',
+      actorId: 'a',
+      adjudicationId: 1,
+      ability: 'wisdom',
+      success: true,
+      openEnded: true,
+      ...dice,
+    },
+    { kind: 'initiative', creatureId: 'a', dice: { ...dice, initiatedBy: 'system' } },
+    {
+      kind: 'attack',
+      attackerId: 'a',
+      targetId: 'b',
+      attackName: 'Bow',
+      hit: true,
+      edge: 'none',
+      dice: { ...dice, method: 'manual' },
+    },
+    { kind: 'combat-action', creatureId: 'a', label: 'takes cover' },
+    { kind: 'damage', targetId: 'b', amount: 2, damageType: 'fire' },
+    { kind: 'damage', targetId: 'b', amount: 13, damageType: 'cold', dice },
+    { kind: 'combat-action', creatureId: 'a', label: 'regains 3 HP', dice },
+    {
+      kind: 'attack',
+      attackerId: 'a',
+      targetId: 'b',
+      attackName: 'Private weapon',
+      hit: true,
+      edge: 'none',
+      dice,
+    },
+  ];
+  const draw = async (fresh = false) => {
+    const view = {
+      seq: 20,
+      you: { playerId: 'guest', isHost: false, characterIds: ['a'] },
+      gameMasterId: 'aldric',
+      creatures: [
+        { entityId: 'a', name: 'Scout', controlledBy: 'guest', position: { x: 300, y: 0, z: 300 } },
+      ],
+      location: { id: 'field' },
+      encounter: null,
+      objects: [],
+      journal: [],
+      objectives: [],
+      adventureState: [],
+      queue: [],
+      chronicle: [],
+      handouts: [],
+      transcript: fresh
+        ? []
+        : rows.map((item, i) => ({ item, seq: i + 1, private: i === rows.length - 1 })),
+    } as unknown as PlayerView;
+    await act(() => {
+      ui.view.value = view;
+      render(
+        h(AdventureTools, {
+          view,
+          play,
+          character: undefined,
+          combat: undefined,
+          handouts: createHandoutReader(),
+        }),
+        host,
+      );
+    });
+  };
+  try {
+    await draw();
+    await act(() => {
+      play.draft.value = 'I wait.';
+    });
+    await click(host, 'Journal');
+    expect(host.textContent).not.toContain('Event review');
+    await click(host, 'Dice history');
+    const results = () =>
+      [...host.querySelectorAll('.event-review__entries li')].map((row) => row.textContent);
+    expect(results()).toHaveLength(5);
+    expect(results()[0]).toContain('Healing · Virtual');
+    expect(results()[1]).toContain('Damage · Virtual');
+    expect(results()[2]).toContain('Attack · Manual');
+    expect(results()[3]).toContain('Initiative · Automatic');
+    expect(results()[4]).toContain('Check · Virtual');
+    expect(results().join(' ')).not.toMatch(/Private weapon|takes cover|fire damage|Success|vs DC/);
+    const search = host.querySelector<HTMLInputElement>('[aria-label="Search dice history"]')!;
+    await act(() => {
+      search.value = 'manual';
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(results()).toHaveLength(1);
+    expect(results()[0]).toContain('Bow');
+    const type = host.querySelector<HTMLSelectElement>('[aria-label="Roll type"]')!;
+    await act(() => {
+      type.value = 'Healing';
+      type.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(host.textContent).toContain('No matching rolls.');
+    await click(host, 'Clear filters');
+    await draw();
+    expect(results()).toHaveLength(5);
+    await draw(true);
+    expect(host.textContent).toContain('No shared rolls yet.');
+    expect(results()).toHaveLength(0);
+    await click(host, 'Discoveries');
+    expect(host.querySelector('.event-review')).toBeNull();
+    expect(sent).toEqual([]);
+    expect(play.draft.value).toBe('I wait.');
+  } finally {
+    render(null, host);
+    host.remove();
+  }
+});
+
 it('omits provisional text and preserves the event order provided to other panels', async () => {
   const host = document.createElement('div');
   const log = [

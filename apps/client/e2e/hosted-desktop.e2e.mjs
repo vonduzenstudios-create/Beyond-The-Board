@@ -226,12 +226,23 @@ async function exercise(browser, base) {
   await page.getByRole('heading', { name: 'Known places' }).waitFor();
   assert.equal(await terrain.count(), 0);
   await travel.click();
+  const journal = page.getByRole('button', { name: 'Journal', exact: true }).first();
+  await journal.click();
+  await page.getByRole('button', { name: 'Dice history', exact: true }).click();
+  const types = page.getByRole('combobox', { name: 'Roll type', exact: true });
+  await types.selectOption('Damage');
+  assert.equal(await types.inputValue(), 'Damage');
+  await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+  assert.equal(await types.inputValue(), 'all');
+  await page.getByRole('button', { name: 'Discoveries', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Search journal' }).waitFor();
+  await journal.click();
   assert.deepEqual(errors, []);
   console.info(
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history',
   );
 }
 
