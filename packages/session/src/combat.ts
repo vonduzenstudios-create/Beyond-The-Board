@@ -996,8 +996,19 @@ export function attackEdges(
     )
   )
     edges.push({ effect: 'advantage', label: 'Vex', provenance: 'srd-5.2.1' });
+  // SRD 5.2.1 p. 14. A known square with a clear path can be out of
+  // personal sight. Evaluate both directions before either side is revealed.
+  // Keep the more specific Blinded and Hidden labels where they apply.
+  const seenByTarget = seesAttacker(world, state, target, attacker);
   if (effectOn(state, attacker.entityId, 'hidden'))
     edges.push({ effect: 'advantage', label: 'Hidden', provenance: 'srd-5.2.1' });
+  else if (!seenByTarget && !effectOn(state, target.entityId, 'blinded'))
+    edges.push({ effect: 'advantage', label: 'Unseen attacker', provenance: 'srd-5.2.1' });
+  if (
+    !effectOn(state, attacker.entityId, 'blinded') &&
+    !seesAttacker(world, state, attacker, target)
+  )
+    edges.push({ effect: 'disadvantage', label: 'Unseen target', provenance: 'srd-5.2.1' });
   if (effectOn(state, attacker.entityId, 'prone'))
     edges.push({ effect: 'disadvantage', label: 'Prone attacker', provenance: 'srd-5.2.1' });
   if (effectOn(state, target.entityId, 'prone'))
@@ -1025,7 +1036,7 @@ export function attackEdges(
   if (
     effects.some((e) => e.kind === 'dodge') &&
     combatSpeed(world, state, target) > 0 &&
-    seesAttacker(world, state, target, attacker)
+    seenByTarget
   )
     edges.push({ effect: 'disadvantage', label: 'Dodge', provenance: 'srd-5.2.1' });
   if (helpedAgainst(state, attacker.entityId, target.entityId))

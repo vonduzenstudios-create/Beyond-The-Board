@@ -197,6 +197,15 @@ cost, Bonus Action, healing and optional cure in one event. Restore
 consciousness through the usual healing path. There is no roll or spell
 slot. A Long Rest restores all points (SRD 5.2.1 pp. 53–54).
 
+## Personal sight on an attack (#417)
+
+For an otherwise legal attack, check the attacker's view of the target
+and the target's view of the attacker separately (SRD 5.2.1 p. 14).
+A known shot across stairs can have both Advantage and Disadvantage.
+Keep both reasons on the request and roll a single d20 when they cancel.
+This adds no targets, reveals no creature and leaves the separate clear
+path and sight requirements on spells intact.
+
 ## Weapon reach feedback (#266)
 
 For the active controller, each weapon can carry optional reach problems against
