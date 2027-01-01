@@ -19,7 +19,13 @@ import {
   type CombatModel,
 } from '../view-models/combat';
 import type { HandoutReader } from '../view-models/adventure';
-import { currentRegion, groundByRegion, objectsHere, type PlayModel } from '../view-models/play';
+import {
+  currentRegion,
+  groundByRegion,
+  objectsHere,
+  heldKeys,
+  type PlayModel,
+} from '../view-models/play';
 import { ResourceTrackerView } from './ResourceTrackerView';
 import { EventReview } from './EventReview';
 import { PackContents } from './PackContents';
@@ -154,7 +160,10 @@ export function AdventureTools({
           {tab === 'Inventory' && (
             <>
               <h3>In your possession</h3>
-              {carried.length === 0 && <p>No adventure items carried.</p>}
+              {!carried.length && !heldKeys(view, actor).length && (
+                <p>No adventure items carried.</p>
+              )}
+              <CarriedKeys view={view} actor={actor} />
               {carried.map((o) => (
                 <div key={o.id}>
                   <div class="adventure-row">
@@ -507,6 +516,29 @@ function Nearby({
         </details>
       ))}
       {!creatures.length && !objects.length && <p>No other creatures or objects listed here.</p>}
+    </section>
+  );
+}
+
+function CarriedKeys({ view, actor }: { view: PlayerView; actor: string | undefined }) {
+  const keys = heldKeys(view, actor);
+  if (!keys.length) return null;
+  const matches = view.objects.filter((o) => keys.includes(o.id));
+  const unknown = keys.length - matches.length;
+  return (
+    <section aria-label="Carried keys">
+      <h4>Keys</h4>
+      {matches.map((o) => (
+        <div key={o.id} class="adventure-row">
+          <span>Key to {o.name}</span>
+          <small>{o.state}</small>
+        </div>
+      ))}
+      {unknown > 0 && (
+        <small>
+          {unknown} {unknown === 1 ? 'key' : 'keys'} · Lock outside this view
+        </small>
+      )}
     </section>
   );
 }

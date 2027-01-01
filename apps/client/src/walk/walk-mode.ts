@@ -15,7 +15,7 @@ import {
   type GridCell,
   type GridMap,
 } from '@btb/spatial';
-import { doorAction, type UiState } from '@btb/ui';
+import { doorAction, heldKeys, type UiState } from '@btb/ui';
 import { rememberControl, type PreferenceStore as WalkStorage } from '../app/desktop-preferences';
 import { Color, Euler, Quaternion, Vector3 } from 'three';
 import type { GameClient } from '../net/game-client';
@@ -335,7 +335,8 @@ export class WalkMode {
     let action = '';
     if (door) {
       if (door.use === 'passage') action = 'Walk through ' + door.name;
-      else if (door.state === 'locked') action = door.name + ' · Locked';
+      else if (door.state === 'locked' && !heldKeys(view, this.characterId).includes(door.id))
+        action = door.name + ' · Locked';
       else action = 'E · ' + doorAction(view, this.characterId, door);
     }
     const talk = person ? 'T · Talk to ' + person.name : '';
@@ -1040,7 +1041,13 @@ export class WalkMode {
       const view = this.deps.ui.view.value;
       const door = view && facingDoor(view.objects, this.walker);
       if (!door) this.deps.ui.notify('Face a nearby door or choose one in the play panel.');
-      else this.deps.useDoor(door.id, this.characterId);
+      else {
+        if (door.state === 'locked' && view && heldKeys(view, this.characterId).includes(door.id)) {
+          this.clearInput();
+          this.releaseMouse();
+        }
+        this.deps.useDoor(door.id, this.characterId);
+      }
       return;
     }
     if (key === 'escape') {

@@ -152,6 +152,14 @@ rolls and combat, updates, places or narration. The list uses completed entries
 already visible to that player. Private exchanges are excluded. This view cannot
 change history, and its reach is limited to the entries retained in the current view.
 
+## Using a key
+
+Inventory lists the active character’s keys. A key names its lock only
+when that object appears in your current view. At a matching locked door,
+choose **Draft unlock** or face it in first person and press **E**. Review
+the text before sending it. The session still checks access and possession.
+Unlocking, opening and passing through the door are separate choices.
+
 ## Looking inside a pack
 
 In Inventory, Equipment or your character sheet, expand **Inside the pack**

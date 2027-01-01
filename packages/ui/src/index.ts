@@ -20,6 +20,7 @@ export {
 export {
   createPlayModel,
   doorAction,
+  heldKeys,
   suggestIntent,
   targetsIn,
   type PlayModel,

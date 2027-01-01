@@ -375,6 +375,58 @@ describe('the play view-model', () => {
     });
   });
 
+  it('drafts unlocking a visible door only for its key holder, without opening or crossing it (#448)', () => {
+    const gate = {
+      id: 'gate',
+      name: 'Brass gate',
+      kind: 'door',
+      state: 'locked',
+      description: '',
+      cells: [],
+    } satisfies PlayerView['objects'][number];
+    const current = view({ gameMasterId: 'aldric', objects: [gate] });
+    current.you.characterIds.push('warden');
+    Object.assign(current.creatures[0]!, { controlledBy: 'p1', keys: ['gate', 'unknown'] });
+    Object.assign(current.creatures[1]!, { controlledBy: 'p1', keys: ['gate'] });
+    const { model, sent, ui } = setup(current);
+    expect(doorAction(current, 'hero', gate)).toBe('Draft unlock · Brass gate');
+    model.useDoor('gate', 'warden');
+    model.useDoor('unknown');
+    model.useDoor('gate', 'hero', true);
+    expect(model.draft.value).toBe('');
+    ui.view.value = { ...current, encounter: {} as NonNullable<PlayerView['encounter']> };
+    model.useDoor('gate');
+    expect(model.draft.value).toBe('');
+    ui.view.value = current;
+    model.draft.value = 'I wave.';
+    model.chosenTargets.value = ['warden'];
+    model.useDoor('gate');
+    expect(model.draft.value).toBe('I wave.');
+    expect(model.targetIds.value).toEqual(['warden']);
+    model.draft.value = '';
+    model.useDoor('gate');
+    expect(model.draft.value).toBe('I unlock the brass gate with my key.');
+    expect(model.targetIds.value).toEqual(['gate']);
+    expect(gate.state).toBe('locked');
+    expect(sent).toEqual([]);
+    model.declare();
+    expect(sent).toEqual([
+      {
+        type: 'DeclareIntent',
+        payload: {
+          actorId: 'hero',
+          targetIds: ['gate'],
+          intentType: 'interact',
+          text: 'I unlock the brass gate with my key.',
+        },
+      },
+    ]);
+    current.creatures[0]!.keys = [];
+    expect(doorAction(current, 'hero', gate)).toBe('Brass gate (locked)');
+    model.useDoor('gate');
+    expect(model.draft.value).toBe('');
+    expect(sent).toHaveLength(1);
+  });
   it('does not guess among exits or cross locked or unrevealed ways', () => {
     const gate = {
       id: 'gate',
