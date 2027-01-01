@@ -2,7 +2,10 @@ import type { DamageDice, DamageType } from './weapons';
 
 /** SRD 5.2.1, Spells, individual entries. */
 export interface SpellRule {
-  readonly mode: 'attack' | 'automatic' | 'dexterity' | 'healing' | 'effect' | 'area';
+  readonly mode:
+    'attack' | 'automatic' | 'dexterity' | 'constitution' | 'healing' | 'effect' | 'area';
+  /** A successful single-target save still deals half damage. */
+  readonly halfOnSave?: true;
   readonly kind?:
     | 'party'
     | 'teleport'
@@ -221,6 +224,15 @@ export function combatSpellRule(
         dice: { count, die: 8 },
         type: 'cold',
         summary: 'Ranged attack · ' + count + 'd8 cold · Speed −10 ft',
+      };
+    case 'inflict-wounds':
+      return {
+        mode: 'constitution',
+        halfOnSave: true,
+        rangeFeet: 5,
+        dice: { count: level + 1, die: 10 },
+        type: 'necrotic',
+        summary: 'Touch · ' + (level + 1) + 'd10 necrotic · Constitution save for half',
       };
     case 'sacred-flame':
       return {

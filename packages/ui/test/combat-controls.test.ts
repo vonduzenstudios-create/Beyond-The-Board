@@ -876,6 +876,71 @@ const bolt = {
     targetId: 'c2',
   },
 };
+it.each(['typed', 'clicked'])(
+  'casts Inflict Wounds by touch (%s) with a single slot (#510)',
+  async (route) => {
+    const sent = await mountFight((f) => {
+      f.spells!.push({
+        ...f.spells![0]!,
+        name: 'Inflict Wounds',
+        id: 'inflict-wounds',
+        source: 'cleric',
+        level: 1,
+        slots: [1, 2],
+        rangeFeet: 5,
+        summary: 'Touch · 2d10 necrotic · Constitution save for half',
+        targets: ['c1'],
+      });
+    });
+    if (route === 'typed') {
+      await draft('I cast Inflict Wounds on wolf 2!');
+      expect(sent).toEqual([]);
+      await act(() => button('Cast').click());
+    } else {
+      await act(() => button('Spellbook').click());
+      await act(() => button('Inflict Wounds').click());
+      expect(root.textContent).toContain('2d10 necrotic · Constitution save for half');
+      await act(() => {
+        const slot = root.querySelector<HTMLSelectElement>('[aria-label="Inflict Wounds slot"]')!;
+        slot.value = '2';
+        slot.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(root.textContent).toContain('3d10 necrotic · Constitution save for half');
+      expect(sent).toEqual([]);
+      await act(() => button('Cast Inflict Wounds on Wolf · 2 · 5 ft').click());
+    }
+    expect(sent).toEqual([
+      {
+        ...bolt,
+        payload: {
+          ...bolt.payload,
+          spellId: 'inflict-wounds',
+          source: 'cleric',
+          level: route === 'typed' ? 1 : 2,
+          targetId: 'c1',
+        },
+      },
+    ]);
+  },
+);
+it('distinguishes a successful Constitution save from Potent Cantrip (#510)', async () => {
+  await mountFight((f) => {
+    f.roll = {
+      kind: 'damage',
+      attackId: 'inflict-wounds',
+      attackName: 'Inflict Wounds',
+      creatureId: 'c0',
+      targetId: 'c1',
+      rollId: 78,
+      yours: true,
+      deadlineAt: null,
+      spell: { level: 1, source: 'cleric', rays: 1, half: true },
+      request: { purpose: 'damage', terms: [{ count: 2, sides: 10 }], modifiers: [] },
+    };
+  });
+  expect(root.textContent).toContain('Inflict Wounds damage (Constitution save, half damage)');
+  expect(root.textContent).not.toContain('Potent Cantrip');
+});
 it('keeps ranged spell warnings on the target list and the final typed choice (#440)', async () => {
   const sent = await mountFight((f) => {
     const spell = f.spells!.find((s) => s.id === 'fire-bolt')!;

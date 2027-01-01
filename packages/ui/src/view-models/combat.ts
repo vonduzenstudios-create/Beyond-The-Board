@@ -1038,8 +1038,17 @@ export function combatRollLabel(roll: PendingCombatRoll, view: PlayerView | unde
       return `${roll.attackName ?? 'Attack'} against ${name(roll.targetId)}`;
     case 'healing':
       return roll.attackName + ' healing for ' + name(roll.targetId);
-    case 'damage':
-      return `${roll.attackName ?? ''} damage${roll.uncannyDodge ? ' (Uncanny Dodge, half damage)' : roll.spell?.half ? ' (Potent Cantrip, half damage)' : ''}${roll.critical ? ' (Critical Hit: dice doubled)' : ''}`.trim();
+    case 'damage': {
+      const half = roll.uncannyDodge
+        ? ' (Uncanny Dodge, half damage)'
+        : !roll.spell?.half
+          ? ''
+          : roll.attackId === 'inflict-wounds'
+            ? ' (Constitution save, half damage)'
+            : ' (Potent Cantrip, half damage)';
+      const critical = roll.critical ? ' (Critical Hit: dice doubled)' : '';
+      return `${roll.attackName ?? ''} damage${half}${critical}`.trim();
+    }
   }
 }
 

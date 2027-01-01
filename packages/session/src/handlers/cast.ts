@@ -281,15 +281,16 @@ export function cast(
   }
   let saved = false,
     description = label;
-  if (rule.mode === 'dexterity') {
-    const result = save(world, state, target, 'dexterity', dc, events);
+  const halfOnSave = prepared.potent || rule.halfOnSave;
+  if (rule.mode === 'dexterity' || rule.mode === 'constitution') {
+    const result = save(world, state, target, rule.mode, dc, events);
     saved = result.success;
     description +=
-      ' · Dex save ' +
+      (rule.mode === 'constitution' ? ' · Constitution save ' : ' · Dex save ') +
       result.total +
       ' vs DC ' +
       dc +
-      (saved ? (prepared.potent ? ' succeeds, half damage' : ' succeeds, no damage') : ' fails');
+      (saved ? (halfOnSave ? ' succeeds, half damage' : ' succeeds, no damage') : ' fails');
   }
   let effect: CombatEffect | undefined;
   if (option.kind === 'weapon') {
@@ -317,7 +318,7 @@ export function cast(
       effect,
     }),
   );
-  if (saved && !prepared.potent) return accept(...events);
+  if (saved && !halfOnSave) return accept(...events);
   const attack = option.healing ? undefined : spellAttack(prepared, rule);
   const request =
     rule.mode === 'attack'
