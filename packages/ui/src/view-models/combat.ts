@@ -83,11 +83,16 @@ function sizeProblem(actor?: CreatureView, target?: CreatureView) {
     : undefined;
 }
 
-// Visible single-cell creatures only. The session still checks reach, walls
-// and every other condition when the player actually requests a roll.
-function separation(actor: CreatureView | undefined, target: CreatureView | undefined) {
-  if (!actor || !target || footprintCells(actor.size) > 1 || footprintCells(target.size) > 1)
-    return undefined;
+// When either participant covers multiple squares, use the session's
+// measurement. Distance alone never indicates an open path.
+function separation(
+  actor: CreatureView | undefined,
+  target: CreatureView | undefined,
+  footprintDistanceFeet?: number,
+) {
+  if (!actor || !target) return undefined;
+  if (footprintCells(actor.size) > 1 || footprintCells(target.size) > 1)
+    return footprintDistanceFeet;
   const cell = (n: number) => Math.floor(n / UNITS_PER_CELL);
   return (
     5 *
@@ -743,7 +748,7 @@ function actionOrder(
       )
         return [];
     }
-    const feet = separation(actor, target);
+    const feet = separation(actor, target, c.footprintDistanceFeet);
     const maneuverProblem = strike ? sizeProblem(actor, target) : undefined;
     return [
       {
@@ -953,7 +958,9 @@ export function combatOrder(
       !name.endsWith(' ' + noun)
     )
       return [];
-    return [{ creature, number: index + 1, feet: separation(actor, creature) }];
+    return [
+      { creature, number: index + 1, feet: separation(actor, creature, c.footprintDistanceFeet) },
+    ];
   });
   if (!targets.length && noun) return;
   let matches = targets;
@@ -971,6 +978,10 @@ export function combatOrder(
         {
           attackId: 'unarmed-strike',
           extraAttack: !!turn.extraAttacks,
+          targetIssues: turn.blockedAdjacentTargets?.map((targetId) => ({
+            targetId,
+            reason: 'blocked' as const,
+          })),
           name: 'Unarmed Strike',
           type: 'melee',
           attackBonus: 0,
@@ -1350,7 +1361,7 @@ export function createCombatModel(deps: {
           ? creatures?.find((t) => t.entityId === c.creatureId)
           : undefined;
       return {
-        feet: separation(actor, target),
+        feet: separation(actor, target, c.footprintDistanceFeet),
         maneuverProblem: c.side === 'foes' ? sizeProblem(actor, target) : undefined,
         creatureId: c.creatureId,
         name: nameOf(c.creatureId),

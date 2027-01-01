@@ -305,6 +305,9 @@ export const EncounterViewSchema = z.object({
       initiative: z.number().int().optional(),
       status: z.enum(['fighting', 'down', 'fled']),
       incapacitated: z.literal(true).optional(),
+      /** Acting controller only. Nearest footprint distance, ignoring walls,
+       * when either participant covers several grid squares. */
+      footprintDistanceFeet: z.number().int().nonnegative().optional(),
       /** Only the controller sees their own spent Reaction, including off turn. */
       reactionSpent: z.literal(true).optional(),
       conditions: z.array(z.string()).optional(),

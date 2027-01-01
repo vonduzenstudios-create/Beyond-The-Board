@@ -166,6 +166,11 @@ ground. Hidden opponents and changes along the way can still surprise you.
 Disengage protects ordinary movement for the turn. Tactical Shift, Withdraw
 and Remarkable Athlete protect their own moves.
 
+Distances in initiative use the nearest occupied squares, even when
+one creature spans several squares. “Attack the nearest wolf” uses the
+same measure. A tied distance still needs a choice. A wall may block
+the closest square or force a longer shot.
+
 **Enemy within 5 ft** warns of Disadvantage on a ranged weapon or spell attack.
 A nearby foe who can see you can interfere even if you aim at someone
 else. You can still take the shot.

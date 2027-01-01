@@ -1862,6 +1862,56 @@ it('keeps initiative visible but waits for a ruling to finish before allowing St
   expect(sent).toMatchObject([{ type: 'CombatAction', payload: { turnId: 45, action: 'aim' } }]);
 });
 
+it('compares large foes by the nearest occupied square without bypassing walls (#592)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.turn!.hasAttackAlly = true;
+  }, ui);
+  const set = async (distance: number, blocked = false) => {
+    await act(() => {
+      const v = ui.view.value!;
+      const fight = v.encounter!;
+      ui.view.value = {
+        ...v,
+        creatures: v.creatures.map((c) =>
+          c.entityId === 'c1'
+            ? {
+                ...c,
+                size: 'large' as const,
+                position: { x: 600 * (1 + distance / 5), y: 0, z: 600 },
+              }
+            : c,
+        ),
+        encounter: {
+          ...fight,
+          turn: { ...fight.turn!, blockedAdjacentTargets: blocked ? ['c1'] : undefined },
+          combatants: fight.combatants.map((c) =>
+            c.creatureId === 'c1' ? { ...c, footprintDistanceFeet: distance } : c,
+          ),
+        },
+      };
+    });
+  };
+  const order = (text: string) => combatOrder(text, ui.view.value!);
+  const firstPunch = () =>
+    [...root.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Punch')!;
+  await set(15);
+  expect(firstPunch().disabled).toBe(true);
+  expect(order('I shoot the nearest wolf')?.command?.payload).toMatchObject({ targetId: 'c2' });
+  expect(order('I grapple the wolf 2')?.label).toContain('15 ft away');
+  await set(10);
+  expect(order('I shoot the nearest wolf')?.choices?.map((c) => c.slot)).toEqual([2, 3]);
+  await set(5, true);
+  expect(firstPunch().disabled).toBe(true);
+  expect(order('I punch the nearest wolf')?.label).toContain('No clear path');
+  expect(order('I trip the nearest wolf')?.command).toBeUndefined();
+  await set(5);
+  expect(firstPunch().disabled).toBe(false);
+  expect(order('I punch the nearest wolf')?.command?.payload).toMatchObject({ targetId: 'c1' });
+  expect(order('I trip the nearest wolf')?.command?.payload).toMatchObject({ targetId: 'c1' });
+  expect(sent).toEqual([]);
+});
+
 it('shows a blocked close target on Help and unarmed actions and stops typed orders', async () => {
   const sent = await mountFight((f) => {
     f.turn!.hasAttackAlly = true;
