@@ -292,6 +292,93 @@ async function mountFight(
   return sent;
 }
 
+it.each([2, 4])(
+  'labels each set of %i manual weapon dice and sends unmodified faces (#499)',
+  async (count) => {
+    const sent = await mountFight((fight) => {
+      fight.roll = {
+        kind: 'damage',
+        attackName: 'Greatsword',
+        creatureId: 'c0',
+        targetId: 'c1',
+        rollId: 72,
+        deadlineAt: null,
+        yours: true,
+        critical: count === 4,
+        request: {
+          purpose: 'damage',
+          terms: [
+            { count, sides: 6 },
+            { count, sides: 6 },
+            { count: 1, sides: 8 },
+          ],
+          modifiers: [],
+          savageAttacker: true,
+          greatWeaponFighting: true,
+        },
+      };
+    });
+    await act(() => button('Enter my own dice').click());
+    const slots = [...root.querySelectorAll<HTMLInputElement>('.roll__slot input')];
+    const labels = slots.map((s) => s.getAttribute('aria-label'));
+    expect(labels).toEqual([
+      ...['Set A', 'Set B'].flatMap((g) =>
+        Array.from({ length: count }, (_, i) => g + ', die ' + (i + 1) + ', a d6'),
+      ),
+      'Extra, die 1, a d8',
+    ]);
+    expect(slots.map((s) => s.parentElement?.textContent)).toEqual([
+      ...Array<string>(count).fill('Set A · d6'),
+      ...Array<string>(count).fill('Set B · d6'),
+      'Extra · d8',
+    ]);
+    expect(root.textContent).toContain('Enter extra dice once.');
+    expect(root.textContent).toContain('counts each 1 or 2 as a 3');
+    const fill = async (i: number, value: number) => {
+      await act(() => {
+        const s = slots[i]!;
+        s.value = String(value);
+        s.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    };
+    const faces = slots.map((_, i) => (i === 2 * count ? 8 : 1 + (i % 6)));
+    for (const [i, value] of faces.entries()) await fill(i, value);
+    await fill(1, 7);
+    expect(button('Confirm dice').disabled).toBe(true);
+    expect(sent).toEqual([]);
+    await fill(1, 2);
+    await act(() => button('Confirm dice').click());
+    expect(sent).toEqual([
+      {
+        type: 'RollCombat',
+        payload: {
+          characterId: 'c0',
+          rollId: 72,
+          input: {
+            method: 'manual',
+            dice: faces.map((value, i) => ({ sides: i === 2 * count ? 8 : 6, value })),
+          },
+        },
+      },
+    ]);
+  },
+);
+it('leaves ordinary manual rolls ungrouped (#499)', async () => {
+  await mountFight((fight) => {
+    fight.roll = {
+      kind: 'initiative',
+      creatureId: 'c0',
+      rollId: 73,
+      yours: true,
+      deadlineAt: null,
+      request: { purpose: 'initiative', terms: [{ count: 1, sides: 20 }], modifiers: [] },
+    };
+  });
+  await act(() => button('Enter my own dice').click());
+  expect(root.querySelector('.roll__slot input')?.getAttribute('aria-label')).toBe('Die 1, a d20');
+  expect(root.querySelector('.roll__manual')?.textContent).not.toContain('Set A');
+  expect(root.querySelector('.roll__manual')?.textContent).not.toContain('counts each');
+});
 function button(name: string) {
   const match = [...root.querySelectorAll('button')].find(
     (b) => (b.getAttribute('aria-label') ?? b.textContent.trim()) === name,
