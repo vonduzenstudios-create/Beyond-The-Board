@@ -118,12 +118,14 @@ describe('the play view-model', () => {
     floor = false;
     press(gesture);
     expect(glass).toHaveLength(1);
+    const current = ui.view.value;
+    if (!current.adjudication) throw Error('Expected the original roll');
     ui.view.value = {
-      ...ui.view.value!,
+      ...current,
       adjudication: {
-        ...ui.view.value!.adjudication!,
+        ...current.adjudication,
         adjudicationId: 9,
-      } as PlayerView['adjudication'],
+      },
     };
     const release = play.rollOnGlass.value!;
     release(gesture);

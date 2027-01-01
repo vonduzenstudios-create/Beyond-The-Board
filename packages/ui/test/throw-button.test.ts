@@ -6,14 +6,14 @@ import { ThrowButton } from '../src/components/ThrowButton';
 import type { CupMotion } from '../src/view-models/play';
 
 const root = document.createElement('div');
-afterEach(() => {
-  act(() => render(null, root));
+afterEach(async () => {
+  await act(() => render(null, root));
   root.remove();
 });
-function show(floor = false) {
+async function show(floor = false) {
   document.body.append(root);
   const submit = vi.fn<(motion?: CupMotion) => void>();
-  act(() => render(h(ThrowButton, { floor, submit }), root));
+  await act(() => render(h(ThrowButton, { floor, submit }), root));
   const button = root.querySelector('button')!;
   const cup = root.querySelector<HTMLElement>('.roll__cup')!;
   const held = new Set<number>();
@@ -42,8 +42,8 @@ function show(floor = false) {
   return { submit, button, cup, held, send, click };
 }
 
-it('carries one covered cup and releases once despite a follow-up click', () => {
-  const t = show();
+it('carries one covered cup and releases once despite a follow-up click', async () => {
+  const t = await show();
   t.send('pointerdown', 100, 3, 2);
   expect(t.held.size).toBe(0);
   t.send('pointerdown');
@@ -73,8 +73,8 @@ it.each([
   'visibilitychange',
   'new prompt',
   'unmount',
-])('cancels on %s without a roll', (reason) => {
-  const t = show();
+])('cancels on %s without a roll', async (reason) => {
+  const t = await show();
   t.send('pointerdown');
   t.send('pointermove', 180);
   const next = vi.fn();
@@ -82,8 +82,8 @@ it.each([
   else if (reason === 'blur') window.dispatchEvent(new Event('blur'));
   else if (reason === 'visibilitychange') document.dispatchEvent(new Event(reason));
   else if (reason === 'new prompt')
-    act(() => render(h(ThrowButton, { floor: false, submit: next }), root));
-  else if (reason === 'unmount') act(() => render(null, root));
+    await act(() => render(h(ThrowButton, { floor: false, submit: next }), root));
+  else if (reason === 'unmount') await act(() => render(null, root));
   else t.send(reason);
   t.send('pointerup', 200);
   t.click();
@@ -94,8 +94,8 @@ it.each([
 });
 it.each([false, true])(
   'retains a native click and a small amount of pointer drift, floor %s',
-  (floor) => {
-    const t = show(floor);
+  async (floor) => {
+    const t = await show(floor);
     t.send('pointerdown');
     t.send('pointermove', floor ? 180 : 103);
     expect(t.cup.hidden).toBe(true);
