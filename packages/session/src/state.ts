@@ -365,6 +365,8 @@ export const EncounterRecordSchema = z.object({
       turnId: z.number().int().positive(),
       creatureId: ContentIdSchema,
       movementLeftFeet: z.number().int().nonnegative(),
+      /** Turn began at zero and has not yet received a positive allowance. */
+      movementPending: z.boolean().optional(),
       actionUsed: z.boolean(),
       /** Opening weapon of each Attack action with one strike left. Includes Action Surge. */
       extraAttacks: z.array(ContentIdSchema).max(2).optional(),
@@ -411,7 +413,7 @@ export function effectsAtTurn(encounter: EncounterRecord, id: string, round: num
       ['shield-auto', 'uncanny-auto', 'grapple', 'prone', 'hidden'].includes(effect.kind) ||
       (effect.source !== 'ray-of-sickness' &&
         !effect.duration &&
-        ['blinded', 'deafened', 'paralyzed', 'poisoned'].includes(effect.kind))
+        ['blinded', 'deafened', 'paralyzed', 'poisoned', 'restrained'].includes(effect.kind))
     )
       return true;
     // Rage remains active through the end of the next turn. Its first

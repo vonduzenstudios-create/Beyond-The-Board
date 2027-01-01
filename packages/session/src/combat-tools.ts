@@ -221,7 +221,9 @@ export function combatSpeed(
     return 0;
   if (
     effects?.some(
-      (e) => (e.kind === 'grapple' || e.kind === 'paralyzed') && e.targetId === creature.entityId,
+      (e) =>
+        (e.kind === 'grapple' || e.kind === 'paralyzed' || e.kind === 'restrained') &&
+        e.targetId === creature.entityId,
     )
   )
     return 0;
@@ -279,6 +281,9 @@ export function savingThrowRequest(
     if (ability === 'strength' && effectOn(state, target.entityId, 'rage'))
       edges.push({ effect: 'advantage', label: 'Rage', provenance: 'srd-5.2.1' });
     if (ability === 'dexterity') {
+      // SRD 5.2.1 p. 187. Keep normal edge cancellation and cover.
+      if (effectOn(state, target.entityId, 'restrained'))
+        edges.push({ effect: 'disadvantage', label: 'Restrained', provenance: 'srd-5.2.1' });
       if (characterBuild(template, world.content)?.combatFeatures.has('danger-sense'))
         edges.push({ effect: 'advantage', label: 'Danger Sense', provenance: 'srd-5.2.1' });
       if (effectOn(state, target.entityId, 'dodge') && combatSpeed(world, state, target) > 0)

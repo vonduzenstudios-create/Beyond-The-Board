@@ -130,6 +130,7 @@ export const CombatEffectSchema = z.object({
     'blinded',
     'deafened',
     'paralyzed',
+    'restrained',
     'poisoned',
   ]),
   dc: z.number().int().optional(),

@@ -146,6 +146,12 @@ have left. A move past a creature shows the balance for the entire route.
 If you are short, the prompt tells you how many more feet you need.
 Press G once and wait for your character to move. Each step needs a fresh press.
 
+In **Combat rules & host controls → Correct a condition**, the host can
+apply or remove **Restrained** for a visible combatant. You can still
+act and concentrate. While restrained you have Speed 0 and Disadvantage
+on attacks and Dexterity saves. Attacks against you have Advantage.
+Removing the restraint restores only movement you still had available.
+
 Finish combat before changing maps. If you approach an open staircase
 to a different map during a fight, the compass and tabletop hover explain
 the restriction. You can move away or fight on the landing. The crossing

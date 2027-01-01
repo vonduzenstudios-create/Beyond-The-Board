@@ -512,9 +512,11 @@ export const setCombatCondition: CommandDefinition<'SetCombatCondition'> = {
           : {
               targetId: id,
               cure: p.condition,
-              // Preserve any movement already spent, including Steady Aim.
-              ...(p.condition === 'paralyzed' &&
+              // Grant a missing starting allowance only once. Standing up
+              // can spend the entire allowance without leaving a square.
+              ...((p.condition === 'paralyzed' || p.condition === 'restrained') &&
               encounter.turn.creatureId === id &&
+              encounter.turn.movementPending &&
               !encounter.turn.moved &&
               !encounter.turn.aimed &&
               encounter.turn.movementLeftFeet === 0
@@ -524,7 +526,7 @@ export const setCombatCondition: CommandDefinition<'SetCombatCondition'> = {
                       state,
                       target,
                       encounter.effects?.filter(
-                        (e) => !(e.kind === 'paralyzed' && e.targetId === id),
+                        (e) => !(e.kind === p.condition && e.targetId === id),
                       ),
                     ),
                   }

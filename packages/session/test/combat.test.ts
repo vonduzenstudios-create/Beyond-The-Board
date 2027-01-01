@@ -8720,7 +8720,7 @@ describe('SRD combat actions', () => {
   function condition(
     t: Table,
     targetId: string,
-    condition: 'blinded' | 'deafened' | 'paralyzed' | 'poisoned',
+    condition: 'blinded' | 'deafened' | 'paralyzed' | 'poisoned' | 'restrained',
     active = true,
     who = 'host',
   ) {
@@ -8842,6 +8842,129 @@ describe('SRD combat actions', () => {
       );
     expect(t.record(adjudicationId).participants).toHaveLength(0);
   });
+  it('holds unspent movement and leaves ordinary actions and concentration available (#621)', () => {
+    const { t, cast, turn, bundle } = magic(cleric, false, 1, true);
+    const id = 'hero-1';
+    t.ok(cast('protection-from-evil-and-good', 'hero-2'));
+    const sendMove = () =>
+      t.player('host', {
+        type: 'MoveCharacter',
+        payload: {
+          characterId: id,
+          destination: { col: 3, row: 1 },
+          turnId: turn.turnId,
+        },
+      });
+    const read = () => PlayerViewSchema.parse(t.session.projectFor('host')).encounter!;
+    t.rejected(condition(t, id, 'restrained', true, 'guest'), 'not-authorized');
+    t.rejected(condition(t, 'missing', 'restrained'), 'unknown-target');
+    const before = t.state;
+    const apply = t.ok(condition(t, id, 'restrained'));
+    expect(read().turn).toMatchObject({ movementLeftFeet: 0, speedFeet: 0 });
+    expect(read().turn?.paralyzed).toBeUndefined();
+    expect(read().turn?.concentration).toBeTruthy();
+    expect(read().attacks.length).toBeGreaterThan(0);
+    expect(read().combatants.find((c) => c.creatureId === id)?.conditions).toContain('restrained');
+    expect(
+      apply.batches
+        .flatMap((b) => b.events)
+        .map((r) => r.event)
+        .reduce(applyEvent, before),
+    ).toEqual(t.state);
+    t.rejected(condition(t, id, 'restrained'), 'not-now');
+    t.rejected(sendMove(), 'not-now');
+    const copy = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(copy.ok && copy.session.getState()).toEqual(t.state);
+    t.ok(condition(t, id, 'restrained', false));
+    expect(read().turn?.movementLeftFeet).toBe(turn.movementLeftFeet);
+    t.ok(sendMove());
+    const left = read().turn!.movementLeftFeet;
+    expect(left).toBeLessThan(turn.movementLeftFeet);
+    t.ok(condition(t, id, 'restrained'));
+    expect(read().turn?.movementLeftFeet).toBe(0);
+    t.ok(condition(t, id, 'restrained', false));
+    expect(read().turn?.movementLeftFeet).toBe(left);
+  });
+  it('keeps restraints across initiative, excludes them from Lesser Restoration and respects a second Speed limit (#621)', () => {
+    const { t, cast } = magic(cleric);
+    t.ok(condition(t, 'hero-2', 'restrained'));
+    t.rejected(cast('lesser-restoration', 'hero-2'), 'not-now');
+    t.ok(condition(t, 'hero-2', 'paralyzed'));
+    untilTurnOf(t, 'hero-2');
+    expect(t.state.encounter?.turn?.movementLeftFeet).toBe(0);
+    t.ok(condition(t, 'hero-2', 'paralyzed', false));
+    expect(t.state.encounter?.turn?.movementLeftFeet).toBe(0);
+    t.ok(condition(t, 'hero-2', 'restrained', false));
+    expect(t.state.encounter?.turn?.movementLeftFeet).toBe(30);
+  });
+  it('applies both attack edges and only Disadvantage on Dexterity saves without incapacitation (#621)', () => {
+    const { t, turn } = magic();
+    const world = t.session.world;
+    const hero = t.state.creatures['hero-1']!,
+      foe = t.state.creatures['rat-1']!;
+    const attack = () =>
+      attackRollRequest(world, t.state, hero, foe, findAttack(world, hero, 'club')!);
+    t.ok(condition(t, hero.entityId, 'restrained'));
+    expect(attack().terms[0]).toMatchObject({ count: 2, keep: { which: 'lowest' } });
+    expect(savingThrowRequest(world, t.state, hero, 'dexterity')).toMatchObject({
+      terms: [{ count: 2, keep: { which: 'lowest' } }],
+      edges: [{ label: 'Restrained', effect: 'disadvantage', provenance: 'srd-5.2.1' }],
+    });
+    expect(savingThrowRequest(world, t.state, hero, 'strength')).toMatchObject({
+      terms: [{ count: 1 }],
+    });
+    const payload = { characterId: hero.entityId, turnId: turn.turnId };
+    t.rejected(t.player('host', { type: 'CombatDash', payload }), 'not-now');
+    t.ok(t.player('host', { type: 'CombatAction', payload: { ...payload, action: 'disengage' } }));
+    expect(t.state.encounter?.turn?.disengaged).toBe(true);
+    t.ok(condition(t, foe.entityId, 'restrained'));
+    expect(attack().terms[0]?.count).toBe(1);
+    t.ok(condition(t, hero.entityId, 'restrained', false));
+    expect(attack().terms[0]).toMatchObject({ count: 2, keep: { which: 'highest' } });
+  });
+  it.each(['restrained', 'paralyzed'] as const)(
+    'does not refund two stands after clearing %s, even on a turn that started at zero (#621)',
+    (kind) => {
+      for (const startHeld of [false, true]) {
+        const { t, bundle } = magic();
+        const characterId = startHeld ? 'hero-2' : 'hero-1';
+        if (startHeld) {
+          t.ok(condition(t, characterId, kind));
+          untilTurnOf(t, characterId);
+          expect(t.state.encounter!.turn!.movementPending).toBe(true);
+          const saved = restoreSession(
+            JSON.parse(JSON.stringify(createSaveFile(t.session))),
+            bundle,
+          );
+          if (!saved.ok) throw Error(saved.problems.join(', '));
+          expect(saved.session.getState()).toEqual(t.state);
+          const release = t.ok(condition(t, characterId, kind, false));
+          for (const batch of release.batches) saved.session.replay(batch);
+          expect(saved.session.getState()).toEqual(t.state);
+        }
+        const current = () => t.state.encounter!.turn!;
+        const turnId = current().turnId;
+        expect(current().movementLeftFeet).toBe(30);
+        for (const action of ['drop-prone', 'stand', 'drop-prone', 'stand'] as const)
+          t.ok(
+            t.player(startHeld ? 'guest' : 'host', {
+              type: 'CombatAction',
+              payload: { turnId, characterId, action },
+            }),
+          );
+        expect(current().movementLeftFeet).toBe(0);
+        expect(current().moved).toBeFalsy();
+        expect(current().movementPending).toBeFalsy();
+        t.ok(condition(t, characterId, kind));
+        const copy = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+        if (!copy.ok) throw Error(copy.problems.join(', '));
+        const release = t.ok(condition(t, characterId, kind, false));
+        expect(current().movementLeftFeet).toBe(0);
+        for (const batch of release.batches) copy.session.replay(batch);
+        expect(copy.session.getState()).toEqual(t.state);
+      }
+    },
+  );
   it('recovers unused Speed when the host clears paralysis on a turn that started with zero Speed', () => {
     const { t } = magic();
     t.ok(condition(t, 'hero-2', 'paralyzed'));
@@ -15308,6 +15431,34 @@ describe('casting between fights', () => {
     expect(pet().speed).toBe(before.speed! - 10);
     const restore = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
     expect(restore.ok && restore.session.projectFor('host').companions?.[0]).toEqual(pet());
+  });
+  it('restrains a familiar without removing its other orders or the movement already earned (#621)', () => {
+    const { t, begin, finish } = setup('wizard', true);
+    t.ok(begin(summon));
+    t.ok(finish());
+    const view = () => t.session.projectFor('host').companions![0]!;
+    const targetId = view().entityId!;
+    startFight(t);
+    if (!view().turn) untilTurnOf(t, targetId);
+    const hold = (active: boolean) =>
+      t.player('host', {
+        type: 'SetCombatCondition',
+        payload: {
+          turnId: t.state.encounter!.turn!.turnId,
+          condition: 'restrained',
+          targetId,
+          active,
+        },
+      });
+    const available = view().speed;
+    const direction = view().steps[0] as 'north';
+    t.ok(hold(true));
+    expect(view()).toMatchObject({ speed: 0, turn: true, steps: [] });
+    for (const a of ['dash', 'dodge'] as const) t.rejected(order(t, a), 'not-now');
+    t.rejected(order(t, 'move', { direction }), 'not-now');
+    t.ok(order(t, 'disengage'));
+    t.ok(hold(false));
+    expect(view().speed).toBe(available);
   });
   it('gives the owl its own initiative and movement without giving it a weapon or the owner another action', () => {
     const { t, begin, finish } = setup('wizard', true);

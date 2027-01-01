@@ -1415,7 +1415,9 @@ export function CombatPanel({
       {combat.isHost.value && (
         <details class="combat__footer">
           <summary>Combat rules &amp; host controls</summary>
-          {turn && !encounter.roll && <ConditionEditor combat={combat} key={turn.turnId} />}
+          {turn && !encounter.roll && !view?.attention && (
+            <ConditionEditor combat={combat} key={turn.turnId} />
+          )}
           <p class="combat__rules">
             Use the Spellbook for attacks and available spells. Leaving melee reach can provoke an
             Opportunity Attack. Disengage to move safely. Dying characters roll death saves
@@ -1443,7 +1445,9 @@ function ConditionEditor({ combat }: { combat: CombatModel }) {
       <summary>Correct a condition</summary>
       <p>
         Use for a table ruling. Conditions last until removed or combat ends. Paralysis immediately
-        breaks concentration and releases held grapples.
+        breaks concentration and releases held grapples. Restrained sets Speed to zero and gives
+        Disadvantage on attacks and Dexterity saves. Attacks against a restrained target have
+        Advantage.
       </p>
       <select
         aria-label="Condition target"
@@ -1462,7 +1466,7 @@ function ConditionEditor({ combat }: { combat: CombatModel }) {
       </select>
       {row && (
         <div class="play__chips">
-          {(['blinded', 'deafened', 'paralyzed', 'poisoned'] as const).map((kind) => {
+          {(['blinded', 'deafened', 'paralyzed', 'poisoned', 'restrained'] as const).map((kind) => {
             const active = !!row.conditions?.includes(kind);
             return (
               <button

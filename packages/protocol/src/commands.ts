@@ -585,7 +585,7 @@ export const SetCombatConditionCommandSchema = command(
   z.object({
     turnId: CombatTurnIdSchema,
     targetId: ContentIdSchema,
-    condition: z.enum(['blinded', 'deafened', 'paralyzed', 'poisoned']),
+    condition: z.enum(['blinded', 'deafened', 'paralyzed', 'poisoned', 'restrained']),
     active: z.boolean(),
   }),
 );

@@ -764,6 +764,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           creatureId: p.creatureId,
           movementLeftFeet: p.movementFeet,
           actionUsed: false,
+          ...(p.movementFeet === 0 ? { movementPending: true } : {}),
         },
         // A new turn ends anything the last one left waiting (ADR 0035).
         roll: null,
@@ -902,6 +903,9 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
                   ...(p.slot ? { slotUsed: true } : {}),
                   ...(p.disengaged ? { disengaged: true } : {}),
                   ...(p.movementFeet !== undefined ? { movementLeftFeet: p.movementFeet } : {}),
+                  ...(encounter.turn.movementPending && p.movementFeet
+                    ? { movementPending: false }
+                    : {}),
                 }
               : encounter.turn,
         })),
@@ -966,7 +970,14 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       return withEncounter(next, (encounter) => ({
         ...encounter,
         turn: encounter.turn
-          ? { ...encounter.turn, movementLeftFeet: p.movementFeet, actionUsed: true }
+          ? {
+              ...encounter.turn,
+              movementLeftFeet: p.movementFeet,
+              actionUsed: true,
+              ...(encounter.turn.movementPending && p.movementFeet
+                ? { movementPending: false }
+                : {}),
+            }
           : null,
       }));
     }
