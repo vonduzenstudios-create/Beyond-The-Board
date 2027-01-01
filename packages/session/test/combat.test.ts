@@ -3244,6 +3244,117 @@ describe('Savage Attacker (#359)', () => {
     expect(events.reduce(applyEvent, before)).toEqual(t.state);
   });
 });
+describe('Topple mastery (#494)', () => {
+  function ready(seed = 1, trained = true, immune = false) {
+    const base = (FIGHTER as { character: { choices: object; equipment: { item: string }[] } })
+      .character;
+    const fighter = {
+      ...FIGHTER,
+      character: {
+        ...base,
+        equipment: [...base.equipment, { item: 'quarterstaff' }],
+        choices: {
+          ...base.choices,
+          ...(trained ? { 'fighter.weapon-mastery': ['quarterstaff', 'shortbow', 'club'] } : {}),
+        },
+      },
+    };
+    const rat = {
+      ...RAT,
+      combat: {
+        ...(RAT['combat'] as object),
+        initiative: -10,
+        hitPoints: 50,
+        ...(immune ? { damageDefenses: { immunities: ['bludgeoning'] } } : {}),
+      },
+    };
+    const bundle = content({ creatures: [fighter], rat }),
+      t = table(seed, bundle);
+    const id = 'hero-2';
+    startFight(t, { 'hero-1': 1, [id]: 20 });
+    const payload = { characterId: id, ...turnOf(t, id) };
+    t.ok(
+      t.player('guest', {
+        type: 'MoveCharacter',
+        payload: { ...payload, destination: { col: 3, row: 1 } },
+      }),
+    );
+    const choices = PlayerViewSchema.parse(t.session.projectFor('guest')).encounter!.attacks;
+    const dc = choices.find((a) => a.attackId === 'quarterstaff')?.toppleDc;
+    const attack = (choose = true, alsoSlow = false) =>
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: {
+          ...payload,
+          attackId: 'quarterstaff',
+          targetId: 'rat-1',
+          ...(choose ? { topple: true as const } : {}),
+          ...(alsoSlow ? { slow: true as const } : {}),
+        },
+      });
+    return { t, bundle, dc, attack };
+  }
+  it('requires the correct training and only the chosen property', () => {
+    const bare = ready(1, false);
+    expect(bare.dc).toBeUndefined();
+    const state = bare.t.state;
+    bare.t.rejected(bare.attack(), 'not-now');
+    expect(bare.t.state).toBe(state);
+    const { t, dc, attack } = ready();
+    expect(dc).toBe(13);
+    t.rejected(attack(true, true), 'not-now');
+  });
+  it.each([true, false])(
+    'skips the saving throw for a miss or declined benefit, opt in %s',
+    (choose) => {
+      const { t, attack } = ready();
+      t.ok(attack(choose));
+      const result = rollPending(t, d20(choose ? 1 : 18));
+      expect(t.eventTypes(result)).not.toContain('RngAdvanced');
+      expect(t.state.encounter!.effects?.some((e) => e.kind === 'prone') ?? false).toBe(false);
+    },
+  );
+  it.each([false, true])(
+    'resolves the save on hit before damage, preserves the choice on restore, immune %s',
+    (immune) => {
+      const outcomes = new Set<boolean>();
+      for (let seed = 1; seed <= 12 && outcomes.size < 2; seed++) {
+        const { t, bundle, attack } = ready(seed, true, immune);
+        t.ok(attack());
+        expect(t.state.encounter!.roll!.toppleDc).toBe(13);
+        const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+        if (!saved.ok) throw Error(saved.problems.join(', '));
+        const hit = rollPending(t, d20(18));
+        const events = hit.batches.flatMap((b) =>
+          b.events.map((e) => GameEventSchema.parse(e.event)),
+        );
+        const checks = events.flatMap((e) =>
+          e.type === 'CombatActionTaken' &&
+          e.payload.label.startsWith('Topple · Constitution save ')
+            ? [e.payload]
+            : [],
+        );
+        expect(checks).toHaveLength(1);
+        expect(checks[0]!.label).toContain('vs DC 13');
+        expect(events.filter((e) => e.type === 'RngAdvanced')).toHaveLength(1);
+        const failed = checks[0]!.label.includes('fails');
+        outcomes.add(failed);
+        const prone = () =>
+          t.state.encounter!.effects?.filter((e) => e.kind === 'prone' && e.targetId === 'rat-1') ??
+          [];
+        expect(prone()).toHaveLength(failed ? 1 : 0);
+        expect(t.state.encounter!.roll!.toppleDc).toBeUndefined();
+        const damage = rollPending(t, { method: 'manual', dice: [{ sides: 6, value: 4 }] });
+        expect(prone()).toHaveLength(failed ? 1 : 0);
+        expect(t.state.encounter!.turn!.actionUsed).toBe(true);
+        expect(t.state.creatures['rat-1']!.expended?.hitPointsLost ?? 0).toBe(immune ? 0 : 7);
+        for (const batch of [...hit.batches, ...damage.batches]) saved.session.replay(batch);
+        expect(saved.session.getState()).toEqual(t.state);
+      }
+      expect(outcomes.size).toBe(2);
+    },
+  );
+});
 describe('Graze mastery (#323)', () => {
   function ready(defense?: string, training = true, weak = false) {
     const base = (FIGHTER as { character: { choices: object; equipment: { item: string }[] } })

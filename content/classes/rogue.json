@@ -113,7 +113,7 @@
     },
     {
       "name": "Weapon Mastery",
-      "summary": "Two trained weapons. Graze, Nick, Sap, Slow and Vex work in combat on matching weapons. Changing choices after a Long Rest is pending.",
+      "summary": "Two trained weapons. Graze, Nick, Sap, Slow, Topple and Vex work in combat on matching weapons. Changing choices after a Long Rest is pending.",
       "automation": { "status": "applied" },
       "uses": ["weapon-mastery"],
       "level": 1

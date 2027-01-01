@@ -13,6 +13,7 @@ import {
   shotText,
   coverText,
   masteryHint,
+  masteryName,
   sneakText,
   castCommand,
   spellProblem,
@@ -996,11 +997,11 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
               {weapon.ammunition && ' · Ammo ' + weapon.ammunition.left}
             </strong>
             <WeaponChoices combat={combat} weapon={weapon} book />
-            {(weapon.slow || weapon.grazeDamage !== undefined) && (
+            {masteryHint(weapon) && (
               <label class="play__small">
                 <input
                   type="checkbox"
-                  aria-label={(weapon.slow ? 'Use Slow with ' : 'Use Graze with ') + weapon.name}
+                  aria-label={'Use ' + masteryName(weapon) + ' with ' + weapon.name}
                   checked={combat.masteryId.value === weapon.attackId}
                   onChange={(e) =>
                     combat.chooseMastery(e.currentTarget.checked ? weapon.attackId : undefined)

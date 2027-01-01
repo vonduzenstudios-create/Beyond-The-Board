@@ -1738,6 +1738,7 @@ function attackResultEvents(
     | 'nonlethal'
     | 'slow'
     | 'graze'
+    | 'toppleDc'
     | 'twoHanded'
     | 'savageAttacker'
     | 'greatWeaponFighting'
@@ -1823,6 +1824,7 @@ function attackResultEvents(
     (hit && roll.greatWeaponFighting ? ' · Great Weapon Fighting' : '') +
     (outcome.critical && dice.natural === 19 ? ' · Improved Critical' : '') +
     (hit && attack.sap ? ' · Sap' : '') +
+    (hit && roll.toppleDc ? ' · Topple' : '') +
     (hit && roll.tripDc ? ' · Cunning Strike · Trip' : '') +
     (hit && roll.cunningWithdraw ? ' · Cunning Strike · Withdraw' : '') +
     (hit && roll.sneakDice
@@ -1897,6 +1899,33 @@ function attackResultEvents(
     return events;
   }
   if (!hit && !roll.spell?.potent) return events;
+  // Topple triggers on a hit. Resolve it after Shield and before the
+  // damage prompt, even if the target will absorb all damage (SRD p. 90).
+  if (hit && roll.toppleDc && !roll.spell && !roll.reaction) {
+    const current = applyPending(state, events);
+    const check = save(world, current, target, 'constitution', roll.toppleDc, events);
+    events.push(
+      activity(
+        current,
+        target.entityId,
+        'Topple · Constitution save ' +
+          check.total +
+          ' vs DC ' +
+          roll.toppleDc +
+          (check.success ? ' succeeds' : ' fails · Prone'),
+        check.success || effectOn(current, target.entityId, 'prone')
+          ? {}
+          : {
+              effect: {
+                kind: 'prone',
+                creatureId: attacker.entityId,
+                targetId: target.entityId,
+                round: encounter.round,
+              },
+            },
+      ),
+    );
+  }
   // SRD p. 63. Check sight before this attack reveals its source. Shield
   // can turn a hit into a miss first. Save spells and Graze never reach
   // this choice as hits. The setting lasts only for this encounter.
@@ -3105,6 +3134,7 @@ export function attackOptions(
       ...(attack.sap ? { sap: true as const } : {}),
       ...(attack.slow ? { slow: true as const } : {}),
       ...(attack.grazeDamage ? { grazeDamage: attack.grazeDamage } : {}),
+      ...(attack.toppleDc ? { toppleDc: attack.toppleDc } : {}),
       attackId: attack.id,
       name: attack.name,
       type: attack.type,

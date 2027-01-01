@@ -181,6 +181,11 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         'not-now',
         'Great Weapon Fighting requires training and a melee weapon held in both hands.',
       );
+    if (
+      command.payload.topple &&
+      (!attack.toppleDc || command.payload.graze || command.payload.slow)
+    )
+      return reject('not-now', 'Choose a weapon with the Topple mastery.');
     if (command.payload.graze && (!attack.grazeDamage || command.payload.slow))
       return reject('not-now', 'Choose a trained Graze weapon with a positive ability modifier.');
     if (command.payload.slow && !attack.slow)
@@ -266,6 +271,7 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         ...(bonusAttack ? { bonusAttack: true, nick: attack.nick } : {}),
         ...(command.payload.slow ? { slow: true as const } : {}),
         ...(command.payload.graze ? { graze: true as const } : {}),
+        ...(command.payload.topple && attack.toppleDc ? { toppleDc: attack.toppleDc } : {}),
         ...(attackAction ? { attackAction } : {}),
         ...(nonlethal ? { nonlethal: true } : {}),
         request: attackRollRequest(world, committed, attacker, target, attack),

@@ -448,6 +448,41 @@ it.each([false, true])(
   },
 );
 
+it('shows Topple DC at initiative and in Spellbook, then submits only the choice (#494)', async () => {
+  const sent = await mountFight((f) => {
+    f.attacks[0]!.name = 'Quarterstaff';
+    f.attacks[0]!.toppleDc = 13;
+  });
+  const pick = () =>
+    root.querySelector<HTMLInputElement>(
+      'input[aria-label="Next attack · Topple with Quarterstaff"]',
+    )!;
+  expect(pick().checked).toBe(false);
+  expect(root.textContent).toContain('Topple on a hit · DC 13 Constitution save');
+  await act(() => button('Spellbook').click());
+  const book = root.querySelector<HTMLInputElement>(
+    'input[aria-label="Use Topple with Quarterstaff"]',
+  )!;
+  await act(() => book.click());
+  await act(() => button('Spellbook').click());
+  expect(pick().checked).toBe(true);
+  const attack = () => button('Attack Wolf in slot 2 with Quarterstaff');
+  await act(() => attack().click());
+  expect(pick().checked).toBe(false);
+  await act(() => attack().click());
+  expect(sent).toEqual(
+    [true, false].map((use) => ({
+      type: 'CombatAttack',
+      payload: {
+        turnId: 45,
+        characterId: 'c0',
+        attackId: 'blade',
+        targetId: 'c1',
+        ...(use ? { topple: true } : {}),
+      },
+    })),
+  );
+});
 it('shares a Graze choice with Spellbook and consumes it on just the next matching attack', async () => {
   const sent = await mountFight((f) => {
     f.attacks[0]!.name = 'Greatsword';
