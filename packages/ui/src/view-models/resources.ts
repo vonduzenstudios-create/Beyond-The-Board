@@ -1,7 +1,19 @@
 import type { ResourceLimits } from '@btb/content';
 import { EXPENDED_MAX } from '@btb/protocol';
-import { absorbDamage } from '@btb/rules';
+import { absorbDamage, type Survival } from '@btb/rules';
 import type { ExpendedResources, ResourceRef, TranscriptItem } from '@btb/protocol';
+
+export function survivalText(survival: Survival): string {
+  if (survival.status === 'dead') return 'Dead';
+  if (survival.status === 'stable') return 'Stable · Unconscious';
+  return (
+    'Dying · Death saves · ' +
+    survival.successes +
+    '/3 successes · ' +
+    survival.failures +
+    '/3 failures'
+  );
+}
 
 /**
  * Your character's tracked resources (C5b, ADR 0032): current Hit Points, spell slots and limited

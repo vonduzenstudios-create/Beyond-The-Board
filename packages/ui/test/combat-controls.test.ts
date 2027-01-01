@@ -1598,6 +1598,75 @@ it('submits turn bound utility, tactical actions, an escape and counter by name,
     detail: 'to make a distant growl',
   });
 });
+it('tracks projected party death saves in initiative and clears them on recovery (#444)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight(undefined, ui);
+  const base = ui.view.value!;
+  const fight = base.encounter!;
+  const update = async (
+    survival: PlayerView['creatures'][number]['survival'],
+    status: 'down' | 'fighting' | 'fled' = 'down',
+    side: 'party' | 'foes' = 'party',
+    isHost = false,
+  ) => {
+    await act(() => {
+      ui.view.value = {
+        ...base,
+        you: { ...base.you, isHost },
+        creatures: base.creatures.map((c) =>
+          c.entityId === 'c1'
+            ? {
+                ...c,
+                name: 'Scout',
+                controlledBy: 'p2',
+                down: status === 'down',
+                ...(survival ? { survival } : {}),
+              }
+            : c,
+        ),
+        encounter: {
+          ...fight,
+          combatants: fight.combatants.map((c) =>
+            c.creatureId === 'c1'
+              ? {
+                  ...c,
+                  side,
+                  status,
+                  health: status === 'down' ? ('down' as const) : ('unhurt' as const),
+                }
+              : c,
+          ),
+        },
+      };
+    });
+  };
+  const row = () => root.querySelectorAll('.combat__row')[1]!;
+  const note = () => row().querySelector('.combat__survival')?.textContent;
+  const dying = { status: 'dying' as const, successes: 1, failures: 2 };
+  await update(dying);
+  expect(note()).toBe('Dying · Death saves · 1/3 successes · 2/3 failures');
+  expect(row().classList.contains('combat__row--out')).toBe(false);
+  expect(row().querySelector('.combat__health')?.textContent).not.toContain('saves');
+  expect(root.querySelector('.combat__rules')).toBeNull();
+  await update({ ...dying, successes: 2 }, 'down', 'party', true);
+  expect(note()).toContain('2/3 successes');
+  expect(root.querySelector('.combat__rules')!.textContent).toContain(
+    'Dying characters roll death saves automatically',
+  );
+  await update({ status: 'stable', hours: 3 });
+  expect(note()).toBe('Stable · Unconscious');
+  await update({ status: 'dead' });
+  expect(note()).toBe('Dead');
+  await update(undefined);
+  expect(note()).toBeUndefined();
+  await update(dying, 'down', 'foes');
+  expect(note()).toBeUndefined();
+  await update(dying, 'fled');
+  expect(note()).toBeUndefined();
+  await update(undefined, 'fighting');
+  expect(root.querySelector('.combat__survival')).toBeNull();
+  expect(sent).toEqual([]);
+});
 it('keeps long conditions out of the initiative name and health columns', async () => {
   await mountFight((f) => {
     f.combatants[0]!.conditions = ['protection from evil and good'];

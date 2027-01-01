@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import type { CommandOf, AttackOption } from '@btb/protocol';
 import { signed } from '../view-models/character';
 import type { PlayModel } from '../view-models/play';
+import { survivalText } from '../view-models/resources';
 import {
   reachHint,
   weaponBlocked,
@@ -629,6 +630,10 @@ export function CombatPanel({
         )}
         <ol class="combat__order" aria-label="Initiative order">
           {combat.rows.value.map((row, index) => {
+            const survival =
+              row.side === 'party' && row.status === 'down'
+                ? view?.creatures.find((c) => c.entityId === row.creatureId)?.survival
+                : undefined;
             const choice = order?.choices?.find(
               (t) => t.command.payload.targetId === row.creatureId,
             );
@@ -647,7 +652,7 @@ export function CombatPanel({
                   'combat__row',
                   `combat__row--${row.side}`,
                   row.active ? 'combat__row--active' : '',
-                  row.status !== 'fighting' ? 'combat__row--out' : '',
+                  row.status !== 'fighting' && !survival ? 'combat__row--out' : '',
                 ].join(' ')}
                 aria-current={row.active ? 'true' : undefined}
               >
@@ -734,6 +739,11 @@ export function CombatPanel({
                             : 'Attack'}
                     </button>
                   )}
+                {survival && (
+                  <strong class="combat__conditions combat__survival">
+                    {survivalText(survival)}
+                  </strong>
+                )}
                 {!!row.conditions?.length && (
                   <span class="combat__conditions">{row.conditions.join(' · ')}</span>
                 )}
@@ -1041,7 +1051,8 @@ export function CombatPanel({
           {turn && !encounter.roll && <ConditionEditor combat={combat} key={turn.turnId} />}
           <p class="combat__rules">
             Use the Spellbook for attacks and available spells. Leaving melee reach can provoke an
-            Opportunity Attack. Disengage to move safely. Death saves are not supported yet.
+            Opportunity Attack. Disengage to move safely. Dying characters roll death saves
+            automatically at the start of their turns. See First aid for ways to stabilize an ally.
           </p>
           <button
             type="button"
