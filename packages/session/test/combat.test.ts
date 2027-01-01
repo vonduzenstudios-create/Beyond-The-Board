@@ -8085,10 +8085,9 @@ describe('SRD rogue combat and actions', () => {
       expect(bow().sneak).toBeUndefined();
       t.rejected(trip(), 'not-now');
       aim();
-      expect(bow().sneak).toMatchObject({
-        dice: 3,
-        trip: { dc: 15, targets: expect.arrayContaining(['rat-1']) },
-      });
+      const sneak = bow().sneak;
+      expect(sneak).toMatchObject({ dice: 3, trip: { dc: 15 } });
+      expect(sneak?.trip?.targets).toContain('rat-1');
       const before = t.state;
       t.rejected(trip(false), 'not-now');
       expect(t.state).toEqual(before);
