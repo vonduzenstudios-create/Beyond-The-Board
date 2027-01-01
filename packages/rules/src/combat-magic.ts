@@ -60,6 +60,7 @@ export function spellGroupProblem(rule: SpellRule, ids: readonly string[]) {
   if (!ids.length || ids.length > max)
     return 'This slot allows up to ' + max + (max === 1 ? ' target.' : ' targets.');
   if (new Set(ids).size !== ids.length) return 'Choose each target only once for this spell.';
+  return undefined;
 }
 
 export function combatSpellRule(
