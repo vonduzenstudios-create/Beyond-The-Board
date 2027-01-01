@@ -656,6 +656,93 @@ it.each([
   expect(t.hint.textContent).not.toContain('G · Move');
   t.walk.exit();
 });
+function explorePassage(kind: 'ally' | 'escort' | 'guard' | 'prop') {
+  const t = passage(kind === 'guard' ? 'blocked' : 'ally');
+  const view = t.ui.view.value!;
+  if (kind === 'prop')
+    Object.assign(t.scene.board, {
+      walkFixtures: [
+        {
+          x: 1500 * METERS_PER_UNIT,
+          z: 1500 * METERS_PER_UNIT,
+          halfX: 0.02,
+          halfZ: 0.25,
+          radius: 0.01,
+        },
+      ],
+    });
+  t.ui.view.value = {
+    ...view,
+    encounter: null,
+    creatures: view.creatures.map((c) =>
+      c.entityId === 'guard-2' && kind === 'escort'
+        ? { ...c, faction: 'neutral' as const, escortedBy: 'hero-1' }
+        : c,
+    ),
+  };
+  t.frames(1);
+  return t;
+}
+
+it.each(['ally', 'escort'] as const)(
+  'walks past an %s without a tactical price or a predicted landing (#420)',
+  (kind) => {
+    const t = explorePassage(kind);
+    expect(t.hint.textContent).toContain('G · Walk past · 2 squares east');
+    expect(t.hint.textContent).not.toContain(' ft');
+    t.key('g', true);
+    expect(t.sent).toEqual([]);
+    t.key('g');
+    t.key('g');
+    t.frames(2);
+    expect(t.scene.camera.position.x).toBeCloseTo(t.start);
+    expect(t.sent).toHaveLength(1);
+    expect(t.sent[0]).toMatchObject({
+      type: 'MoveCharacter',
+      payload: { characterId: 'hero-1', destination: { col: 3, row: 2 }, immediateOnly: true },
+    });
+    expect(t.sent[0]!.payload).not.toHaveProperty('turnId');
+    t.reply('accepted');
+    const view = t.ui.view.value!;
+    t.ui.view.value = {
+      ...view,
+      creatures: view.creatures.map((c) =>
+        c.entityId === 'hero-1' ? { ...c, position: { ...c.position, x: 2100 } } : c,
+      ),
+    };
+    t.frames(1);
+    expect(t.scene.camera.position.x).toBeCloseTo(2100 * METERS_PER_UNIT);
+    t.walk.exit();
+  },
+);
+it.each(['guard', 'prop'] as const)('keeps a %s solid on an exploration passage (#420)', (kind) => {
+  const t = explorePassage(kind);
+  expect(t.hint.textContent).not.toContain('G · Walk past');
+  t.key('g');
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
+it('invalidates an exploration shortcut after a key press, a view change or a pending ruling (#420)', () => {
+  const t = explorePassage('ally');
+  t.key('w');
+  t.key('g');
+  t.target.dispatchEvent(Object.assign(new Event('keyup'), { key: 'w' }));
+  const view = t.ui.view.value!;
+  t.ui.view.value = { ...view, seq: view.seq + 1 };
+  t.key('g');
+  t.frames(1);
+  expect(t.hint.textContent).toContain('G · Walk past');
+  t.ui.view.value = {
+    ...view,
+    attention: { phase: 'presenting', adjudicationId: 1, characterId: 'other' },
+  };
+  t.key('g');
+  t.frames(1);
+  t.key('g');
+  expect(t.hint.textContent).not.toContain('G · Walk past');
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
 it('does not offer a blocked passage or allow an occupied landing past the known floor', () => {
   const t = passage('blocked');
   expect(t.hint.textContent).not.toContain('G · Move');

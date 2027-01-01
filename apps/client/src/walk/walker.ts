@@ -67,6 +67,33 @@ function contacts(
   return result;
 }
 
+/** G crosses occupied cells without predicting movement. Trace from the
+ * real eye to each square centre using the same substeps, walls and body
+ * radius as WASD. The grid preview already checked the intervening occupants. */
+export function passageClear(
+  map: GridMap,
+  eye: { x: number; z: number },
+  cells: readonly GridCell[],
+  fixtures: readonly WalkFixture[] = [],
+): boolean {
+  let { x, z } = eye;
+  for (const cell of cells) {
+    const endX = (cell.col + 0.5) * CELL,
+      endZ = (cell.row + 0.5) * CELL;
+    const dx = endX - x,
+      dz = endZ - z;
+    const count = Math.ceil(Math.hypot(dx, dz) / MAX_STEP);
+    const surfaces = contacts(map, metersToCell(x, z), () => false, fixtures, WALK_RADIUS);
+    for (let i = 1; i <= count; i++) {
+      const point = { x: x + (dx * i) / count, z: z + (dz * i) / count };
+      if (surfaces.some((surface) => separate(point, surface, 0))) return false;
+    }
+    x = endX;
+    z = endZ;
+  }
+  return true;
+}
+
 /** Local first-person prediction. The session still decides every cell change. */
 export class Walker {
   x = 0;

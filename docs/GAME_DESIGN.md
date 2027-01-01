@@ -51,11 +51,14 @@ Crawling or dragging can change the price. Normal exploration has no
 movement budget. Travel lists the number of known difficult squares in
 each area on your current map. Each adds 5 feet to its combat entry cost.
 
-On a combat turn in first person, face a creature in a narrow passage
-and release the movement keys. If you see **G · Move**, the route runs
-straight to the first free square. Check the price and press G to request
-that move. Normal reactions still apply. To choose a detour, return to
-the board with F.
+In first person, face a companion in a narrow passage and release the
+walking keys. **G · Walk past** takes you to the first free square beyond
+them. A willing escort can also let you through. Walls, furniture and
+guards can still block the route. The camera waits for confirmation.
+
+On a combat turn, **G · Move** shows the cost of crossing passable
+creatures. Check the price before pressing G. Normal reactions still
+apply. To choose a detour, return to the board with F.
 
 **Long range** means the nearest clear shot with this weapon is beyond
 normal range. You can still attack. This adds a source of Disadvantage

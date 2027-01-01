@@ -20,7 +20,7 @@ import type { Signal } from '@preact/signals';
 import { Color, Euler, Quaternion, Vector3 } from 'three';
 import type { GameClient } from '../net/game-client';
 import { samePosition, walkPosition } from './walk-position';
-import { Walker } from './walker';
+import { Walker, passageClear } from './walker';
 import { movementPreview } from '../interaction/movement-preview';
 import { stairDestination, stairApproach } from './stair-step';
 
@@ -111,7 +111,7 @@ function passageAhead(view: PlayerView, mover: CreatureView, grid: GridMap, bear
     const path = pathTo(cell);
     if (!path || path.cells.length !== i || !path.cells.every((c, j) => cellsEqual(c, line[j]!)))
       return;
-    return { destination: cell, feet: path.costFeet, steps: i };
+    return { destination: cell, feet: path.costFeet, steps: i, line };
   }
   return undefined;
 }
@@ -224,7 +224,7 @@ export class WalkMode {
         view: PlayerView;
         characterId: string;
         bearing: string;
-        turnId: number;
+        turnId: number | undefined;
         route: ReturnType<typeof passageAhead>;
       }
     | undefined;
@@ -708,8 +708,9 @@ export class WalkMode {
       }
       if (this.dirty) this.elapsed += dt;
     }
+    if (!view.encounter) hint = this.nearbyHint(view, grid, character);
     if (
-      turn &&
+      (turn || (!view.encounter && !character.down && !this.deps.doorsBlocked?.())) &&
       !locked &&
       !tooShort &&
       !moving &&
@@ -723,24 +724,25 @@ export class WalkMode {
         this.passage?.view !== view ||
         this.passage.bearing !== bearing ||
         this.passage.characterId !== character.entityId ||
-        this.passage.turnId !== turn.turnId
+        this.passage.turnId !== turn?.turnId
       ) {
         this.passage = {
           view,
           characterId: character.entityId,
           bearing,
-          turnId: turn.turnId,
-          route: passageAhead(view, character, grid, bearing),
+          turnId: turn?.turnId,
+          route: this.clearPassage(view, character, grid, bearing),
         };
       }
       const route = this.passage.route;
       if (route)
-        hint +=
-          route.feet <= turn.movementLeftFeet
+        hint += !turn
+          ? ' · G · Walk past · ' + route.steps + ' squares ' + bearing
+          : route.feet <= turn.movementLeftFeet
             ? ' · G · Move ' + route.steps + ' squares ' + bearing + ' · ' + route.feet + ' ft'
             : ' · Moving past requires ' + route.feet + ' ft';
     } else this.passage = undefined;
-    this.showHint(view.encounter ? hint : this.nearbyHint(view, grid, character));
+    this.showHint(hint);
     if (this.dirty && !this.pending) {
       const here = anchor(this.walker.x, this.walker.z);
       const away = here.col !== standing.col || here.row !== standing.row;
@@ -776,6 +778,13 @@ export class WalkMode {
     }
     this.applySky(world);
     this.placeCamera(world);
+  }
+
+  private clearPassage(view: PlayerView, actor: CreatureView, grid: GridMap, bearing: string) {
+    const route = passageAhead(view, actor, grid, bearing);
+    if (!route || !passageClear(grid, this.walker, route.line, this.deps.scene.board.walkFixtures))
+      return;
+    return route;
   }
 
   private resetStep(): void {
@@ -891,7 +900,7 @@ export class WalkMode {
       event.stopImmediatePropagation();
       return;
     }
-    if (key === 'g' && this.deps.ui.view.value?.encounter) {
+    if (key === 'g' && (this.passage?.route || this.deps.ui.view.value?.encounter)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       if (
@@ -909,30 +918,32 @@ export class WalkMode {
         return;
       const last = this.passage;
       const view = this.deps.ui.view.value;
-      if (!view?.encounter) return;
-      const turn = view.encounter.turn;
+      if (!view) return;
+      const turn = view.encounter?.turn;
       if (
         !last?.route ||
         view !== last.view ||
         view.attention ||
-        view.encounter.roll ||
-        !turn?.yours ||
-        turn.turnId !== last.turnId ||
-        turn.creatureId !== this.characterId ||
-        turn.paralyzed ||
-        turn.aimed ||
-        turn.speedFeet === 0 ||
+        (view.encounter
+          ? view.encounter.roll ||
+            !turn?.yours ||
+            turn.turnId !== last.turnId ||
+            turn.creatureId !== this.characterId ||
+            turn.paralyzed ||
+            turn.aimed ||
+            turn.speedFeet === 0
+          : this.deps.doorsBlocked?.()) ||
         last.bearing !== walkBearing(this.walker.yaw)
       )
         return;
       const actor = view.creatures.find((c) => c.entityId === last.characterId);
       if (!actor || actor.down || actor.entityId !== this.characterId) return;
-      const route = passageAhead(view, actor, this.gridFor(view), last.bearing);
+      const route = this.clearPassage(view, actor, this.gridFor(view), last.bearing);
       if (
         !route ||
         !cellsEqual(route.destination, last.route.destination) ||
         route.feet !== last.route.feet ||
-        route.feet > turn.movementLeftFeet
+        (turn && route.feet > turn.movementLeftFeet)
       )
         return;
       this.clearInput();
@@ -945,7 +956,7 @@ export class WalkMode {
             characterId: actor.entityId,
             destination: route.destination,
             immediateOnly: true,
-            turnId: turn.turnId,
+            ...(turn ? { turnId: turn.turnId } : {}),
           },
         },
         this.refused,
