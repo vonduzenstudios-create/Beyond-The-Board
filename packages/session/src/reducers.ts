@@ -30,7 +30,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
   // someone else's reaction, or a refused command does not.
   const active = state.encounter?.turn;
   if (
-    active?.criticalMoveId &&
+    (active?.criticalMoveId || active?.withdrawId) &&
     ((event.type === 'CreatureMoved' && event.payload.entityId === active.creatureId) ||
       (event.type === 'CombatActionTaken' &&
         !event.payload.blessingHp &&
@@ -39,7 +39,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       (event.type === 'CombatRollRequested' && event.payload.creatureId === active.creatureId) ||
       (event.type === 'IntentDeclared' && event.payload.actorId === active.creatureId))
   ) {
-    const { criticalMoveId: _expired, ...turn } = active;
+    const { criticalMoveId: _expired, withdrawId: _withdraw, ...turn } = active;
     next.encounter = { ...state.encounter!, turn };
   }
   // Outside initiative, end the brief link on the next substantive activity.
@@ -878,6 +878,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
               ? {
                   ...encounter.turn,
                   ...(p.offerCriticalMove ? { criticalMoveId: event.seq } : {}),
+                  ...(p.offerWithdraw ? { withdrawId: event.seq } : {}),
                   ...(p.use === 'action-surge' ? { actionUsed: false, surged: true } : {}),
                   ...(p.cost === 'bonus'
                     ? { bonusUsed: true }
@@ -1577,7 +1578,7 @@ function applyCreatureMoved(
             ...turn,
             moved: true,
             movementLeftFeet:
-              event.payload.tacticalShift || event.payload.athleteMove
+              event.payload.tacticalShift || event.payload.athleteMove || event.payload.withdrawMove
                 ? turn.movementLeftFeet
                 : Math.max(0, turn.movementLeftFeet - event.payload.distanceFeet),
           },

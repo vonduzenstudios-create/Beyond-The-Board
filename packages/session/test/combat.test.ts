@@ -9322,6 +9322,147 @@ describe('SRD rogue combat and actions', () => {
         method: 'manual',
         dice: Array.from({ length: count }, () => ({ sides: 6 as const, value: 1 })),
       });
+    function withdrawFight(immune = false) {
+      const adventure = arena();
+      const places = adventure.placements as { cell: number[] }[];
+      places[0]!.cell = [4, 2];
+      places[1]!.cell = [3, 1];
+      (adventure.locations as { map: Record<string, unknown> }[])[0]!.map.difficultTerrain = [
+        [2, 1],
+        [2, 2],
+        [2, 3],
+      ];
+      const duelist = {
+        ...hero,
+        character: { ...hero.character, equipment: [{ item: 'shortsword' }] },
+      };
+      const setup = content({
+        adventure,
+        creatures: [duelist],
+        rat: {
+          ...RAT,
+          combat: {
+            ...(RAT['combat'] as object),
+            hitPoints: 50,
+            initiative: -10,
+            ...(immune ? { damageDefenses: { immunities: ['piercing'] } } : {}),
+          },
+        },
+      });
+      const t = table(1, setup);
+      startFight(t);
+      const turn = { characterId: 'hero-1', turnId: t.state.encounter!.turn!.turnId };
+      const choose = (alsoTrip = false, sneak = true) =>
+        t.player('host', {
+          type: 'CombatAttack',
+          payload: {
+            ...turn,
+            attackId: 'shortsword',
+            targetId: 'rat-1',
+            sneak,
+            cunningWithdraw: true,
+            ...(alsoTrip ? { cunningTrip: true as const } : {}),
+          },
+        });
+      const move = (withdrawId: number, col = 2, who = 'host') =>
+        t.player(who, {
+          type: 'CombatAction',
+          payload: { ...turn, action: 'withdraw', withdrawId, destination: { col, row: 2 } },
+        });
+      const view = () => PlayerViewSchema.parse(t.session.projectFor('host')).encounter!;
+      return { setup, t, turn, choose, move, view };
+    }
+    it.each([18, 20])(
+      'locks Withdraw for one Sneak Attack, damage roll and protected move on %i (#484)',
+      (face) => {
+        const { setup, t, choose, move, view } = withdrawFight();
+        expect(view().attacks.find((a) => a.attackId === 'shortsword')!.sneak).toMatchObject({
+          dice: 3,
+          withdrawFeet: 15,
+        });
+        t.rejected(choose(true), 'not-now');
+        t.rejected(choose(false, false), 'not-now');
+        t.rejected(move(10), 'not-now');
+        t.ok(choose());
+        expect(t.state.encounter!.roll).toMatchObject({ sneakDice: 2, cunningWithdraw: true });
+        rollPending(t, d20(face));
+        expect(view().turn!.withdraw).toBeUndefined();
+        const pending = restoreSession(
+          JSON.parse(JSON.stringify(createSaveFile(t.session))),
+          setup,
+        );
+        if (!pending.ok) throw Error(pending.problems.join(', '));
+        const result = damage(t, face === 20 ? 6 : 3);
+        for (const batch of result.batches) pending.session.replay(batch);
+        expect(pending.session.getState()).toEqual(t.state);
+        const offer = view().turn!.withdraw!;
+        expect(offer.feet).toBe(15);
+        expect(t.session.projectFor('guest').encounter!.turn!.withdraw).toBeUndefined();
+        const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), setup);
+        if (!saved.ok) throw Error(saved.problems.join(', '));
+        expect(saved.session.projectFor('host').encounter!.turn!.withdraw).toEqual(offer);
+        t.rejected(move(offer.id + 1), 'not-now');
+        t.rejected(move(offer.id, 2, 'guest'), 'not-authorized');
+        t.rejected(move(offer.id, 1), 'out-of-bounds');
+        const before = t.state;
+        t.ok(move(offer.id));
+        const events = t.session
+          .getEventLog()
+          .filter(({ event }) => event.seq > before.lastSeq)
+          .map((e) => e.event);
+        expect(events.find((e) => e.type === 'CreatureMoved')?.payload).toMatchObject({
+          withdrawMove: true,
+          distanceFeet: 15,
+        });
+        expect(events.some((e) => e.type === 'AttackRolled')).toBe(false);
+        expect(events.reduce(applyEvent, before)).toEqual(t.state);
+        expect(view().turn!.movementLeftFeet).toBe(30);
+        expect(view().turn!.bonusUsed).toBeFalsy();
+        expect(view().turn!.withdraw).toBeUndefined();
+        t.rejected(move(offer.id, 3), 'not-now');
+      },
+    );
+    it('cannot Withdraw after aiming, missing, immunity or taking another action (#484)', () => {
+      const aim = withdrawFight();
+      aim.t.ok(
+        aim.t.player('host', { type: 'CombatAction', payload: { ...aim.turn, action: 'aim' } }),
+      );
+      expect(
+        aim.view().attacks.find((a) => a.attackId === 'shortsword')?.sneak?.withdrawFeet,
+      ).toBeUndefined();
+      aim.t.rejected(aim.choose(), 'not-now');
+      for (const mode of ['miss', 'immune', 'next']) {
+        const { t, view, turn, choose, move } = withdrawFight(mode === 'immune');
+        t.ok(choose());
+        rollPending(t, d20(mode === 'miss' ? 1 : 18));
+        if (mode !== 'miss') damage(t, 3);
+        if (mode === 'next') {
+          const id = view().turn!.withdraw!.id;
+          t.ok(
+            t.player('host', {
+              type: 'CombatAction',
+              payload: { ...turn, action: 'disengage', bonus: true },
+            }),
+          );
+          t.rejected(move(id), 'not-now');
+        }
+        expect(view().turn!.withdraw).toBeUndefined();
+      }
+      const low = scout(true);
+      low.t.rejected(
+        low.t.player('host', {
+          type: 'CombatAttack',
+          payload: {
+            ...low.payload,
+            attackId: 'shortbow',
+            targetId: 'rat-1',
+            cunningWithdraw: true,
+          },
+        }),
+        'not-now',
+      );
+    });
+
     it('requires an eligible Sneak Attack and the grant before reserving any dice', () => {
       const { t, aim, trip, bow } = archer();
       expect(bow().sneak).toBeUndefined();

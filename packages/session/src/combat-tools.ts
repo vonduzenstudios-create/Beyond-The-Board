@@ -168,7 +168,7 @@ export function blessRoll(state: SessionState, id: string, request: DiceRequest)
   if (effectOn(state, id, 'bless')) request.terms.push({ count: 1, sides: 4 });
   return request;
 }
-/** SRD 5.2.1 pp. 48–49. Tactical Shift and Remarkable Athlete both
+/** SRD 5.2.1 pp. 48–49, 63. Tactical Shift, Remarkable Athlete and Withdraw
  * use current Speed, independent of movement already spent. */
 export function halfSpeedFeet(world: SessionWorld, state: SessionState, actor: CreatureRecord) {
   return Math.floor(combatSpeed(world, state, actor) / 2);

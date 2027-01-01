@@ -130,7 +130,12 @@ A level-five Rogue can choose **Cunning Strike** with a weapon in initiative
 or Spellbook. Targets marked **Trip** show one fewer Sneak Attack die.
 On a hit that deals damage, a surviving target must make a Dexterity save
 or fall Prone. Use Trip only on direct attacks against Large or smaller
-targets. Poison, Withdraw and Cunning Strike on reactions are unavailable.
+targets. Alternatively, choose **Withdraw** to give up one die and move
+up to half your Speed without provoking Opportunity Attacks. After dealing
+damage, choose Withdraw in initiative and click a square or drag the
+miniature. You can also type “I withdraw to -2, 1.” A different action or
+normal movement ends the offer. Steady Aim sets Speed to zero, so it
+prevents Withdraw. Poison and Cunning Strike on reactions remain unavailable.
 Unarmed Trip remains a different action.
 
 Eli can prepare Burning Hands from his spellbook after a Long Rest. In combat

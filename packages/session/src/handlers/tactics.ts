@@ -40,6 +40,7 @@ export function tactics(
     secondWind: number;
     tacticalShift: boolean;
     remarkableAthlete: boolean;
+    cunningWithdraw: boolean;
     actionSurge: number;
     steadyAim: boolean;
     cunningAction: boolean;
@@ -177,6 +178,21 @@ export function tactics(
           },
         },
       );
+    }
+    case 'withdraw': {
+      if (
+        !features.cunningWithdraw ||
+        !p.destination ||
+        !turn.withdrawId ||
+        p.withdrawId !== turn.withdrawId
+      )
+        return invalid('Withdraw requires the current Cunning Strike move.');
+      const move = protectedMove(world, state, actor, p.destination, p.turnId, {
+        kind: 'withdrawMove',
+        feet: halfSpeedFeet(world, state, actor),
+      });
+      if (!move.ok) return move;
+      return accept(activity(state, id, 'moves with Cunning Strike · Withdraw'), ...move.events);
     }
     case 'remarkable-athlete': {
       if (

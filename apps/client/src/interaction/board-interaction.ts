@@ -167,11 +167,13 @@ export class BoardInteraction implements PointerIntentHandlers {
         turn.departureRisks?.some((c) => cellsEqual(c, path.cells[0]!));
       this.ui.tooltip.value = {
         text:
-          (this.shift?.shifting.value === 'remarkable-athlete'
-            ? 'Remarkable Athlete · '
-            : this.shift?.shifting.value
-              ? 'Tactical Shift · '
-              : '') +
+          (this.shift?.shifting.value === 'withdraw'
+            ? 'Withdraw · '
+            : this.shift?.shifting.value === 'remarkable-athlete'
+              ? 'Remarkable Athlete · '
+              : this.shift?.shifting.value
+                ? 'Tactical Shift · '
+                : '') +
           (slow ? 'Difficult terrain · ' : '') +
           (stronger
             ? 'Three-Quarters Cover across this square · '
@@ -255,10 +257,15 @@ export class BoardInteraction implements PointerIntentHandlers {
     if (this.shift?.shifting.value) {
       const action = this.shift.shifting.value;
       const critical = action === 'remarkable-athlete' ? turn?.criticalMove : undefined;
+      const withdraw = action === 'withdraw' ? turn?.withdraw : undefined;
       if (
         !turn?.yours ||
         turn.creatureId !== selected.entityId ||
-        !(action === 'remarkable-athlete' ? critical : turn.tacticalShiftFeet) ||
+        !(action === 'withdraw'
+          ? withdraw
+          : action === 'remarkable-athlete'
+            ? critical
+            : turn.tacticalShiftFeet) ||
         !this.previewPath(view, selected, destination)?.withinBudget
       ) {
         this.ui.notify('Choose an open space within half your Speed.');
@@ -273,6 +280,7 @@ export class BoardInteraction implements PointerIntentHandlers {
           turnId: turn.turnId,
           action,
           ...(critical ? { criticalMoveId: critical.id } : {}),
+          ...(withdraw ? { withdrawId: withdraw.id } : {}),
           destination,
         },
       });
@@ -331,6 +339,7 @@ export class BoardInteraction implements PointerIntentHandlers {
 
   private budget(turn: NonNullable<NonNullable<PlayerView['encounter']>['turn']>): number {
     if (this.shift?.shifting.value === 'remarkable-athlete') return turn.criticalMove?.feet ?? 0;
+    if (this.shift?.shifting.value === 'withdraw') return turn.withdraw?.feet ?? 0;
     return this.shift?.shifting.value ? (turn.tacticalShiftFeet ?? 0) : turn.movementLeftFeet;
   }
 

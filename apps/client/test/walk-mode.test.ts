@@ -1479,13 +1479,18 @@ it.each([
   [true, false],
   [false, true],
   [true, true],
+  [false, 'withdraw'],
+  [true, 'withdraw'],
 ] as const)(
   'uses the shift budget for the selected board move only (drag %s, critical %s)',
-  (drag, critical) => {
+  (drag, kind) => {
+    const withdraw = kind === 'withdraw',
+      critical = kind === true;
     const { ui } = table(true);
     const turn = ui.view.value!.encounter!.turn!;
     turn.movementLeftFeet = 0;
     turn.tacticalShiftFeet = 15;
+    if (withdraw) turn.withdraw = { id: 29, feet: 10 };
     if (critical) turn.criticalMove = { id: 44, feet: 10 };
     turn.departureRisks = [{ col: 2, row: 2 }];
     turn.secondWind = 2;
@@ -1511,13 +1516,17 @@ it.each([
       combat,
     );
     const ray = new Ray();
-    combat.chooseShift(critical ? 'remarkable-athlete' : 'second-wind');
+    combat.chooseShift(withdraw ? 'withdraw' : critical ? 'remarkable-athlete' : 'second-wind');
     if (drag) expect(interaction.beginDrag(ray)).toBe(true);
     piece = false;
     interaction.hover(ray, 'mouse');
     expect(board.setPathPreview).toHaveBeenLastCalledWith([floor.cell], true);
-    expect(ui.tooltip.value?.text).toContain(critical ? '10 ft available' : '15 ft available');
-    expect(ui.tooltip.value?.text).toContain(critical ? 'Remarkable Athlete' : 'Tactical Shift');
+    expect(ui.tooltip.value?.text).toContain(
+      critical || withdraw ? '10 ft available' : '15 ft available',
+    );
+    expect(ui.tooltip.value?.text).toContain(
+      withdraw ? 'Withdraw' : critical ? 'Remarkable Athlete' : 'Tactical Shift',
+    );
     expect(ui.tooltip.value?.text).not.toContain('Opportunity Attack');
     expect(submit).not.toHaveBeenCalled();
     if (drag) interaction.drop(ray);
@@ -1528,8 +1537,9 @@ it.each([
       payload: {
         turnId: 10,
         characterId: 'hero-1',
-        action: critical ? 'remarkable-athlete' : 'second-wind',
+        action: withdraw ? 'withdraw' : critical ? 'remarkable-athlete' : 'second-wind',
         ...(critical ? { criticalMoveId: 44 } : {}),
+        ...(withdraw ? { withdrawId: 29 } : {}),
         destination: floor.cell,
       },
     });

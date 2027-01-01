@@ -1,4 +1,4 @@
-import { activity, effectOn } from '../combat-tools';
+import { activity, effectOn, halfSpeedFeet } from '../combat-tools';
 import { ammunitionFor } from '../ammunition';
 import { cast } from './cast';
 import { tacticalRuling } from './tactical-ruling';
@@ -225,7 +225,20 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         'not-now',
         'Trip requires Cunning Strike and an eligible Sneak Attack against a Large or smaller creature.',
       );
-    const extra = eligible - (tripDc ? 1 : 0);
+    const withdraw = command.payload.cunningWithdraw;
+    if (
+      withdraw &&
+      (tripDc ||
+        eligible < 2 ||
+        attack.damage.kind !== 'dice' ||
+        halfSpeedFeet(world, committed, attacker) < 5 ||
+        !combatLoadout(world, attacker).cunningWithdraw)
+    )
+      return reject(
+        'not-now',
+        'Withdraw needs an eligible Sneak Attack, no Trip and at least 10 ft of Speed.',
+      );
+    const extra = eligible - (tripDc || withdraw ? 1 : 0);
     if (sneak && !extra)
       return reject(
         'not-now',
@@ -243,7 +256,8 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         attackName:
           (grip ?? attack).name +
           (extra ? ' + Sneak Attack (' + extra + 'd6)' : '') +
-          (tripDc ? ' · Cunning Strike · Trip' : ''),
+          (tripDc ? ' · Cunning Strike · Trip' : withdraw ? ' · Cunning Strike · Withdraw' : ''),
+        ...(withdraw ? { cunningWithdraw: true as const } : {}),
         ...(tripDc ? { tripDc } : {}),
         ...(grip ? { twoHanded: true as const } : {}),
         ...(command.payload.savageAttacker ? { savageAttacker: true as const } : {}),

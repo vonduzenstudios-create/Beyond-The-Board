@@ -117,11 +117,21 @@ export function shotText(
   return close + range + coverText(weapon, id);
 }
 
-export function sneakText(weapon: AttackOption, id: string, tripId: string | undefined) {
+export function sneakText(
+  weapon: AttackOption,
+  id: string,
+  tripId: string | undefined,
+  withdrawId?: string,
+) {
   const sneak = weapon.sneak;
   if (!sneak?.targets.includes(id)) return '';
   const trip = tripId === weapon.attackId && sneak.trip?.targets.includes(id);
-  return ' · Sneak Attack +' + (sneak.dice - (trip ? 1 : 0)) + 'd6' + (trip ? ' · Trip' : '');
+  const effect = trip
+    ? ' · Trip'
+    : withdrawId === weapon.attackId && sneak.withdrawFeet
+      ? ' · Withdraw'
+      : '';
+  return ' · Sneak Attack +' + (sneak.dice - (effect ? 1 : 0)) + 'd6' + effect;
 }
 
 export function masteryHint(weapon: AttackOption) {
@@ -257,6 +267,16 @@ function specialOrder(
             payload: { characterId: turn.creatureId, turnId: turn.turnId, action, ...extra },
           },
         };
+  const withdraw = /^(?:use )?(?:cunning strike )?withdraw to (-?\d{1,6})\s*,\s*(-?\d{1,6})$/.exec(
+    line,
+  );
+  if (withdraw)
+    return turn?.withdraw
+      ? send('withdraw', {
+          destination: { col: Number(withdraw[1]), row: Number(withdraw[2]) },
+          withdrawId: turn.withdraw.id,
+        })
+      : wait('Choose Withdraw on your Sneak Attack before moving.');
   const athlete = /^(?:use )?remarkable athlete to (-?\d{1,6})\s*,\s*(-?\d{1,6})$/.exec(line);
   if (athlete)
     return turn?.criticalMove
@@ -1031,7 +1051,7 @@ export interface CombatantRow {
   readonly yours: boolean;
 }
 
-type ShiftAction = false | 'second-wind' | 'remarkable-athlete';
+type ShiftAction = false | 'second-wind' | 'remarkable-athlete' | 'withdraw';
 
 export interface CombatModel {
   readonly encounter: ReadonlySignal<EncounterView | undefined>;
@@ -1050,6 +1070,8 @@ export interface CombatModel {
   readonly savageId: ReadonlySignal<string | undefined>;
   readonly tripId: ReadonlySignal<string | undefined>;
   readonly chooseTrip: (id: string | undefined) => void;
+  readonly withdrawId: ReadonlySignal<string | undefined>;
+  readonly chooseWithdraw: (id: string | undefined) => void;
   readonly greatId: ReadonlySignal<string | undefined>;
   readonly chooseGreat: (id: string | undefined) => void;
   readonly chooseSavage: (id: string | undefined) => void;
@@ -1205,7 +1227,7 @@ export function createCombatModel(deps: {
   const reckless = computed(
     () => !!yourTurn.value && !!encounter.value?.turn?.canReckless && recklessView.value === view(),
   );
-  type StrikeOption = 'grip' | 'mastery' | 'savage' | 'great' | 'trip';
+  type StrikeOption = 'grip' | 'mastery' | 'savage' | 'great' | 'trip' | 'withdraw';
   const nextStrike = signal<
     ({ view: PlayerView; id: string } & Partial<Record<StrikeOption, boolean>>) | undefined
   >(undefined);
@@ -1219,6 +1241,7 @@ export function createCombatModel(deps: {
     masteryId = choiceFor('mastery'),
     greatId = choiceFor('great'),
     tripId = choiceFor('trip'),
+    withdrawId = choiceFor('withdraw'),
     savageId = choiceFor('savage');
   function chooseStrikeOption(option: StrikeOption, id: string | undefined) {
     const current = view();
@@ -1233,11 +1256,19 @@ export function createCombatModel(deps: {
             ? weapon.greatWeaponFighting && (!weapon.twoHandedDamage || gripId.value === id)
             : option === 'trip'
               ? weapon.sneak?.trip?.targets.length
-              : weapon.savageAttacker);
+              : option === 'withdraw'
+                ? weapon.sneak?.withdrawFeet
+                : weapon.savageAttacker);
     const prior = selected.value;
     if (id && current && yourTurn.value && allowed) {
       chosenAttack.value = id;
-      nextStrike.value = { ...(prior?.id === id ? prior : {}), view: current, id, [option]: true };
+      nextStrike.value = {
+        ...(prior?.id === id ? prior : {}),
+        view: current,
+        id,
+        ...(option === 'withdraw' ? { trip: false } : option === 'trip' ? { withdraw: false } : {}),
+        [option]: true,
+      };
     } else if (prior)
       nextStrike.value = {
         ...prior,
@@ -1263,6 +1294,12 @@ export function createCombatModel(deps: {
       tripId.value === attackId &&
       command.payload.sneak !== false
         ? { cunningTrip: true as const }
+        : {}),
+      ...(weapon?.sneak?.withdrawFeet &&
+      weapon.sneak.targets.includes(command.payload.targetId) &&
+      withdrawId.value === attackId &&
+      command.payload.sneak !== false
+        ? { cunningWithdraw: true as const }
         : {}),
       ...(weapon?.savageAttacker && savageId.value === attackId
         ? { savageAttacker: true as const }
@@ -1347,6 +1384,8 @@ export function createCombatModel(deps: {
     masteryId,
     tripId,
     chooseTrip: (id) => chooseStrikeOption('trip', id),
+    withdrawId,
+    chooseWithdraw: (id) => chooseStrikeOption('withdraw', id),
     savageId,
     greatId,
     chooseGreat: (id) => chooseStrikeOption('great', id),
@@ -1439,7 +1478,11 @@ export function createCombatModel(deps: {
         active &&
         current &&
         turn?.yours &&
-        (active === 'remarkable-athlete' ? turn.criticalMove : turn.tacticalShiftFeet) &&
+        (active === 'withdraw'
+          ? turn.withdraw
+          : active === 'remarkable-athlete'
+            ? turn.criticalMove
+            : turn.tacticalShiftFeet) &&
         !current.encounter?.roll &&
         !current.attention
       ) {
