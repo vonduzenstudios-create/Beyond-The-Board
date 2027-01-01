@@ -1123,7 +1123,10 @@ summary:focus-visible {
   pointer-events: none;
   width: 2rem;
   height: 2.3rem;
-  transform: translate(-50%, -70%);
+  left: clamp(1.4rem, var(--cup-x), 100vw - 1.4rem);
+  top: clamp(2rem, var(--cup-y), 100vh - 1.2rem);
+  transform: translate(-50%, -70%) rotate(var(--cup-lean, 0deg));
+  transition: transform 75ms ease-out;
   border-radius: 42% 42% 32% 32% / 16% 16% 10% 10%;
   border: 1px solid #f3cc82;
   background:
@@ -1137,6 +1140,12 @@ summary:focus-visible {
     ),
     linear-gradient(100deg, #532718, #a35d35 30%, #784126 62%, #351b14);
   box-shadow: 0 5px 11px #100a08aa;
+}
+@media (prefers-reduced-motion: reduce) {
+  .roll__cup {
+    transform: translate(-50%, -70%);
+    transition: none;
+  }
 }
 .roll__cup::before {
   content: '';

@@ -27,6 +27,10 @@ export function ThrowButton({
     const target = button.current!;
     const ghost = cup.current!;
     let hold: Hold | undefined;
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    function upright() {
+      ghost.style.removeProperty('--cup-lean');
+    }
     function record(h: Hold, e: PointerEvent) {
       const t = e.timeStamp / 1000;
       if ((h.samples.at(-1)?.t ?? -Infinity) > t) return;
@@ -50,11 +54,19 @@ export function ThrowButton({
     }
     function move(e: PointerEvent) {
       if (!hold || hold.id !== e.pointerId) return;
+      const previous = hold.samples.at(-1);
       for (const sample of e.getCoalescedEvents?.() ?? []) record(hold, sample);
       record(hold, e);
       if (!hold.dragged) return;
-      ghost.style.left = e.clientX + 'px';
-      ghost.style.top = e.clientY + 'px';
+      // The rim stays on screen. The throw planner still receives the hand's
+      // real path, including a flick that goes past the edge of the window.
+      ghost.style.setProperty('--cup-x', e.clientX + 'px');
+      ghost.style.setProperty('--cup-y', e.clientY + 'px');
+      const last = hold.samples.at(-1)!;
+      const velocity = previous ? (last.x - previous.x) / Math.max(0.016, last.t - previous.t) : 0;
+      ghost.style.setProperty('--cup-lean', Math.max(-12, Math.min(12, velocity * 9)) + 'deg');
+      clearTimeout(settle);
+      settle = setTimeout(upright, 90);
       ghost.hidden = false;
     }
     function clear() {
@@ -62,6 +74,8 @@ export function ThrowButton({
       const { id } = hold;
       hold = undefined;
       ghost.hidden = true;
+      clearTimeout(settle);
+      upright();
       suppress.current = true;
       if (target.hasPointerCapture(id)) target.releasePointerCapture(id);
     }

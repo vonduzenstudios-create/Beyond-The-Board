@@ -42,6 +42,32 @@ async function show(floor = false) {
   return { submit, button, cup, held, send, click };
 }
 
+it('leans briefly in either direction and keeps the original gesture outside the viewport (#528)', async () => {
+  const t = await show();
+  vi.useFakeTimers();
+  try {
+    t.send('pointerdown');
+    t.send('pointermove', 450);
+    const lean = () => t.cup.style.getPropertyValue('--cup-lean');
+    expect(lean()).toBe('12deg');
+    t.send('pointermove', -40);
+    expect(lean()).toBe('-12deg');
+    expect(t.cup.style.getPropertyValue('--cup-x')).toBe('-40px');
+    expect(t.cup.style.getPropertyValue('--cup-y')).toBe('90px');
+    vi.advanceTimersByTime(150);
+    expect(lean()).toBe('');
+    expect(t.cup.hidden).toBe(false);
+    expect(t.submit).not.toHaveBeenCalled();
+    t.send('pointermove', -90);
+    t.send('pointerup', -90);
+    expect(lean()).toBe('');
+    expect(t.submit).toHaveBeenCalledOnce();
+    expect(t.submit.mock.calls[0]![0]!.at(-1)).toMatchObject({ x: -0.19, z: 0 });
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 it('carries one covered cup and releases once despite a follow-up click', async () => {
   const t = await show();
   t.send('pointerdown', 100, 3, 2);
