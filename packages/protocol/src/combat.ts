@@ -187,6 +187,10 @@ export const PendingCombatRollSchema = z.object({
   graze: z.literal(true).optional(),
   toppleDc: z.number().int().positive().optional(),
   pushFeet: z.union([z.literal(5), z.literal(10)]).optional(),
+  /** The optional second foe travels through the first hit's damage roll.
+   * Only the host can mark the resulting free attack as a Cleave strike. */
+  cleaveTargetId: ContentIdSchema.optional(),
+  cleaveStrike: z.literal(true).optional(),
   twoHanded: z.literal(true).optional(),
   greatWeaponFighting: z.literal(true).optional(),
   savageAttacker: z.literal(true).optional(),
@@ -237,6 +241,10 @@ export const AttackOptionSchema = z.object({
   toppleDc: z.number().int().positive().optional(),
   /** Eligible visible targets only. No information about a landing. */
   pushTargets: z.array(ContentIdSchema).optional(),
+  /** For each possible second foe, show valid first targets by id. */
+  cleaveTargets: z
+    .array(z.object({ second: ContentIdSchema, first: z.array(ContentIdSchema) }))
+    .optional(),
   twoHandedDamage: z.string().optional(),
   greatWeaponFighting: z.literal(true).optional(),
   savageAttacker: z.literal(true).optional(),

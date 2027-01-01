@@ -8,6 +8,7 @@ import { creatureFootprint, distanceFeet } from '../knowledge';
 import { applyPending } from '../adjudication/consequences';
 import {
   attackRollRequest,
+  cleaveTarget,
   extraAttackCost,
   canReckless,
   canUseSavageAttacker,
@@ -208,6 +209,12 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
       return reject('unknown-target', 'That creature is already down.');
     const reach = reachProblem(world, state, attacker, target, attack);
     if (reach) return reject('unreachable', reach);
+    const { cleaveTargetId } = command.payload;
+    if (cleaveTargetId && !cleaveTarget(world, state, attacker, target, attack, cleaveTargetId))
+      return reject(
+        'not-now',
+        'Cleave needs another foe within 5 feet of the first and within reach of the trained weapon.',
+      );
     if (
       command.payload.pushFeet &&
       (!attack.push ||
@@ -308,6 +315,7 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
         ...(command.payload.graze ? { graze: true as const } : {}),
         ...(command.payload.topple && attack.toppleDc ? { toppleDc: attack.toppleDc } : {}),
         ...(command.payload.pushFeet ? { pushFeet: command.payload.pushFeet } : {}),
+        ...(cleaveTargetId ? { cleaveTargetId } : {}),
         ...(attackAction ? { attackAction } : {}),
         ...(nonlethal ? { nonlethal: true } : {}),
         request: attackRollRequest(world, committed, attacker, target, attack),

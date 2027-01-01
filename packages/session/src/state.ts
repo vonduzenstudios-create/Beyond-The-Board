@@ -379,6 +379,7 @@ export const EncounterRecordSchema = z.object({
       attacked: z.literal(true).optional(),
       savageUsed: z.literal(true).optional(),
       frenzyUsed: z.literal(true).optional(),
+      cleaveUsed: z.literal(true).optional(),
       /** Sequence of the latest unspent Remarkable Athlete offer on this turn. */
       criticalMoveId: z.number().int().positive().optional(),
       withdrawId: z.number().int().positive().optional(),

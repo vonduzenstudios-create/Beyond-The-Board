@@ -535,6 +535,49 @@ it.each([false, true])(
   },
 );
 
+it.each(['typed', 'button', 'same'])(
+  'shares one Cleave declaration for a valid pair (%s) (#561)',
+  async (route) => {
+    const sent = await mountFight((f) => {
+      f.attacks[0]!.name = 'Halberd';
+      f.attacks[0]!.reachFeet = 10;
+      f.attacks[0]!.cleaveTargets = [
+        { second: 'c2', first: ['c1'] },
+        { second: 'c1', first: ['c2'] },
+      ];
+    });
+    const select = (book = false) =>
+      root.querySelector<HTMLSelectElement>(
+        'select[aria-label="' +
+          (book ? 'Cleave with ' : 'Next attack · Cleave with ') +
+          'Halberd"]',
+      )!;
+    expect(select().value).toBe('');
+    expect(select().textContent).toContain('Wolf · 3 after 2');
+    await act(() => button('Spellbook').click());
+    await act(() => {
+      const control = select(true);
+      control.value = route === 'same' ? 'c1' : 'c2';
+      control.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await act(() => button('Spellbook').click());
+    expect(select().value).toBe(route === 'same' ? 'c1' : 'c2');
+    expect(sent).toEqual([]);
+    if (route === 'typed') {
+      await draft('I attack wolf 2 with my halberd.');
+      await act(() => button('Attack').click());
+    } else await act(() => button('Attack Wolf in slot 2 with Halberd').click());
+    expect(select().value).toBe('');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      type: 'CombatAttack',
+      payload: { attackId: 'blade', targetId: 'c1' },
+    });
+    if (route === 'same') expect(sent[0]?.payload).not.toHaveProperty('cleaveTargetId');
+    else expect(sent[0]?.payload).toHaveProperty('cleaveTargetId', 'c2');
+  },
+);
+
 it.each(['typed', 'button'])(
   'shares one Push choice with Spellbook and restricts it to the next eligible attack (%s) (#517)',
   async (route) => {
