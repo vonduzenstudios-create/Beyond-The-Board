@@ -108,6 +108,13 @@ choosing Aldric or by reopening **Change** between fights. The controls use the 
 session settings. The host can keep or restore defaults without changing other overrides.
 See [rules coverage](RULES_COVERAGE.md) for the campaign rules.
 
+Every player can open **Journal → Dice history** to find recent public
+checks, initiative, attacks, damage and healing results. Filter by roll type
+or search for a name, number, Manual, Virtual or Automatic. One roll can
+have several damage entries when it affects multiple targets. Private rolls
+stay out of the list. Reconnecting replaces the list with results retained
+in your current view.
+
 A host can open **Journal → Event review** to look up recent shared actions,
 rolls and combat, updates, places or narration. The list uses completed entries
 already visible to that player. Private exchanges are excluded. This view cannot

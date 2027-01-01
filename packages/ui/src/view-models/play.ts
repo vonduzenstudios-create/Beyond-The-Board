@@ -91,6 +91,11 @@ export interface PlayDeps {
 
 export interface LogEntry {
   readonly key: string;
+  /** A record with actual dice attached. Do not interpret prose as a roll. */
+  readonly dice?: {
+    kind: 'Check' | 'Initiative' | 'Attack' | 'Damage' | 'Healing';
+    method: 'Manual' | 'Virtual' | 'Automatic';
+  };
   /** `roll`, `room` and `notice` are written by the engine itself, never by the GM's prose. */
   readonly kind: 'action' | 'roll' | 'room' | 'notice' | 'narration' | 'streaming';
   readonly text: string;
@@ -1263,7 +1268,33 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       'Someone';
     const entries: (LogEntry & { order: number })[] = [];
     for (const { seq, item, private: isPrivate } of current?.transcript ?? []) {
-      const shared = { order: seq, ...(isPrivate ? { private: true } : {}) };
+      const dice = item.kind === 'roll' ? item : 'dice' in item ? item.dice : undefined;
+      const shared = {
+        order: seq,
+        ...(isPrivate ? { private: true } : {}),
+        ...(dice && !isPrivate
+          ? {
+              dice: {
+                kind:
+                  item.kind === 'roll'
+                    ? 'Check'
+                    : item.kind === 'initiative'
+                      ? 'Initiative'
+                      : item.kind === 'attack'
+                        ? 'Attack'
+                        : item.kind === 'damage'
+                          ? 'Damage'
+                          : 'Healing',
+                method:
+                  dice.initiatedBy === 'system'
+                    ? 'Automatic'
+                    : dice.method === 'manual'
+                      ? 'Manual'
+                      : 'Virtual',
+              } as const,
+            }
+          : {}),
+      };
       switch (item.kind) {
         case 'action':
           entries.push({
