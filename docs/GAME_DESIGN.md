@@ -433,6 +433,11 @@ before release to cancel the drag. The session determines the result. Once
 submitted, Escape only skips playback. In first person, face clear floor
 for a regular physical throw. Instant and manual rolls remain available.
 
+The tabletop glass shows up to eight physical dice in one throw. Read
+longer results across the top row first, then the bottom row. A gold
+ring shows which weapon set counts for Savage Attacker. In first person
+the floor still fits at most four dice. A percentile pair takes two places.
+
 To watch other players, turn on **Help → Watch public dice on glass**.
 At the table a new public virtual roll from another player on your board
 can play when the glass is free. The same faces can take different paths

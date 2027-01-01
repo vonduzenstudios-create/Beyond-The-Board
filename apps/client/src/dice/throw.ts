@@ -66,7 +66,8 @@ function dieStyle(set: string | undefined, index: number) {
   return (set ? set === 'A' : index % 2 === 0) ? IVORY : CRIMSON;
 }
 
-/** Leave space for the spread of a four-die group on the glass. */
+/** The 65 mm margin fits the release circle plus the outer die
+ * radius even for eight of the largest standard dice. */
 export function cupRelease(samples: readonly GestureSample[], random: () => number) {
   return throwFromGesture(samples, samples.at(-1)?.t ?? 0, tray, random, {
     ...DEFAULT_GESTURE,
@@ -89,6 +90,7 @@ export function* planThrowSteps(
       { shape: createD10({ zero: 0 }), target: units },
     ];
   });
+  if (requests.length > (floor ? 4 : 8)) throw new Error('Dice group too large for this surface');
   // Human dice keep their dimensions. Move the containment walls inward to
   // the safe patch in the map rather than shrinking the dice to fit the room.
   const size = floor ? floor.side / MINIATURE_SCALE : 0;
@@ -216,15 +218,26 @@ export function planInFrames<T>(
 
 /** A d20 face can be just a few pixels wide. Show the raw dice together on a clear
  * strip of glass, in throw order, with the same colours and kept markers as the meshes. */
+export function readoutGrid(count: number) {
+  const rows = count > 4 ? 2 : 1;
+  const columns = Math.ceil(count / rows);
+  return { columns, rows, width: 0.055 * columns, height: 0.023 * rows };
+}
+
 function readout(plan: ReturnType<typeof planThrow>) {
   const canvas = document.createElement('canvas');
-  canvas.width = 260 * plan.length;
-  canvas.height = 110;
+  const { columns, rows, width, height } = readoutGrid(plan.length);
+  canvas.width = 260 * columns;
+  canvas.height = 110 * rows;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('2D canvas unavailable');
   plan.forEach(({ shape, target, kept, set, caption }, i) => {
     const style = dieStyle(set, i);
-    const x = i * 260;
+    const row = Math.floor(i / columns);
+    const length = Math.min(columns, plan.length - row * columns);
+    const x = (i % columns) * 260 + (columns - length) * 130;
+    ctx.save();
+    ctx.translate(0, row * 110);
     ctx.beginPath();
     ctx.roundRect(x + 7, 5, 246, 100, 28);
     ctx.fillStyle = style.body;
@@ -240,19 +253,33 @@ function readout(plan: ReturnType<typeof planThrow>) {
     ctx.font = 'bold 70px Georgia';
     const value = shape.name === 'd%' && target === 0 ? '00' : String(target);
     ctx.fillText(value, x + 181, 56);
+    ctx.restore();
   });
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   const strip = new Mesh(
-    new PlaneGeometry(0.055 * plan.length, 0.023),
+    new PlaneGeometry(width, height),
     new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),
   );
   strip.rotation.x = -Math.PI / 2;
   strip.renderOrder = 1;
-  const ends = plan.map(({ trajectory }) => trajectory.pose(trajectory.frames - 1).position.z);
-  const distance = (z: number) => Math.min(...ends.map((end) => Math.abs(z - end)));
-  strip.position.z = [0.14, -0.14, 0.07, -0.07, 0].reduce((best, z) =>
-    distance(best) >= 0.035 || distance(best) >= distance(z) ? best : z,
+  const ends = plan.map(({ trajectory, shape }) => ({
+    point: trajectory.pose(trajectory.frames - 1).position,
+    radius: shape.circumradius * 1.26,
+  }));
+  // Prefer the near edge and allow space for both rows and any kept rings.
+  const distance = (z: number) =>
+    Math.min(
+      ...ends.map(
+        ({ point, radius }) =>
+          Math.hypot(
+            Math.max(0, Math.abs(point.x) - width / 2),
+            Math.max(0, Math.abs(z - point.z) - height / 2),
+          ) - radius,
+      ),
+    );
+  strip.position.z = [0.14, -0.14, 0.105, -0.105, 0.07, -0.07, 0.035, -0.035, 0].reduce(
+    (best, z) => (distance(best) >= 0.008 || distance(best) >= distance(z) ? best : z),
   );
   return strip;
 }

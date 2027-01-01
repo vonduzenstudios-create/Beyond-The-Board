@@ -202,5 +202,18 @@ A damage throw can compare two weapon sets. Use the recorded kept faces
 in order to identify the chosen set. Equal faces in both sets do not mark
 both dice. Identical sets follow the session's first-set tie rule. The glass
 and floor show set A in ivory and set B in crimson, with a gold ring and
-a kept label on the selected dice. Additional dice stay separate. The same
-four-physical-dice limit applies and the combat log carries the full result.
+a kept label on the selected dice. Additional dice stay separate.
+The combat log carries the full result.
+
+## Eight dice on the tabletop (#538)
+
+The tabletop can now show up to eight physical dice in one group. The
+standard dice still fit within the same release margin. Count a d100
+as two and keep larger rolls intact for instant or manual entry. Public
+viewers use the same limit. The first-person floor stays at four because
+it needs a clear landing in projected space.
+
+Draw the readout in two rows for five or more dice. Keep the original
+order and use the same kept markers as the smaller throw. A critical
+Savage Attacker greatsword roll gives each set its own row. Leave room
+for both rows when placing the readout on the octagon.
