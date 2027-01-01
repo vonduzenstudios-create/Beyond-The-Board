@@ -93,11 +93,9 @@
     },
     {
       "name": "Tactical Mind",
-      "summary": "When you fail an ability check, expend a Second Wind use to add 1d10; the use is kept if the check still fails.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["post-roll-changes", "resources"]
-      },
+      "summary": "Opt in on an eligible ability check. On failure add 1d10, spending a Second Wind use only if you then succeed. Skips automatic rolls and open-ended checks.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "tactical-mind" }],
       "level": 2
     },
     {

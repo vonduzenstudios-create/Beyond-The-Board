@@ -100,6 +100,7 @@ export const GrantSchema = z.discriminatedUnion('kind', [
       'halfling-nimbleness',
       'powerful-build-escape',
       'second-wind',
+      'tactical-mind',
     ]),
   }),
   z.strictObject({

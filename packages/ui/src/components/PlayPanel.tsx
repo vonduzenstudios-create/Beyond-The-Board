@@ -610,6 +610,17 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
           Enter my own dice
         </button>
       </div>
+      {prompt.tacticalMind && (
+        <label class="roll__help">
+          <input
+            type="checkbox"
+            checked={play.useTacticalMind.value}
+            onChange={(e) => play.setTacticalMind(e.currentTarget.checked)}
+          />
+          Tactical Mind · Add 1d10 if I fail. Spend one Second Wind only if that turns failure into
+          success.
+        </label>
+      )}
       {manual ? (
         <form
           class="roll__manual"
@@ -649,6 +660,21 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
                 </label>
               );
             })}
+            {play.useTacticalMind.value && (
+              <label class="roll__slot">
+                Tactical Mind d10
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={10}
+                  value={play.tacticalDie.value}
+                  onInput={(e) => {
+                    play.tacticalDie.value = e.currentTarget.value;
+                  }}
+                />
+              </label>
+            )}
           </div>
           <p class="roll__problem" aria-live="polite">
             {problem && values.some((v) => v.trim() !== '') ? problem : ''}

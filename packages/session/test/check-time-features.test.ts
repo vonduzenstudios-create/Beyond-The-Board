@@ -1,6 +1,6 @@
 import { loadContent, type ContentBundle, type RawContentFile } from '@btb/content';
 import { classFiles, creatureData, originFiles, rawContent } from '@btb/content/testing';
-import { GameEventSchema, PlayerViewSchema } from '@btb/protocol';
+import { CommandSchema, GameEventSchema, PlayerViewSchema } from '@btb/protocol';
 import {
   CHECK_FEATURE_ADVANTAGES_MAX,
   CHECK_FEATURE_BONUSES_MAX,
@@ -193,6 +193,140 @@ const labels = (request: DiceRequest): string[] =>
   (request.edges ?? []).map((edge) => `${edge.effect}: ${edge.label}`);
 const parts = (request: DiceRequest): string[] =>
   request.modifiers.map((m) => `${m.label} ${m.value >= 0 ? '+' : ''}${m.value}`);
+
+describe('Tactical Mind on closed prompts (#468)', () => {
+  const bundle = content(champion());
+  const manual = (adjudicationId: number, tacticalMind: number | 'virtual', value = 9) => ({
+    id: 'try-mind',
+    type: 'RollCheck' as const,
+    payload: {
+      adjudicationId,
+      tacticalMind,
+      input: { method: 'manual' as const, dice: [{ sides: 20 as const, value }] },
+    },
+  });
+  const used = (t: Table) => t.state.creatures['hero-1']!.expended?.uses['second-wind'] ?? 0;
+
+  it('applies the changed outcome just once and preserves the hidden DC and manual RNG', () => {
+    const t = new Table({ content: bundle });
+    const id = t.declare('host', 'hero-1', 'persuade', ['guard'])!;
+    t.ok(t.commit(id, { dc: 13, interpretation: 'committed', revealDc: false }));
+    expect(
+      PlayerViewSchema.parse(t.session.projectFor('host')).adjudication?.roll?.tacticalMind,
+    ).toBe(true);
+    expect(t.session.projectFor('guest').adjudication?.roll?.tacticalMind).toBeUndefined();
+    const rng = t.state.rng;
+    const cmd = manual(id, 3);
+    t.rejected(t.player('guest', cmd), 'not-authorized');
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!restored.ok) throw Error(restored.problems.join(', '));
+    const result = t.ok(t.player('host', cmd));
+    for (const batch of result.batches) restored.session.replay(batch);
+    expect(restored.session.getState()).toEqual(t.state);
+    expect(t.state.rng).toEqual(rng);
+    expect(used(t)).toBe(1);
+    expect(t.state.creatures['guard']!.attitude).toBe('friendly');
+    expect(t.record(id).roll).toMatchObject({
+      kept: [9],
+      tacticalMindDie: 3,
+      total: 13,
+      success: true,
+    });
+    const item = t.session.projectFor('guest').transcript.find((e) => e.item.kind === 'roll')!.item;
+    expect(item).toMatchObject({ tacticalMindDie: 3, modifierTotal: 4, total: 13, success: true });
+    expect(item).not.toHaveProperty('dc');
+    expect(t.player('host', cmd).outcome).toBe('duplicate');
+    t.rejected(t.player('host', { ...cmd, id: 'again' }), 'not-awaiting-roll');
+    expect(used(t)).toBe(1);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    expect(saved.session.getState()).toEqual(t.state);
+  });
+
+  it('retains Second Wind on ordinary success or remaining failure', () => {
+    for (const [face, expected] of [
+      [14, 15],
+      [1, 5],
+    ] as const) {
+      const t = new Table({ content: bundle }),
+        { id } = commit(t, { dc: 13 });
+      t.ok(t.player('host', manual(id, 3, face)));
+      expect(t.record(id).roll!.total).toBe(expected);
+      expect(t.record(id).roll!.tacticalMindDie).toBe(face === 1 ? 3 : undefined);
+      expect(used(t)).toBe(0);
+    }
+  });
+
+  it('keeps Advantage d20s separate from the virtual d10 and does not trigger on automatic rolls', () => {
+    for (const automatic of [true, false]) {
+      const t = new Table({ content: bundle }),
+        { id } = commit(t, { dc: 30, ability: 'strength', skill: 'athletics' });
+      if (automatic)
+        t.ok(
+          t.system({
+            id: 'auto',
+            type: 'AutoRoll',
+            payload: { adjudicationId: id, reason: 'disconnect' },
+          }),
+        );
+      else
+        t.ok(
+          t.player('host', {
+            type: 'RollCheck',
+            payload: { adjudicationId: id, tacticalMind: 'virtual', input: { method: 'virtual' } },
+          }),
+        );
+      const roll = t.record(id).roll!;
+      expect(roll.rawDice.map((d) => d.sides)).toEqual([20, 20]);
+      const high = Math.max(...roll.rawDice.map((d) => d.value));
+      expect(roll.kept).toEqual([high]);
+      if (automatic) expect(roll.tacticalMindDie).toBeUndefined();
+      else {
+        expect(roll.tacticalMindDie).toBeGreaterThanOrEqual(1);
+        expect(roll.tacticalMindDie).toBeLessThanOrEqual(10);
+      }
+      expect(roll.total).toBe(high + 7 + (roll.tacticalMindDie ?? 0));
+      expect(used(t)).toBe(roll.success ? 1 : 0);
+    }
+  });
+
+  it('refuses a forged bonus for other characters, information gathering and spent resources', () => {
+    for (const mode of ['other', 'search', 'question', 'spent']) {
+      const t = mode === 'other' ? new Table() : new Table({ content: bundle });
+      if (mode === 'spent')
+        t.ok(
+          t.player('host', {
+            type: 'CorrectCharacterResource',
+            payload: {
+              characterId: 'hero-1',
+              resource: { kind: 'uses', resourceId: 'second-wind' },
+              expended: 3,
+            },
+          }),
+        );
+      const { id } = commit(t, mode === 'search' || mode === 'question' ? { purpose: mode } : {});
+      expect(t.session.projectFor('host').adjudication?.roll?.tacticalMind).toBeUndefined();
+      t.rejected(t.player('host', manual(id, 10)), 'invalid-dice-entry');
+      expect(t.record(id).status).toBe('awaiting-roll');
+    }
+  });
+
+  it('requires matching dice methods and valid d10 faces', () => {
+    const t = new Table({ content: bundle }),
+      { id } = commit(t, {});
+    for (const face of [0, 11, 2.5])
+      expect(CommandSchema.safeParse(manual(id, face)).success).toBe(false);
+    t.rejected(t.player('host', manual(id, 'virtual')), 'invalid-dice-entry');
+    t.rejected(
+      t.player('host', {
+        type: 'RollCheck',
+        payload: { adjudicationId: id, tacticalMind: 10, input: { method: 'virtual' } },
+      }),
+      'invalid-dice-entry',
+    );
+    expect(used(t)).toBe(0);
+  });
+});
 
 describe('Remarkable Athlete in check resolution (C3h)', () => {
   const bundle = content(champion());

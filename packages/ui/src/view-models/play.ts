@@ -125,6 +125,7 @@ export interface Target {
 }
 
 export interface RollPrompt {
+  readonly tacticalMind?: true;
   /** The check's adjudication; for a combat roll (ADR 0035), its roll id. */
   readonly adjudicationId: number;
   /** A combat roll: Initiative, attack or damage, for this character. */
@@ -954,7 +955,12 @@ export function rollText(item: Extract<TranscriptItem, { kind: 'roll' }>, actor:
         : '';
   // An open-ended look shows its total only: what was found tells the result (owner, log 02).
   const verdict = item.openEnded ? '' : ` · ${item.success ? 'Success' : 'Failure'}`;
-  return `${actor} · ${check} · ${sum}${against}${verdict}${how}`;
+  const mind = item.tacticalMindDie
+    ? ' · Tactical Mind d10 +' +
+      item.tacticalMindDie +
+      (item.success ? ' · Second Wind spent' : ' · Second Wind kept')
+    : '';
+  return `${actor} · ${check} · ${sum}${against}${verdict}${how}${mind}`;
 }
 
 /**
@@ -1076,6 +1082,9 @@ export interface PlayModel {
   /** The player's own default, kept between sessions. */
   readonly defaultMethod: ReadonlySignal<RollMethod>;
   readonly manualValues: Signal<readonly string[]>;
+  readonly useTacticalMind: ReadonlySignal<boolean>;
+  readonly setTacticalMind: (active: boolean) => void;
+  readonly tacticalDie: Signal<string>;
   readonly manualProblem: ReadonlySignal<string | null>;
   readonly log: ReadonlySignal<readonly LogEntry[]>;
   readonly canSkip: ReadonlySignal<boolean>;
@@ -1110,6 +1119,8 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
   const defaultMethod = signal<RollMethod>(deps.preferences?.get() ?? 'virtual');
   const rollMethod = signal<RollMethod>(defaultMethod.value);
   const manualValues = signal<readonly string[]>([]);
+  const mindFor = signal<string | null>(null),
+    tacticalDie = signal('');
   const chosenRoute = signal<Exclude<Route['kind'], 'combat'> | null>(null);
   const streaming = signal<{ adjudicationId: number; text: string } | null>(null);
   /** The creature this player last spoke to; a reply with no one named continues with them. */
@@ -1220,6 +1231,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     return {
       adjudicationId: adjudication.adjudicationId,
       label: rollLabel(roll),
+      ...(roll.tacticalMind ? { tacticalMind: true as const } : {}),
       dc: roll.dc,
       dice: describeDice(roll.request),
       slots: diceSlots(roll.request),
@@ -1229,6 +1241,19 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       deadlineAt: roll.deadlineAt,
     };
   });
+
+  const mindKey = () => {
+    const v = view(),
+      p = rollPrompt.value;
+    return v && p?.tacticalMind
+      ? JSON.stringify([v.sessionId, v.adventureId, v.you.playerId, p.adjudicationId])
+      : null;
+  };
+  const useTacticalMind = computed(() => mindFor.value !== null && mindFor.value === mindKey());
+  const setTacticalMind = (active: boolean) => {
+    mindFor.value = active ? mindKey() : null;
+    tacticalDie.value = '';
+  };
 
   function virtualRoll(submit: PlayDeps['submit']): void {
     const prompt = rollPrompt.value;
@@ -1241,7 +1266,11 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     } else {
       submit({
         type: 'RollCheck',
-        payload: { adjudicationId: prompt.adjudicationId, input: { method: 'virtual' } },
+        payload: {
+          adjudicationId: prompt.adjudicationId,
+          input: { method: 'virtual' },
+          ...(useTacticalMind.value ? { tacticalMind: 'virtual' as const } : {}),
+        },
       });
     }
   }
@@ -1268,6 +1297,8 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     ) {
       return 'Enter every die.';
     }
+    if (useTacticalMind.value && !/^(?:[1-9]|10)$/.test(tacticalDie.value.trim()))
+      return 'Enter the Tactical Mind d10 (1–10).';
     return manualDiceProblem(request, dice) ?? null;
   });
 
@@ -1472,6 +1503,9 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     rollMethod,
     defaultMethod,
     manualValues,
+    useTacticalMind,
+    setTacticalMind,
+    tacticalDie,
     manualProblem,
     log,
     canSkip,
@@ -1758,6 +1792,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         payload: {
           adjudicationId: prompt.adjudicationId,
           input: { method: 'manual', dice },
+          ...(useTacticalMind.value ? { tacticalMind: Number(tacticalDie.value) } : {}),
         },
       });
       manualValues.value = [];
@@ -1771,6 +1806,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       if (canSkip.value) deps.submit({ type: 'SkipPresentation', payload: {} });
     },
     clearFocus() {
+      setTacticalMind(false);
       draft.value = '';
       partner.value = undefined;
       chosenIntent.value = null;
@@ -1781,6 +1817,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     receive(events) {
       for (const event of events) {
         if (event.type === 'RollRequested' || event.type === 'CombatRollRequested') {
+          setTacticalMind(false);
           manualValues.value = [];
           rollMethod.value = defaultMethod.value;
         }

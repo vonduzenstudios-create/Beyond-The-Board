@@ -1,4 +1,5 @@
 import { adventureAt } from './world';
+import { canUseTacticalMind } from './adjudication/resolution';
 import { knownGate } from './handlers/arrival';
 import { survivalOf } from './survival';
 import { canStabilize } from './handlers/survival';
@@ -438,7 +439,7 @@ export function projectForPlayer(
           phase: state.attention.phase,
         }
       : null,
-    adjudication: adjudicationView(state, playerId),
+    adjudication: adjudicationView(world, state, playerId),
     queue: state.actionQueue.map((entry) =>
       entry.playerId === playerId
         ? { characterId: entry.characterId, queueId: entry.queueId, command: entry.command }
@@ -814,7 +815,11 @@ export function encounterView(
 }
 
 /** What the table sees of the adjudication holding attention: never its bounds or basis. */
-function adjudicationView(state: SessionState, playerId: string): AdjudicationView | null {
+function adjudicationView(
+  world: SessionWorld,
+  state: SessionState,
+  playerId: string,
+): AdjudicationView | null {
   const record = activeAdjudication(state);
   if (!record) return null;
   const yours = state.creatures[record.actorId]?.controlledBy === playerId;
@@ -839,6 +844,7 @@ function adjudicationView(state: SessionState, playerId: string): AdjudicationVi
       ...(record.shownDc !== null ? { dc: record.shownDc } : {}),
       request: record.request,
       deadlineAt: record.rollDeadlineAt,
+      ...(yours && canUseTacticalMind(world, state, record) ? { tacticalMind: true as const } : {}),
       yours,
     };
   }
