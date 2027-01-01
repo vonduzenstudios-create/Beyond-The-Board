@@ -747,11 +747,23 @@ async function exercise(browser, base) {
   await spells.getByRole('button', { name: 'Protection from Poison', exact: true }).waitFor();
   const cure = spells.getByRole('button', { name: 'Cure Wounds', exact: true });
   await cure.click();
-  const atFull = spells.getByRole('button', {
-    name: /^Cast Cure Wounds on Ava.*Full HP · No healing$/,
-  });
-  await atFull.waitFor();
-  assert.equal(await atFull.isEnabled(), true);
+  // A manual 20 doesn't guarantee acting first. Check the preview against
+  // Ava's actual health after any earlier enemy attacks, ignoring temp HP.
+  const hpAtTurn = (await activeHealth.innerText()).match(/(\d+)\/(\d+) HP/);
+  assert.ok(hpAtTurn, 'Expected current and maximum HP in initiative');
+  const missingAtTurn = Number(hpAtTurn[2]) - Number(hpAtTurn[1]);
+  assert.ok(missingAtTurn >= 0 && Number(hpAtTurn[1]) > 0);
+  const cureTarget = spells.getByRole('button', { name: /^Cast Cure Wounds on Ava/ });
+  await cureTarget.waitFor();
+  const expectedHint = missingAtTurn
+    ? ' · Missing ' + missingAtTurn + ' HP'
+    : ' · Full HP · No healing';
+  const cureName = await cureTarget.getAttribute('aria-label');
+  assert.ok(
+    cureName?.endsWith(expectedHint),
+    'Healing preview ' + cureName + ' for ' + hpAtTurn[0],
+  );
+  assert.equal(await cureTarget.isEnabled(), true);
   await cure.click();
   const bane = spells.getByRole('button', { name: 'Bane', exact: true });
   await bane.click();
