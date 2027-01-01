@@ -6,7 +6,7 @@ import type { PlayModel } from '../view-models/play';
 import {
   reachHint,
   weaponBlocked,
-  coverText,
+  shotText,
   masteryHint,
   type CombatModel,
   type CombatantRow,
@@ -518,7 +518,7 @@ export function CombatPanel({
             const blocked = weapon && weaponBlocked(weapon, row.creatureId);
             const cover =
               weapon && !problem && canAttack && row.side === 'foes'
-                ? coverText(weapon, row.creatureId)
+                ? shotText(weapon, row.creatureId)
                 : '';
             return (
               <li

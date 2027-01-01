@@ -674,6 +674,7 @@ export function encounterView(
             const offhand = !extraAttack && lightAttack(world, state, turnCreature, weapon);
             const afterAim: string[] = [];
             const halfCoverTargets: string[] = [];
+            const longRangeTargets: string[] = [];
             const aimed =
               loadout?.steadyAim && turn && !turn.moved && !turn.bonusUsed && !turn.actionUsed
                 ? {
@@ -697,7 +698,7 @@ export function encounterView(
               if (c.side !== 'foes' || c.fled || unseen(c.creatureId)) return [];
               const target = state.creatures[c.creatureId];
               if (!target || !isConscious(world, target)) return [];
-              const { reason } = weaponReach(
+              const { reason, longRange } = weaponReach(
                 attackMap,
                 creatureFootprint(world, turnCreature),
                 creatureFootprint(world, target),
@@ -707,6 +708,7 @@ export function encounterView(
                 targetIssues.push({ targetId: c.creatureId, reason });
                 return [];
               }
+              if (longRange) longRangeTargets.push(c.creatureId);
               if (cover?.(target, weapon)) halfCoverTargets.push(c.creatureId);
               if (aimed && sneakDice(world, aimed, turnCreature, target, weapon))
                 afterAim.push(c.creatureId);
@@ -726,6 +728,7 @@ export function encounterView(
                 ? { savageAttacker: true as const }
                 : {}),
               ...(targetIssues.length ? { targetIssues } : {}),
+              ...(longRangeTargets.length ? { longRangeTargets } : {}),
               ...(halfCoverTargets.length ? { halfCoverTargets } : {}),
               ...(dice ? { sneak: { targets, dice } } : {}),
               ...(afterAim.length ? { afterAim } : {}),

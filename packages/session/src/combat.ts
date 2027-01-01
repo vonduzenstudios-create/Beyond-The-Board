@@ -829,13 +829,15 @@ export function weaponReach(
 ) {
   const distance = distanceFeet(from, to);
   const limit = attack.type === 'melee' ? (attack.reachFeet ?? 5) : attack.range!.long;
+  const shot = distance > limit ? Infinity : openDistance(map, from, to, limit);
   const reason =
     distance > limit
       ? ('distance' as const)
-      : !Number.isFinite(openDistance(map, from, to, limit))
+      : !Number.isFinite(shot)
         ? ('blocked' as const)
         : undefined;
-  return { distance, limit, reason };
+  const longRange = !reason && attack.type === 'ranged' && shot > attack.range!.normal;
+  return { distance, limit, reason, longRange };
 }
 
 /** Why an attack cannot reach its target from where the attacker stands, if it cannot. */

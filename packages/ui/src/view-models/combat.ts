@@ -85,6 +85,11 @@ export function coverText(weapon: Pick<AttackOption, 'halfCoverTargets'>, id: st
   return weapon.halfCoverTargets?.includes(id) ? ' · ' + HALF_COVER_TEXT : '';
 }
 
+export function shotText(weapon: AttackOption, id: string) {
+  const range = weapon.longRangeTargets?.includes(id) ? ' · Long range (Disadvantage)' : '';
+  return range + coverText(weapon, id);
+}
+
 export function masteryHint(weapon: AttackOption) {
   if (weapon.slow)
     return 'Slow on this attack · damage reduces Speed by 10 ft until your next turn.';
@@ -816,9 +821,7 @@ export function combatOrder(
     slot: number,
     feet,
     blockedPath: weaponBlocked(choice, creature.entityId),
-    ...(coverText(choice, creature.entityId)
-      ? { cover: coverText(choice, creature.entityId) }
-      : {}),
+    ...(shotText(choice, creature.entityId) ? { cover: shotText(choice, creature.entityId) } : {}),
     emptyWeapon: choice.ammunition?.left === 0,
     problem:
       reachHint(choice, feet, creature.entityId) ??

@@ -11,6 +11,7 @@ import {
   reachHint,
   weaponBlocked,
   coverText,
+  shotText,
   DEX_COVER_TEXT,
   masteryHint,
   castCommand,
@@ -899,7 +900,7 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
                       ? ' · Blocked'
                       : problem
                         ? ' · Out of reach'
-                        : coverText(weapon, row.creatureId);
+                        : shotText(weapon, row.creatureId);
                 const label =
                   row.name +
                   ' · ' +

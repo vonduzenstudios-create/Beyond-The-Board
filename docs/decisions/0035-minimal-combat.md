@@ -187,6 +187,15 @@ limit and a blocked path. The session still validates each submitted attack agai
 the current authoritative state. This does not implement partial cover or modify
 free-form declarations.
 
+## Long-range attack hints (#408)
+
+Keep the nearest footprint distance on the board. For a ranged weapon,
+the **Long range** hint uses the nearest unobstructed line in the party's
+known map, just as the attack roll uses the current map. A nearer square
+behind a corner cannot supply normal range. Send only the visible target
+identifiers to the player acting. This optional hint is a source of
+Disadvantage (SRD 5.2.1 p. 15). The roll resolves any cancellation.
+
 ## Half Cover from intervening combatants (#302)
 
 The [SRD, p. 15](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=15) grants a single +2 to Armor Class
