@@ -549,8 +549,9 @@ export function nextTurnEvents(world: SessionWorld, state: SessionState): Pendin
       if (e.targetId !== target.entityId || !e.dc || !isConscious(world, target)) continue;
       const kind = e.kind;
       if (
-        (kind !== 'blinded' && kind !== 'deafened' && kind !== 'paralyzed') ||
-        (e.source !== 'blindness-deafness' && e.source !== 'hold-person')
+        !((kind === 'blinded' || kind === 'deafened') && e.source === 'blindness-deafness') &&
+        !(kind === 'paralyzed' && e.source === 'hold-person') &&
+        !(kind === 'poisoned' && e.source === 'cunning-poison')
       )
         continue;
       const ability = kind === 'paralyzed' ? 'wisdom' : 'constitution';
@@ -1153,6 +1154,40 @@ export function sneakDice(
 }
 /** SRD 5.2.1 p. 63. Spend a Sneak Attack die before a critical
  * doubles the remaining dice. Called only for direct weapon attacks. */
+function cunningDc(
+  world: SessionWorld,
+  actor: CreatureRecord,
+  feature: 'cunning-trip' | 'cunning-poison',
+) {
+  const source = requireTemplate(world, actor.templateId);
+  if (
+    !source.character?.classes.some((c) => c.class === 'rogue' && c.level >= 5) ||
+    !characterBuild(source, world.content)?.combatFeatures.has(feature)
+  )
+    return;
+  const stats = statsOf(world, actor);
+  return 8 + stats.proficiencyBonus + abilityModifier(stats.abilities?.dexterity ?? 10);
+}
+
+export function cunningPoisonDc(
+  world: SessionWorld,
+  actor: CreatureRecord,
+  weapon: CombatAttack,
+  extra: number,
+) {
+  if (extra < 2 || weapon.damage.kind !== 'dice') return;
+  const hasKit = gearOf(world, actor).some((stack) => {
+    if (stack.quantity <= 0) return false;
+    if (stack.item === 'poisoners-kit') return true;
+    const item = world.content.items.get(stack.item);
+    return (
+      item?.kind === 'pack' &&
+      item.contents.some((part) => part.item === 'poisoners-kit' && part.quantity > 0)
+    );
+  });
+  return hasKit ? cunningDc(world, actor, 'cunning-poison') : undefined;
+}
+
 export function cunningTripDc(
   world: SessionWorld,
   actor: CreatureRecord,
@@ -1166,14 +1201,7 @@ export function cunningTripDc(
     footprintCells(requireTemplate(world, target.templateId).size) > 2
   )
     return;
-  const source = requireTemplate(world, actor.templateId);
-  if (
-    !source.character?.classes.some((c) => c.class === 'rogue' && c.level >= 5) ||
-    !characterBuild(source, world.content)?.combatFeatures.has('cunning-trip')
-  )
-    return;
-  const stats = statsOf(world, actor);
-  return 8 + stats.proficiencyBonus + abilityModifier(stats.abilities?.dexterity ?? 10);
+  return cunningDc(world, actor, 'cunning-trip');
 }
 
 /** SRD pp. 29, 48, 90. Track each Attack action independently. A Loading
@@ -1600,8 +1628,9 @@ export function resolveCombatRoll(
             roll.slow ? 'slow' : undefined,
           ),
         );
+        const cunningSave = roll.poisonDc ?? roll.tripDc;
         if (
-          roll.tripDc &&
+          cunningSave &&
           events.some(
             (e) =>
               e.type === 'DamageDealt' &&
@@ -1612,24 +1641,41 @@ export function resolveCombatRoll(
         ) {
           const hit = after([]);
           const target = hit.creatures[roll.targetId!]!;
-          const check = save(world, hit, target, 'dexterity', roll.tripDc, events);
+          const poison = !!roll.poisonDc;
+          const check = save(
+            world,
+            hit,
+            target,
+            poison ? 'constitution' : 'dexterity',
+            cunningSave,
+            events,
+          );
           events.push(
             activity(
               hit,
               target.entityId,
-              'Cunning Strike · Trip · Dexterity save ' +
+              'Cunning Strike · ' +
+                (poison ? 'Poison · Constitution' : 'Trip · Dexterity') +
+                ' save ' +
                 check.total +
                 ' vs DC ' +
-                roll.tripDc +
-                (check.success ? ' succeeds' : ' fails · Prone'),
-              check.success || effectOn(hit, target.entityId, 'prone')
+                cunningSave +
+                (check.success ? ' succeeds' : poison ? ' fails · Poisoned' : ' fails · Prone'),
+              check.success || (!poison && effectOn(hit, target.entityId, 'prone'))
                 ? {}
                 : {
                     effect: {
-                      kind: 'prone',
                       creatureId: actor.entityId,
                       targetId: target.entityId,
                       round: encounter.round,
+                      ...(poison
+                        ? {
+                            kind: 'poisoned' as const,
+                            source: 'cunning-poison',
+                            dc: cunningSave,
+                            duration: 10,
+                          }
+                        : { kind: 'prone' as const }),
                     },
                   },
             ),
@@ -1733,6 +1779,7 @@ function attackResultEvents(
     | 'spell'
     | 'sneakDice'
     | 'tripDc'
+    | 'poisonDc'
     | 'cunningWithdraw'
     | 'bonusAttack'
     | 'nonlethal'
@@ -1828,6 +1875,7 @@ function attackResultEvents(
     (hit && roll.toppleDc ? ' · Topple' : '') +
     (hit && roll.pushFeet ? ' · Push up to ' + roll.pushFeet + ' ft' : '') +
     (hit && roll.tripDc ? ' · Cunning Strike · Trip' : '') +
+    (hit && roll.poisonDc ? ' · Cunning Strike · Poison' : '') +
     (hit && roll.cunningWithdraw ? ' · Cunning Strike · Withdraw' : '') +
     (hit && roll.sneakDice
       ? ' + Sneak Attack (' + roll.sneakDice * (critical ? 2 : 1) + 'd6)'
@@ -2034,6 +2082,7 @@ function attackResultEvents(
       attackName,
       ...(roll.twoHanded ? { twoHanded: true as const } : {}),
       ...(roll.tripDc ? { tripDc: roll.tripDc } : {}),
+      ...(roll.poisonDc ? { poisonDc: roll.poisonDc } : {}),
       ...(roll.cunningWithdraw ? { cunningWithdraw: true as const } : {}),
       ...(roll.nonlethal ? { nonlethal: true } : {}),
       ...(roll.slow && attack.slow ? { slow: true as const } : {}),

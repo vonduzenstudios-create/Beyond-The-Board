@@ -437,6 +437,7 @@ export const CombatAttackCommandSchema = command(
     turnId: CombatTurnIdSchema.optional(),
     sneak: z.boolean().optional(),
     cunningTrip: z.literal(true).optional(),
+    cunningPoison: z.literal(true).optional(),
     cunningWithdraw: z.literal(true).optional(),
     bonusAttack: z.boolean().optional(),
     nonlethal: z.boolean().optional(),

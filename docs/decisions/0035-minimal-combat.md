@@ -211,6 +211,15 @@ The offer uses its event sequence and expires like Remarkable Athlete.
 Recheck terrain, occupancy and half current Speed before accepting a move.
 This leaves ordinary movement and the Bonus Action available. Protocol 60.
 
+Poison (#524, SRD 5.2.1 p. 63) also trades one die. Protocol 68 adds the
+choice to a direct attack and stores the Constitution save DC through the
+damage roll. Check the actor's gear for the kit, loose or in a pack.
+After positive damage resolve the save for a surviving target. On failure
+store ten rounds of Poisoned with the attacker's ID and source. A repeat
+dose from the same attacker refreshes that source. A successful end of
+turn save clears that dose and leaves other sources intact. Apply the
+existing Poisoned penalty once. The current roster carries no such kit.
+
 ## Lay On Hands (#415)
 
 Protocol 49 adds a combat action for the neutral Paladin build. Offer the

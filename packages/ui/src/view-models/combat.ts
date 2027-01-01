@@ -122,15 +122,18 @@ export function sneakText(
   id: string,
   tripId: string | undefined,
   withdrawId?: string,
+  poisonId?: string,
 ) {
   const sneak = weapon.sneak;
   if (!sneak?.targets.includes(id)) return '';
   const trip = tripId === weapon.attackId && sneak.trip?.targets.includes(id);
   const effect = trip
     ? ' · Trip'
-    : withdrawId === weapon.attackId && sneak.withdrawFeet
-      ? ' · Withdraw'
-      : '';
+    : poisonId === weapon.attackId && sneak.poisonDc
+      ? ' · Poison'
+      : withdrawId === weapon.attackId && sneak.withdrawFeet
+        ? ' · Withdraw'
+        : '';
   return ' · Sneak Attack +' + (sneak.dice - (effect ? 1 : 0)) + 'd6' + effect;
 }
 
@@ -1099,6 +1102,8 @@ export interface CombatModel {
   readonly savageId: ReadonlySignal<string | undefined>;
   readonly tripId: ReadonlySignal<string | undefined>;
   readonly chooseTrip: (id: string | undefined) => void;
+  readonly poisonId: ReadonlySignal<string | undefined>;
+  readonly choosePoison: (id: string | undefined) => void;
   readonly withdrawId: ReadonlySignal<string | undefined>;
   readonly chooseWithdraw: (id: string | undefined) => void;
   readonly greatId: ReadonlySignal<string | undefined>;
@@ -1259,7 +1264,7 @@ export function createCombatModel(deps: {
   const reckless = computed(
     () => !!yourTurn.value && !!encounter.value?.turn?.canReckless && recklessView.value === view(),
   );
-  type StrikeOption = 'grip' | 'mastery' | 'savage' | 'great' | 'trip' | 'withdraw';
+  type StrikeOption = 'grip' | 'mastery' | 'savage' | 'great' | 'trip' | 'withdraw' | 'poison';
   const nextStrike = signal<
     | ({ view: PlayerView; id: string; pushFeet?: 0 | 5 | 10 } & Partial<
         Record<StrikeOption, boolean>
@@ -1276,6 +1281,7 @@ export function createCombatModel(deps: {
     masteryId = choiceFor('mastery'),
     greatId = choiceFor('great'),
     tripId = choiceFor('trip'),
+    poisonId = choiceFor('poison'),
     withdrawId = choiceFor('withdraw'),
     savageId = choiceFor('savage');
   function chooseStrikeOption(option: StrikeOption, id: string | undefined) {
@@ -1291,9 +1297,11 @@ export function createCombatModel(deps: {
             ? weapon.greatWeaponFighting && (!weapon.twoHandedDamage || gripId.value === id)
             : option === 'trip'
               ? weapon.sneak?.trip?.targets.length
-              : option === 'withdraw'
-                ? weapon.sneak?.withdrawFeet
-                : weapon.savageAttacker);
+              : option === 'poison'
+                ? weapon.sneak?.poisonDc
+                : option === 'withdraw'
+                  ? weapon.sneak?.withdrawFeet
+                  : weapon.savageAttacker);
     const prior = selected.value;
     if (id && current && yourTurn.value && allowed) {
       chosenAttack.value = id;
@@ -1301,7 +1309,9 @@ export function createCombatModel(deps: {
         ...(prior?.id === id ? prior : {}),
         view: current,
         id,
-        ...(option === 'withdraw' ? { trip: false } : option === 'trip' ? { withdraw: false } : {}),
+        ...(['trip', 'poison', 'withdraw'].includes(option)
+          ? { trip: false, withdraw: false, poison: false }
+          : {}),
         [option]: true,
       };
     } else if (prior)
@@ -1333,6 +1343,12 @@ export function createCombatModel(deps: {
       tripId.value === attackId &&
       command.payload.sneak !== false
         ? { cunningTrip: true as const }
+        : {}),
+      ...(weapon?.sneak?.poisonDc &&
+      weapon.sneak.targets.includes(command.payload.targetId) &&
+      poisonId.value === attackId &&
+      command.payload.sneak !== false
+        ? { cunningPoison: true as const }
         : {}),
       ...(weapon?.sneak?.withdrawFeet &&
       weapon.sneak.targets.includes(command.payload.targetId) &&
@@ -1425,6 +1441,8 @@ export function createCombatModel(deps: {
     masteryId,
     tripId,
     chooseTrip: (id) => chooseStrikeOption('trip', id),
+    poisonId,
+    choosePoison: (id) => chooseStrikeOption('poison', id),
     withdrawId,
     chooseWithdraw: (id) => chooseStrikeOption('withdraw', id),
     savageId,
