@@ -620,6 +620,17 @@ export function encounterView(
       const hp = creature ? hitPointsOf(world, creature) : undefined;
       const down = !!creature && !isConscious(world, creature);
       const status = c.fled ? 'fled' : down ? 'down' : 'fighting';
+      const measure =
+        attackMap &&
+        turnCreature &&
+        creature &&
+        !c.fled &&
+        creature !== turnCreature &&
+        creature.locationId === turnCreature.locationId &&
+        !effectOn(state, c.creatureId, 'hidden') &&
+        (from.length > 1 || footprintCells(requireTemplate(world, creature.templateId).size) > 1) &&
+        isCreatureVisibleToParty(world, state, creature);
+      const to = measure ? creatureFootprint(world, creature) : undefined;
       const health = down
         ? 'down'
         : !hp || hp.lost === 0
@@ -630,6 +641,7 @@ export function encounterView(
       return {
         creatureId: c.creatureId,
         side: c.side,
+        ...(from.length && to?.length ? { footprintDistanceFeet: distanceFeet(from, to) } : {}),
         ...(!c.fled && (down || effectOn(state, c.creatureId, 'paralyzed'))
           ? { incapacitated: true as const }
           : {}),

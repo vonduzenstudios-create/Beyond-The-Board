@@ -439,7 +439,12 @@ function table(seed = 1, bundle = CONTENT): Table {
 describe('one clear path within range (#272)', () => {
   // Caster at (1,2). Only (2,3) of the four large target squares is adjacent.
   // Closing (1,3) blocks that diagonal but leaves a longer line east to (3,3).
-  function corner(blocked: boolean, foe = false, bowRange?: { normal: number; long: number }) {
+  function corner(
+    blocked: boolean,
+    foe = false,
+    bowRange?: { normal: number; long: number },
+    allyFirst = false,
+  ) {
     const caster = {
       ...wizard,
       id: 'hero',
@@ -516,14 +521,52 @@ describe('one clear path within range (#272)', () => {
         ...(bowRange ? { bowRange } : {}),
       }),
     );
-    startFight(t);
+    startFight(t, allyFirst ? { 'hero-1': 1, 'hero-2': 20 } : undefined);
     return t;
   }
+  it('omits multi-square distances for a hidden or departed foe (#592)', () => {
+    const t = corner(false, true);
+    const state = SessionStateSchema.parse(t.state);
+    const fight = state.encounter!;
+    fight.effects = [
+      ...(fight.effects ?? []),
+      { kind: 'hidden', creatureId: 'rat-1', targetId: 'rat-1', round: 1 },
+    ];
+    const departed = fight.combatants.find((c) => c.creatureId === 'rat-2')!;
+    departed.fled = true;
+    departed.witnessedFlight = true;
+    const game = createGameSession(t.session.world, state);
+    const rows = game.projectFor('host').encounter!.combatants;
+    expect(rows.find((c) => c.creatureId === 'rat-2')?.status).toBe('fled');
+    expect(rows.every((c) => c.footprintDistanceFeet === undefined)).toBe(true);
+  });
+  it('measures from a large active ally to each known footprint for the controller only (#592)', () => {
+    const t = corner(false, false, undefined, true);
+    const view = PlayerViewSchema.parse(t.session.projectFor('guest')).encounter!;
+    expect(view.turn?.creatureId).toBe('hero-2');
+    const distance = (id: string) =>
+      view.combatants.find((c) => c.creatureId === id)?.footprintDistanceFeet;
+    expect(distance('hero-2')).toBeUndefined();
+    expect(distance('hero-1')).toBe(5);
+    expect(distance('rat-1')).toBe(10);
+    expect(distance('rat-2')).toBe(15);
+    expect(
+      t.session
+        .projectFor('host')
+        .encounter?.combatants.every((c) => c.footprintDistanceFeet === undefined),
+    ).toBe(true);
+  });
   it.each([true, false])(
     'projects the shortest open shot, including long range around a corner, wall=%s',
     (blocked) => {
       const t = corner(blocked, true, { normal: 5, long: 10 });
       const view = PlayerViewSchema.parse(t.session.projectFor('host')).encounter!;
+      // The nearest square stays five feet away even when its corner is blocked.
+      expect(view.combatants.find((c) => c.creatureId === 'rat-1')?.footprintDistanceFeet).toBe(5);
+      expect(view.combatants.find((c) => c.creatureId === 'rat-2')?.footprintDistanceFeet).toBe(25);
+      expect(
+        view.combatants.find((c) => c.creatureId === 'hero-2')?.footprintDistanceFeet,
+      ).toBeUndefined();
       const bow = view.attacks.find((a) => a.attackId === 'shortbow')!;
       expect(bow.enemyClose).toBe(blocked ? undefined : true);
       expect(view.attacks.find((a) => a.attackId === 'club')?.enemyClose).toBeUndefined();
