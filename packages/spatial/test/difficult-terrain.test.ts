@@ -81,6 +81,27 @@ it('validates Half Cover and projects only known obstacles without changing move
   expect(MapDefinitionSchema.safeParse({ ...layout, halfCover: [[1.5, 0]] }).success).toBe(false);
 });
 
+it('ranks only reachable equal-cost goals and keeps deterministic order (#471)', () => {
+  const grid = buildGridMap(MapDefinitionSchema.parse({ ...floor, minCol: -2 }));
+  const origin = cell(-2, 1);
+  const goal = (c: GridCell) => c.col >= -1;
+  const scored: GridCell[] = [];
+  const rank = (c: GridCell, cost: number) => {
+    expect(cost).toBe(5);
+    scored.push(c);
+    return c.row === 0 || c.col === 0 ? 0 : 1;
+  };
+  const route = findPathToAny(grid, origin, goal, { combatCostFactor: 1 }, rank);
+  expect(route).toEqual({ cells: [cell(-1, 0)], costFeet: 5 });
+  expect(scored[0]).toEqual(cell(-1, 1));
+  scored.length = 0;
+  const blocked = findPathToAny(grid, origin, goal, { noStopping: new Set(['-1,0']) }, rank);
+  expect(blocked?.cells).toEqual([cell(-1, 1)]);
+  expect(scored).not.toContainEqual(cell(-1, 0));
+  expect(findPathToAny(grid, origin, goal, { maxCostFeet: 4 }, rank)).toBeNull();
+  expect(findPathToAny(grid, origin, goal, {}, () => 1)).toEqual(findPathToAny(grid, origin, goal));
+});
+
 describe('difficult terrain', () => {
   it('chooses a longer, cheaper route, bounded by the actual cost, only in combat', () => {
     const grid = buildGridMap(

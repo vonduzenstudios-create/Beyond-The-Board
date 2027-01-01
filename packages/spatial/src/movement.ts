@@ -217,8 +217,11 @@ export function findPathToAny(
   start: GridCell,
   accept: (candidate: GridCell) => boolean,
   options: GridPathOptions = {},
+  /** Secondary preference for equally cheap legal destinations. Zero is
+   * best. Stable search order resolves equal ranks. */
+  rank?: (candidate: GridCell, costFeet: number) => number,
 ): PathResult | null {
-  return searchPath(map, start, accept, options);
+  return searchPath(map, start, accept, options, rank);
 }
 
 function searchPath(
@@ -226,6 +229,7 @@ function searchPath(
   start: GridCell,
   goal: GridCell | ((candidate: GridCell) => boolean),
   options: GridPathOptions,
+  rank?: (candidate: GridCell, costFeet: number) => number,
 ): PathResult | null {
   const size = options.footprint ?? 1;
   const impassable = options.impassable ?? new Set<CellKey>();
@@ -254,26 +258,26 @@ function searchPath(
   const cameFrom = new Map<CellKey, GridCell>();
   const open = new MinHeap<GridCell>();
   open.push(start, heuristic(start));
+  let best: { cell: GridCell; costFeet: number; rank: number } | undefined;
 
   while (open.size > 0) {
     const current = open.pop();
     if (!current) break;
     const currentKey = cellKey(current);
+    const currentCost = cost.get(currentKey) ?? 0;
+    // Only the uniform-cost search can rank destinations. Every edge
+    // costs at least five feet, more than the diagonal tie bias.
+    if (best && currentCost > best.costFeet) break;
     if (
       typeof goal === 'function'
         ? footprintClear(current, true) && goal(current)
         : currentKey === goalKey
     ) {
-      const cells: GridCell[] = [];
-      let cursor: GridCell | undefined = current;
-      while (cursor && cellKey(cursor) !== startKey) {
-        cells.push(cursor);
-        cursor = cameFrom.get(cellKey(cursor));
-      }
-      cells.reverse();
-      return { cells, costFeet: cost.get(currentKey) ?? 0 };
+      const score = rank?.(current, currentCost) ?? 0;
+      if (!best || score < best.rank) best = { cell: current, costFeet: currentCost, rank: score };
+      if (score === 0) break;
     }
-    const currentCost = cost.get(currentKey) ?? 0;
+    if (best) continue;
     for (const [dc, dr] of NEIGHBOR_OFFSETS) {
       const next: GridCell = { col: current.col + dc, row: current.row + dr };
       const nextKey = cellKey(next);
@@ -291,5 +295,13 @@ function searchPath(
       open.push(next, nextCost + heuristic(next) + bias);
     }
   }
-  return null;
+  if (!best) return null;
+  const cells: GridCell[] = [];
+  let cursor: GridCell | undefined = best.cell;
+  while (cursor && cellKey(cursor) !== startKey) {
+    cells.push(cursor);
+    cursor = cameFrom.get(cellKey(cursor));
+  }
+  cells.reverse();
+  return { cells, costFeet: best.costFeet };
 }
