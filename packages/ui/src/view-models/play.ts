@@ -102,6 +102,7 @@ export interface LogEntry {
   readonly kind: 'action' | 'roll' | 'room' | 'notice' | 'narration' | 'streaming';
   readonly text: string;
   readonly private?: boolean;
+  readonly exchangeId?: number;
   /** For a room description: the room's name. */
   readonly title?: string;
 }
@@ -1333,6 +1334,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
           entries.push({
             ...shared,
             key: `action-${item.adjudicationId}`,
+            exchangeId: item.adjudicationId,
             kind: 'action',
             text: `${nameOf(item.actorId)}: ${item.text}`,
           });
@@ -1395,6 +1397,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       narrated.add(entry.adjudicationId);
       entries.push({
         key: `narration-${entry.adjudicationId}`,
+        exchangeId: entry.adjudicationId,
         kind: 'narration',
         text: entry.text,
         private: entry.private,
