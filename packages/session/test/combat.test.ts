@@ -8264,10 +8264,11 @@ describe('SRD combat actions', () => {
         expect(pending).toMatchObject({
           kind: 'damage',
           attackId: 'inflict-wounds',
-          spell: { level, source: 'cleric', half: expect.any(Boolean) },
+          spell: { level, source: 'cleric' },
           request: { terms: [{ sides: 10, count: level + 1 }] },
         });
-        const half = pending.spell!.half!;
+        const half = pending.spell!.half;
+        if (typeof half !== 'boolean') throw Error('Missing save result');
         outcomes.add(half);
         expect(JSON.stringify(t.state.transcript)).toContain('Constitution save');
         expect(t.state.encounter!.turn).toMatchObject({ actionUsed: true, slotUsed: true });
