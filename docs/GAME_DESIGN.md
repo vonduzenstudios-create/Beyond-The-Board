@@ -193,6 +193,12 @@ your action.
 normal range. You can still attack. This adds a source of Disadvantage
 which Advantage can cancel. Cover affects Armor Class separately.
 
+Weapon choices also show when a visible target’s condition affects
+the attack. A Prone target gives you Advantage within 5 ft and
+Disadvantage farther away. Blinded, Restrained and Paralyzed targets
+give you Advantage. Hits against a Paralyzed target within 5 ft are
+critical. Check the roll for the combined effect of all sources.
+
 Choose a weapon in initiative or Spellbook before picking a target. When
 available, Slow, Graze and the two-handed grip of a Versatile weapon are
 choices for the next attack. A worn shield occupies a hand. Stow it in

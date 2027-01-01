@@ -833,6 +833,69 @@ it('explains Sap only for the selected mastered weapon', async () => {
   expect(status()).not.toContain('Sap on hit');
 });
 
+it('shows only visible target effects at the nearest occupied square on all weapon choices (#627)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((fight) => {
+    fight.combatants[1]!.conditions = ['prone', 'blinded'];
+    fight.combatants[2]!.conditions = ['prone', 'paralyzed', 'restrained'];
+    fight.combatants[2]!.footprintDistanceFeet = 5;
+    fight.attacks[1]!.enemyClose = true;
+  }, ui);
+  await act(() => {
+    const view = ui.view.value!;
+    ui.view.value = {
+      ...view,
+      creatures: view.creatures.map((c) =>
+        c.entityId === 'c2'
+          ? { ...c, size: 'large' as const, position: { x: 1200, y: 0, z: 1200 } }
+          : c,
+      ),
+    };
+  });
+  const near = ' · Enemy within 5 ft (Disadvantage) · Prone target (Advantage)';
+  const one = near + ' · Blinded target (Advantage)';
+  const two =
+    near + ' · Restrained target (Advantage) · Paralyzed target (Advantage) · Hit becomes critical';
+  await act(() => button('Spellbook').click());
+  expect(button('Shortbow attack against Wolf · 2 · 5 ft' + one).disabled).toBe(false);
+  expect(button('Shortbow attack against Wolf · 3 · 5 ft' + two).disabled).toBe(false);
+  await act(() => button('Spellbook').click());
+  await draft('I shoot the wolf.');
+  expect(button('Attack Wolf in slot 3 with Shortbow' + two).disabled).toBe(false);
+  const list = root.querySelectorAll<HTMLButtonElement>(
+    '[aria-label="Choose attack target"] button',
+  );
+  expect(list[0]!.textContent).toContain(one);
+  expect(list[1]!.textContent).toContain(two);
+  await draft('I shoot wolf 3.');
+  expect(root.textContent).toContain('Wolf · 3' + two);
+  expect(sent).toEqual([]);
+  await act(() => button('Attack').click());
+  expect(sent).toEqual([
+    {
+      type: 'CombatAttack',
+      payload: { turnId: 45, characterId: 'c0', attackId: 'bow', targetId: 'c2' },
+    },
+  ]);
+});
+it('keeps cover and distance separate from target effects and ignores hidden conditions (#627)', async () => {
+  const sent = await mountFight((fight) => {
+    fight.combatants[1]!.conditions = ['hidden', 'paralyzed'];
+    fight.combatants[2]!.conditions = ['prone', 'paralyzed'];
+    fight.attacks[1]!.halfCoverTargets = ['c2'];
+    fight.attacks[1]!.range = { normal: 5, long: 20 };
+    fight.attacks[1]!.longRangeTargets = ['c2'];
+  });
+  const two =
+    ' · Long range (Disadvantage) · Half Cover (+2 AC) · Prone target (Disadvantage) · Paralyzed target (Advantage)';
+  await act(() => button('Spellbook').click());
+  expect(button('Shortbow attack against Wolf · 3 · 10 ft' + two).disabled).toBe(false);
+  expect(root.textContent).not.toContain('Hit becomes critical');
+  await act(() => button('Spellbook').click());
+  await draft('I shoot wolf 3.');
+  expect(root.textContent).toContain('Wolf · 3' + two);
+  expect(sent).toEqual([]);
+});
 it('warns about an adjacent enemy on all ranged choices, including shots at another target (#428)', async () => {
   const sent = await mountFight((f) => {
     f.attacks[1]!.enemyClose = true;

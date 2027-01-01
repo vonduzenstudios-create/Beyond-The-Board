@@ -136,6 +136,27 @@ export function shotText(
   return close + range + coverText(weapon, id);
 }
 
+/** Known target conditions only. Other sources can cancel these at roll time.
+ * Use the nearest occupied square just like the session attack and hit checks. */
+export function weaponTargetHint(
+  weapon: AttackOption,
+  target: Pick<CombatantRow, 'creatureId' | 'feet' | 'conditions'>,
+) {
+  const { creatureId, feet, conditions } = target;
+  let hint = shotText(weapon, creatureId);
+  if (!conditions?.length || conditions.includes('hidden')) return hint;
+  const close = feet !== undefined && feet <= GRID_STEP_COST_FEET;
+  if (conditions.includes('prone') && feet !== undefined)
+    hint += close ? ' · Prone target (Advantage)' : ' · Prone target (Disadvantage)';
+  if (conditions.includes('blinded')) hint += ' · Blinded target (Advantage)';
+  if (conditions.includes('restrained')) hint += ' · Restrained target (Advantage)';
+  if (conditions.includes('paralyzed')) {
+    hint += ' · Paralyzed target (Advantage)';
+    if (close) hint += ' · Hit becomes critical';
+  }
+  return hint;
+}
+
 export function sneakText(
   weapon: AttackOption,
   id: string,
@@ -1008,7 +1029,12 @@ export function combatOrder(
     )
       return [];
     return [
-      { creature, number: index + 1, feet: separation(actor, creature, c.footprintDistanceFeet) },
+      {
+        creature,
+        number: index + 1,
+        feet: separation(actor, creature, c.footprintDistanceFeet),
+        conditions: c.conditions,
+      },
     ];
   });
   if (!targets.length && noun) return;
@@ -1069,30 +1095,36 @@ export function combatOrder(
     (eligible.length === 1 || verb === 'sneak attack') && fight.attacks.length > 1
       ? { fixedWeapon: choice.attackId }
       : {};
-  const choices = matches.map(({ creature, number, feet }): TargetChoice => ({
-    name: creature.name,
-    slot: number,
-    feet,
-    blockedPath: weaponBlocked(choice, creature.entityId),
-    ...(shotText(choice, creature.entityId) ? { cover: shotText(choice, creature.entityId) } : {}),
-    emptyWeapon: choice.ammunition?.left === 0,
-    problem:
-      reachHint(choice, feet, creature.entityId) ??
-      (verb === 'sneak attack' && !choice.sneak?.targets.includes(creature.entityId)
-        ? 'Sneak Attack unavailable.'
-        : undefined),
-    command: {
-      type: 'CombatAttack',
-      payload: {
-        ...payload,
-        targetId: creature.entityId,
-        attackId: choice.attackId,
-        ...(verb === 'sneak attack' ? { sneak: true } : {}),
-        ...(verb === 'knock out' ? { nonlethal: true } : {}),
-        ...(choice.offhand ? { bonusAttack: true } : {}),
+  const choices = matches.map(({ creature, number, feet, conditions }): TargetChoice => {
+    const problem = reachHint(choice, feet, creature.entityId);
+    const hint = problem
+      ? ''
+      : weaponTargetHint(choice, { creatureId: creature.entityId, feet, conditions });
+    return {
+      name: creature.name,
+      slot: number,
+      feet,
+      blockedPath: weaponBlocked(choice, creature.entityId),
+      ...(hint ? { cover: hint } : {}),
+      emptyWeapon: choice.ammunition?.left === 0,
+      problem:
+        problem ??
+        (verb === 'sneak attack' && !choice.sneak?.targets.includes(creature.entityId)
+          ? 'Sneak Attack unavailable.'
+          : undefined),
+      command: {
+        type: 'CombatAttack',
+        payload: {
+          ...payload,
+          targetId: creature.entityId,
+          attackId: choice.attackId,
+          ...(verb === 'sneak attack' ? { sneak: true } : {}),
+          ...(verb === 'knock out' ? { nonlethal: true } : {}),
+          ...(choice.offhand ? { bonusAttack: true } : {}),
+        },
       },
-    },
-  }));
+    };
+  });
   if (choices.length > 1)
     return {
       kind: 'combat',
