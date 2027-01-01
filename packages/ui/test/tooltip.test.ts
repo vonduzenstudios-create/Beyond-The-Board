@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import '@preact/signals';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { expect, it, vi } from 'vitest';
@@ -10,6 +11,7 @@ it('keeps a combat price on the inward side as the pointer crosses the viewport 
     ui = createUiState();
   const text =
     'Difficult terrain · 2 squares · 25 ft to move · +10 ft crawling or dragging · +5 ft difficult ground · 20 ft available · 5 ft short';
+  document.body.append(root);
   try {
     vi.stubGlobal('innerWidth', 1280);
     vi.stubGlobal('innerHeight', 720);
@@ -33,5 +35,6 @@ it('keeps a combat price on the inward side as the pointer crosses the viewport 
   } finally {
     vi.unstubAllGlobals();
     await act(() => render(null, root));
+    root.remove();
   }
 });
