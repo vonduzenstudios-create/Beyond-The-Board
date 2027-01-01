@@ -16,6 +16,7 @@ import { campOrder, extendedOrder } from './extended';
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import { TERMS, UNITS_PER_CELL } from '@btb/core';
 import {
+  aidBonus,
   SkillSchema,
   ENERGY_TYPES,
   skillName,
@@ -258,6 +259,23 @@ export function foesOnlyArea(spell: CombatSpell, fight: EncounterView) {
       best = area;
   }
   return best;
+}
+
+export function aidHint(
+  view: PlayerView | undefined,
+  spell: CombatSpell | undefined,
+  id: string,
+  level: number,
+) {
+  if (spell?.id !== 'aid') return;
+  const current = view?.creatures.find((c) => c.entityId === id)?.hitPointBonus ?? 0;
+  const gain = aidBonus(level) - current;
+  return gain > 0
+    ? { label: ' · +' + gain + ' current and maximum HP', problem: undefined }
+    : {
+        label: ' · Aid already +' + current + ' HP',
+        problem: 'Equal or stronger Aid already active. Choose a higher slot or another target.',
+      };
 }
 
 export function spellProblem(spell: CombatSpell, turn: Turn, level: number) {
@@ -565,6 +583,10 @@ function specialOrder(
           fight,
         ),
       );
+    if (group[1] === 'aid') {
+      const unavailable = orders.find((o) => o && !o.command && !o.choices);
+      if (unavailable) return unavailable;
+    }
     const first = orders[0]?.command;
     const ids = orders.flatMap((o) =>
       o?.command?.type === 'CombatAction' && o.command.payload.targetId
@@ -573,7 +595,10 @@ function specialOrder(
     );
     if (first?.type !== 'CombatAction' || ids.length !== orders.length)
       return wait('Name each target by initiative slot or choose them in the Spellbook.');
-    return send('cast', { ...first.payload, targets: ids });
+    const order = send('cast', { ...first.payload, targets: ids });
+    return group[1] === 'aid'
+      ? { ...order, label: orders.map((o) => o!.label).join(' · ') }
+      : order;
   }
   return undefined;
 }
@@ -750,6 +775,7 @@ function actionOrder(
     }
     const feet = separation(actor, target, c.footprintDistanceFeet);
     const maneuverProblem = strike ? sizeProblem(actor, target) : undefined;
+    const aid = aidHint(view, spell, target.entityId, level);
     return [
       {
         name: target.name,
@@ -760,8 +786,9 @@ function actionOrder(
           : !spell && turn.blockedAdjacentTargets?.includes(target.entityId)
             ? { blockedPath: true }
             : {}),
-        ...(spell ? { cover: shotText(spell, target.entityId) } : {}),
+        ...(spell ? { cover: aid?.label ?? shotText(spell, target.entityId) } : {}),
         problem:
+          aid?.problem ??
           maneuverProblem ??
           (!spell && turn.blockedAdjacentTargets?.includes(target.entityId)
             ? 'No clear path within reach.'

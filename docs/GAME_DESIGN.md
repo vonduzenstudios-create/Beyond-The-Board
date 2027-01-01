@@ -252,6 +252,12 @@ party member or choose yourself. The spell gives Resistance to the chosen
 damage type while you concentrate, up to an hour in combat. If two people
 cast it on you, only the latest applies while both last.
 
+Ava’s **Aid** raises current and maximum HP for up to three allies,
+including herself. Choose a slot to see the gain for each target.
+A level 3 cast gives 10 HP to an ally without Aid, or another 5 HP to
+one with a level 2 bonus. Choose a higher slot or another ally when
+the existing bonus is equal or stronger.
+
 At level 5, Ava always has **Mass Healing Word** available. In the
 Spellbook, select up to six visible party members within 60 feet,
 including yourself. Confirm the group and roll once. The same total

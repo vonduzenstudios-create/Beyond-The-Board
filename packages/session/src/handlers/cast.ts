@@ -2,7 +2,14 @@ import { spiritOf } from '../familiar-link';
 import { tacticalRuling } from './tactical-ruling';
 import { applyPending } from '../adjudication/consequences';
 import type { CommandOf, CombatEffect } from '@btb/protocol';
-import { combatSpellRule, damageRequest, ENERGY_TYPES, SkillSchema, skillName } from '@btb/rules';
+import {
+  aidBonus,
+  combatSpellRule,
+  damageRequest,
+  ENERGY_TYPES,
+  SkillSchema,
+  skillName,
+} from '@btb/rules';
 import { creatureFootprint } from '../knowledge';
 import { activity, save, innateSorcery } from '../combat-tools';
 import { attackRollRequest, moveEvent, rollDeadline } from '../combat';
@@ -184,11 +191,11 @@ export function cast(
     for (const tid of ids) {
       const current = state.creatures[tid]!;
       if (id === 'aid') {
-        const aid = 5 * (level - 1);
-        if ((current.aid ?? 0) >= aid)
-          return invalid('Aid does not stack. Choose a different target.');
+        const aid = aidBonus(level);
+        const gain = aid - (current.aid ?? 0);
+        if (gain <= 0) return invalid('Aid does not stack. Choose a different target.');
         events.push(
-          activity(state, creatureId, 'grants +' + aid + ' maximum and current HP to', {
+          activity(state, creatureId, 'grants +' + gain + ' maximum and current HP to', {
             targetId: tid,
             aid,
           }),
