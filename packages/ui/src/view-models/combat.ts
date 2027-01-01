@@ -1147,7 +1147,7 @@ export function combatRollLabel(roll: PendingCombatRoll, view: PlayerView | unde
 }
 
 export interface CombatantRow {
-  readonly maneuverProblem?: string;
+  readonly maneuverProblem: string | undefined;
   readonly creatureId: string;
   readonly name: string;
   readonly side: 'party' | 'foes';
