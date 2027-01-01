@@ -9,7 +9,7 @@ import {
   createDie,
   groupThrows,
   initPhysics,
-  planGroupRollNow,
+  planGroupRoll,
   randomThrow,
   splitPercentile,
   vec,
@@ -75,7 +75,7 @@ export function cupRelease(samples: readonly GestureSample[], random: () => numb
   });
 }
 
-export function planThrow(
+export function* planThrowSteps(
   result: CombatDice,
   random: () => number,
   floor?: ThrowFloor,
@@ -113,7 +113,7 @@ export function planThrow(
       requests.map((r) => r.shape),
       random,
     );
-    const plan = planGroupRollNow(table, requests, throws);
+    const plan = yield* planGroupRoll(table, requests, throws);
     const choice =
       result.rawDice.length === 2 &&
       result.rawDice.every((d) => d.sides === 20) &&
@@ -142,6 +142,74 @@ export function planThrow(
   } finally {
     table.dispose();
   }
+}
+
+/** The synchronous path is for deterministic trajectory checks. */
+export function planThrow(...args: Parameters<typeof planThrowSteps>) {
+  const steps = planThrowSteps(...args);
+  for (;;) {
+    const result = steps.next();
+    if (result.done) return result.value;
+  }
+}
+
+interface FrameClock {
+  now(): number;
+  request(callback: () => void): number;
+  cancel(id: number): void;
+}
+const browserClock: FrameClock = {
+  now: () => performance.now(),
+  request: (cb) => requestAnimationFrame(cb),
+  cancel: (id) => cancelAnimationFrame(id),
+};
+
+/** Run complete physics slices until the next frame is due. Every slice
+ * resumes one simulation. A hidden tab may never receive another frame,
+ * so abort must unwind the generator and dispose its table immediately. */
+export function planInFrames<T>(
+  steps: Generator<void, T[], void>,
+  signal: AbortSignal,
+  clock: FrameClock = browserClock,
+): Promise<T[]> {
+  return new Promise((resolve, reject) => {
+    let frame: number | undefined;
+    function stop(reason: unknown) {
+      signal.removeEventListener('abort', aborted);
+      if (frame !== undefined) clock.cancel(frame);
+      try {
+        steps.return([]);
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      reject(reason);
+    }
+    function aborted() {
+      stop(new Error('Dice planning canceled'));
+    }
+    function run() {
+      if (signal.aborted) return;
+      frame = undefined;
+      try {
+        const until = clock.now() + 4;
+        do {
+          const result = steps.next();
+          if (result.done) {
+            signal.removeEventListener('abort', aborted);
+            resolve(result.value);
+            return;
+          }
+        } while (clock.now() < until);
+        frame = clock.request(run);
+      } catch (error) {
+        stop(error);
+      }
+    }
+    if (signal.aborted) return aborted();
+    signal.addEventListener('abort', aborted, { once: true });
+    run();
+  });
 }
 
 /** A d20 face can be just a few pixels wide. Show the raw dice together on a clear
@@ -192,12 +260,18 @@ export async function prepareThrow(
   result: CombatDice,
   renderer: WebGLRenderer,
   table: TabletopScene,
+  signal: AbortSignal,
   walk?: { floor: ThrowFloor; valid: () => boolean },
   gesture?: readonly GestureSample[],
 ): Promise<ThrowAnimation> {
   await initPhysics();
   if (walk && !walk.valid()) throw new Error('Throw surface changed');
-  const plan = planThrow(result, Math.random, walk?.floor, gesture);
+  const plan = await planInFrames(
+    planThrowSteps(result, Math.random, walk?.floor, gesture),
+    signal,
+  );
+  signal.throwIfAborted();
+  if (walk && !walk.valid()) throw new Error('Throw surface changed');
   const overlay = new Scene();
   const light = new DirectionalLight(0xffefd6, 2.2);
   light.position.set(-2, 5, 2);

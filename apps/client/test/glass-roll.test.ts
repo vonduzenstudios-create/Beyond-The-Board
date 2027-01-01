@@ -4,7 +4,7 @@ import { cosmeticRandom, initPhysics, resultFace, visualOrientation } from '@btb
 import type { CombatDice, GameEvent, PlayerView } from '@btb/protocol';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { GlassRoll, fitsGlass, physicalDice } from '../src/app/glass-roll';
-import { planThrow, cupRelease } from '../src/dice/throw';
+import { planThrow, cupRelease, planInFrames, planThrowSteps } from '../src/dice/throw';
 
 const roll: CombatDice = {
   initiatedBy: 'player',
@@ -22,6 +22,97 @@ const event = (type: GameEvent['type'], dice = roll, causedBy = 'ours') =>
 const update = (...events: GameEvent[]) => ({ snapshot: false, events });
 const sync = { snapshot: true, events: [] };
 const animation = () => ({ draw: vi.fn(() => true), dispose: vi.fn() });
+
+describe('interruptible desktop dice planning (#537)', () => {
+  beforeAll(async () => initPhysics());
+  function clock(tick = 5) {
+    let id = 0,
+      elapsed = 0;
+    const callbacks = new Map<number, () => void>();
+    return {
+      now: () => (elapsed += tick),
+      request(cb: () => void) {
+        callbacks.set(++id, cb);
+        return id;
+      },
+      cancel(key: number) {
+        callbacks.delete(key);
+      },
+      next() {
+        const pair = callbacks.entries().next();
+        if (pair.done) return false;
+        callbacks.delete(pair.value[0]);
+        pair.value[1]();
+        return true;
+      },
+      count: () => id,
+    };
+  }
+  it.each([0, 5])(
+    'preserves the trajectories, ordered faces and kept die with %i ms clock ticks',
+    async (tick) => {
+      const frames = clock(tick);
+      const pending = planInFrames(
+        planThrowSteps(roll, cosmeticRandom(807)),
+        new AbortController().signal,
+        frames,
+      );
+      while (frames.next()) expect(frames.count()).toBeLessThan(10000);
+      expect(frames.count() > 0).toBe(tick > 0);
+      const view = (plan: ReturnType<typeof planThrow>) =>
+        plan.map((d) => ({
+          kept: d.kept,
+          target: d.target,
+          symmetry: d.symmetry,
+          poses: Array.from({ length: d.trajectory.frames }, (_, i) => d.trajectory.pose(i)),
+        }));
+      expect(view(await pending)).toEqual(view(planThrow(roll, cosmeticRandom(807))));
+    },
+  );
+  it.each(['skip', 'sync', 'view', 'replace'])(
+    'closes the suspended generator immediately on %s',
+    async (reason) => {
+      const frames = clock(),
+        finished = vi.fn(),
+        seen = vi.fn();
+      function* steps() {
+        try {
+          yield;
+          seen();
+          return [1];
+        } finally {
+          finished();
+        }
+      }
+      const ready = animation();
+      const glass = new GlassRoll(async (_, signal) => {
+        await planInFrames(steps(), signal, frames);
+        return ready;
+      });
+      glass.expect('ours');
+      glass.receive(update(event('AttackRolled')));
+      expect(frames.count()).toBe(1);
+      expect(finished).not.toHaveBeenCalled();
+      if (reason === 'skip') glass.skip();
+      if (reason === 'sync') glass.receive(sync);
+      if (reason === 'view') glass.changePerspective();
+      if (reason === 'replace') glass.expect('next');
+      expect(finished).toHaveBeenCalledOnce();
+      expect(seen).not.toHaveBeenCalled();
+      expect(frames.next()).toBe(false);
+      if (reason !== 'replace') glass.expect('next');
+      glass.receive(update(event('AttackRolled', roll, 'next')));
+      expect(frames.next()).toBe(true);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(seen).toHaveBeenCalledOnce();
+      expect(finished).toHaveBeenCalledTimes(2);
+      expect(glass.active).toBe(true);
+      glass.skip();
+      expect(ready.dispose).toHaveBeenCalledOnce();
+    },
+  );
+});
 
 describe('the desktop glass watches only one committed command', () => {
   it.each([
@@ -50,7 +141,7 @@ describe('the desktop glass watches only one committed command', () => {
       glass.receive(result);
       glass.receive(result);
       await Promise.resolve();
-      expect(prepare).toHaveBeenCalledExactlyOnceWith(roll);
+      expect(prepare).toHaveBeenCalledExactlyOnceWith(roll, expect.any(AbortSignal), undefined);
       expect(glass.active).toBe(true);
       glass.draw(0.05);
       glass.skip();
@@ -73,11 +164,13 @@ describe('the desktop glass watches only one committed command', () => {
     glass.receive(update(event('CheckRolled', roll, 'other')));
     expect(prepare).not.toHaveBeenCalled();
     glass.receive(update(event('CheckRolled')));
-    expect(prepare).toHaveBeenCalledExactlyOnceWith(roll, [{ x: 0.08, z: 0, t: 1 }]);
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(roll, expect.any(AbortSignal), [
+      { x: 0.08, z: 0, t: 1 },
+    ]);
     glass.expect('next', samples);
     glass.changePerspective();
     glass.receive(update(event('AttackRolled', roll, 'next')));
-    expect(prepare).toHaveBeenLastCalledWith(roll);
+    expect(prepare).toHaveBeenLastCalledWith(roll, expect.any(AbortSignal), undefined);
   });
   it('discards a pending command and an in-flight load on resync, without losing a newer throw', async () => {
     const stale = animation(),
@@ -158,7 +251,11 @@ describe('optional shared playback at the table', () => {
     glass.receive(live(publicRoll(17)), true);
     glass.skip();
     glass.receive(live(first, publicRoll(15), publicRoll(16), publicRoll(17)), true);
-    expect(prepare).toHaveBeenCalledExactlyOnceWith(first.payload);
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(
+      first.payload,
+      expect.any(AbortSignal),
+      undefined,
+    );
   });
   it('ignores private, off-board, own, automated, manual and oversized rolls', () => {
     const prepare = vi.fn().mockResolvedValue(animation());
@@ -186,7 +283,7 @@ describe('optional shared playback at the table', () => {
     const glass = new GlassRoll(prepare);
     glass.expect('ours');
     glass.receive(live(publicRoll(10), event('CheckRolled')), true);
-    expect(prepare).toHaveBeenCalledExactlyOnceWith(roll);
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(roll, expect.any(AbortSignal), undefined);
   });
 });
 describe('the visible tabletop faces', () => {
@@ -375,7 +472,7 @@ describe('first-person throws use the same committed request', () => {
     glass.draw(1);
     expect(active.dispose).toHaveBeenCalledOnce();
     expect(active.draw).toHaveBeenCalledOnce();
-    expect(prepare).toHaveBeenCalledExactlyOnceWith(roll);
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(roll, expect.any(AbortSignal), undefined);
   });
   it('disposes a stale load and stops presenting when the surface is revoked', async () => {
     const stale = animation(),
