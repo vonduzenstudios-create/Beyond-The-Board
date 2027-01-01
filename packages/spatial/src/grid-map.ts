@@ -28,6 +28,7 @@ export interface GridMap {
   readonly secretDoors: ReadonlySet<EdgeKey>;
   readonly difficultTerrain?: ReadonlySet<CellKey>;
   readonly halfCover?: ReadonlySet<CellKey>;
+  readonly threeQuartersCover?: ReadonlySet<CellKey>;
 }
 
 export function edgeKey(a: GridCell, b: GridCell): EdgeKey {
@@ -106,6 +107,7 @@ export function validateMapDefinition(definition: MapDefinition): string[] {
   for (const [label, cells] of [
     ['difficult terrain', definition.difficultTerrain],
     ['half cover', definition.halfCover],
+    ['three-quarters cover', definition.threeQuartersCover],
   ] as const) {
     const terrain = new Set<CellKey>();
     for (const [col, row] of cells ?? []) {
@@ -204,6 +206,9 @@ export function buildGridMap(definition: MapDefinition): GridMap {
     }
   }
   const halfCover = new Set(definition.halfCover?.map(([col, row]) => cellKey({ col, row })));
+  const threeQuartersCover = new Set(
+    definition.threeQuartersCover?.map(([col, row]) => cellKey({ col, row })),
+  );
   const difficultTerrain = new Set(
     definition.difficultTerrain?.map(([col, row]) => cellKey({ col, row })),
   );
@@ -217,6 +222,7 @@ export function buildGridMap(definition: MapDefinition): GridMap {
     secretDoors,
     ...(difficultTerrain.size ? { difficultTerrain } : {}),
     ...(halfCover.size ? { halfCover } : {}),
+    ...(threeQuartersCover.size ? { threeQuartersCover } : {}),
   };
 }
 

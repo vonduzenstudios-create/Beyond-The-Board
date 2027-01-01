@@ -11,7 +11,14 @@ import {
   isCreatureVisibleToParty,
   partyKnownMap,
 } from './knowledge';
-import { clearLine, clearPath, publiclyVisibleTo, coverBlockers } from './combat';
+import {
+  clearLine,
+  clearPath,
+  publiclyVisibleTo,
+  coverBlockers,
+  coverGroups,
+  coverOnLine,
+} from './combat';
 import { effectOn } from './combat-tools';
 import { isConscious, hitPointsOf } from './vitality';
 import { survivalOf } from './survival';
@@ -207,20 +214,21 @@ function areaAt(
       : [];
   });
   // A large target needs only one clear line to an affected part of its footprint.
-  const halfCoverTargets = blocks
-    ? targets.filter((id) =>
-        creatureFootprint(world, state.creatures[id]!)
-          .filter((cell) => cells.some((c) => c.col === cell.col && c.row === cell.row))
-          .every((cell) => {
-            let covered = false;
-            clearLine(map, origin, cell, undefined, (through) => {
-              if (blocks(through, id)) covered = true;
-            });
-            return covered;
-          }),
-      )
-    : [];
-  return { direction, cells, targets, ...(halfCoverTargets.length ? { halfCoverTargets } : {}) };
+  const groups = coverGroups();
+  if (blocks)
+    for (const id of targets) {
+      const parts = creatureFootprint(world, state.creatures[id]!).filter((cell) =>
+        cells.some((c) => c.col === cell.col && c.row === cell.row),
+      );
+      let best: ReturnType<typeof coverOnLine>;
+      for (const cell of parts) {
+        const value = coverOnLine(map, origin, cell, id, blocks);
+        if (value !== undefined && (best === undefined || value < best)) best = value;
+        if (best === 0) break;
+      }
+      groups.add(id, best);
+    }
+  return { direction, cells, targets, ...groups.result() };
 }
 
 /** SRD pp. 131 and 188. On this board a sphere includes cell centers

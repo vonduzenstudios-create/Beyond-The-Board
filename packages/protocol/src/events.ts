@@ -765,6 +765,7 @@ export const AttackRolledEventSchema = event(
     /** Only when the target fights on the party's side; a foe's Armor Class stays unknown. */
     armorClass: z.number().int().optional(),
     halfCover: z.literal(true).optional(),
+    threeQuartersCover: z.literal(true).optional(),
     /** This hit applied Sap. Older attack records do not acquire it on replay. */
     sap: z.literal(true).optional(),
     hit: z.boolean(),

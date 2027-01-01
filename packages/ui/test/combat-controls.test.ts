@@ -616,6 +616,42 @@ it('warns about long range alongside cover without blocking a legal shot', async
   ]);
 });
 
+it('shows distinct Three-Quarters Cover bonuses for shots and area saves (#479)', async () => {
+  const sent = await mountFight((f) => {
+    f.attacks[1]!.threeQuartersCoverTargets = ['c2'];
+    f.spells!.push({
+      ...f.spells![0]!,
+      id: 'burning-hands',
+      name: 'Burning Hands',
+      kind: 'cone',
+      level: 1,
+      slots: [1],
+      areas: [
+        {
+          direction: 'east',
+          targets: ['c1'],
+          cells: [{ col: 2, row: 1 }],
+          threeQuartersCoverTargets: ['c1'],
+        },
+      ],
+    });
+  });
+  await act(() => button('Spellbook').click());
+  expect(
+    button('Shortbow attack against Wolf · 3 · 10 ft · Three-Quarters Cover (+5 AC)').disabled,
+  ).toBe(false);
+  await act(() => button('Burning Hands').click());
+  await act(() => button('east · Wolf · 2 · Three-Quarters Cover (+5 Dex save)').click());
+  await act(() => button('Spellbook').click());
+  await draft('I am shooting the wolf.');
+  expect(
+    button('Attack Wolf in slot 3 with Shortbow · Three-Quarters Cover (+5 AC)').disabled,
+  ).toBe(false);
+  await draft('I cast Burning Hands east at level 1.');
+  expect(root.textContent).toContain('Three-Quarters Cover (+5 Dex save)');
+  expect(sent).toEqual([]);
+});
+
 it('shows Half Cover in weapon and typed target options while allowing the shot', async () => {
   const sent = await mountFight((f) => {
     f.attacks[1]!.halfCoverTargets = ['c2'];

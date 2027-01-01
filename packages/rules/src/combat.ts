@@ -17,8 +17,13 @@ import type { DamageDice, DamageType } from './weapons';
  */
 export const COMBAT_PROVENANCE: Provenance = 'srd-5.2.1';
 
-/** SRD 5.2.1 p. 15. Multiple sources of Half Cover apply only once. */
+/** SRD 5.2.1 p. 15. Use the strongest intervening cover. */
 export const HALF_COVER_BONUS = 2;
+export const THREE_QUARTERS_COVER_BONUS = 5;
+export type CoverBonus = 0 | typeof HALF_COVER_BONUS | typeof THREE_QUARTERS_COVER_BONUS;
+export function coverLabel(value: Exclude<CoverBonus, 0>) {
+  return value === THREE_QUARTERS_COVER_BONUS ? 'Three-Quarters Cover' : 'Half Cover';
+}
 
 /** SRD 5.2.1 p. 90. All Slow mastery hits share one Speed penalty. */
 export const SLOW_MASTERY_FEET = 10;

@@ -1922,12 +1922,20 @@ describe('Dark One’s Blessing (#474)', () => {
 });
 
 describe('Half Cover from a visible combatant (#302)', () => {
-  function shot(two = false, large = false, terrain?: number[][], clear = false) {
+  function shot(
+    two = false,
+    large = false,
+    terrain?: number[][],
+    clear = false,
+    high?: number[][],
+  ) {
     const adventure = arena();
     const placements = adventure['placements'] as { cell: number[] }[];
     placements[0]!.cell = [2, 1];
     if (terrain)
       (adventure.locations as { map: Record<string, unknown> }[])[0]!.map.halfCover = terrain;
+    if (high)
+      (adventure.locations as { map: Record<string, unknown> }[])[0]!.map.threeQuartersCover = high;
     if (clear) placements[0]!.cell = [1, 2];
     if (two) placements[3]!.cell = [3, 1];
     if (large) {
@@ -1996,6 +2004,36 @@ describe('Half Cover from a visible combatant (#302)', () => {
     ).toMatchObject({ hit: true, halfCover: true });
     expect(bow(shot(false, true, [[3, 1]])).halfCoverTargets ?? []).not.toContain('rat-1');
   });
+  it('uses the strongest intervening bonus once and the clearest alternate line (#479)', () => {
+    const behind = () => shot(false, false, [[2, 1]], false, [[3, 1]]);
+    const t = behind();
+    expect(bow(t).threeQuartersCoverTargets).toContain('rat-1');
+    expect(bow(t).halfCoverTargets ?? []).not.toContain('rat-1');
+    const attack = fire(t, 12);
+    expect(attack.payload).toMatchObject({ hit: false, threeQuartersCover: true });
+    expect(attack.payload).not.toHaveProperty('armorClass');
+    expect(attack.payload).not.toHaveProperty('halfCover');
+    expect(t.session.projectFor('host').transcript.at(-1)?.item).toMatchObject({
+      kind: 'attack',
+      threeQuartersCover: true,
+      hit: false,
+    });
+    expect(fire(behind(), 13).payload).toMatchObject({ hit: true, threeQuartersCover: true });
+    const open = shot(false, true, undefined, false, [[3, 1]]);
+    expect(bow(open).threeQuartersCoverTargets ?? []).not.toContain('rat-1');
+    const partial = shot(false, true, [[2, 1]], false, [[3, 1]]);
+    expect(bow(partial).halfCoverTargets).toContain('rat-1');
+    expect(bow(partial).threeQuartersCoverTargets ?? []).not.toContain('rat-1');
+    expect(
+      fire(
+        shot(false, false, undefined, true, [
+          [1, 1],
+          [4, 1],
+        ]),
+        8,
+      ).payload,
+    ).toMatchObject({ hit: true });
+  });
   it('allows a covered shot, moves the AC threshold, and never reveals the enemy AC', () => {
     const t = shot();
     expect(bow(t).halfCoverTargets).toContain('rat-1');
@@ -2045,7 +2083,7 @@ describe('Half Cover from a visible combatant (#302)', () => {
           archer,
           currentMap(world, state, archer.locationId),
         )(target, findAttack(world, archer, 'shortbow')!),
-      ).toBe(false);
+      ).toBe(0);
     },
   );
 });
@@ -5079,8 +5117,13 @@ describe('automated approach (review round 1)', () => {
     attacks: Record<string, unknown>[];
     adjacent?: boolean;
     blocker?: [number, number];
+    strong?: [number, number];
   }) {
     const adventure = arena();
+    if (options.strong)
+      (adventure.locations as { map: Record<string, unknown> }[])[0]!.map.threeQuartersCover = [
+        options.strong,
+      ];
     if (options.blocker) {
       (adventure.placements as { cell: number[] }[])[3]!.cell = options.blocker;
       // Keep the intervening ally in place even when it wins initiative at long range.
@@ -5267,6 +5310,17 @@ describe('automated approach (review round 1)', () => {
     const result = firstAttack({ speedFeet: 5, attacks: [jab, dart] });
     expect(result.move).toBeUndefined();
     expect(result.attack).toMatchObject({ attackId: 'dart', targetId: 'hero-1', edge: 'none' });
+  });
+
+  it('takes the less protected shot when both are covered (#479)', () => {
+    const choose = (strong: [number, number]) =>
+      firstAttack({ speedFeet: 5, attacks: [dart], blocker: [3, 1], strong });
+    const shot = choose([2, 2]);
+    expect(shot.move).toBeUndefined();
+    expect(shot.attack).toMatchObject({ targetId: 'hero-2', halfCover: true });
+    expect(shot.attack?.threeQuartersCover).toBeUndefined();
+    expect(choose([2, 1]).attack).toMatchObject({ targetId: 'hero-1', halfCover: true });
+    expect(choose([3, 1]).attack).toMatchObject({ targetId: 'hero-1', threeQuartersCover: true });
   });
 
   it.each([20, 5])('breaks equal shots with visible Half Cover at normal range %i ft', (normal) => {
@@ -7639,11 +7693,12 @@ describe('SRD combat actions', () => {
       expect(t.state.creatures[id]!.position).toEqual(before.creatures[id]!.position);
     }
   });
-  function fireCone(blocked = false, cover = false, terrain = false) {
+  function fireCone(blocked = false, cover = false, terrain = false, high = false) {
     const adventure = arena();
     const [room] = adventure.locations as { map: { layout: string[] } }[];
     if (blocked) room!.map.layout[2] = '#A#AAAABB#';
     if (terrain) Object.assign(room!.map, { halfCover: [[2, 2]] });
+    if (high) Object.assign(room!.map, { threeQuartersCover: [[2, 2]] });
     if (cover) (adventure.placements as { cell: number[] }[])[1]!.cell = [2, 2];
     const choices = wizard.character.choices;
     const prepared = {
@@ -7725,6 +7780,39 @@ describe('SRD combat actions', () => {
       ).toHaveLength(2);
     },
   );
+  it('freezes the strongest cover with the targets and rolls a single +5 bonus for each exposed foe (#479)', () => {
+    const { t, east, castCone, bundle } = fireCone(false, true, true, true);
+    expect([...east.threeQuartersCoverTargets!].sort()).toEqual(['rat-1', 'rat-2']);
+    expect(east.halfCoverTargets).toBeUndefined();
+    const check = savingThrowRequest(
+      t.session.world,
+      t.state,
+      t.state.creatures['rat-1']!,
+      'dexterity',
+      5,
+    );
+    if (typeof check === 'string') throw Error(check);
+    expect(check.modifiers.filter((m) => m.label.includes('Cover'))).toEqual([
+      { label: 'Three-Quarters Cover', value: 5, provenance: 'srd-5.2.1' },
+    ]);
+    t.ok(castCone('east'));
+    expect(t.state.encounter!.roll!.spell!.threeQuartersCoverTargets).toEqual(
+      east.threeQuartersCoverTargets,
+    );
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    const result = rollPending(t, manual(6, 3, 1));
+    for (const batch of result.batches) saved.session.replay(batch);
+    expect(saved.session.getState()).toEqual(t.state);
+    expect(
+      t.session
+        .getEventLog()
+        .filter(
+          ({ event: e }) =>
+            e.type === 'CombatActionTaken' && e.payload.label.includes('Three-Quarters Cover (+5)'),
+        ),
+    ).toHaveLength(2);
+  });
   it('locks Half Cover and every affected creature before resolving simultaneous fire damage (#372)', () => {
     const { t, bundle, east, castCone } = fireCone(false, true);
     expect([...east.targets].sort()).toEqual(['hero-2', 'rat-1', 'rat-2']);
@@ -7736,7 +7824,7 @@ describe('SRD combat actions', () => {
       t.state,
       t.state.creatures['rat-1']!,
       'dexterity',
-      true,
+      2,
     );
     if (typeof request === 'string') throw Error(request);
     expect(request.modifiers.filter((m) => m.label === 'Half Cover')).toEqual([
@@ -8212,6 +8300,29 @@ describe('SRD combat actions', () => {
       expect(book.find((s) => s.id === 'magic-missile')!.enemyClose).toBeUndefined();
     },
   );
+  it('applies +5 once to a ranged spell across an obstacle and another creature (#479)', () => {
+    const adventure = arena(),
+      places = adventure['placements'] as { cell: number[] }[];
+    places[0]!.cell = [1, 1];
+    places[1]!.cell = [2, 1];
+    (adventure.locations as { map: Record<string, unknown> }[])[0]!.map.threeQuartersCover = [
+      [3, 1],
+    ];
+    const { t, cast } = magic(cleric, false, 1, false, RAT, adventure);
+    const options = PlayerViewSchema.parse(t.session.projectFor('host')).encounter!.spells!;
+    expect(options.find((s) => s.id === 'guiding-bolt')?.threeQuartersCoverTargets).toContain(
+      'rat-1',
+    );
+    expect(options.find((s) => s.id === 'sacred-flame')?.threeQuartersCoverTargets).toBeUndefined();
+    t.ok(cast('guiding-bolt'));
+    const bonus = t.state.encounter!.roll!.request.modifiers.reduce((n, m) => n + m.value, 0);
+    rollPending(t, d20(16 - bonus));
+    const hit = t.session
+      .eventsFor('host', 0)
+      .find((e) => e.type === 'AttackRolled' && e.payload.attackerId === 'hero-1');
+    expect(hit?.payload).toMatchObject({ hit: false, threeQuartersCover: true });
+    expect(hit?.payload).not.toHaveProperty('halfCover');
+  });
   it('includes a creature in the line of a ranged spell attack in the same AC rule', () => {
     const adventure = arena();
     const placements = adventure['placements'] as { cell: number[] }[];

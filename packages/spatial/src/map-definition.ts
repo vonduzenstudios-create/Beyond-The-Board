@@ -30,6 +30,8 @@ export const MapDefinitionSchema = z.object({
   difficultTerrain: z.array(CellTupleSchema).optional(),
   /** An intervening low obstacle. Neither solid nor difficult unless separately marked. */
   halfCover: z.array(CellTupleSchema).optional(),
+  /** Stronger cover uses the same open-cell convention. */
+  threeQuartersCover: z.array(CellTupleSchema).optional(),
   /** Retired cells by former region key, solely for restoring old saves. */
   formerFloor: z.record(z.string().length(1), z.array(CellTupleSchema)).optional(),
   layout: z.array(z.string().min(1)).min(1),

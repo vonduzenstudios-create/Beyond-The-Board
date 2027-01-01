@@ -351,6 +351,9 @@ export function cast(
         half: saved,
         ...(area || ids.length > 1 ? { targets: ids } : {}),
         ...(area?.halfCoverTargets?.length ? { halfCoverTargets: area.halfCoverTargets } : {}),
+        ...(area?.threeQuartersCoverTargets?.length
+          ? { threeQuartersCoverTargets: area.threeQuartersCoverTargets }
+          : {}),
       },
       deadlineAt: rollDeadline(world, state, at),
     },

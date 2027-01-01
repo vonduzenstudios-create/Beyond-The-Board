@@ -11,7 +11,8 @@ import {
   skillModifiers,
   attackRequest,
   savingThrowModifiers,
-  HALF_COVER_BONUS,
+  type CoverBonus,
+  coverLabel,
   SLOW_MASTERY_FEET,
   resolveRoll,
   rollVirtualDice,
@@ -206,7 +207,7 @@ export function savingThrowRequest(
   state: SessionState,
   target: CreatureRecord,
   ability: Ability,
-  halfCover = false,
+  cover: CoverBonus = 0,
 ): DiceRequest | string {
   const edges: RollEdge[] = [];
   if (ability === 'strength' || ability === 'dexterity') {
@@ -231,8 +232,8 @@ export function savingThrowRequest(
   )
     edges.push({ effect: 'advantage', label: 'Gnomish Cunning', provenance: 'srd-5.2.1' });
   const parts = [...savingThrowModifiers(statsOf(world, target), ability)];
-  if (halfCover && ability === 'dexterity')
-    parts.push({ value: HALF_COVER_BONUS, label: 'Half Cover', provenance: 'srd-5.2.1' });
+  if (cover && ability === 'dexterity')
+    parts.push({ value: cover, label: coverLabel(cover), provenance: 'srd-5.2.1' });
   return blessRoll(state, target.entityId, {
     ...attackRequest(parts, edges),
     purpose: 'saving-throw',
@@ -246,9 +247,9 @@ export function save(
   ability: Ability,
   dc: number,
   events: PendingEvent[],
-  halfCover = false,
+  cover: CoverBonus = 0,
 ) {
-  const request = savingThrowRequest(world, state, target, ability, halfCover);
+  const request = savingThrowRequest(world, state, target, ability, cover);
   if (typeof request === 'string') return { total: request, success: false };
   const total = resolveRoll(request, virtualDice(state, request, events)).total;
   return { total, success: total >= dc };

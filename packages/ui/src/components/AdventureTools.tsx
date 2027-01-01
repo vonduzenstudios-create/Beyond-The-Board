@@ -11,7 +11,7 @@ import {
   reachHint,
   weaponBlocked,
   shotText,
-  DEX_COVER_TEXT,
+  coverText,
   masteryHint,
   sneakText,
   castCommand,
@@ -720,12 +720,7 @@ function SpellRow({
               }
             >
               {a.direction} ·{' '}
-              {a.targets
-                .map(
-                  (id) =>
-                    name(id) + (a.halfCoverTargets?.includes(id) ? ' · ' + DEX_COVER_TEXT : ''),
-                )
-                .join(', ') || 'Empty'}
+              {a.targets.map((id) => name(id) + coverText(a, id, true)).join(', ') || 'Empty'}
             </button>
           ))}
           {spell.areas &&

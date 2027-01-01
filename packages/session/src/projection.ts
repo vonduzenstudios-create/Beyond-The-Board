@@ -53,6 +53,7 @@ import {
   findAttack,
   weaponReach,
   rangedCover,
+  coverGroups,
   interferesWithRangedAttacks,
   departureRisks,
   adjacentOpen,
@@ -709,13 +710,12 @@ export function encounterView(
             if (!rule || rule.mode !== 'attack' || rule.kind === 'weapon') return choice;
             const attack = spellAttack(prepared, rule);
             if (attack.type !== 'ranged') return choice;
-            const halfCoverTargets = choice.targets.filter((id) =>
-              cover(state.creatures[id]!, attack),
-            );
+            const groups = coverGroups();
+            for (const id of choice.targets) groups.add(id, cover(state.creatures[id]!, attack));
             return {
               ...choice,
               ...(enemyClose ? { enemyClose: true as const } : {}),
-              ...(halfCoverTargets.length ? { halfCoverTargets } : {}),
+              ...groups.result(),
             };
           }),
         }
@@ -729,7 +729,7 @@ export function encounterView(
             const extraAttack = extraAttackIndex(world, turn?.extraAttacks, weapon.id) >= 0;
             const offhand = !extraAttack && lightAttack(world, state, turnCreature, weapon);
             const afterAim: string[] = [];
-            const halfCoverTargets: string[] = [];
+            const groups = coverGroups();
             const longRangeTargets: string[] = [];
             const aimed =
               loadout?.steadyAim && turn && !turn.moved && !turn.bonusUsed && !turn.actionUsed
@@ -767,7 +767,7 @@ export function encounterView(
                 return [];
               }
               if (longRange) longRangeTargets.push(c.creatureId);
-              if (cover?.(target, weapon)) halfCoverTargets.push(c.creatureId);
+              groups.add(c.creatureId, cover?.(target, weapon));
               if (aimed && sneakDice(world, aimed, turnCreature, target, weapon))
                 afterAim.push(c.creatureId);
               const count = sneakDice(world, state, turnCreature, target, weapon);
@@ -793,7 +793,7 @@ export function encounterView(
               ...(targetIssues.length ? { targetIssues } : {}),
               ...(enemyClose && weapon.type === 'ranged' ? { enemyClose: true as const } : {}),
               ...(longRangeTargets.length ? { longRangeTargets } : {}),
-              ...(halfCoverTargets.length ? { halfCoverTargets } : {}),
+              ...groups.result(),
               ...(dice
                 ? {
                     sneak: {

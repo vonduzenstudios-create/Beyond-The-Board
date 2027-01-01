@@ -1,7 +1,7 @@
 import type { Figure } from '@btb/content';
 import type { CreatureView, ObjectView } from '@btb/protocol';
 import type { MapView } from '@btb/spatial';
-import { InstancedMesh, Matrix4, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { InstancedMesh, LineSegments, Matrix4, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { BoardView } from '../src/board/board-view';
 import { cellCenterMeters } from '../src/coords';
@@ -209,6 +209,33 @@ describe('doors on the board', () => {
     v.setSpellArea([], false);
     expect(overlay()).toMatchObject({ count: 0 });
     v.dispose();
+  });
+
+  it('uses two shield outlines for Three-Quarters Cover and one for Half Cover (#479)', () => {
+    const view = board();
+    view.setGridVisible(true);
+    view.setMap({
+      ...mapView(),
+      halfCover: [
+        [0, 0],
+        [1, 1],
+      ],
+      threeQuartersCover: [
+        [1, 1],
+        [2, 1],
+      ],
+    });
+    const lines = view.root.getObjectByName('half-cover-ground');
+    if (!(lines instanceof LineSegments)) throw Error('Expected cover marks');
+    // Each outline has six segments. The overlapping cell gets two, not three.
+    expect(lines.geometry.getAttribute('position').count).toBe(12 * 5);
+    view.setGridVisible(false);
+    expect(lines.visible).toBe(false);
+    view.setMap({ ...mapView(), threeQuartersCover: [[1, 0]] });
+    const remaining = view.root.getObjectByName('half-cover-ground');
+    if (!(remaining instanceof LineSegments)) throw Error('Expected strong cover alone');
+    expect(remaining.geometry.getAttribute('position').count).toBe(24);
+    view.dispose();
   });
 
   it('displays Half Cover shields separately from difficult ground and clears them with the map (#470)', () => {

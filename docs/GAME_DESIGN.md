@@ -42,13 +42,13 @@ the original resolution. This preference stays in the current browser.
 
 ## Moving and fighting
 
-With the grid on, a blue shield outline marks terrain providing Half Cover
-to someone behind it. A ranged shot across a marked square can grant +2
-to Armor Class. The same cover can help with Dexterity saves against
-Burning Hands, Lightning Bolt and Fireball. Several obstacles still give
-one bonus. Standing on the mark alone gives no bonus. Amber stripes
-indicate difficult terrain independently. These shields need explicit
-map markings. The current campaign has none.
+With the grid on, one blue shield outline marks Half Cover. A double
+outline marks Three-Quarters Cover. A ranged shot across the marked
+square can give the target +2 or +5 to Armor Class. The same bonus
+applies to covered Dexterity saves against Burning Hands, Lightning
+Bolt and Fireball. Only the highest bonus on that line applies.
+Standing on the mark alone gives no bonus. Amber stripes mark difficult
+terrain independently. The current campaign has no marked cover.
 
 Use **F** to switch between the table and first person. The compass shows
 the direction you face and, on your combat turn, your remaining movement.
@@ -96,7 +96,7 @@ else. You can still take the shot.
 
 **Long range** means the nearest clear shot with this weapon is beyond
 normal range. You can still attack. This adds a source of Disadvantage
-which Advantage can cancel. Half Cover affects Armor Class separately.
+which Advantage can cancel. Cover affects Armor Class separately.
 
 Choose a weapon in initiative or Spellbook before picking a target. When
 available, Slow, Graze and the two-handed grip of a Versatile weapon are
@@ -302,17 +302,17 @@ each time you load the page.
 
 ## Status
 
-| Area         | Available now                                                                                                                                               | Remaining work                                                           |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Desktop play | Tavern, portal, individual board controls, miniature inspection and dragging, facing, free walking, grid combat, stairs and map travel                      | Broader device and sustained performance checks                          |
-| Visibility   | Region discovery, party maps, weapon reach and creature and marked terrain Half Cover on ranged shots                                                       | General lighting, sight, inferred heights and three-quarters cover       |
-| Rolls        | Instant roll, manual entry, drag or click to throw on glass, clear floor throws, optional public dice playback, visible history                             | Picking up a visible die from the felt remains in the lab.               |
-| Characters   | Character choice, sheets, inventory, wearing or stowing armor and shields, ammunition spending and recovery, resources, prepared spells and rests           | Six more level-five demonstration characters and their feature coverage  |
-| Encounters   | Initiative, difficult terrain, Extra Attack, spell targeting, conditions, reactions, damage defenses, temporary HP, recovery, death saves and stabilization | Broader tactical choices, terrain cover and wider Dexterity save support |
-| Adventures   | Authored objectives, gates, interactions, knowledge, handouts, escorts and endings                                                                          | Traditions remains a separate demonstration adventure.                   |
-| Sessions     | WebSocket host, snapshots, journal recovery, reconnect, per-player projections and command replay                                                           | Player-facing checkpoint management and full multiplayer                 |
-| Speech       | Recorded opening, browser speech, dictation where available, subtitles, mute and replay                                                                     | Broader voice and spatial audio work                                     |
-| VR           | Historical seated emulator path                                                                                                                             | Deferred. No headset performance claims.                                 |
+| Area         | Available now                                                                                                                                               | Remaining work                                                          |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Desktop play | Tavern, portal, individual board controls, miniature inspection and dragging, facing, free walking, grid combat, stairs and map travel                      | Broader device and sustained performance checks                         |
+| Visibility   | Region discovery, party maps, weapon reach and creature and marked terrain cover on ranged shots                                                            | General lighting, sight, and inferred heights                           |
+| Rolls        | Instant roll, manual entry, drag or click to throw on glass, clear floor throws, optional public dice playback, visible history                             | Picking up a visible die from the felt remains in the lab.              |
+| Characters   | Character choice, sheets, inventory, wearing or stowing armor and shields, ammunition spending and recovery, resources, prepared spells and rests           | Six more level-five demonstration characters and their feature coverage |
+| Encounters   | Initiative, difficult terrain, Extra Attack, spell targeting, conditions, reactions, damage defenses, temporary HP, recovery, death saves and stabilization | Broader tactical choices and wider Dexterity save support               |
+| Adventures   | Authored objectives, gates, interactions, knowledge, handouts, escorts and endings                                                                          | Traditions remains a separate demonstration adventure.                  |
+| Sessions     | WebSocket host, snapshots, journal recovery, reconnect, per-player projections and command replay                                                           | Player-facing checkpoint management and full multiplayer                |
+| Speech       | Recorded opening, browser speech, dictation where available, subtitles, mute and replay                                                                     | Broader voice and spatial audio work                                    |
+| VR           | Historical seated emulator path                                                                                                                             | Deferred. No headset performance claims.                                |
 
 ## Content in this milestone
 

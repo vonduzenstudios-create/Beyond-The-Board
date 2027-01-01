@@ -40,6 +40,9 @@ import {
   footprintCells,
   GRID_STEP_COST_FEET,
   HALF_COVER_BONUS,
+  THREE_QUARTERS_COVER_BONUS,
+  type CoverBonus,
+  coverLabel,
   initiativeRequest,
   manualDiceProblem,
   resolveRoll,
@@ -732,11 +735,45 @@ export function coverBlockers(
     for (const cell of cellsOf(world, other)) occupied.set(key(cell), id);
   }
 
-  if (!occupied.size && !map.halfCover?.size) return null;
-  return (cell: GridCell, targetId: string) => {
-    if (map.halfCover?.has(cellKey(cell))) return true;
+  if (!occupied.size && !map.halfCover?.size && !map.threeQuartersCover?.size) return null;
+  return (cell: GridCell, targetId: string): CoverBonus => {
+    if (map.threeQuartersCover?.has(cellKey(cell))) return THREE_QUARTERS_COVER_BONUS;
     const id = occupied.get(key(cell));
-    return !!id && id !== targetId;
+    return map.halfCover?.has(cellKey(cell)) || (id && id !== targetId) ? HALF_COVER_BONUS : 0;
+  };
+}
+
+/** A wall cancels this line. An open line can cross several obstacles,
+ * but the strongest one is the only bonus (SRD p. 15). */
+export function coverOnLine(
+  map: GridMap,
+  start: GridCell,
+  end: GridCell,
+  targetId: string,
+  blocks: NonNullable<ReturnType<typeof coverBlockers>>,
+): CoverBonus | undefined {
+  let best: CoverBonus = 0;
+  const open = clearLine(map, start, end, undefined, (cell) => {
+    const value = blocks(cell, targetId);
+    if (value > best) best = value;
+  });
+  return open ? best : undefined;
+}
+
+/** Return just the covered targets to the controller, in original order.
+ * The same grouping is used before committing an area of effect. */
+export function coverGroups() {
+  const halfCoverTargets: string[] = [],
+    threeQuartersCoverTargets: string[] = [];
+  return {
+    add(id: string, bonus: CoverBonus | undefined) {
+      if (bonus === HALF_COVER_BONUS) halfCoverTargets.push(id);
+      if (bonus === THREE_QUARTERS_COVER_BONUS) threeQuartersCoverTargets.push(id);
+    },
+    result: () => ({
+      ...(halfCoverTargets.length ? { halfCoverTargets } : {}),
+      ...(threeQuartersCoverTargets.length ? { threeQuartersCoverTargets } : {}),
+    }),
   };
 }
 
@@ -752,33 +789,24 @@ export function rangedCover(
 ) {
   const from = cellsOf(world, attacker);
   let blocks: ReturnType<typeof coverBlockers> | undefined;
-  return (target: CreatureRecord, attack: CombatAttack): boolean => {
+  return (target: CreatureRecord, attack: CombatAttack): CoverBonus => {
     if (attack.type !== 'ranged' || !attack.range || attacker.locationId !== target.locationId)
-      return false;
+      return 0;
     if (blocks === undefined) blocks = coverBlockers(world, state, attacker, map);
-    const obstructed = blocks;
-    if (!obstructed) return false;
-    let normalCovered = false,
-      longCovered = false,
-      longClear = false;
+    if (!blocks) return 0;
+    let normal: CoverBonus | undefined, long: CoverBonus | undefined;
     for (const end of cellsOf(world, target))
       for (const start of from) {
         const feet = distanceFeet([start], [end]);
         if (feet > attack.range.long) continue;
-        let blocked = false;
-        if (
-          !clearLine(map, start, end, undefined, (cell) => {
-            if (obstructed(cell, target.entityId)) blocked = true;
-          })
-        )
-          continue;
+        const value = coverOnLine(map, start, end, target.entityId, blocks);
+        if (value === undefined) continue;
         if (feet <= attack.range.normal) {
-          if (!blocked) return false;
-          normalCovered = true;
-        } else if (blocked) longCovered = true;
-        else longClear = true;
+          if (value === 0) return 0;
+          if (normal === undefined || value < normal) normal = value;
+        } else if (long === undefined || value < long) long = value;
       }
-    return normalCovered || (longCovered && !longClear);
+    return normal ?? long ?? 0;
   };
 }
 
@@ -1471,7 +1499,13 @@ export function resolveCombatRoll(
         // Resolve farthest first so a row of creatures can be pushed together.
         for (const id of [...roll.spell.targets].sort((a, b) => distance(b) - distance(a))) {
           const target = now.creatures[id]!;
-          const covered = !wave && !!roll.spell.halfCoverTargets?.includes(id);
+          const covered = wave
+            ? 0
+            : roll.spell.threeQuartersCoverTargets?.includes(id)
+              ? THREE_QUARTERS_COVER_BONUS
+              : roll.spell.halfCoverTargets?.includes(id)
+                ? HALF_COVER_BONUS
+                : 0;
           const check = save(
             world,
             now,
@@ -1487,7 +1521,7 @@ export function resolveCombatRoll(
               id,
               (wave ? 'makes a Constitution save' : 'makes a Dexterity save') +
                 (covered && typeof check.total === 'number'
-                  ? ' · Half Cover (+' + HALF_COVER_BONUS + ')'
+                  ? ' · ' + coverLabel(covered) + ' (+' + covered + ')'
                   : '') +
                 ' · ' +
                 check.total +
@@ -1693,15 +1727,16 @@ function attackResultEvents(
   const attack = roll.twoHanded ? (versatileAttack(state, attacker, base) ?? base) : base;
   const events: PendingEvent[] = [];
   if (!target) return events;
-  const halfCover =
-    attack.type === 'ranged' &&
-    rangedCover(
-      world,
-      state,
-      attacker,
-      currentMap(world, state, attacker.locationId),
-    )(target, attack);
-  let ac = armorClassOf(world, state, target) + (halfCover ? HALF_COVER_BONUS : 0);
+  const bonus =
+    attack.type === 'ranged'
+      ? rangedCover(
+          world,
+          state,
+          attacker,
+          currentMap(world, state, attacker.locationId),
+        )(target, attack)
+      : 0;
+  let ac = armorClassOf(world, state, target) + bonus;
   const source = {
     spell: !!roll.spell,
     improvedCritical:
@@ -1805,7 +1840,8 @@ function attackResultEvents(
       modifiers: roll.request.modifiers.map((m) => ({ label: m.label, value: m.value })),
       edge: edgeOf(roll.request.edges ?? []),
       ...(sideOfCombatant(state, target.entityId) === 'party' ? { armorClass: ac } : {}),
-      ...(halfCover ? { halfCover: true as const } : {}),
+      ...(bonus === HALF_COVER_BONUS ? { halfCover: true as const } : {}),
+      ...(bonus === THREE_QUARTERS_COVER_BONUS ? { threeQuartersCover: true as const } : {}),
       ...(hit && attack.sap ? { sap: true as const } : {}),
       hit,
       critical,
@@ -2611,8 +2647,8 @@ function firingRank(
   const size = footprintCells(requireTemplate(world, mover.templateId).size);
   const from = { ...mover, position: positionForAnchor(anchor, size, mover.position.y) };
   return (
-    (seesAttacker(world, state, from, target) ? 0 : 2) +
-    (rangedCover(world, state, from, map)(target, attack) ? 1 : 0)
+    (seesAttacker(world, state, from, target) ? 0 : THREE_QUARTERS_COVER_BONUS + 1) +
+    rangedCover(world, state, from, map)(target, attack)
   );
 }
 
@@ -2749,8 +2785,7 @@ function planAttack(
     if (visible !== seesAttacker(world, state, mover, best.target)) return visible;
     return (
       best.attack.type === 'ranged' &&
-      covered(best.target, best.attack) &&
-      !covered(candidate, best.attack)
+      covered(candidate, best.attack) < covered(best.target, best.attack)
     );
   };
   let rank = Infinity,
