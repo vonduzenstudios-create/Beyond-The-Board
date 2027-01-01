@@ -30,6 +30,7 @@ import {
   groundByRegion,
   nearbyBearing,
   nearbyGuide,
+  spellBearing,
   objectsHere,
   heldKeys,
   type PlayModel,
@@ -400,6 +401,7 @@ export function AdventureTools({
                   <SpellRow
                     key={view.encounter!.turn!.turnId + ':' + spell.source + ':' + spell.id}
                     spell={spell}
+                    facing={facing}
                     combat={combat}
                     close={() => setTab('')}
                   />
@@ -706,7 +708,9 @@ function SpellRow({
   combat,
   spell,
   close,
+  facing,
 }: {
+  facing: Props['facing'];
   combat: CombatModel;
   spell: CombatSpell;
   close: () => void;
@@ -722,6 +726,15 @@ function SpellRow({
   const area = preview?.spell === spell ? preview : undefined;
   const shortcut = open && !problem ? foesOnlyArea(spell, combat.encounter.value!) : undefined;
   const landing = area?.landing;
+  const choice = landing ?? area?.direction;
+  const compass = open && choice ? facing?.value : undefined;
+  const view = compass && combat.tableView.value;
+  const actor = turn.creatureId;
+  const look = compass?.actor === actor ? compass.face : undefined;
+  const bearing =
+    view && choice && compass && look && !view.pausedByHost && view.you.characterIds[0] === actor
+      ? spellBearing(view, actor, compass.heading, choice)
+      : undefined;
   useEffect(
     () => () => {
       if (spell.areas || spell.destinations) combat.previewArea(spell);
@@ -893,6 +906,24 @@ function SpellRow({
               {a.targets.map((id) => name(id) + coverText(a, id, true)).join(', ') || 'Empty'}
             </button>
           ))}
+          {view && area && bearing && look && (
+            <button
+              type="button"
+              class="chip"
+              title="Turn toward the preview without casting"
+              onClick={() => {
+                if (
+                  facing?.peek() === compass &&
+                  combat.tableView.peek() === view &&
+                  combat.yourTurn.peek() === actor &&
+                  combat.areaPreview.peek() === area
+                )
+                  look(view, actor, bearing.heading);
+              }}
+            >
+              Face preview · {bearing.heading} · {bearing.relative}
+            </button>
+          )}
           {spell.areas &&
             (area ? (
               <>

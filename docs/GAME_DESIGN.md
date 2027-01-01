@@ -307,6 +307,12 @@ Select it again to clear the preview. You can still choose any listed
 direction or center. A typed area spell also names allies at risk,
 including the caster, before you confirm the cast.
 
+When walking in first person, select a blast or a Misty Step landing
+in the Spellbook and choose **Face preview**. The camera turns toward
+the chosen direction or the nearest compass heading to the selected
+square. Check the targets and allies before choosing **Cast** or
+**Teleport**. Looking spends no movement, action or spell slot.
+
 The [combat tests](../packages/session/test/combat.test.ts) cover costs,
 pending rolls and restored saves. The [controls tests](../packages/ui/test/combat-controls.test.ts)
 cover selections and commands. The [walking tests](../apps/client/test/walk-mode.test.ts)
