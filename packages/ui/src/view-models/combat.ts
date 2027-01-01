@@ -161,7 +161,24 @@ export function shotText(
 
 type AttackTarget = Pick<CombatantRow, 'creatureId' | 'feet' | 'conditions'>;
 
+/** The session combines these sources with Advantage when rolling. Only
+ * describe conditions on the acting player's own projected row. */
+export function attackerHint(fight: EncounterView) {
+  const turn = fight.turn;
+  if (!turn?.yours || turn.paralyzed) return '';
+  const conditions = fight.combatants.find((c) => c.creatureId === turn.creatureId)?.conditions;
+  if (!conditions?.length) return '';
+  const penalties = ['Prone', 'Restrained', 'Blinded', 'Poisoned'].filter((label) =>
+    conditions.includes(label.toLowerCase()),
+  );
+  const last = penalties.pop();
+  if (!last) return '';
+  const list = penalties.length ? penalties.join(', ') + ' and ' + last : last;
+  return ' · You are ' + list + ' (Disadvantage)';
+}
+
 export function spellTargetHint(
+  fight: EncounterView,
   spell: CombatSpell,
   level: number,
   target: AttackTarget & Pick<CombatantRow, 'status'>,
@@ -170,7 +187,7 @@ export function spellTargetHint(
   if (spell.id === 'sacred-flame') return dexSaveHint(target);
   // Character level affects cantrip damage dice, not which spells roll to hit.
   return combatSpellRule(spell.id, level, 1)?.mode === 'attack'
-    ? attackTargetHint(spell, target)
+    ? attackTargetHint(spell, target) + attackerHint(fight)
     : shotText(spell, target.creatureId);
 }
 
@@ -366,7 +383,12 @@ export function groupCastPreview(
     })
     .join(', ');
   const effect = detail ? ' · ' + detail.charAt(0).toUpperCase() + detail.slice(1) : '';
-  return { label: spell.name + effect + ' · Level ' + level + ' · ' + targets, available };
+  // Show the caster's conditions once, then list each ray's target effects.
+  const attacker = kind === 'Ray' ? attackerHint(fight) : '';
+  return {
+    label: spell.name + effect + ' · Level ' + level + attacker + ' · ' + targets,
+    available,
+  };
 }
 
 /** Healing can replace lost HP only. Initiative already includes active
@@ -935,7 +957,7 @@ function actionOrder(
               cover:
                 aid?.label ??
                 healingHint(view, spell, target.entityId) ??
-                spellTargetHint(spell, level, {
+                spellTargetHint(fight, spell, level, {
                   creatureId: target.entityId,
                   feet,
                   status: c.status,
@@ -1208,11 +1230,12 @@ export function combatOrder(
     (eligible.length === 1 || verb === 'sneak attack') && fight.attacks.length > 1
       ? { fixedWeapon: choice.attackId }
       : {};
+  const attacker = attackerHint(fight);
   const choices = matches.map(({ creature, number, feet, conditions }): TargetChoice => {
     const problem = reachHint(choice, feet, creature.entityId);
     const hint = problem
       ? ''
-      : attackTargetHint(choice, { creatureId: creature.entityId, feet, conditions });
+      : attackTargetHint(choice, { creatureId: creature.entityId, feet, conditions }) + attacker;
     return {
       name: creature.name,
       slot: number,

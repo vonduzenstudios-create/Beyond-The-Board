@@ -719,6 +719,10 @@ async function exercise(browser, base) {
   const stand = page.getByRole('button', { name: 'Stand up · 15 ft', exact: true });
   await stand.waitFor();
   const crawlPrice = 'Crawling · 10 ft per ordinary square';
+  const proneAttacks = page.locator('.combat--active .combat__status').filter({
+    hasText: 'You are Prone (Disadvantage)',
+  });
+  await proneAttacks.waitFor();
   await page.locator('.combat--active .combat__status').filter({ hasText: crawlPrice }).waitFor();
   await page.getByRole('button', { name: 'Dash · +30 ft', exact: true }).waitFor();
   await page.keyboard.press('f');
@@ -729,6 +733,7 @@ async function exercise(browser, base) {
   assert.equal((await allowance.innerText()).trim(), startFeet - 15 + ' ft left');
   await stand.click();
   await dropProne.waitFor();
+  await proneAttacks.waitFor({ state: 'detached' });
   assert.equal((await allowance.innerText()).trim(), startFeet - 30 + ' ft left');
   // Reuse the same hosted page. Navigation starts a fresh static game, so
   // only visible controls are needed to verify the Cleric's spell choices.
@@ -917,6 +922,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
+    'Prone attacker warning and removal,',
     'Bane recipient and undo,',
     'Cleave training and missing equipment,',
     'ordered split rays and undo,',
