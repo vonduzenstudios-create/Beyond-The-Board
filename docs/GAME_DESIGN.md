@@ -112,6 +112,13 @@ feet for difficult ground, crawling or dragging. Check how much movement
 would remain or how far short the route falls. Unused distance from a
 special move expires when you take it.
 
+On your combat turn choose **Drop Prone** or type “I drop prone.”
+This costs no action or movement. You can do it after using all your
+movement, provided your Speed is above zero. Your attacks have
+Disadvantage. Attacks against you have Advantage from within 5 feet
+and Disadvantage from farther away. Crawling costs an extra 5 feet
+per square. **Stand up** shows the cost, half your current Speed.
+
 A typical combat step costs 5 feet, or 10 feet to enter difficult terrain.
 Crawling or dragging can change the price. Normal exploration has no
 movement budget. Travel lists the number of known difficult squares in

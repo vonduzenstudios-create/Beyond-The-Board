@@ -2281,6 +2281,56 @@ it.each([1, 9])(
   },
 );
 
+it.each(['clicked', 'typed'])(
+  'offers Drop Prone after the action with movement already spent (%s, #579)',
+  async (mode) => {
+    const sent = await mountFight((fight) => {
+      Object.assign(fight.turn!, { speedFeet: 30, movementLeftFeet: 0, actionUsed: true });
+    });
+    if (mode === 'typed') {
+      await draft('I drop prone.');
+      await act(() => button('Act').click());
+    } else await act(() => button('Drop Prone').click());
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      type: 'CombatAction',
+      payload: { characterId: 'c0', turnId: 45, action: 'drop-prone' },
+    });
+  },
+);
+
+it.each([0, 10, 15])('shows the cost to stand with %i feet of movement (#579)', async (feet) => {
+  const sent = await mountFight((fight) => {
+    Object.assign(fight.turn!, {
+      prone: true,
+      speedFeet: feet === 0 ? 0 : 30,
+      movementLeftFeet: feet,
+    });
+  });
+  expect(root.textContent).not.toContain('Drop Prone');
+  const stand = button(
+    feet === 0
+      ? 'Cannot stand · Speed 0'
+      : feet < 15
+        ? 'Stand up · 15 ft · insufficient movement'
+        : 'Stand up · 15 ft',
+  );
+  expect(stand.disabled).toBe(feet < 15);
+  if (feet < 15) {
+    await draft('I stand up.');
+    expect(root.textContent).toContain(
+      feet === 0 ? 'Cannot stand · Speed 0' : 'Standing needs 15 ft of movement.',
+    );
+  }
+  if (feet === 15) {
+    await act(() => stand.click());
+    expect(sent[0]).toMatchObject({
+      type: 'CombatAction',
+      payload: { characterId: 'c0', action: 'stand' },
+    });
+  } else expect(sent).toEqual([]);
+});
+
 it('casts Guidance on the same ally with the same skill by name or Spellbook', async () => {
   const sent = await mountFight((fight) => {
     fight.spells!.push({
