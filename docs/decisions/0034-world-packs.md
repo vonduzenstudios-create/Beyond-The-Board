@@ -107,6 +107,16 @@ or after half a second of movement. The cell route remains in use for combat and
 connected run of stair treads. Rejection returns the eye to its last confirmed point.
 No move is buffered through reconnect or a ruling.
 
+### Character eye level on desktop (#521)
+
+Scene height remains the default and upper bound. The optional lower
+view uses the projected humanoid miniature and the same standing eye
+landmark as its rendered geometry. Use scene height for other forms or
+when no miniature is available. A familiar keeps its existing camera.
+Only the vertical component in the map frame changes. The saved tabletop
+camera, scene visibility, host position and walk clearance stay independent.
+Store the preference in this browser only.
+
 The default adventure continues to ship its approved pack. Connected play still requests
 only authorized geometry, discards stale replies and clears revoked scenes. Locations
 without a pack retain the procedural tabletop, orbit controls, projected interactions

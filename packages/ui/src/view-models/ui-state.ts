@@ -60,6 +60,7 @@ export interface UiState {
   readonly helpOpen: Signal<boolean>;
   readonly snapTurn: Signal<boolean>;
   readonly walkFov: Signal<60 | 71 | 85>;
+  readonly characterEyeLevel: Signal<boolean>;
   readonly lookPercent: Signal<50 | 75 | 100 | 125 | 150>;
   readonly invertLook: Signal<boolean>;
   readonly watchRolls: Signal<boolean>;
@@ -101,6 +102,7 @@ export function createUiState(): UiState {
     helpOpen: signal(false),
     snapTurn: signal(false),
     walkFov: signal<60 | 71 | 85>(71),
+    characterEyeLevel: signal(false),
     lookPercent: signal<50 | 75 | 100 | 125 | 150>(100),
     invertLook: signal(false),
     watchRolls: signal(false),

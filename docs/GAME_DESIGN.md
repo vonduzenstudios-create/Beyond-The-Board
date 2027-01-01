@@ -68,6 +68,12 @@ For tight corners, open **Help → First-person walking speed** and choose
 The setting scales both walking and hurrying. Turning, collision clearance
 and combat movement costs stay the same. Choose 100% to restore the default.
 
+**Help → First-person eye level** starts on **Scene**. Choose **Character**
+to see the room from a shorter character’s eye level. It uses your
+miniature's standing height, up to the scene's normal viewpoint. The
+choice stays in this browser. It leaves familiar senses, the tabletop,
+collision, visibility and combat reach unchanged.
+
 **Help → First-person field of view** changes how much of the scene fits
 on screen. Choose 60° for a narrower view or 85° for more peripheral
 vision. The default is 71°. This browser remembers the vertical angle.

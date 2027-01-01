@@ -143,6 +143,20 @@ function rat(figure: Figure): BuiltFigure {
   return { body, topY: h, effects: [] };
 }
 
+function faceLandmarks(figure: Figure, pose: FigurePose) {
+  const h = figure.heightMeters;
+  const hipY = pose === 'seated' ? 0 : 0.48 * h;
+  const shoulderY = hipY + 0.33 * h;
+  const headR = 0.075 * h * BUILDS[figure.build].head;
+  const headY = shoulderY + headR * 1.15;
+  return { hipY, shoulderY, headR, headY, eyeY: headY + headR * 0.1 };
+}
+
+/** Full-size standing figure. Rats and spirits have different geometry. */
+export function standingEyeHeight(figure: Figure) {
+  return figure.form ? undefined : faceLandmarks(figure, 'standing').eyeY;
+}
+
 export function buildFigure(figure: Figure, pose: FigurePose): BuiltFigure {
   if (figure.form === 'spirit') return spirit(figure);
   if (figure.form === 'rat') return rat(figure);
@@ -153,10 +167,7 @@ export function buildFigure(figure: Figure, pose: FigurePose): BuiltFigure {
   const seated = pose === 'seated';
 
   // Vertical landmarks as fractions of height (standing).
-  const hipY = seated ? 0 : 0.48 * h;
-  const shoulderY = hipY + 0.33 * h;
-  const headR = 0.075 * h * b.head;
-  const headY = shoulderY + headR * 1.15;
+  const { hipY, shoulderY, headR, headY, eyeY } = faceLandmarks(figure, pose);
   const torsoR = 0.13 * h * b.width;
   const limbR = 0.035 * h * b.limb;
 
@@ -294,7 +305,7 @@ export function buildFigure(figure: Figure, pose: FigurePose): BuiltFigure {
     parts.push({
       geometry: P.sphere,
       color: eyeColor,
-      position: [side * headR * 0.38, headY + headR * 0.1, headR * 0.86],
+      position: [side * headR * 0.38, eyeY, headR * 0.86],
       scale: [headR * 0.32, headR * 0.32, headR * 0.2],
     });
   }

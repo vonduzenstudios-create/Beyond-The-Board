@@ -131,6 +131,7 @@ export function App({
           walkPercent={ui.walkPercent}
           snapTurn={ui.snapTurn}
           walkFov={ui.walkFov}
+          characterEyeLevel={ui.characterEyeLevel}
           lookPercent={ui.lookPercent}
           invertLook={ui.invertLook}
           watchRolls={ui.watchRolls}
