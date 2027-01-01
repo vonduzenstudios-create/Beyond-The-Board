@@ -295,7 +295,7 @@ async function exercise(browser, base) {
   await walking.waitFor({ state: 'visible' });
   assert.match(await walking.innerText(), /WASD to walk/);
   assert.match(await walking.innerText(), /Drag to look/);
-  assert.equal(await page.evaluate(() => document.pointerLockElement === null), true);
+  assert.ok(await walking.evaluate((el) => el.ownerDocument.pointerLockElement === null));
   await page.locator('.walk-sight').waitFor({ state: 'visible' });
   const directions = [
     'north',
