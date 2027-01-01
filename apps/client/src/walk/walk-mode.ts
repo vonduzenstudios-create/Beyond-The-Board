@@ -939,6 +939,18 @@ export class WalkMode {
       event.stopImmediatePropagation();
       return;
     }
+    if (
+      key === 'i' &&
+      !event.repeat &&
+      !event.defaultPrevented &&
+      !event.isComposing &&
+      !this.deps.ui.helpOpen.value
+    ) {
+      // Let the same Nearby shortcut open the panel in both views.
+      this.clearInput();
+      this.releaseMouse();
+      return;
+    }
     if (key === 'g' && (this.passage?.route || this.deps.ui.view.value?.encounter)) {
       event.preventDefault();
       event.stopImmediatePropagation();

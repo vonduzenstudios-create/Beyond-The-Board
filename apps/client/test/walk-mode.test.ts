@@ -1387,6 +1387,21 @@ it('commits a short stop before returning to the table and restores the accepted
   t.walk.exit();
 });
 
+it('stops held movement and frees the cursor for Nearby without selecting a target (#447)', () => {
+  const t = table(false, undefined, false);
+  const exit = vi.fn();
+  Object.assign(document, { pointerLockElement: t.target, exitPointerLock: exit });
+  t.hold();
+  const inspect = Object.assign(new Event('keydown', { cancelable: true }), { key: 'i' });
+  t.target.dispatchEvent(inspect);
+  expect(inspect.defaultPrevented).toBe(false);
+  expect(exit).toHaveBeenCalledOnce();
+  t.frames(20);
+  expect(t.scene.camera.position.x).toBeCloseTo(t.start);
+  expect(t.aim).not.toHaveBeenCalled();
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
 it('aims at the crosshair only while the browser has granted capture', () => {
   const t = table();
   Object.assign(document, { pointerLockElement: t.target, exitPointerLock: vi.fn() });

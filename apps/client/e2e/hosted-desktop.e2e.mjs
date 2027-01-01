@@ -233,9 +233,24 @@ async function exercise(browser, base) {
   } finally {
     await page.keyboard.up('ArrowRight');
   }
+  const nearby = page.getByRole('region', { name: 'Known surroundings' });
+  await page.keyboard.press('i');
+  await nearby.waitFor({ state: 'visible' });
+  const hatch = nearby
+    .locator('details')
+    .filter({ has: page.locator('summary').filter({ hasText: /cellar hatch · closed/i }) });
+  await hatch.locator('summary').click();
+  await hatch.locator('p').waitFor({ state: 'visible' });
+  await page.keyboard.press('i');
+  await nearby.waitFor({ state: 'hidden' });
   await page.keyboard.press('f');
   await walking.waitFor({ state: 'hidden' });
   await page.locator('.walk-sight').waitFor({ state: 'hidden' });
+  const inspect = page.getByRole('button', { name: 'Nearby', exact: true });
+  await inspect.click();
+  await hatch.locator('summary').waitFor({ state: 'visible' });
+  await inspect.click();
+  await nearby.waitFor({ state: 'hidden' });
   // Check the ordinary hatch and Travel controls in this same disposable
   // context. No chat assertions, internal state, server or second page.
   const doors = page.locator('.play__doors');
@@ -303,7 +318,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection',
   );
 }
 
