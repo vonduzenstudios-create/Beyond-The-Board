@@ -1,4 +1,4 @@
-import { type CreatureTemplate, startingEquipmentProblems } from '@btb/content';
+import { type CreatureTemplate, startingEquipmentProblems, trainedTemplate } from '@btb/content';
 import { armorChangeCost, healerKitUses, type EquipmentRecord } from '@btb/rules';
 import type { CreatureRecord, SessionState } from './state';
 import { requireTemplate, type SessionWorld } from './world';
@@ -40,7 +40,7 @@ export function spellSupplies(world: SessionWorld, actor: CreatureRecord) {
 
 /** Apply session-owned equipment without altering the bundled definition. */
 export function equippedTemplate(world: SessionWorld, actor: CreatureRecord): CreatureTemplate {
-  const source = requireTemplate(world, actor.templateId);
+  const source = trainedTemplate(requireTemplate(world, actor.templateId), actor.masteryWeapons);
   if (!actor.gear || !source.character) return source;
   return {
     ...source,

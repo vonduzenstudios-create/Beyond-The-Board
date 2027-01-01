@@ -1,4 +1,4 @@
-import { loadContent } from '@btb/content';
+import { loadContent, masteryPractice, trainedTemplate } from '@btb/content';
 import { bardData, classFiles, originFiles } from '@btb/content/testing';
 import { characterSheet, type CharacterSheet } from '@btb/ui';
 import { describe, expect, it } from 'vitest';
@@ -43,6 +43,28 @@ it('labels a neutral Bard’s half bonus without marking a skill proficient (#47
   });
 });
 
+it('applies practiced mastery choices without rewriting the starting sheet (#496)', () => {
+  const nora = content.creatures.get('demo-fighter')!;
+  const options = masteryPractice(nora, content)!;
+  expect(options).toMatchObject({ limit: 1, ids: ['greatsword', 'flail', 'javelin', 'shortbow'] });
+  const trained = trainedTemplate(nora, ['greatsword', 'flail', 'shortbow', 'quarterstaff']);
+  expect(masteryPractice(trained, content)?.ids).toEqual([
+    'greatsword',
+    'flail',
+    'shortbow',
+    'quarterstaff',
+  ]);
+  const sheet = characterSheet(nora.id, trained, content);
+  const attack = (s: CharacterSheet) => s.details!.attacks.find((a) => a.name === 'Javelin')!;
+  expect(attack(sheet).mastery).toBeUndefined();
+  expect(attack(characterSheet(nora.id, nora, content)).mastery).toBe('Slow');
+  expect(trained.character!.equipment).toEqual(nora.character!.equipment);
+  const finn = content.creatures.get('demo-rogue')!;
+  const practice = masteryPractice(finn, content)!;
+  expect(practice.limit).toBe(2);
+  expect(practice.choices.map((c) => c.id)).toContain('dagger');
+  expect(practice.choices.map((c) => c.id)).not.toContain('greatsword');
+});
 function sheetOf(id: string): CharacterSheet {
   const template = content.creatures.get(id);
   if (!template) throw new Error(`${id} is not in the bundle`);

@@ -256,7 +256,22 @@ in §§12–16 describe the first release of those systems. Current combat reads
 the Fighter and Rogue mastery choices to resolve Graze, Nick, Sap, Slow,
 Topple and Vex. The Attacks
 section distinguishes a trained property that needs manual handling from
-one resolved by the session. Mastery changes after a Long Rest remain pending.
+one resolved by the session.
+
+### Weapon Mastery at Long Rest (#496)
+
+Single-class Fighters and Rogues can practice with different weapon types
+when they finish a Long Rest (SRD pp. 48 and 62). The controller chooses
+eligible, distinct types from the item catalog. The host validates the
+full list, counting newly trained types independently of order. A Fighter
+can replace one, including the fourth pick. A Rogue can replace either or
+both with proficient types. Training never supplies equipment.
+
+Protocol 63 stores the optional list on RestChanged and the character.
+The controller sees the choices in Rest and on the sheet. The public
+announcement omits them. Combat builds use the same class keys as the
+sheet. Changing character clears the list. An older save without edits
+uses the original choices.
 
 Cleric and Wizard Spellcasting, Disciple of Life and Potent Cantrip apply to
 [supported spells](../RULES_COVERAGE.md). Players can review eligible prepared

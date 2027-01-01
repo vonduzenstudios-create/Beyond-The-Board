@@ -1,4 +1,10 @@
-import { characterBuild, creatureStatistics } from '@btb/content';
+import {
+  characterBuild,
+  creatureStatistics,
+  masteryPractice,
+  trainedTemplate,
+  validPractice,
+} from '@btb/content';
 import type { Camp } from '@btb/protocol';
 import { combatSpellRule, remainingHitDice, abilityModifier } from '@btb/rules';
 import { expendedOf, withExpended } from '../resources';
@@ -56,6 +62,13 @@ export function campFor(world: SessionWorld, actor: CreatureRecord): Camp | unde
     },
     ...(actor.resting ? { pending: actor.resting } : {}),
   };
+  if (actor.resting && !actor.resting.interrupted) {
+    const practice = masteryPractice(
+      trainedTemplate(template, actor.masteryWeapons),
+      world.content,
+    );
+    if (practice) camp.practice = practice;
+  }
   const build = characterBuild(template, world.content);
   if (
     actor.shortRest === 'spending' &&
@@ -216,6 +229,15 @@ export const longRest: CommandDefinition<'LongRest'> = {
       return reject('not-now', 'Wait at least 16 hours after finishing your previous Long Rest.');
     if (actor.resting?.interrupted && action === 'finish')
       return reject('not-now', 'Resume the interrupted Long Rest before finishing it.');
+    const practice = camp.practice;
+    if (
+      p.masteryWeapons &&
+      (action !== 'finish' ||
+        !practice ||
+        !validPractice(practice, p.masteryWeapons) ||
+        p.masteryWeapons.filter((id) => !practice.ids.includes(id)).length > practice.limit)
+    )
+      return reject('not-now', 'Choose distinct eligible weapons within your Long Rest limit.');
     const options = camp.preparation;
     if (
       preparation &&
@@ -255,6 +277,7 @@ export const longRest: CommandDefinition<'LongRest'> = {
           ? { expended: p.restedHour ? shortRecovery(world, actor).expended : actor.expended }
           : {}),
         ...(preparation ? { preparation } : {}),
+        ...(p.masteryWeapons ? { masteryWeapons: p.masteryWeapons } : {}),
       },
       audience: { kind: 'party' },
     });

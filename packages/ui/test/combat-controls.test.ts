@@ -2381,6 +2381,55 @@ it('shows the Wizard one swap, explains sheet-only choices and keeps declining s
   ]);
 });
 
+it('limits Fighter practice, clears a draft and submits only the weapon choices at completion (#496)', async () => {
+  const sent: CommandInput[] = [];
+  const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });
+  const practice = {
+    ids: ['greatsword', 'flail', 'javelin'],
+    limit: 1,
+    choices: ['greatsword', 'flail', 'javelin', 'club', 'quarterstaff'].map((id, i) => ({
+      id,
+      name: id,
+      mastery: (['graze', 'sap', 'slow', 'slow', 'topple'] as const)[i]!,
+    })),
+  };
+  const camp = {
+    characterId: 'c0',
+    rested: false,
+    hours: 8,
+    practice,
+    pending: { restId: 11, hours: 8 },
+  };
+  await act(() => render(h(RestPanel, { camp, combat, seq: 12 }), root));
+  const pick = (i: number) =>
+    root.querySelector<HTMLSelectElement>('[aria-label="Mastery weapon ' + i + '"]')!;
+  const drill = async () =>
+    act(() => {
+      pick(1).value = 'quarterstaff';
+      pick(1).dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  expect(pick(1).value).toBe('greatsword');
+  expect(pick(2).querySelector<HTMLOptionElement>('[value="greatsword"]')!.disabled).toBe(true);
+  await drill();
+  expect(pick(2).querySelector<HTMLOptionElement>('[value="club"]')!.disabled).toBe(true);
+  await act(() => button('Keep current training').click());
+  expect(pick(1).value).toBe('greatsword');
+  await drill();
+  expect(sent).toEqual([]);
+  await act(() => button('Finish Long Rest').click());
+  expect(sent).toEqual([
+    {
+      type: 'LongRest',
+      payload: {
+        characterId: 'c0',
+        seq: 12,
+        action: 'finish',
+        restId: 11,
+        masteryWeapons: ['quarterstaff', 'flail', 'javelin'],
+      },
+    },
+  ]);
+});
 it('keeps a spell memorized during a resumed Long Rest when finishing without further edits', async () => {
   const sent: CommandInput[] = [];
   const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });

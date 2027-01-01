@@ -1,6 +1,8 @@
 import {
   characterBuild,
   characterWeaponAttacks,
+  masteryPractice,
+  validPractice,
   eligibleCharacterTemplates,
   npcTopic,
 } from '@btb/content';
@@ -47,6 +49,13 @@ export function checkInvariants(
       );
     }
     if (!template) continue;
+    if (
+      creature.masteryWeapons &&
+      !validPractice(masteryPractice(template, world.content), creature.masteryWeapons)
+    ) {
+      problems.push('Invalid weapon mastery choices for ' + creature.entityId);
+      continue;
+    }
     const { map, definition } = requireLocation(world, creature.locationId);
     for (const cell of creatureFootprint(world, creature)) {
       // Journal moves still refer to the old floor until recovery finishes.

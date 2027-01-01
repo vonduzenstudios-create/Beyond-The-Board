@@ -610,6 +610,11 @@ Spellbook. Choose a target on the board, in the list or with an attack
 command. The choice applies to one matching attack. Changing weapons or
 receiving a fresh view clears it. A blocked target cannot consume it.
 
+**Weapon Mastery practice (#496).** Single-class Fighter and Rogue changes
+take effect on Long Rest completion. See [ADR 0031](decisions/0031-character-origins-features-and-choices.md).
+Eligibility follows the weapon catalog and class proficiencies. Push and
+Cleave remain manual. SRD 5.2.1 pp. 48, 62.
+
 **Topple (#494).** A trained player can opt in before a direct weapon attack.
 A hit calls for a Constitution save against 8 + Proficiency Bonus + the
 attack ability modifier. A failure causes Prone before damage. Immunity

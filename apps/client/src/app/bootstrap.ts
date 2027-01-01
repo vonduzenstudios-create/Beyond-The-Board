@@ -38,6 +38,7 @@ import {
 } from '@btb/ui';
 import {
   characterResourceLimits,
+  trainedTemplate,
   partyCharacterIds,
   type Adventure,
   type ContentBundle,
@@ -759,7 +760,8 @@ export async function bootstrap({
     const own = ownTemplateId(ui.view.value);
     const current = ui.view.value?.creatures.find((c) => c.entityId === own?.entityId);
     const prep = current?.preparation;
-    const source = own && content.creatures.get(own.templateId);
+    const definition = own && content.creatures.get(own.templateId);
+    const source = definition && trainedTemplate(definition, current?.masteryWeapons);
     const gear = current?.gear;
     const template =
       source?.character && gear
@@ -780,7 +782,9 @@ export async function bootstrap({
         ? remainingHitDice(template.character.classes, current?.hitDiceUsed)
         : undefined,
     };
-    const key = own ? `${own.entityId}|${own.templateId}|${JSON.stringify([prep, recovery])}` : '';
+    const key = own
+      ? `${own.entityId}|${own.templateId}|${JSON.stringify([prep, current?.masteryWeapons, recovery])}`
+      : '';
     if (sheet?.key !== key) {
       sheet = {
         key,
