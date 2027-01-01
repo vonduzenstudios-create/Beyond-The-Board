@@ -1,4 +1,4 @@
-import { rageAction, renewedRage } from '../rage';
+import { canUsePrimalKnowledge, rageAction, renewedRage } from '../rage';
 import { ammunitionFor } from '../ammunition';
 import { preserveLifeChoices, divineSparkChoices, layOnHandsChoices } from '../combat-choices';
 import { protectedMove } from './move-character';
@@ -57,6 +57,11 @@ export function tactics(
   const on = (kind: Parameters<typeof effectOn>[2]) => effectOn(state, id, kind);
   const held = encounter.effects?.find((e) => e.kind === 'grapple' && e.creatureId === id);
   const invalid = (message: string) => reject('not-now', message);
+  if (p.primalKnowledge) {
+    const allowed = action === 'hide' || (action === 'escape' && detail === 'acrobatics');
+    if (!allowed || !canUsePrimalKnowledge(world, state, actor))
+      return invalid('Primal Knowledge requires Rage and a matching skill.');
+  }
   switch (action) {
     case 'rage':
     case 'extend-rage': {
@@ -362,7 +367,7 @@ export function tactics(
     if (!hold?.dc) return invalid('You are not held by an escapable grapple.');
     if (detail !== 'athletics' && detail !== 'acrobatics')
       return invalid('Choose Athletics or Acrobatics.');
-    return accept(...escapeGrapple(world, state, actor, hold.dc, detail));
+    return accept(...escapeGrapple(world, state, actor, hold.dc, detail, p.primalKnowledge));
   }
   if (action === 'ready' || action === 'ready-counter') {
     const weapon = detail && findAttack(world, actor, detail, state);
@@ -402,14 +407,16 @@ export function tactics(
       })
     )
       return invalid('Move behind total cover and out of enemy sight to Hide.');
-    const request = combatSkillCheck(world, state, actor, 'stealth');
+    const request = combatSkillCheck(world, state, actor, 'stealth', undefined, p.primalKnowledge);
     const total = resolveRoll(request, virtualDice(state, request, events)).total;
     return accept(
       ...events,
       activity(
         state,
         id,
-        'tries to Hide · Stealth ' +
+        (p.primalKnowledge
+          ? 'tries to Hide · Primal Knowledge · Strength (Stealth) '
+          : 'tries to Hide · Stealth ') +
           total +
           ' vs DC 15' +
           (total >= 15 ? ' · hidden' : ' · failed'),

@@ -8,7 +8,7 @@ import {
   checkAdvantageEdges,
   checkBonusModifiers,
   SKILL_ABILITIES,
-  skillModifiers,
+  abilityCheckModifiers,
   attackRequest,
   savingThrowModifiers,
   type CoverBonus,
@@ -74,13 +74,17 @@ export function combatSkillCheck(
   actor: CreatureRecord,
   skill: Skill,
   purpose?: 'escape-grapple',
+  primalKnowledge = false,
 ): DiceRequest {
   const template = equippedTemplate(world, actor);
   const build = characterBuild(template, world.content);
   const contributions = build?.contributions ?? [];
-  const check = { skill, ability: SKILL_ABILITIES[skill] };
+  const check = {
+    skill,
+    ability: primalKnowledge ? ('strength' as const) : SKILL_ABILITIES[skill],
+  };
   const modifiers = [
-    ...skillModifiers(statsOf(world, actor), skill),
+    ...abilityCheckModifiers(statsOf(world, actor), check),
     ...checkBonusModifiers(contributions, check),
   ];
   const edges = [

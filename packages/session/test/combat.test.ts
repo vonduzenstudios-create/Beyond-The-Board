@@ -2399,6 +2399,126 @@ describe('Barbarian Rage (#531)', () => {
     expect(state.encounter!.turn?.creatureId).toBe(id);
     return state;
   }
+  it.each([2, 3, 5])('gates Primal Knowledge on the current Rage at level %i (#545)', (level) => {
+    const { t, base, view, rage } = prepared(false, level);
+    const hide = () =>
+      t.player('host', {
+        type: 'CombatAction',
+        payload: { ...base(), action: 'hide', primalKnowledge: true },
+      });
+    expect(view().turn?.primalKnowledge).toBeUndefined();
+    t.rejected(hide(), 'not-now');
+    t.ok(rage());
+    expect(view().turn?.primalKnowledge).toBe(level >= 3 ? true : undefined);
+    expect(view('guest').turn?.primalKnowledge).toBeUndefined();
+    t.rejected(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: { ...base(), action: 'dodge', primalKnowledge: true },
+      }),
+      'not-now',
+    );
+    t.rejected(hide(), 'not-now'); // Still exposed to the rats.
+    expect(t.state.encounter!.turn!.actionUsed).toBe(false);
+  });
+  it.each(['escape', 'hide'] as const)(
+    'preserves skill proficiency, Guidance and edge cancellation when using Strength to %s (#545)',
+    (action) => {
+      const skill = action === 'hide' ? 'stealth' : 'acrobatics';
+      const hero = barbarianData(5, [{ item: 'longsword' }], {
+        'species.skillful': [skill],
+        'barbarian.weapon-mastery': ['dagger', 'greatsword'],
+        'barbarian.weapon-mastery-4': ['club'],
+      });
+      const t = table(
+        1,
+        content({
+          creatures: [hero],
+          rat: { ...RAT, combat: { ...(RAT['combat'] as object), initiative: -10 } },
+        }),
+      );
+      startFight(t);
+      const base = { characterId: id, turnId: t.state.encounter!.turn!.turnId };
+      t.ok(t.player('host', { type: 'CombatAction', payload: { ...base, action: 'rage' } }));
+      const state = SessionStateSchema.parse(t.state),
+        actor = state.creatures[id]!,
+        world = t.session.world;
+      const fight = state.encounter!,
+        effects = fight.effects!;
+      effects.push({
+        kind: 'guidance',
+        creatureId: 'hero-2',
+        targetId: id,
+        round: 1,
+        detail: skill,
+      });
+      const request = (primal: boolean) =>
+        combatSkillCheck(
+          world,
+          state,
+          actor,
+          skill,
+          action === 'escape' ? 'escape-grapple' : undefined,
+          primal,
+        );
+      expect(request(false).modifiers[0]).toMatchObject({ value: 2 });
+      expect(request(false).terms[0]?.count).toBe(1);
+      expect(request(true)).toMatchObject({
+        modifiers: [{ value: 3 }, { value: 3 }],
+        terms: [
+          { count: 2, sides: 20 },
+          { count: 1, sides: 4 },
+        ],
+        edges: [{ label: 'Rage' }],
+      });
+      effects.push({ kind: 'poisoned', creatureId: 'rat-1', targetId: id, round: 1 });
+      expect(request(true).terms).toEqual([
+        { count: 1, sides: 20 },
+        { count: 1, sides: 4 },
+      ]);
+      if (action === 'escape') {
+        effects.push({ kind: 'grapple', dc: 1, round: 1, creatureId: 'rat-1', targetId: id });
+        fight.turn!.movementLeftFeet = 0;
+      } else
+        for (const foe of fight.combatants.filter((c) => c.side === 'foes'))
+          effects.push({ kind: 'blinded', targetId: foe.creatureId, creatureId: id, round: 1 });
+      const game = createGameSession(world, state),
+        copy = createGameSession(world, SessionStateSchema.parse(state));
+      const issuer = playerIssuer('host');
+      const result = game.submit(
+        issuer,
+        {
+          id: 'primal',
+          type: 'CombatAction',
+          payload: {
+            ...base,
+            action,
+            primalKnowledge: true,
+            ...(action === 'escape' ? { detail: skill } : {}),
+          },
+        },
+        t.now,
+      );
+      expect(result.outcome).toBe('accepted');
+      expect(
+        game
+          .getEventLog()
+          .some(
+            ({ event: e }) =>
+              e.type === 'CombatActionTaken' &&
+              e.payload.label.includes(
+                'Primal Knowledge · Strength (' +
+                  (action === 'escape' ? 'Acrobatics' : 'Stealth') +
+                  ')',
+              ),
+          ),
+      ).toBe(true);
+      expect(game.getState().encounter?.turn?.actionUsed).toBe(true);
+      expect(game.projectFor('host').encounter?.turn?.primalKnowledge).toBeUndefined();
+      for (const batch of result.batches) copy.replay(batch);
+      expect(copy.getState()).toEqual(game.getState());
+    },
+  );
   it.each([1, 5])(
     'spends exactly one use and a Bonus Action at level %i, restores and replays the turn',
     (level) => {

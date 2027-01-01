@@ -352,6 +352,7 @@ export const EncounterViewSchema = z.object({
       hasAttackAlly: z.boolean().optional(),
       blockedAdjacentTargets: z.array(ContentIdSchema).optional(),
       canEscape: z.boolean().optional(),
+      primalKnowledge: z.literal(true).optional(),
       canAim: z.boolean().optional(),
       canReckless: z.literal(true).optional(),
       rage: z

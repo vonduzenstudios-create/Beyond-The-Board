@@ -1,14 +1,29 @@
+import { characterBuild } from '@btb/content';
 import type { CombatEffect } from '@btb/protocol';
 import type { CombatAttack, DamageDefenses } from '@btb/rules';
 import type { CreatureRecord, EncounterRecord, SessionState } from './state';
 import { gearOf } from './gear';
-import type { SessionWorld } from './world';
+import { requireTemplate, type SessionWorld } from './world';
 
 /** SRD 5.2.1 pp. 28–29. One turn is not a round. Check the
  * current actor as well as the round to exclude reactions on other turns.
  * The round of entry stays fixed. Value records the last extension. */
 export function activeRage(state: SessionState, id: string) {
   return state.encounter?.effects?.find((e) => e.kind === 'rage' && e.targetId === id);
+}
+
+/** SRD p. 29. The player can keep the ordinary ability for each check. */
+export function canUsePrimalKnowledge(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+) {
+  return (
+    !!activeRage(state, actor.entityId) &&
+    !!characterBuild(requireTemplate(world, actor.templateId), world.content)?.combatFeatures.has(
+      'primal-knowledge',
+    )
+  );
 }
 
 export function renewedRage(encounter: EncounterRecord, id: string): CombatEffect | undefined {

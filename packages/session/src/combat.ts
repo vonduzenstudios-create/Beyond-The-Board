@@ -2949,12 +2949,13 @@ export function escapeGrapple(
   actor: CreatureRecord,
   dc: number,
   detail: 'athletics' | 'acrobatics',
+  primalKnowledge = false,
 ): PendingEvent[] {
   const id = actor.entityId,
     encounter = state.encounter!,
     turn = encounter.turn!;
   const events: PendingEvent[] = [];
-  const request = combatSkillCheck(world, state, actor, detail, 'escape-grapple');
+  const request = combatSkillCheck(world, state, actor, detail, 'escape-grapple', primalKnowledge);
   const result = resolveRoll(request, virtualDice(state, request, events));
   const escaped = result.total >= dc;
   const speed = turn.aimed
@@ -2965,7 +2966,11 @@ export function escapeGrapple(
         actor,
         encounter.effects?.filter((e) => e.kind !== 'grapple' || e.targetId !== id),
       );
-  const check = detail === 'athletics' ? 'Athletics' : 'Acrobatics';
+  const check = primalKnowledge
+    ? 'Primal Knowledge · Strength (Acrobatics)'
+    : detail === 'athletics'
+      ? 'Athletics'
+      : 'Acrobatics';
   return [
     ...events,
     activity(

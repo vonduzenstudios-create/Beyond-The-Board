@@ -290,6 +290,14 @@ The browser checks its chosen path in order. Ignore unaffordable routes
 and protected moves. A later reveal or an actual reaction may change
 the result. No preview consumes a reaction or advances the dice.
 
+## Primal Knowledge in combat (#545)
+
+Protocol 72 offers the controller a Strength alternative during Rage
+for Hide and Acrobatics grapple escapes. The host checks the feature,
+effect, action and skill before changing the ability on the existing
+check. Keep skill bonuses, Guidance, armor, other edges and action costs.
+The activity label records the choice. General checks remain unchanged.
+
 ## Berserker Frenzy (#534)
 
 Protocol 70 records the number of Frenzy dice on AttackRolled after
