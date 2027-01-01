@@ -609,23 +609,26 @@ export function encounterView(
                 (e.kind !== 'sap' &&
                   e.kind !== 'slow' &&
                   e.kind !== 'shocking-grasp' &&
+                  e.kind !== 'shield-of-faith' &&
                   e.kind !== 'poisoned') ||
                 i === all.findIndex((v) => v.kind === e.kind),
             )
             .map((e) =>
-              e.kind === 'rage'
-                ? 'Rage · physical Resistance · no spells'
-                : e.kind === 'reckless'
-                  ? 'Reckless Attack · incoming attacks have Advantage'
-                  : e.kind === 'shocking-grasp'
-                    ? 'Shocking Grasp · No Opportunity Attacks until next turn'
-                    : e.kind === 'sap'
-                      ? 'Sap · next attack at Disadvantage'
-                      : e.kind === 'slow'
-                        ? 'Slow · Speed reduced by 10 ft'
-                        : e.kind === 'guidance'
-                          ? 'guidance · ' + e.detail?.replaceAll('-', ' ')
-                          : e.kind.replaceAll('-', ' '),
+              e.kind === 'shield-of-faith'
+                ? 'Shield of Faith · +2 AC'
+                : e.kind === 'rage'
+                  ? 'Rage · physical Resistance · no spells'
+                  : e.kind === 'reckless'
+                    ? 'Reckless Attack · incoming attacks have Advantage'
+                    : e.kind === 'shocking-grasp'
+                      ? 'Shocking Grasp · No Opportunity Attacks until next turn'
+                      : e.kind === 'sap'
+                        ? 'Sap · next attack at Disadvantage'
+                        : e.kind === 'slow'
+                          ? 'Slow · Speed reduced by 10 ft'
+                          : e.kind === 'guidance'
+                            ? 'guidance · ' + e.detail?.replaceAll('-', ' ')
+                            : e.kind.replaceAll('-', ' '),
             ),
           ...(creature?.exhaustion ? ['Exhaustion ' + creature.exhaustion] : []),
           ...(creature?.aid ? ['aid'] : []),

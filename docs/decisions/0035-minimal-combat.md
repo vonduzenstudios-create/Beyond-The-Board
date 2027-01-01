@@ -417,6 +417,15 @@ enemy AC. The tactical tie break prefers the lower cover bonus after
 comparing sight. A shield with a second inner outline distinguishes this
 tier independently of color. Protocol 59 retains old Half Cover data.
 
+### Shield of Faith (#564)
+
+Protocol 75 adds an encounter effect from a Bonus Action. Keep one
+concentration record per caster for up to 100 rounds. Count the +2 AC
+once and show one condition even when several casters maintain it.
+Losing one caster's concentration leaves other sources in place.
+Use the same Armor Class helper for initiative, attacks and the
+Shield reaction. The sheet still shows equipment and base defenses.
+
 ### Mass Healing Word (#547)
 
 Protocol 73 uses the existing spell group picker, distinct-target

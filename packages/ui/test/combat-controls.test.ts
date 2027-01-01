@@ -2124,6 +2124,31 @@ it('can split darts and only commits the completed assignment', async () => {
   expect(sent).toMatchObject([{ payload: { targets: ['c1', 'c2', 'c1'], level: 1 } }]);
 });
 
+it('casts Shield of Faith through Spellbook and by name without enabling the Shield reaction (#564)', async () => {
+  const sent = await mountFight((fight) => {
+    fight.spells!.push({
+      ...fight.spells![2]!,
+      id: 'shield-of-faith',
+      name: 'Shield of Faith',
+      healing: false,
+      kind: 'party',
+      concentration: true,
+      targets: ['c0'],
+    });
+  });
+  await draft('I cast Shield of Faith on myself.');
+  await act(() => button('Cast').click());
+  await act(() => button('Spellbook').click());
+  await act(() => button('Shield of Faith').click());
+  await act(() => button('Cast Shield of Faith on Hero · 1').click());
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).toEqual(sent[1]);
+  expect(sent[0]).toMatchObject({
+    type: 'CombatAction',
+    payload: { action: 'cast', targetId: 'c0', spellId: 'shield-of-faith', turnId: 45 },
+  });
+});
+
 it('casts Guidance on the same ally with the same skill by name or Spellbook', async () => {
   const sent = await mountFight((fight) => {
     fight.spells!.push({

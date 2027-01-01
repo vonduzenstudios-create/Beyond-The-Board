@@ -204,6 +204,12 @@ A level-five Wizard who prepares Lightning Bolt can aim along any of eight
 compass directions. The preview extends up to 20 squares. Check for allies
 before confirming, or type “I cast Lightning Bolt northeast.”
 
+In combat, Ava can cast **Shield of Faith** on a party member within
+60 feet, including herself. It costs a Bonus Action and one spell slot.
+The initiative list shows the extra 2 AC. The spell lasts up to ten
+minutes during the fight and ends early if Ava loses concentration.
+It starts prepared at level 5. At level 3, prepare it after a Long Rest.
+
 At level 5, Ava always has **Mass Healing Word** available. In the
 Spellbook, select up to six visible party members within 60 feet,
 including yourself. Confirm the group and roll once. The same total
