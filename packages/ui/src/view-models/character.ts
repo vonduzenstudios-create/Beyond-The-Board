@@ -351,6 +351,8 @@ export function masteryNote(property: WeaponMastery): string {
   switch (property) {
     case 'nick':
       return 'The extra Light attack uses your Attack action and leaves your Bonus Action free.';
+    case 'push':
+      return 'Choose 5 or 10 ft before a hit to push a Large or smaller foe straight away along a row, column or diagonal. Obstacles can shorten the push.';
     case 'topple':
       return 'Choose Topple before a hit to force a Constitution save. On a failure the target falls Prone.';
     case 'graze':

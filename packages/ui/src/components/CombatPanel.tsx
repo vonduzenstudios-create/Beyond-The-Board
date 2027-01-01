@@ -25,6 +25,7 @@ export function WeaponChoices({
   book?: boolean;
 }) {
   if (
+    !weapon.pushTargets &&
     !weapon.twoHandedDamage &&
     !weapon.savageAttacker &&
     !weapon.greatWeaponFighting &&
@@ -35,6 +36,34 @@ export function WeaponChoices({
   const style = book ? 'play__small' : 'combat__mastery';
   return (
     <>
+      {weapon.pushTargets && (
+        <label class={style}>
+          <select
+            class="hud__select"
+            aria-label={(book ? 'Push with ' : 'Next attack · Push with ') + weapon.name}
+            disabled={!weapon.pushTargets.length}
+            value={String(combat.pushDistance(weapon.attackId))}
+            onChange={(e) =>
+              combat.choosePush(
+                weapon.attackId,
+                e.currentTarget.value === '5' ? 5 : e.currentTarget.value === '10' ? 10 : 0,
+              )
+            }
+          >
+            <option value="0">No Push</option>
+            <option value="5">Push 5 ft</option>
+            <option value="10">Push 10 ft</option>
+          </select>
+          <span>
+            {weapon.pushTargets.length
+              ? 'Push on a hit, space permitting. Eligible slots · ' +
+                combat.rows.value
+                  .flatMap((r, i) => (weapon.pushTargets!.includes(r.creatureId) ? [i + 1] : []))
+                  .join(', ')
+              : 'Push requires a Large or smaller foe in reach on a straight grid line.'}
+          </span>
+        </label>
+      )}
       {weapon.twoHandedDamage && (
         <label class={style}>
           <input

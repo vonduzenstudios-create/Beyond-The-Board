@@ -253,7 +253,7 @@ system for phase 6; it does not exist yet.
 
 The status convention in §5 still applies. The earlier implementation notes
 in §§12–16 describe the first release of those systems. Current combat reads
-the Fighter and Rogue mastery choices to resolve Graze, Nick, Sap, Slow,
+the Fighter and Rogue mastery choices to resolve Graze, Nick, Push, Sap, Slow,
 Topple and Vex. The Attacks
 section distinguishes a trained property that needs manual handling from
 one resolved by the session.
