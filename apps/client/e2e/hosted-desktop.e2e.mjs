@@ -146,6 +146,7 @@ async function exercise(browser, base) {
   const watch = page.getByRole('checkbox', { name: 'Watch public dice on glass' });
   assert.equal(await watch.isChecked(), false);
   await watch.check();
+  await page.getByText('G · Move past a creature', { exact: true }).waitFor({ state: 'visible' });
   const pace = page.getByRole('combobox', { name: 'First-person walking speed' });
   assert.equal(await pace.inputValue(), '100');
   const turning = page.getByRole('combobox', { name: 'First-person arrow keys' });
@@ -198,7 +199,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help',
   );
 }
 

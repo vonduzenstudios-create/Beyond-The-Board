@@ -5,6 +5,8 @@ import { fitStandingPoint, type TabletopScene, type WorldPresentation } from '@b
 import {
   anchorCellAt,
   canFootprintStep,
+  cellKey,
+  regionIndexAt,
   NEIGHBOR_OFFSETS,
   cellsEqual,
   combatStepCost,
@@ -19,6 +21,7 @@ import { Color, Euler, Quaternion, Vector3 } from 'three';
 import type { GameClient } from '../net/game-client';
 import { samePosition, walkPosition } from './walk-position';
 import { Walker } from './walker';
+import { movementPreview } from '../interaction/movement-preview';
 import { stairDestination, stairApproach } from './stair-step';
 
 type WalkStorage = () => Pick<Storage, 'getItem' | 'setItem'>;
@@ -79,6 +82,38 @@ const bearings = [
 export function walkBearing(yaw: number): string {
   const eighth = Math.round((-yaw * 4) / Math.PI);
   return bearings[((eighth % 8) + 8) % 8]!;
+}
+
+/** A deliberate grid move in a direction where a one-square step could
+ * never land. Offer only a straight route through known, passable occupants.
+ * A cheaper detour or stair crossing belongs on the board. */
+function passageAhead(view: PlayerView, mover: CreatureView, grid: GridMap, bearing: string) {
+  if (footprintCells(mover.size) !== 1) return;
+  const angle = (bearings.indexOf(bearing) * Math.PI) / 4;
+  const dc = Math.round(Math.sin(angle)),
+    dr = -Math.round(Math.cos(angle));
+  const { from, impassable, noStopping, pathTo } = movementPreview(view, mover, grid);
+  const line: GridCell[] = [];
+  // Allow for four occupied squares (one Gargantuan footprint).
+  for (let i = 1; i <= 5; i++) {
+    const cell = { col: from.col + dc * i, row: from.row + dr * i };
+    const key = cellKey(cell);
+    if (impassable.has(key) || !canFootprintStep(grid, line.at(-1) ?? from, cell, 1)) return;
+    const region = grid.regions[regionIndexAt(grid, cell)]?.id;
+    if (
+      view.location.stairs?.some((s) => s.via === region) ||
+      !cellsEqual(cell, stairDestination(view, grid, mover, cell))
+    )
+      return;
+    line.push(cell);
+    if (noStopping.has(key)) continue;
+    if (i === 1) return;
+    const path = pathTo(cell);
+    if (!path || path.cells.length !== i || !path.cells.every((c, j) => cellsEqual(c, line[j]!)))
+      return;
+    return { destination: cell, feet: path.costFeet, steps: i };
+  }
+  return undefined;
 }
 
 /** A terrain price, never a promise that a step is free of obstacles. */
@@ -184,6 +219,15 @@ export class WalkMode {
   }
 
   private sharing = false;
+  private passage:
+    | {
+        view: PlayerView;
+        characterId: string;
+        bearing: string;
+        turnId: number;
+        route: ReturnType<typeof passageAhead>;
+      }
+    | undefined;
   private paused = false;
   private walkHint = '';
   private floor: string | undefined;
@@ -197,7 +241,7 @@ export class WalkMode {
   private run = false;
   private turnId: number | undefined;
   private cancelStep: (() => void) | undefined;
-  private pending: { cell: GridCell; age: number; exact?: Position } | undefined;
+  private pending: { cell: GridCell; age: number; exact?: Position; passage?: true } | undefined;
   private map: { key: string; source: PlayerView['location']['map']; grid: GridMap } | undefined;
   private ground:
     { grid: GridMap; cell: GridCell; size: number; factor: number; hint: string } | undefined;
@@ -543,7 +587,8 @@ export class WalkMode {
       if (answered) {
         this.resetStep();
         this.accepted = confirmed;
-        if (pending.exact || !this.held.size) {
+        // G never predicts a landing. Snap to it before applying new walking input.
+        if (pending.exact || pending.passage || !this.held.size) {
           this.walker.placeAt(confirmed.x * METERS_PER_UNIT, confirmed.z * METERS_PER_UNIT);
           fitStandingPoint(this.walker, scene.board.walkFixtures);
         } else this.dirty = true;
@@ -663,6 +708,38 @@ export class WalkMode {
       }
       if (this.dirty) this.elapsed += dt;
     }
+    if (
+      turn &&
+      !locked &&
+      !tooShort &&
+      !moving &&
+      !this.dirty &&
+      !this.pending &&
+      !this.returning &&
+      !this.sight.hidden
+    ) {
+      const bearing = walkBearing(this.walker.yaw);
+      if (
+        this.passage?.view !== view ||
+        this.passage.bearing !== bearing ||
+        this.passage.characterId !== character.entityId ||
+        this.passage.turnId !== turn.turnId
+      ) {
+        this.passage = {
+          view,
+          characterId: character.entityId,
+          bearing,
+          turnId: turn.turnId,
+          route: passageAhead(view, character, grid, bearing),
+        };
+      }
+      const route = this.passage.route;
+      if (route)
+        hint +=
+          route.feet <= turn.movementLeftFeet
+            ? ' · G · Move ' + route.steps + ' squares ' + bearing + ' · ' + route.feet + ' ft'
+            : ' · Moving past requires ' + route.feet + ' ft';
+    } else this.passage = undefined;
     this.showHint(view.encounter ? hint : this.nearbyHint(view, grid, character));
     if (this.dirty && !this.pending) {
       const here = anchor(this.walker.x, this.walker.z);
@@ -702,6 +779,7 @@ export class WalkMode {
   }
 
   private resetStep(): void {
+    this.passage = undefined;
     this.cancelStep?.();
     this.cancelStep = undefined;
     this.pending = undefined;
@@ -811,6 +889,67 @@ export class WalkMode {
     if (key === 'escape' && this.deps.skipThrow?.()) {
       event.preventDefault();
       event.stopImmediatePropagation();
+      return;
+    }
+    if (key === 'g' && this.deps.ui.view.value?.encounter) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (
+        event.repeat ||
+        this.sharing ||
+        this.crossing ||
+        this.deps.ui.helpOpen.value ||
+        typing(document.activeElement) ||
+        this.deps.throwing?.() ||
+        this.pending ||
+        this.held.size ||
+        this.dirty ||
+        this.returning
+      )
+        return;
+      const last = this.passage;
+      const view = this.deps.ui.view.value;
+      if (!view?.encounter) return;
+      const turn = view.encounter.turn;
+      if (
+        !last?.route ||
+        view !== last.view ||
+        view.attention ||
+        view.encounter.roll ||
+        !turn?.yours ||
+        turn.turnId !== last.turnId ||
+        turn.creatureId !== this.characterId ||
+        turn.paralyzed ||
+        turn.aimed ||
+        turn.speedFeet === 0 ||
+        last.bearing !== walkBearing(this.walker.yaw)
+      )
+        return;
+      const actor = view.creatures.find((c) => c.entityId === last.characterId);
+      if (!actor || actor.down || actor.entityId !== this.characterId) return;
+      const route = passageAhead(view, actor, this.gridFor(view), last.bearing);
+      if (
+        !route ||
+        !cellsEqual(route.destination, last.route.destination) ||
+        route.feet !== last.route.feet ||
+        route.feet > turn.movementLeftFeet
+      )
+        return;
+      this.clearInput();
+      this.passage = undefined;
+      this.pending = { cell: route.destination, age: 0, passage: true };
+      this.cancelStep = this.deps.client.submitStep(
+        {
+          type: 'MoveCharacter',
+          payload: {
+            characterId: actor.entityId,
+            destination: route.destination,
+            immediateOnly: true,
+            turnId: turn.turnId,
+          },
+        },
+        this.refused,
+      );
       return;
     }
     if (this.sharing && (key === 'e' || key === 't')) {
