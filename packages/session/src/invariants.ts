@@ -194,6 +194,11 @@ export function checkInvariants(
     }
   }
 
+  if (
+    state.pausedByHost &&
+    (!state.gameMasterId || state.attention || state.actionQueue.length || state.encounter?.roll)
+  )
+    problems.push('A paused session needs a selected GM and no pending work.');
   // Adjudications and attention (ADR 0016).
   const live = Object.values(state.adjudications).filter(
     (record) => !TERMINAL_STATUSES.has(record.status),

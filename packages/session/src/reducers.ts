@@ -359,6 +359,11 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         } = creature;
         return { ...rest, templateId: event.payload.templateId };
       });
+    case 'SessionPauseChanged':
+      next.pauseRevision = event.seq;
+      if (event.payload.paused) next.pausedByHost = true;
+      else delete next.pausedByHost;
+      return next;
     case 'CampaignSettingsChanged':
       return { ...next, campaignOverrides: { ...event.payload.overrides } };
     case 'CreatureMoved':

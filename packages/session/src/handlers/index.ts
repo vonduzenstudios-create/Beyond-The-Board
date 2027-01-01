@@ -2,7 +2,7 @@ import type { Command, CommandType } from '@btb/protocol';
 import { longRest } from './rest';
 import { familiarOrder } from './familiar';
 import { beginCasting, finishCasting } from './extended';
-import { changeCampaignSettings } from './change-campaign-settings';
+import { changeCampaignSettings, setSessionPaused } from './change-campaign-settings';
 import { correctCharacterResource } from './character-resources';
 import { recover, setExhaustion } from './recovery';
 import { survivalAction } from './survival';
@@ -56,6 +56,7 @@ import type { CommandDefinition } from './types';
 const COMMANDS: { readonly [T in CommandType]: CommandDefinition<T> } = {
   SelectGameMaster: selectGameMaster,
   ChooseCharacter: chooseCharacter,
+  SetSessionPaused: setSessionPaused,
   ChangeCampaignSettings: changeCampaignSettings,
   MoveCharacter: moveCharacter,
   StepCharacter: stepCharacter,

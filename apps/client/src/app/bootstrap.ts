@@ -306,6 +306,7 @@ export async function bootstrap({
   const xr = new XrSessionController(renderer);
   const desktop = () => ui.xrStatus.value !== 'active';
   const cameraReady = () =>
+    !ui.view.value?.pausedByHost &&
     desktop() &&
     (!arrival || arrival.finished) &&
     !ui.arriving.value &&
@@ -722,6 +723,12 @@ export async function bootstrap({
     },
   });
   client.onUpdate((update) => {
+    if (update.view.pausedByHost) {
+      pointer.cancelPress();
+      interaction.cancel();
+      walk.exit();
+      ui.helpOpen.value = false;
+    }
     if (update.snapshot || update.view.attention) pointer.cancelPress();
     if (update.focusChanged) {
       walk.changeBoard(update.view.you.characterIds[0], !!serverUrl && !scene.worldPresentation);
@@ -859,6 +866,14 @@ export async function bootstrap({
             }
           : {}),
         changeGameMaster: () => gmSelection.reopen(),
+        setPaused: (paused) => {
+          const view = ui.view.value;
+          if (view?.you.isHost && ui.connection.value === 'connected')
+            client.submit({
+              type: 'SetSessionPaused',
+              payload: { paused, revision: view.pauseRevision ?? 0 },
+            });
+        },
         toggleGrid,
         focusCharacter: (id) => client.focusCharacter(id),
         togglePerf,

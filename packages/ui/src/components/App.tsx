@@ -79,6 +79,26 @@ export function App({
       </div>
     );
   }
+  if (view?.pausedByHost)
+    return (
+      <>
+        <div class="overlay">
+          <section class="fatal" aria-labelledby="pause-title">
+            <div role="status">
+              <h2 id="pause-title">Game paused</h2>
+            </div>
+            {view.you.isHost && actions.setPaused ? (
+              <button type="button" class="button" onClick={() => actions.setPaused?.(false)}>
+                Resume game
+              </button>
+            ) : (
+              <p>Waiting for the host to resume.</p>
+            )}
+          </section>
+        </div>
+        <Notices ui={ui} />
+      </>
+    );
   // Walking in to the table: the choices and the play panel wait until you are seated.
   const arriving = ui.arriving.value;
   return (

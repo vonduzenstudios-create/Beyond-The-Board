@@ -212,6 +212,25 @@ function table(combat = false, requestPointerLock?: () => Promise<void>, takeSte
       receive(JSON.stringify({ type: 'command-result', commandId: sent[0]!.id, outcome })),
   };
 }
+it('drops unsent fractional movement on host pause and blocks entry until resume (#465)', () => {
+  const t = table(false, undefined, false);
+  const view = t.ui.view.value!;
+  t.hold();
+  t.frames(1);
+  expect(t.scene.camera.position.x).toBeGreaterThan(t.start);
+  t.ui.view.value = { ...view, pausedByHost: true };
+  t.walk.exit();
+  expect(t.sent).toEqual([]);
+  t.walk.enter();
+  expect(t.walk.active).toBe(false);
+  t.ui.view.value = view;
+  t.walk.enter();
+  expect(t.walk.active).toBe(true);
+  t.frames(4);
+  expect(t.scene.camera.position.x).toBeCloseTo(t.start);
+  t.walk.exit();
+});
+
 it('shows the same projected door that E selects and follows changes while standing still', () => {
   const t = table(false, undefined, false);
   const view = t.ui.view.value!;

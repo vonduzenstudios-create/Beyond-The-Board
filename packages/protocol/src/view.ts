@@ -437,6 +437,9 @@ const PlayerProjectionSchema = z.object({
   you: PlayerSummarySchema,
   players: z.array(PlayerSummarySchema),
   gameMasterId: ContentIdSchema.nullable(),
+  pausedByHost: z.literal(true).optional(),
+  /** Last publicly recorded pause or resume, independent of private deliveries. */
+  pauseRevision: z.number().int().positive().optional(),
   /**
    * Your own party characters that can still be played as someone else (slice S3), with the
    * eligible templates (the authored default first). Public templates only; empty once play begins.

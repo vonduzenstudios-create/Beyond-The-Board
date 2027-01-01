@@ -7,6 +7,7 @@ export interface HudActions {
   readonly changeGameMaster: () => void;
   readonly toggleGrid: () => void;
   readonly togglePerf: () => void;
+  readonly setPaused?: (paused: boolean) => void;
   readonly toggleHelp: () => void;
   readonly resetBoard: () => void;
   readonly enterVr: () => void;
@@ -25,6 +26,11 @@ export function Hud({
   readonly actions: HudActions;
 }) {
   const view = ui.view.value;
+  const busy = !!(
+    view?.attention ||
+    view?.queue.length ||
+    view?.locations.some((board) => board.encounter?.roll)
+  );
   const characters =
     view?.locations?.flatMap((board) =>
       board.creatures
@@ -95,6 +101,17 @@ export function Hud({
         />
       )}
       <span class="hud__actions">
+        {view?.you.isHost && view.gameMasterId && actions.setPaused && !ui.arriving.value && (
+          <button
+            type="button"
+            class="button button--small button--ghost"
+            disabled={busy}
+            title={busy ? 'Wait for the pending roll or ruling.' : 'Pause the game for everyone.'}
+            onClick={() => actions.setPaused?.(true)}
+          >
+            Pause game
+          </button>
+        )}
         <button
           type="button"
           class="button button--small button--ghost"

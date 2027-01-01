@@ -312,6 +312,16 @@ async function exercise(browser, base) {
   await page.getByRole('heading', { name: 'Known places' }).waitFor();
   assert.equal(await terrain.count(), 0);
   await travel.click();
+  const pause = page.getByRole('button', { name: 'Pause game', exact: true });
+  await pause.click();
+  const paused = page.getByRole('status').filter({ hasText: 'Game paused' });
+  await paused.waitFor({ state: 'visible' });
+  await page.keyboard.press('f');
+  await walking.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Resume game', exact: true }).click();
+  await paused.waitFor({ state: 'hidden' });
+  await pause.waitFor({ state: 'visible' });
+  assert.equal((await location.innerText()).trim(), upstairs);
   const journal = page.getByRole('button', { name: 'Journal', exact: true }).first();
   await journal.click();
   await page.getByRole('button', { name: 'Dice history', exact: true }).click();
@@ -342,7 +352,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause',
   );
 }
 

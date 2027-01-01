@@ -44,6 +44,11 @@ export const ChooseCharacterCommandSchema = command(
   z.object({ characterId: ContentIdSchema, templateId: ContentIdSchema }),
 );
 
+export const SetSessionPausedCommandSchema = command(
+  'SetSessionPaused',
+  z.strictObject({ paused: z.boolean(), revision: z.number().int().nonnegative() }),
+);
+
 export const ChangeCampaignSettingsCommandSchema = command(
   'ChangeCampaignSettings',
   /** Replaces the host's overrides; omitted settings fall back to the GM's defaults. */
@@ -587,6 +592,7 @@ export const AutoRollCombatCommandSchema = command(
 export const CommandSchema = z.discriminatedUnion('type', [
   SelectGameMasterCommandSchema,
   ChooseCharacterCommandSchema,
+  SetSessionPausedCommandSchema,
   ChangeCampaignSettingsCommandSchema,
   MoveCharacterCommandSchema,
   StepCharacterCommandSchema,
