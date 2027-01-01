@@ -135,6 +135,134 @@ it('inspects only the current known area, preserving the draft and targets (#447
     root.remove();
   }
 });
+it('shows current-map party HP to a guest without interrupting a draft (#456)', async () => {
+  const ui = createUiState(),
+    sent: CommandInput[] = [],
+    lookups: string[] = [];
+  const play = createPlayModel({
+    ui,
+    submit: (c: CommandInput) => sent.push(c),
+    hostNow: () => 0,
+    resourceLimits: (id) => {
+      lookups.push(id);
+      return id === 'scout' ? { hitPointMaximum: 18, spellSlots: [], uses: [] } : undefined;
+    },
+  });
+  const root = document.createElement('div');
+  document.body.append(root);
+  const handouts = createHandoutReader();
+  const member = {
+    name: 'Scout',
+    entityId: 'hero',
+    templateId: 'scout',
+    faction: 'party',
+    controlledBy: 'owner',
+    position: { x: -300, y: 0, z: 300 },
+    hitPointBonus: 5,
+    temporaryHp: 3,
+    expended: { hitPointsLost: 7, spellSlots: {}, uses: {} },
+    exhaustion: 1,
+    keys: ['private-lock'],
+  };
+  const draw = async (step: number) => {
+    const view = {
+      seq: step + 1,
+      gameMasterId: 'aldric',
+      you: { playerId: 'reader', characterIds: [], isHost: false },
+      players: [{ playerId: 'owner', displayName: 'Walker' }],
+      creatures:
+        step === 2
+          ? []
+          : [
+              {
+                ...member,
+                ...(step === 1
+                  ? {
+                      down: true,
+                      survival: { status: 'dying', successes: 1, failures: 2 },
+                      expended: { ...member.expended, hitPointsLost: 23 },
+                      temporaryHp: undefined,
+                      position: { x: 300, y: 0, z: 300 },
+                    }
+                  : {}),
+              },
+              {
+                name: 'Guard',
+                entityId: 'guard',
+                faction: 'party',
+                controlledBy: null,
+                position: { x: 900, y: 0, z: 300 },
+              },
+              { ...member, entityId: 'foe', faction: 'hostile', name: 'Rival', templateId: 'foe' },
+              {
+                ...member,
+                entityId: 'passer',
+                faction: 'neutral',
+                name: 'Passerby',
+                templateId: 'other',
+              },
+            ],
+      location: {
+        id: step === 2 ? 'elsewhere' : 'field',
+        map: {
+          minCol: -1,
+          rows: ['AB#'],
+          regions: [
+            { key: 'A', id: 'arch', name: 'Arch' },
+            { key: 'B', id: 'bridge', name: 'Bridge' },
+          ],
+        },
+      },
+      objects: [],
+      journal: [],
+      queue: [],
+      transcript: [],
+      chronicle: [],
+      objectives: [],
+      adventureState: [],
+      handouts: [],
+      encounter: null,
+    } as unknown as PlayerView;
+    await act(() => {
+      ui.view.value = view;
+      render(
+        h(AdventureTools, { view, play, combat: undefined, character: undefined, handouts }),
+        root,
+      );
+    });
+  };
+  try {
+    await draw(0);
+    await act(() => {
+      play.draft.value = 'Wait here.';
+    });
+    await act(() =>
+      [...root.querySelectorAll('button')].find((b) => b.textContent === 'Party')!.click(),
+    );
+    const panel = () => root.querySelector('[aria-label="Party on this map"]')!;
+    const first = () => panel().querySelector('li')!.textContent!;
+    expect(first()).toContain('Scout · Walker');
+    expect(first()).toContain('Arch');
+    expect(first()).toContain('16/23 HP · 3 temporary HP · Exhaustion 1');
+    expect(panel().querySelectorAll('li')[1]!.textContent).toBe('Guard');
+    expect(panel().textContent).not.toMatch(/private-lock|Rival|Passerby/);
+    await draw(1);
+    expect(first()).toContain('Bridge');
+    expect(first()).toContain('0/23 HP');
+    expect(first()).toContain('1/3 successes · 2/3 failures');
+    expect(first()).not.toMatch(/temporary HP|Arch/);
+    await draw(2);
+    expect(panel().textContent).toContain('No party members in view.');
+    expect(panel().textContent).not.toContain('Scout');
+    expect(lookups).toEqual(['scout']);
+    expect(play.draft.value).toBe('Wait here.');
+    expect(sent).toEqual([]);
+  } finally {
+    await act(() => render(null, root));
+    root.remove();
+  }
+});
+
 it('uses the worn instance at its original index and never sends a gear change to chat', async () => {
   const ui = createUiState(),
     sent: CommandInput[] = [];

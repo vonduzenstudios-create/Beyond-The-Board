@@ -194,6 +194,13 @@ A Thief with a kit can also choose **Fast Hands** to spend a Bonus Action.
 This works even after taking a regular action. Medicine still uses the
 regular action. The Thief must already have a kit.
 
+## Party
+
+Open **Party** for the characters on the map you are viewing. Check
+their known area, controller, tracked HP, temporary HP, exhaustion and
+death saves. The list updates as the party moves. Use the character
+sheet or **First aid** to act.
+
 ## Inspecting the area
 
 Choose **Nearby** or press **I** from either camera. Expand a name to read

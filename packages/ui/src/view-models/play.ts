@@ -1095,6 +1095,7 @@ export interface PlayModel {
   readonly skip: () => void;
   /** Your character's Hit Points, spell slots and uses (C5b); undefined with nothing tracked. */
   readonly tracker: ReadonlySignal<ResourceTracker | undefined>;
+  readonly partyHp: ReadonlySignal<ReadonlyMap<string, ResourceTracker['hitPoints']>>;
   /** Records how much of one resource your character has spent (honor system, C5b). */
   readonly correctResource: (resource: ResourceRef, expended: number) => void;
   readonly receive: (events: readonly GameEvent[]) => void;
@@ -1419,23 +1420,33 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
 
   // Limits are content, so they are derived once per template; what is spent comes from the view.
   const limitsCache = new Map<string, ResourceLimits | undefined>();
-  const tracker = computed<ResourceTracker | undefined>(() => {
-    const current = view();
-    const own = ownTemplateId(current);
-    if (!own || !deps.resourceLimits) return undefined;
-    if (!limitsCache.has(own.templateId)) {
-      limitsCache.set(own.templateId, deps.resourceLimits(own.templateId));
-    }
-    const limits = limitsCache.get(own.templateId);
+  function tracked(creature: PlayerView['creatures'][number] | undefined) {
+    if (!creature?.templateId || !deps.resourceLimits) return undefined;
+    const id = creature.templateId;
+    if (!limitsCache.has(id)) limitsCache.set(id, deps.resourceLimits(id));
+    const limits = limitsCache.get(id);
     if (!limits) return undefined;
-    const creature = current?.creatures.find((c) => c.entityId === own.entityId);
     return resourceTracker(
-      own.entityId,
+      creature.entityId,
       limits,
-      creature?.expended,
-      creature?.temporaryHp,
-      creature?.hitPointBonus,
+      creature.expended,
+      creature.temporaryHp,
+      creature.hitPointBonus,
     );
+  }
+  const tracker = computed(() => {
+    const current = view(),
+      own = ownTemplateId(current);
+    return own ? tracked(current?.creatures.find((c) => c.entityId === own.entityId)) : undefined;
+  });
+  const partyHp = computed(() => {
+    const hp = new Map<string, ResourceTracker['hitPoints']>();
+    for (const c of view()?.creatures ?? []) {
+      if (c.faction !== 'party') continue;
+      const points = tracked(c)?.hitPoints;
+      if (points) hp.set(c.entityId, points);
+    }
+    return hp;
   });
 
   const canSkip = computed(() => {
@@ -1466,6 +1477,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     canSkip,
     hostNow: deps.hostNow,
     tracker,
+    partyHp,
     correctResource(resource, expended) {
       const current = tracker.value;
       if (!current) return;

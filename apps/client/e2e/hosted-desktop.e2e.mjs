@@ -151,6 +151,16 @@ async function exercise(browser, base) {
   await tracker.getByText(original, { exact: true }).first().waitFor();
   assert.equal((await hp.innerText()).trim(), original);
   await summary.click();
+  const partyToggle = page.getByRole('button', { name: 'Party', exact: true }).first();
+  await partyToggle.click();
+  const member = page
+    .getByRole('region', { name: 'Party on this map' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Nora Flintmantle' })
+    .first();
+  await member.waitFor({ state: 'visible' });
+  assert.ok((await member.innerText()).includes(current + '/' + maximum + ' HP'));
+  await partyToggle.click();
   const help = page.getByRole('button', { name: 'Help', exact: true }).first();
   await help.click();
   await page
@@ -332,7 +342,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health',
   );
 }
 

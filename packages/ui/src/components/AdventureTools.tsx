@@ -30,6 +30,7 @@ import { ResourceTrackerView } from './ResourceTrackerView';
 import { EventReview } from './EventReview';
 import { ConversationHistory } from './ConversationHistory';
 import { PackContents } from './PackContents';
+import { PartyPanel } from './PartyPanel';
 
 interface Props {
   view: PlayerView;
@@ -125,6 +126,7 @@ export function AdventureTools({
     (view.you.isHost && !fighting && view.creatures.some((c) => c.controlledBy && c.exhaustion))
       ? ['Rest']
       : []),
+    'Party',
     'Journal',
     'Nearby',
     'Travel',
@@ -336,6 +338,7 @@ export function AdventureTools({
               ))}
             </>
           )}
+          {tab === 'Party' && <PartyPanel view={view} hp={play.partyHp.value} />}
           {tab === 'Journal' && (
             <>
               <div class="adventure-nav" role="group" aria-label="Journal view">
