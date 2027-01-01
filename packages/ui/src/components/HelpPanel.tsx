@@ -1,4 +1,5 @@
 import { Fragment } from 'preact';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { UiState } from '../view-models/ui-state';
 
 export interface KeyBinding {
@@ -29,238 +30,289 @@ export function HelpPanel({
   readonly watchRolls: UiState['watchRolls'];
   readonly onClose: () => void;
 }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
+    title.current?.focus({ preventScroll: true });
+  }, []);
+  function close() {
+    onClose();
+    if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
+  }
   return (
     <aside class="help" aria-label="Controls">
-      <h2>Controls</h2>
-      <label class="help__pace">
-        Desktop frame limit
-        <select
-          class="hud__select"
-          aria-label="Desktop frame limit"
-          aria-describedby="frame-limit-info"
-          value={String(frameLimit.value)}
-          onChange={(e) => {
-            const limit = Number(e.currentTarget.value);
-            if (limit === 0 || limit === 30 || limit === 60) frameLimit.value = limit;
-          }}
-        >
-          <option value="0">Display rate · Default</option>
-          <option value="60">60 FPS</option>
-          <option value="30">30 FPS</option>
-        </select>
-      </label>
-      <p id="frame-limit-info">
-        Draw fewer frames to reduce graphics work. Movement keeps its pace. Visible dice throws use
-        the display rate.
-      </p>
-      <label class="help__pace">
-        Desktop 3D resolution
-        <select
-          class="hud__select"
-          aria-label="Desktop 3D resolution"
-          aria-describedby="render-scale-info"
-          value={String(renderPercent.value)}
-          onChange={(event) => {
-            const percent = Number(event.currentTarget.value);
-            if (percent === 100 || percent === 75 || percent === 50) renderPercent.value = percent;
-          }}
-        >
-          <option value="100">100% · Default</option>
-          <option value="75">75%</option>
-          <option value="50">50%</option>
-        </select>
-      </label>
-      <p id="render-scale-info">
-        Lower settings draw fewer pixels and soften the 3D scene. Menus and text keep their size.
-      </p>
-      <label class="help__pace">
-        First-person field of view
-        <select
-          class="hud__select"
-          aria-label="First-person field of view"
-          aria-describedby="walk-fov-info"
-          value={String(walkFov.value)}
-          onChange={(e) => {
-            const fov = Number(e.currentTarget.value);
-            if (fov === 60 || fov === 71 || fov === 85) walkFov.value = fov;
-          }}
-        >
-          <option value="60">60° · Narrow</option>
-          <option value="71">71° · Default</option>
-          <option value="85">85° · Wide</option>
-        </select>
-      </label>
-      <p id="walk-fov-info">
-        A wider view shows more of your surroundings. This angle is measured vertically.
-      </p>
-      <label class="help__pace">
-        First-person arrow keys
-        <select
-          aria-label="First-person arrow keys"
-          class="hud__select"
-          aria-describedby="walk-turn-info"
-          value={snapTurn.value ? 'snap' : 'smooth'}
-          onChange={(e) => {
-            snapTurn.value = e.currentTarget.value === 'snap';
-          }}
-        >
-          <option value="smooth">Smooth · Default</option>
-          <option value="snap">Snap · 45°</option>
-        </select>
-      </label>
-      <p id="walk-turn-info">
-        In Snap mode, each press of Left or Right turns the camera 45°. Mouse look and vertical
-        arrows stay smooth.
-      </p>
-      <label class="help__pace">
-        First-person look sensitivity
-        <select
-          aria-label="First-person look sensitivity"
-          aria-describedby="walk-look-info"
-          class="hud__select"
-          value={String(lookPercent.value)}
-          onChange={(event) => {
-            const percent = Number(event.currentTarget.value);
-            if (
-              percent === 50 ||
-              percent === 75 ||
-              percent === 100 ||
-              percent === 125 ||
-              percent === 150
-            )
-              lookPercent.value = percent;
-          }}
-        >
-          <option value="50">50%</option>
-          <option value="75">75%</option>
-          <option value="100">100% · Default</option>
-          <option value="125">125%</option>
-          <option value="150">150%</option>
-        </select>
-      </label>
-      <label class="help__pace">
-        <input
-          type="checkbox"
-          checked={invertLook.value}
-          onChange={(event) => {
-            invertLook.value = event.currentTarget.checked;
-          }}
-        />
-        Invert vertical look
-      </label>
-      <p id="walk-look-info">
-        Applies to mouse look and dragging in first person. Invert to look up when you move down.
-      </p>
-      <label class="help__pace">
-        First-person walking speed
-        <select
-          class="hud__select"
-          aria-label="First-person walking speed"
-          aria-describedby="walk-pace-info"
-          value={String(walkPercent.value)}
-          onChange={(event) => {
-            const percent = Number(event.currentTarget.value);
-            if (percent === 100 || percent === 75 || percent === 50) walkPercent.value = percent;
-          }}
-        >
-          <option value="100">100% · Default</option>
-          <option value="75">75% · Slower</option>
-          <option value="50">50% · Half speed</option>
-        </select>
-      </label>
-      <p id="walk-pace-info">
-        Adjust walking and hurrying in this browser. Combat movement costs stay the same.
-      </p>
-      <label class="help__pace">
-        <input
-          type="checkbox"
-          checked={watchRolls.value}
-          onChange={(e) => {
-            watchRolls.value = e.currentTarget.checked;
-          }}
-          aria-describedby="watch-rolls-info"
-        />
-        Watch public dice on glass
-      </label>
-      <p id="watch-rolls-info">
-        Show another player’s virtual rolls at this table while you’re here. Escape skips the throw.
-        Your own rolls take priority.
-      </p>
-      <dl>
-        <dt>F · Walk or return to the table</dt>
-        <dd>
-          Move with WASD and hold Shift to hurry. Look with the mouse, drag or arrow keys. Click
-          with the crosshair to select a target. Escape frees the cursor. Shift-click picks without
-          capturing the mouse. Combat uses the grid.
-        </dd>
-        <dt>G · One combat step</dt>
-        <dd>
-          Release WASD. Face a clear square on your turn and check the price beside G · Step. Press
-          G once to move there. Use ordinary walking for stairs.
-        </dd>
-        <dt>G · Move past a creature</dt>
-        <dd>
-          Face a companion and release the walking keys. G · Walk past appears when there is a clear
-          route to a free square beyond them. In combat, check the cost beside G · Move. Opportunity
-          Attacks still apply.
-        </dd>
-        <dt>I · Inspect surroundings</dt>
-        <dd>Open Nearby to review known people, objects and exits. Press I again to close.</dd>
-        <dt>E · Doors and hatches</dt>
-        <dd>
-          Face a door to open or close it. Step onto open stairs or a hatch to change floors. You
-          can also choose a destination in Travel.
-        </dd>
-        <dt>T · Talk while walking</dt>
-        <dd>Face someone to talk. Type or dictate, then press Enter.</dd>
-        <dt>Attack</dt>
-        <dd>
-          Roll initiative first. On your turn, open Spellbook and click a foe under a weapon, or
-          type or dictate “I attack the nearest foe” and press Enter. If asked, pick a target. Roll
-          the attack, then damage on a hit. Choose End turn when finished.
-        </dd>
-        <dt>Cast in combat</dt>
-        <dd>
-          Open Spellbook, choose a spell and slot level, then click a target. Or type or dictate “I
-          cast Fire Bolt at the nearest foe” and press Enter. Casting spends the listed action and
-          slot. Cantrips cost no slot.
-        </dd>
-        <dt>Defend or assist</dt>
-        <dd>
-          Dodge makes you harder to hit. Disengage before leaving melee reach to avoid an
-          Opportunity Attack. Help distracts a foe within 5 ft for an ally’s attack.
-        </dd>
-        <dt>Throw dice</dt>
-        <dd>
-          Click Throw on glass or drag the cup from the button. Pause and release for a gentle drop,
-          or flick to throw. Escape cancels before release. While walking, face a clear stretch of
-          floor to throw there. After rolling, Escape skips the animation and keeps the result.
-          Instant rolls and manual entry are always available.
-        </dd>
-        <dt>Click a miniature</dt>
-        <dd>
-          On your turn, clicking a foe attacks with the selected weapon. Otherwise, inspect what
-          your character knows or open your own sheet.
-        </dd>
-        <dt>Drag your miniature</dt>
-        <dd>
-          Preview its path and release on a clear square. Escape cancels the move. The pale mark on
-          the base points forward.
-        </dd>
-        <dt>Click a square</dt>
-        <dd>Move the selected character there</dd>
-        <dt>Drag empty ground / wheel</dt>
-        <dd>Pan / zoom the world inside the portal. On a plain board, orbit / zoom the camera.</dd>
-        {bindings.map((binding) => (
-          <Fragment key={binding.keys}>
-            <dt>{binding.keys}</dt>
-            <dd>{binding.action}</dd>
-          </Fragment>
-        ))}
-      </dl>
-      <button type="button" class="button button--small" onClick={onClose}>
-        Close
-      </button>
+      <div class="help__top">
+        <h2 ref={title} tabIndex={-1}>
+          Controls
+        </h2>
+        <button type="button" class="button button--small" onClick={close}>
+          Close
+        </button>
+      </div>
+      <nav class="help__links" aria-label="Jump to controls">
+        {['Display', 'Walking', 'Dice', 'Shortcuts'].map((label) => {
+          const id = 'controls-' + label.toLowerCase();
+          return (
+            <button
+              key={id}
+              type="button"
+              class="button button--small"
+              aria-controls={id}
+              onClick={() => {
+                const section = document.getElementById(id);
+                section?.focus({ preventScroll: true });
+                section?.scrollIntoView({ block: 'start' });
+              }}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </nav>
+      <div class="help__body">
+        <h3 id="controls-display" tabIndex={-1}>
+          Display
+        </h3>
+        <label class="help__pace">
+          Desktop frame limit
+          <select
+            class="hud__select"
+            aria-label="Desktop frame limit"
+            aria-describedby="frame-limit-info"
+            value={String(frameLimit.value)}
+            onChange={(e) => {
+              const limit = Number(e.currentTarget.value);
+              if (limit === 0 || limit === 30 || limit === 60) frameLimit.value = limit;
+            }}
+          >
+            <option value="0">Display rate · Default</option>
+            <option value="60">60 FPS</option>
+            <option value="30">30 FPS</option>
+          </select>
+        </label>
+        <p id="frame-limit-info">
+          Draw fewer frames to reduce graphics work. Movement keeps its pace. Visible dice throws
+          use the display rate.
+        </p>
+        <label class="help__pace">
+          Desktop 3D resolution
+          <select
+            class="hud__select"
+            aria-label="Desktop 3D resolution"
+            aria-describedby="render-scale-info"
+            value={String(renderPercent.value)}
+            onChange={(event) => {
+              const percent = Number(event.currentTarget.value);
+              if (percent === 100 || percent === 75 || percent === 50)
+                renderPercent.value = percent;
+            }}
+          >
+            <option value="100">100% · Default</option>
+            <option value="75">75%</option>
+            <option value="50">50%</option>
+          </select>
+        </label>
+        <p id="render-scale-info">
+          Lower settings draw fewer pixels and soften the 3D scene. Menus and text keep their size.
+        </p>
+        <h3 id="controls-walking" tabIndex={-1}>
+          Walking
+        </h3>
+        <label class="help__pace">
+          First-person field of view
+          <select
+            class="hud__select"
+            aria-label="First-person field of view"
+            aria-describedby="walk-fov-info"
+            value={String(walkFov.value)}
+            onChange={(e) => {
+              const fov = Number(e.currentTarget.value);
+              if (fov === 60 || fov === 71 || fov === 85) walkFov.value = fov;
+            }}
+          >
+            <option value="60">60° · Narrow</option>
+            <option value="71">71° · Default</option>
+            <option value="85">85° · Wide</option>
+          </select>
+        </label>
+        <p id="walk-fov-info">
+          A wider view shows more of your surroundings. This angle is measured vertically.
+        </p>
+        <label class="help__pace">
+          First-person arrow keys
+          <select
+            aria-label="First-person arrow keys"
+            class="hud__select"
+            aria-describedby="walk-turn-info"
+            value={snapTurn.value ? 'snap' : 'smooth'}
+            onChange={(e) => {
+              snapTurn.value = e.currentTarget.value === 'snap';
+            }}
+          >
+            <option value="smooth">Smooth · Default</option>
+            <option value="snap">Snap · 45°</option>
+          </select>
+        </label>
+        <p id="walk-turn-info">
+          In Snap mode, each press of Left or Right turns the camera 45°. Mouse look and vertical
+          arrows stay smooth.
+        </p>
+        <label class="help__pace">
+          First-person look sensitivity
+          <select
+            aria-label="First-person look sensitivity"
+            aria-describedby="walk-look-info"
+            class="hud__select"
+            value={String(lookPercent.value)}
+            onChange={(event) => {
+              const percent = Number(event.currentTarget.value);
+              if (
+                percent === 50 ||
+                percent === 75 ||
+                percent === 100 ||
+                percent === 125 ||
+                percent === 150
+              )
+                lookPercent.value = percent;
+            }}
+          >
+            <option value="50">50%</option>
+            <option value="75">75%</option>
+            <option value="100">100% · Default</option>
+            <option value="125">125%</option>
+            <option value="150">150%</option>
+          </select>
+        </label>
+        <label class="help__pace">
+          <input
+            type="checkbox"
+            checked={invertLook.value}
+            onChange={(event) => {
+              invertLook.value = event.currentTarget.checked;
+            }}
+          />
+          Invert vertical look
+        </label>
+        <p id="walk-look-info">
+          Applies to mouse look and dragging in first person. Invert to look up when you move down.
+        </p>
+        <label class="help__pace">
+          First-person walking speed
+          <select
+            class="hud__select"
+            aria-label="First-person walking speed"
+            aria-describedby="walk-pace-info"
+            value={String(walkPercent.value)}
+            onChange={(event) => {
+              const percent = Number(event.currentTarget.value);
+              if (percent === 100 || percent === 75 || percent === 50) walkPercent.value = percent;
+            }}
+          >
+            <option value="100">100% · Default</option>
+            <option value="75">75% · Slower</option>
+            <option value="50">50% · Half speed</option>
+          </select>
+        </label>
+        <p id="walk-pace-info">
+          Adjust walking and hurrying in this browser. Combat movement costs stay the same.
+        </p>
+        <h3 id="controls-dice" tabIndex={-1}>
+          Dice
+        </h3>
+        <label class="help__pace">
+          <input
+            type="checkbox"
+            checked={watchRolls.value}
+            onChange={(e) => {
+              watchRolls.value = e.currentTarget.checked;
+            }}
+            aria-describedby="watch-rolls-info"
+          />
+          Watch public dice on glass
+        </label>
+        <p id="watch-rolls-info">
+          Show another player’s virtual rolls at this table while you’re here. Escape skips the
+          throw. Your own rolls take priority.
+        </p>
+        <h3 id="controls-shortcuts" tabIndex={-1}>
+          Shortcuts
+        </h3>
+        <dl>
+          <dt>F · Walk or return to the table</dt>
+          <dd>
+            Move with WASD and hold Shift to hurry. Look with the mouse, drag or arrow keys. Click
+            with the crosshair to select a target. Escape frees the cursor. Shift-click picks
+            without capturing the mouse. Combat uses the grid.
+          </dd>
+          <dt>G · One combat step</dt>
+          <dd>
+            Release WASD. Face a clear square on your turn and check the price beside G · Step.
+            Press G once to move there. Use ordinary walking for stairs.
+          </dd>
+          <dt>G · Move past a creature</dt>
+          <dd>
+            Face a companion and release the walking keys. G · Walk past appears when there is a
+            clear route to a free square beyond them. In combat, check the cost beside G · Move.
+            Opportunity Attacks still apply.
+          </dd>
+          <dt>I · Inspect surroundings</dt>
+          <dd>Open Nearby to review known people, objects and exits. Press I again to close.</dd>
+          <dt>E · Doors and hatches</dt>
+          <dd>
+            Face a door to open or close it. Step onto open stairs or a hatch to change floors. You
+            can also choose a destination in Travel.
+          </dd>
+          <dt>T · Talk while walking</dt>
+          <dd>Face someone to talk. Type or dictate, then press Enter.</dd>
+          <dt>Attack</dt>
+          <dd>
+            Roll initiative first. On your turn, open Spellbook and click a foe under a weapon, or
+            type or dictate “I attack the nearest foe” and press Enter. If asked, pick a target.
+            Roll the attack, then damage on a hit. Choose End turn when finished.
+          </dd>
+          <dt>Cast in combat</dt>
+          <dd>
+            Open Spellbook, choose a spell and slot level, then click a target. Or type or dictate
+            “I cast Fire Bolt at the nearest foe” and press Enter. Casting spends the listed action
+            and slot. Cantrips cost no slot.
+          </dd>
+          <dt>Defend or assist</dt>
+          <dd>
+            Dodge makes you harder to hit. Disengage before leaving melee reach to avoid an
+            Opportunity Attack. Help distracts a foe within 5 ft for an ally’s attack.
+          </dd>
+          <dt>Throw dice</dt>
+          <dd>
+            Click Throw on glass or drag the cup from the button. Pause and release for a gentle
+            drop, or flick to throw. Escape cancels before release. While walking, face a clear
+            stretch of floor to throw there. After rolling, Escape skips the animation and keeps the
+            result. Instant rolls and manual entry are always available.
+          </dd>
+          <dt>Click a miniature</dt>
+          <dd>
+            On your turn, clicking a foe attacks with the selected weapon. Otherwise, inspect what
+            your character knows or open your own sheet.
+          </dd>
+          <dt>Drag your miniature</dt>
+          <dd>
+            Preview its path and release on a clear square. Escape cancels the move. The pale mark
+            on the base points forward.
+          </dd>
+          <dt>Click a square</dt>
+          <dd>Move the selected character there</dd>
+          <dt>Drag empty ground / wheel</dt>
+          <dd>
+            Pan / zoom the world inside the portal. On a plain board, orbit / zoom the camera.
+          </dd>
+          {bindings.map((binding) => (
+            <Fragment key={binding.keys}>
+              <dt>{binding.keys}</dt>
+              <dd>{binding.action}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      </div>
     </aside>
   );
 }
