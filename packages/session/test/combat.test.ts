@@ -6721,6 +6721,90 @@ describe('automated approach (review round 1)', () => {
     expect(both.attack).toMatchObject({ targetId: 'hero-1', halfCover: true });
   });
 
+  it.each([
+    {
+      name: 'melee against a restrained target',
+      adjacent: true,
+      held: true,
+      expected: 'hero-2',
+      edge: 'advantage',
+    },
+    { name: 'avoids shooting at a prone target', prone: true, expected: 'hero-2', edge: 'none' },
+    {
+      name: 'keeps cover priority against a restrained target',
+      held: true,
+      screen: true,
+      expected: 'hero-1',
+      edge: 'none',
+    },
+    {
+      name: 'prefers cancelled Disadvantage on a long shot',
+      held: true,
+      long: true,
+      expected: 'hero-2',
+      edge: 'none',
+    },
+    {
+      name: 'keeps stable order on two visible advantages',
+      both: true,
+      held: true,
+      expected: 'hero-1',
+      edge: 'advantage',
+    },
+    {
+      name: 'keeps stable order when blinded',
+      blind: true,
+      held: true,
+      expected: 'hero-1',
+      edge: 'disadvantage',
+    },
+  ])('compares immediate attack rolls only on a visible tie · $name (#633)', (scenario) => {
+    const adventure = arena();
+    const places = adventure.placements as { cell: number[] }[];
+    if (scenario.adjacent) places[2]!.cell = [2, 1];
+    places.pop();
+    (adventure.encounters as { foes: string[] }[])[0]!.foes = ['rat-1'];
+    if (scenario.screen)
+      (adventure.locations as { map: Record<string, unknown> }[])[0]!.map.halfCover = [[2, 1]];
+    const weapon = scenario.adjacent
+      ? jab
+      : scenario.long
+        ? { ...dart, range: { normal: 5, long: 20 } }
+        : dart;
+    const bundle = content({ adventure, rat: armedRat(5, [weapon]) });
+    const t = table(1, bundle);
+    startFight(t);
+    const characterId = 'hero-1',
+      turnId = t.state.encounter!.turn!.turnId;
+    const apply = (targetId: string, condition: 'restrained' | 'blinded') =>
+      t.ok(
+        t.player('host', {
+          type: 'SetCombatCondition',
+          payload: { targetId, turnId, condition, active: true },
+        }),
+      );
+    if (scenario.held) apply('hero-2', 'restrained');
+    if (scenario.both) apply(characterId, 'restrained');
+    if (scenario.blind) apply('rat-1', 'blinded');
+    if (scenario.prone)
+      t.ok(
+        t.player('host', {
+          type: 'CombatAction',
+          payload: { characterId, turnId, action: 'drop-prone' },
+        }),
+      );
+    const copy = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!copy.ok) throw Error(copy.problems.join(', '));
+    const result = t.ok(t.player('host', { type: 'EndTurn', payload: { characterId, turnId } }));
+    const events = result.batches.flatMap((b) => b.events).map((r) => r.event);
+    expect(events.filter((e) => e.type === 'AttackRolled')).toMatchObject([
+      { payload: { attackerId: 'rat-1', targetId: scenario.expected, edge: scenario.edge } },
+    ]);
+    expect(events.some((e) => e.type === 'CreatureMoved')).toBe(false);
+    for (const batch of result.batches) copy.session.replay(batch);
+    expect(copy.session.getState()).toEqual(t.state);
+  });
+
   it('prefers adjacent melee even with a ranged attack listed first', () => {
     const result = firstAttack({ speedFeet: 10, attacks: [dart, jab], adjacent: true });
     expect(result.move).toBeUndefined();

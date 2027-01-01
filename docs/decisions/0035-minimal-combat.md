@@ -164,6 +164,13 @@ can still be attacked. Use the same sight and cover tests as the roll. This is a
 implementation choice, independent of GM decisions. Retreat and forced
 behavior still come first.
 
+On an immediate attack, if the same weapon, range band, distance, sight
+and cover are tied and both targets are visible, compare the existing
+roll modifiers (#633). Prefer Advantage, then an ordinary roll, then
+Disadvantage. Opposing modifiers cancel as they do on the attack.
+This comparison uses no dice or resources. Target ID still resolves
+a tie or equal unseen choices. Movement plans keep their own ranking.
+
 For an automated ranged approach (#471), consider the positions tied for
 least movement cost within this turn. Prefer sight of the chosen target,
 then a line without Half Cover, then the existing search order. Score
