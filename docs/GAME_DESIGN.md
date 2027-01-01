@@ -258,6 +258,13 @@ A level 3 cast gives 10 HP to an ally without Aid, or another 5 HP to
 one with a level 2 bonus. Choose a higher slot or another ally when
 the existing bonus is equal or stronger.
 
+For spells that affect a group, name each target once and give the
+slot level at the end. For example, “I cast Command Halt on slot 2 and
+slot 3 at level 2.” For Magic Missile or Scorching Ray, name one target
+for every hit or list each hit separately. “I cast Magic Missile on
+slot 2, slot 3 and slot 2” sends two darts to the first foe and one
+to the second. Check the assignment before confirming **Cast**.
+
 At level 5, Ava always has **Mass Healing Word** available. In the
 Spellbook, select up to six visible party members within 60 feet,
 including yourself. Confirm the group and roll once. The same total

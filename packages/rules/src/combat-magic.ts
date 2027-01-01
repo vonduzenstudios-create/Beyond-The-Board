@@ -45,6 +45,23 @@ export function aidBonus(level: number) {
   return 5 * (level - 1);
 }
 
+/** Explicit groups use the chosen slot. A single target automatically
+ * receives every dart or ray. Areas use their own affected-creature list. */
+export function spellGroupProblem(rule: SpellRule, ids: readonly string[]) {
+  const split = rule.rays ?? rule.extra;
+  if (split) {
+    if (ids.length !== 1 && ids.length !== split)
+      return (
+        'Name one target for all hits or assign all ' + split + (rule.rays ? ' rays.' : ' darts.')
+      );
+    return;
+  }
+  const max = rule.limit ?? 1;
+  if (!ids.length || ids.length > max)
+    return 'This slot allows up to ' + max + (max === 1 ? ' target.' : ' targets.');
+  if (new Set(ids).size !== ids.length) return 'Choose each target only once for this spell.';
+}
+
 export function combatSpellRule(
   id: string,
   level: number,
