@@ -17,7 +17,7 @@ export function physicalDice(slots: readonly DieSides[]): number {
 
 /** Keep a group together. Larger pools still have both normal ways to roll. */
 export function fitsGlass(slots: readonly DieSides[]): boolean {
-  return slots.length > 0 && physicalDice(slots) <= 4;
+  return slots.length > 0 && physicalDice(slots) <= 8;
 }
 
 function diceOf(event: GameEvent): CombatDice | undefined {

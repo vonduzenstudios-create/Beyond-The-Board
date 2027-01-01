@@ -338,7 +338,8 @@ export function HelpPanel({
             Click Throw on glass or drag the cup from the button. Pause and release for a gentle
             drop, or flick to throw. Escape cancels before release. While walking, face a clear
             stretch of floor to throw there. After rolling, Escape skips the animation and keeps the
-            result. Instant rolls and manual entry are always available.
+            result. The glass holds up to eight dice and the floor holds up to four. Percentile dice
+            count as two. Instant rolls and manual entry are always available.
           </dd>
           <dt>Click a miniature</dt>
           <dd>

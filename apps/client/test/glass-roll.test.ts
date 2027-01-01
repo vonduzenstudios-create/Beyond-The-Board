@@ -4,7 +4,13 @@ import { cosmeticRandom, initPhysics, resultFace, visualOrientation } from '@btb
 import type { CombatDice, GameEvent, PlayerView } from '@btb/protocol';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { GlassRoll, fitsGlass, physicalDice } from '../src/app/glass-roll';
-import { planThrow, cupRelease, planInFrames, planThrowSteps } from '../src/dice/throw';
+import {
+  planThrow,
+  cupRelease,
+  planInFrames,
+  planThrowSteps,
+  readoutGrid,
+} from '../src/dice/throw';
 
 const roll: CombatDice = {
   initiatedBy: 'player',
@@ -285,13 +291,33 @@ describe('optional shared playback at the table', () => {
         publicRoll(6, 'hero', { ...roll, method: 'manual' }),
         publicRoll(7, 'hero', {
           ...roll,
-          rawDice: Array.from({ length: 5 }, () => roll.rawDice[0]!),
+          rawDice: Array.from({ length: 9 }, () => roll.rawDice[0]!),
         }),
         { ...publicRoll(8), causedBy: 'mine' },
       ),
       true,
     );
     expect(prepare).not.toHaveBeenCalled();
+  });
+  it('offers all eight dice from a public roll once to an opted-in observer', () => {
+    const prepare = vi.fn().mockResolvedValue(animation());
+    const glass = new GlassRoll(prepare);
+    const dice: CombatDice = {
+      ...roll,
+      rawDice: Array.from({ length: 8 }, () => ({ sides: 6, value: 2 })),
+      kept: Array(8).fill(2) as number[],
+      modifierTotal: 0,
+      total: 16,
+    };
+    const entry = publicRoll(19, 'hero', dice);
+    glass.receive(live(entry), true);
+    glass.receive(live(entry), true);
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(
+      entry.payload,
+      expect.any(AbortSignal),
+      undefined,
+    );
+    glass.skip();
   });
   it('keeps a local command ahead of a public roll in the same update', () => {
     const prepare = vi.fn().mockResolvedValue(animation());
@@ -303,10 +329,90 @@ describe('optional shared playback at the table', () => {
 });
 describe('the visible tabletop faces', () => {
   beforeAll(async () => initPhysics());
-  it('fits a maximum of four physical dice and never truncates a percentile pair', () => {
-    expect(fitsGlass([20, 20, 100])).toBe(true);
-    expect(fitsGlass([20, 20, 100, 4])).toBe(false);
+  it('fits up to eight physical dice and never truncates a percentile pair', () => {
+    expect(fitsGlass([20, 20, 100, 4])).toBe(true);
+    expect(fitsGlass([100, 100, 100, 100])).toBe(true);
+    expect(fitsGlass([100, 100, 100, 20, 100])).toBe(false);
     expect(fitsGlass([])).toBe(false);
+    for (let count = 1; count <= 8; count++) {
+      const grid = readoutGrid(count);
+      expect(grid.columns).toBeLessThanOrEqual(4);
+      expect(grid.rows).toBe(count <= 4 ? 1 : 2);
+      expect(grid.rows * grid.columns).toBeGreaterThanOrEqual(count);
+      // Farthest corner of the readout at either 140 mm placement.
+      const z = 0.14 + grid.height / 2;
+      expect(z).toBeLessThan(0.2);
+      expect((z + grid.width / 2) / Math.SQRT2).toBeLessThan(0.2);
+    }
+  });
+  it.each(['click', 'flick', 'drop'])(
+    'shows all eight original faces for a %s and keeps the complete second set (#538)',
+    (how) => {
+      const values = [2, 2, 3, 1, 2, 6, 3, 5];
+      const dice: CombatDice = {
+        ...roll,
+        rawDice: values.map((value) => ({ sides: 6, value })),
+        savageSetSize: 4,
+        kept: values.slice(4),
+        total: 21,
+      };
+      const edge = { x: 0.35, z: -0.35, t: 0.04 };
+      const gesture =
+        how === 'click'
+          ? undefined
+          : how === 'drop'
+            ? [edge, { ...edge, t: 0.6 }]
+            : [{ x: 0, z: 0, t: 0 }, edge];
+      const plan = planThrow(dice, cosmeticRandom(2027), undefined, gesture);
+      expect(plan.map((d) => d.caption)).toEqual([
+        'SET A',
+        'SET A',
+        'SET A',
+        'SET A',
+        'B KEPT',
+        'B KEPT',
+        'B KEPT',
+        'B KEPT',
+      ]);
+      expect(
+        plan.map(
+          (d) =>
+            resultFace(d.shape, visualOrientation(d.trajectory.finalOrientation(), d.symmetry))
+              .label,
+        ),
+      ).toEqual(values);
+      for (const d of plan) {
+        const { x, z } = d.trajectory.pose(0).position;
+        expect(
+          Math.max(Math.abs(x), Math.abs(z), (Math.abs(x) + Math.abs(z)) / Math.SQRT2) +
+            d.shape.circumradius,
+        ).toBeLessThan(0.2);
+      }
+      expect(() => planThrow(dice, cosmeticRandom(2), { x: 0, z: 0, side: 4 * CELL })).toThrow(
+        'Dice group too large',
+      );
+    },
+  );
+  it('keeps a full eight-die spell together without adding weapon labels or a kept result', () => {
+    const values = [1, 2, 3, 4, 5, 6, 2, 3];
+    const spell: CombatDice = {
+      ...roll,
+      modifierTotal: 0,
+      total: 26,
+      kept: values,
+      rawDice: values.map((value) => ({ sides: 6, value })),
+    };
+    const plan = planThrow(spell, cosmeticRandom(527));
+    expect(plan.every((d) => !d.kept && !d.set)).toBe(true);
+    expect(
+      plan.map(
+        (d) =>
+          resultFace(d.shape, visualOrientation(d.trajectory.finalOrientation(), d.symmetry)).label,
+      ),
+    ).toEqual(values);
+    expect(() =>
+      planThrow({ ...spell, rawDice: [...spell.rawDice, spell.rawDice[0]!] }, cosmeticRandom(2)),
+    ).toThrow('Dice group too large');
   });
   it('shows the original healing die even when the target only recovers part of the roll', async () => {
     const result: CombatDice = {
