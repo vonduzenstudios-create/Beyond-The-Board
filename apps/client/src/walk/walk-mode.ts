@@ -234,6 +234,9 @@ export class WalkMode {
   private cancelStep: (() => void) | undefined;
   private pending: { cell: GridCell; age: number; exact?: Position; passage?: true } | undefined;
   private map: { key: string; source: PlayerView['location']['map']; grid: GridMap } | undefined;
+  private departure:
+    | { view: PlayerView; grid: GridMap; actor: CreatureView; feet: number; hint: string }
+    | undefined;
   private ground:
     { grid: GridMap; cell: GridCell; size: number; factor: number; hint: string } | undefined;
   private characterId: string | undefined;
@@ -646,12 +649,34 @@ export class WalkMode {
       !this.pending &&
       !this.returning
     ) {
-      const directions = turn.departureRisks
-        .filter((c) => combatStepCost(grid, c, size, factor) <= turn.movementLeftFeet)
-        .map((c) => walkBearing(Math.atan2(standing.col - c.col, standing.row - c.row)));
-      if (directions.length)
-        hint += ' · Opportunity Attack risk on first step ' + directions.join(', ');
-    }
+      // Compute only when the projected board changes. Ordinary walking
+      // must be able to land. A through move has its own price and hint below.
+      const feet = turn.movementLeftFeet;
+      if (
+        this.departure?.view !== view ||
+        this.departure.grid !== grid ||
+        this.departure.actor !== character ||
+        this.departure.feet !== feet
+      ) {
+        const preview = movementPreview(view, character, grid);
+        const directions = turn.departureRisks
+          .filter((cell) => {
+            const path = preview.pathTo(cell);
+            return path?.cells.length === 1 && path.costFeet <= feet;
+          })
+          .map((c) => walkBearing(Math.atan2(standing.col - c.col, standing.row - c.row)));
+        this.departure = {
+          view,
+          grid,
+          actor: character,
+          feet,
+          hint: directions.length
+            ? ' · Opportunity Attack risk on first step ' + directions.join(', ')
+            : '',
+        };
+      }
+      hint += this.departure.hint;
+    } else this.departure = undefined;
     if (this.returning) {
       this.showHint(hint);
       const target = fitStandingPoint(
@@ -746,6 +771,14 @@ export class WalkMode {
           : route.feet <= turn.movementLeftFeet
             ? ' · G · Move ' + route.steps + ' squares ' + bearing + ' · ' + route.feet + ' ft'
             : ' · Moving past requires ' + route.feet + ' ft';
+      if (
+        route &&
+        turn &&
+        route.feet <= turn.movementLeftFeet &&
+        !turn.disengaged &&
+        turn.departureRisks?.some((c) => cellsEqual(c, route.line[0]!))
+      )
+        hint += ' · G may provoke an Opportunity Attack on the first step';
     } else this.passage = undefined;
     this.showHint(hint);
     if (this.dirty && !this.pending) {
@@ -793,6 +826,7 @@ export class WalkMode {
   }
 
   private resetStep(): void {
+    this.departure = undefined;
     this.passage = undefined;
     this.cancelStep?.();
     this.cancelStep = undefined;
