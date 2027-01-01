@@ -2521,8 +2521,8 @@ interface AttackPlan {
 }
 
 /** Prefer melee in reach, then a clear normal-range shot. Preserve the authored
- * weapon order on ties. For equally close shots with the same weapon, use
- * visible cover before stable target order, never hidden HP or AC. */
+ * weapon order on ties. With the same weapon and distance, compare what
+ * the attacker sees, then cover and stable ID. Never inspect HP or AC. */
 function planAttack(
   world: SessionWorld,
   state: SessionState,
@@ -2538,6 +2538,17 @@ function planAttack(
     .sort((a, b) => a.target.entityId.localeCompare(b.target.entityId));
   let immediate: AttackPlan | undefined;
   const covered = rangedCover(world, state, mover, map);
+  // Only compare sight on a real tie. An unseen target can still be a
+  // legal choice, for example a known square beyond the stairs.
+  const betterTarget = (candidate: CreatureRecord, best: AttackPlan) => {
+    const visible = seesAttacker(world, state, mover, candidate);
+    if (visible !== seesAttacker(world, state, mover, best.target)) return visible;
+    return (
+      best.attack.type === 'ranged' &&
+      covered(best.target, best.attack) &&
+      !covered(candidate, best.attack)
+    );
+  };
   let rank = Infinity,
     bestDistance = Infinity;
   for (const attack of attacks) {
@@ -2546,14 +2557,12 @@ function planAttack(
       const feet = openDistance(map, here, cells, limit);
       if (!Number.isFinite(feet)) continue;
       const tier = attack.type === 'melee' ? 0 : feet <= attack.range!.normal ? 1 : 2;
-      const clearerShot =
+      const preferred =
         tier === rank &&
         feet === bestDistance &&
-        attack.type === 'ranged' &&
         immediate?.attack === attack &&
-        covered(immediate.target, attack) &&
-        !covered(target, attack);
-      if (tier < rank || (tier === rank && feet < bestDistance) || clearerShot) {
+        betterTarget(target, immediate);
+      if (tier < rank || (tier === rank && feet < bestDistance) || preferred) {
         rank = tier;
         bestDistance = feet;
         immediate = { attack, target, path: { cells: [], costFeet: 0 } };
