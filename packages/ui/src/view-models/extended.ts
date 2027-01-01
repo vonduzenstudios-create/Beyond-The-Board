@@ -212,9 +212,10 @@ export function campOrder(line: string, view: PlayerView): CombatOrder | undefin
           (companion.speed ?? 0) +
           ' ft left.',
       );
+    const crossing = companion.passages?.find((c) => c.direction === direction);
     if (
       !companion.entityId ||
-      !companion.steps.includes(direction) ||
+      (!companion.steps.includes(direction) && (!crossing || feet < crossing.distance)) ||
       feet < 5 ||
       feet % 5 ||
       feet > Math.min(100, companion.speed ?? 0) ||
@@ -230,7 +231,11 @@ export function campOrder(line: string, view: PlayerView): CombatOrder | undefin
         ' ' +
         feet +
         ' ft' +
-        (feet === 5 && first !== undefined ? ' · costs ' + first + ' ft' : ''),
+        (feet === 5 && first !== undefined
+          ? ' · costs ' + first + ' ft'
+          : companion.turn && crossing?.distance === feet
+            ? ' · costs ' + crossing.cost + ' ft'
+            : ''),
     );
   }
   if (companion.turn && ((order?.[1] === 'end' && order[2]) || /^end (my |the )?turn$/.test(line)))

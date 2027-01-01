@@ -49,9 +49,15 @@ const directions: Record<NonNullable<Order['direction']>, [number, number]> = {
   south: [0, 1],
   southeast: [1, 1],
 };
-function occupied(world: SessionWorld, state: SessionState, actor: CreatureRecord, cell: GridCell) {
-  return Object.values(state.creatures).some(
+function occupants(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  cell: GridCell,
+) {
+  return Object.values(state.creatures).filter(
     (c) =>
+      !c.vanished &&
       c.locationId === actor.locationId &&
       creatureFootprint(world, c).some((o) => o.col === cell.col && o.row === cell.row),
   );
@@ -64,7 +70,7 @@ export function appearance(
   range: 10 | 30,
 ): PendingEvent | undefined {
   const to = teleportSpaces(world, state, owner).find(
-    (c) => c.feet <= range && !occupied(world, state, owner, c),
+    (c) => c.feet <= range && !occupants(world, state, owner, c).length,
   );
   if (!to) return;
   let n = state.lastSeq + 1;
@@ -89,6 +95,7 @@ function route(
   direction: string,
   feet: number,
   known = partyKnownMap(world, state, owner.locationId),
+  seekLanding = false,
 ) {
   const vector = Object.entries(directions).find(([name]) => name === direction)?.[1];
   if (!vector || owner.locationId !== spirit.locationId) return;
@@ -100,17 +107,42 @@ function route(
       return;
     path.push(to);
     cell = to;
+    // The compass searches only through known allies. Stop at the first
+    // open square. Explicit distances still have to validate every step.
+    if (seekLanding) {
+      const here = occupants(world, state, owner, to);
+      if (!here.length) {
+        if (path.length === 1) return;
+        break;
+      }
+      if (!here.every((c) => canPass(world, state, c)) || n + 5 === feet) return;
+    }
   }
   const turn = state.encounter?.turn;
   const cost =
     turn?.creatureId === spirit.entityId
       ? combatPathCost(known, path, 1, movementCostFactor(world, state, spirit.entityId))
-      : feet;
+      : path.length * 5;
   // When over budget the price may explain a disabled step. Do not expose
   // occupancy through that price. Only check for creatures on payable paths.
   if (turn && cost > turn.movementLeftFeet) return { cost, path: undefined };
-  if (path.some((to) => occupied(world, state, owner, to))) return;
+  if (
+    !seekLanding &&
+    path.some((to, i) =>
+      occupants(world, state, owner, to).some(
+        (c) => i === path.length - 1 || !canPass(world, state, c),
+      ),
+    )
+  )
+    return;
   return { cost, path };
+}
+// SRD 5.2.1 p.14. Willing escorts travel with the party (ADR 0024).
+function canPass(world: SessionWorld, state: SessionState, c: CreatureRecord) {
+  return (
+    (c.faction === 'party' || c.escortedBy !== undefined) &&
+    isCreatureVisibleToParty(world, state, c)
+  );
 }
 // SRD 5.2.1 Help. Project the same legal targets we accept on the server.
 function helpTargets(world: SessionWorld, state: SessionState, spirit: CreatureRecord) {
@@ -225,11 +257,27 @@ export function companionFor(
     !effectOn(state, spirit.entityId, 'paralyzed');
   const steps: string[] = [];
   const stepCosts: NonNullable<Companion['stepCosts']> = [];
+  const passages: NonNullable<Companion['passages']> = [];
   if (enabled) {
     const known = partyKnownMap(world, state, owner.locationId);
     for (const direction of Object.keys(directions)) {
       const offer = route(world, state, owner, spirit, direction, 5, known);
-      if (!offer) continue;
+      if (!offer) {
+        // At most four allied squares plus a free landing.
+        const crossing = route(
+          world,
+          state,
+          owner,
+          spirit,
+          direction,
+          Math.min(25, Math.floor(speed / 5) * 5),
+          known,
+          true,
+        );
+        if (crossing?.path?.length)
+          passages.push({ direction, distance: crossing.path.length * 5, cost: crossing.cost });
+        continue;
+      }
       if (offer.path) steps.push(direction);
       if (active) stepCosts.push({ direction, feet: offer.cost });
     }
@@ -263,6 +311,7 @@ export function companionFor(
       : {}),
     steps,
     ...(stepCosts.length ? { stepCosts } : {}),
+    ...(passages.length ? { passages } : {}),
   };
 }
 export const familiarOrder: CommandDefinition<'FamiliarOrder'> = {
@@ -407,7 +456,8 @@ export const familiarOrder: CommandDefinition<'FamiliarOrder'> = {
       action === 'move' &&
       p.direction &&
       feet <= (view.speed ?? 0) &&
-      view.steps.includes(p.direction) &&
+      (view.steps.includes(p.direction) ||
+        view.passages?.some((c) => c.direction === p.direction && feet >= c.distance)) &&
       route(world, state, owner, spirit, p.direction, feet)?.path;
     if (!path)
       return deny('Choose an open path on explored floor within movement and telepathy range.');

@@ -4,6 +4,7 @@ import {
   ClassDefinitionSchema,
   type ContentBundle,
 } from '@btb/content';
+import { positionForAnchor } from '@btb/spatial';
 import { resourceLimitsOf } from '../src/resources';
 import { equippedTemplate, gearOf } from '../src/gear';
 import { ammunitionFor, recoverable } from '../src/ammunition';
@@ -10635,6 +10636,56 @@ describe('casting between fights', () => {
       expect(helped()).toBe(false);
     },
   );
+  it('sends an owl through a visible ally to open ground at the shown price (#426)', () => {
+    const data = arena();
+    const slots = data.placements as { cell: number[] }[];
+    slots[0]!.cell = [2, 2];
+    slots[1]!.cell = [2, 1];
+    slots[2]!.cell = [6, 1];
+    slots[3]!.cell = [6, 3];
+    const [location] = data.locations as { map: Record<string, unknown> }[];
+    location!.map.difficultTerrain = [[2, 1]];
+    const { t, begin, finish, bundle } = setup('wizard', true, 1, false, false, data);
+    t.ok(begin(summon));
+    t.ok(finish());
+    const pet = () => PlayerViewSchema.parse(t.session.projectFor('host')).companions![0]!;
+    const east = () => pet().passages?.find((p) => p.direction === 'east');
+    const entityId = pet().entityId!;
+    expect(east()).toEqual({ direction: 'east', distance: 10, cost: 10 });
+    expect(pet().steps).not.toContain('east');
+    t.rejected(order(t, 'move', { direction: 'east' }), 'not-now');
+    const move = { direction: 'east', feet: 10 } as const;
+    t.rejected(order(t, 'move', move, 'guest'), 'not-authorized');
+    t.rejected(order(t, 'move', { ...move, seq: 0 }), 'not-now');
+    const blocked = SessionStateSchema.parse(t.state);
+    blocked.creatures['rat-1']!.position = positionForAnchor({ col: 3, row: 1 }, 1, 0);
+    expect(
+      companionFor(t.session.world, blocked, blocked.creatures[id]!)!.passages?.some(
+        (p) => p.direction === 'east',
+      ),
+    ).not.toBe(true);
+    t.ok(order(t, 'move', move));
+    expect(pet().passages).toContainEqual({ direction: 'west', distance: 10, cost: 10 });
+    expect(t.session.projectFor('guest').companions).toEqual([]);
+    startFight(t, { 'hero-1': 1, 'hero-2': 1, [entityId]: 20 });
+    if (!pet().turn) untilTurnOf(t, entityId);
+    const back = { direction: 'west', feet: 10 } as const;
+    expect(pet().passages).toContainEqual({ direction: 'west', distance: 10, cost: 15 });
+    const short = SessionStateSchema.parse(t.state);
+    short.encounter!.turn!.movementLeftFeet = 10;
+    expect(
+      companionFor(t.session.world, short, short.creatures[id]!)!.passages?.some(
+        (p) => p.direction === 'west',
+      ),
+    ).not.toBe(true);
+    const speed = pet().speed!;
+    t.rejected(order(t, 'move', { direction: 'west', feet: 5 }), 'not-now');
+    t.ok(order(t, 'move', back));
+    expect(pet().speed).toBe(speed - 15);
+    expect(east()).toEqual({ direction: 'east', distance: 10, cost: 15 });
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(restored.ok && restored.session.projectFor('host').companions?.[0]).toEqual(pet());
+  });
   it('prices familiar steps on explored terrain, charges only in combat and keeps prices with the owner', () => {
     const arenaData = arena();
     const [location] = arenaData.locations as { map: Record<string, unknown> }[];

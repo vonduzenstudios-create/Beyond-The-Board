@@ -113,6 +113,17 @@ export const CompanionSchema = z.object({
   turn: z.boolean(),
   helpTargets: z.array(ContentIdSchema).optional(),
   steps: z.array(z.string()),
+  /** The first open landing beyond visible allies, separately from a single step. */
+  passages: z
+    .array(
+      z.object({
+        direction: z.string(),
+        distance: z.number().int().min(10).max(25).multipleOf(5),
+        cost: z.number().int().positive(),
+      }),
+    )
+    .max(8)
+    .optional(),
   /** Prices for a single known five-foot step. Only steps is permission to move. */
   stepCosts: z
     .array(z.object({ direction: z.string(), feet: z.number().int().positive() }))

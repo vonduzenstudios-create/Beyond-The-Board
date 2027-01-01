@@ -1686,6 +1686,43 @@ it('shows the five-foot familiar step separately from its cost and disables an o
   expect(blocked?.label).toContain('first step costs 10 ft');
   expect(combatOrder('I send my owl south.', view)?.label).toContain('costs 5 ft');
 });
+it('offers a priced route past allies separately from a single familiar step (#426)', async () => {
+  const ui = createUiState(),
+    sent: CommandInput[] = [];
+  const combat = createCombatModel({ ui, submit: (c) => sent.push(c) });
+  const companion = {
+    characterId: 'c0',
+    entityId: 'pet',
+    steps: [],
+    speed: 15,
+    turn: true,
+    feet: 5,
+    familiar: { form: 'owl', spirit: 'fey' } as const,
+    passages: [{ direction: 'east', distance: 10, cost: 15 }],
+  };
+  const view = {
+    seq: 13,
+    you: { characterIds: ['c0'] },
+    creatures: [
+      { entityId: 'c0', name: 'Owner' },
+      { entityId: 'pet', name: 'Owl' },
+    ],
+    objects: [],
+    companions: [companion],
+  } as unknown as PlayerView;
+  await act(() => render(h(CompanionPanel, { companion, view, combat }), root));
+  expect(button('Move familiar east 5 ft').disabled).toBe(true);
+  const pass = button('Pass allies · east 10 ft · costs 15 ft');
+  await act(() => pass.click());
+  const typed = combatOrder('I send my owl 10 feet east.', view);
+  expect(typed?.label).toContain('costs 15 ft');
+  expect(typed?.command).toEqual({
+    type: 'FamiliarOrder',
+    payload: { characterId: 'c0', seq: 13, action: 'move', direction: 'east', feet: 10 },
+  });
+  expect(sent).toEqual([typed!.command]);
+  expect(combatOrder('I send my owl east.', view)?.command).toBeUndefined();
+});
 it('separates referee follow-ups from declarations for the player and familiar', () => {
   const view = {
     seq: 12,
