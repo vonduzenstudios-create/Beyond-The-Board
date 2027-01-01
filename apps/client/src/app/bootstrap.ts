@@ -2,7 +2,7 @@ import { loadPublishedWorld, isPublishedLocation } from './published-world';
 import { openingFor, recordedEngine, tableWelcome } from '../speech/recordings';
 import { openingCaptions } from './opening-captions';
 import { WorldRequest } from './world-request';
-import { throwFloor } from '../dice/floor';
+import { FloorThrowPreview, throwFloor } from '../dice/floor';
 import { fitsGlass, GlassRoll, physicalDice } from './glass-roll';
 import {
   DesktopPointer,
@@ -949,8 +949,11 @@ export async function bootstrap({
     });
   }
 
-  let placementKey = '';
-  let placementWorld = scene.worldPresentation;
+  const floorPreview = new FloorThrowPreview();
+  const previewCount = computed(() => {
+    const slots = play.throwSlots.value;
+    return slots ? physicalDice(slots) : 0;
+  });
   const timer = new Timer();
   timer.connect(document);
   renderer.setAnimationLoop((timestamp) => {
@@ -975,20 +978,13 @@ export async function bootstrap({
     controllers.update();
     scene.update(dt);
     walk.update(dt);
-    const eye = walk.throwEye,
-      view = ui.view.peek(),
-      slots = play.throwSlots.peek();
-    const count = slots && physicalDice(slots);
-    const floorKey =
-      eye && view && count
-        ? JSON.stringify([view.sessionId, view.location.id, view.seq, count, eye])
-        : '';
-    if (floorKey !== placementKey || scene.worldPresentation !== placementWorld) {
-      placementWorld = scene.worldPresentation;
-      placementKey = floorKey;
-      clearThrowCount.value =
-        eye && view && count && throwFloor(view, eye, scene.board.walkFixtures, count) ? count : 0;
-    }
+    clearThrowCount.value = floorPreview.previewClearance(
+      previewCount.peek(),
+      walk,
+      ui.view.peek(),
+      scene.board.walkFixtures,
+      scene.worldPresentation,
+    );
     if (
       !drawLimit.shouldDraw(
         timestamp,

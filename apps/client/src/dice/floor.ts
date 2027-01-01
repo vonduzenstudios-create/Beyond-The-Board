@@ -29,6 +29,52 @@ export interface ThrowFloor {
   readonly side: number;
 }
 
+/** Cache the prompt only. The actual throw always checks the floor afresh.
+ * The projected view and mounted fixture array are replaced on update.
+ * Drop references once the player leaves the prompt or the map. */
+export class FloorThrowPreview {
+  private last:
+    | {
+        view: PlayerView;
+        fixtures: readonly WalkFixture[];
+        world: unknown;
+        eye: ThrowEye;
+        count: number;
+        clear: number;
+      }
+    | undefined;
+
+  previewClearance(
+    count: number,
+    walk: { readonly throwEye: ThrowEye | undefined },
+    view: PlayerView | null | undefined,
+    fixtures: readonly WalkFixture[],
+    world: unknown,
+  ): number {
+    const eye = count > 0 && count <= 4 && view && walk.throwEye;
+    if (!eye || !view) {
+      this.last = undefined;
+      return 0;
+    }
+    const last = this.last;
+    if (
+      last &&
+      last.count === count &&
+      last.view === view &&
+      last.fixtures === fixtures &&
+      last.world === world &&
+      last.eye.id === eye.id &&
+      last.eye.x === eye.x &&
+      last.eye.z === eye.z &&
+      last.eye.yaw === eye.yaw
+    )
+      return last.clear;
+    const clear = throwFloor(view, eye, fixtures, count) ? count : 0;
+    this.last = { count, view, fixtures, world, eye, clear };
+    return clear;
+  }
+}
+
 const tile = (x: number, z: number) => ({ col: Math.floor(x / CELL), row: Math.floor(z / CELL) });
 
 /**
