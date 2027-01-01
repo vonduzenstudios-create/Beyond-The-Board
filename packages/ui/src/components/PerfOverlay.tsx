@@ -1,6 +1,6 @@
 import type { UiState } from '../view-models/ui-state';
 
-/** Developer performance overlay (desktop). In VR the same numbers appear on a world-space panel. */
+/** Desktop statistics. The draw limit is separate from the measured frame rate. */
 export function PerfOverlay({ ui }: { readonly ui: UiState }) {
   const stats = ui.perf.value;
   return (
@@ -9,12 +9,12 @@ export function PerfOverlay({ ui }: { readonly ui: UiState }) {
         <dl>
           <dt>FPS</dt>
           <dd>{stats.fps.toFixed(0)}</dd>
+          <dt>Draw limit</dt>
+          <dd>{stats.drawLimit ? stats.drawLimit + ' FPS' : 'Display rate'}</dd>
           <dt>Frame</dt>
           <dd>{stats.frameMs.toFixed(1)} ms</dd>
           <dt>Worst</dt>
-          <dd class={stats.worstFrameMs > 14 ? 'perf--warn' : ''}>
-            {stats.worstFrameMs.toFixed(1)} ms
-          </dd>
+          <dd>{stats.worstFrameMs.toFixed(1)} ms</dd>
           <dt>CPU</dt>
           <dd>{stats.cpuMs.toFixed(2)} ms</dd>
           <dt>Draw calls</dt>

@@ -47,11 +47,14 @@ the six additional class builds used in tests remain separate.
 - **Attack warnings** (#662). Initiative, the Spellbook and typed attacks
   show when the acting character is Prone, Restrained, Blinded or Poisoned.
   The roll still combines all sources of Advantage and Disadvantage.
+- **Desktop Perf** (#664). Compare the active draw limit with measured FPS.
+  CPU averages use drawn frames, including the first one. Frame intervals
+  only count gaps between draws.
 
 ### Next task
 
-[#664](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/664)
-Show the active draw limit and correct the desktop Perf sample averages.
+[#666](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/666)
+Show the drawing buffer size and the number of scene objects enabled for rendering.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

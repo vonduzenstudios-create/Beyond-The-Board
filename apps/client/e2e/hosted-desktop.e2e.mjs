@@ -213,6 +213,11 @@ async function exercise(browser, base) {
   await attacks.locator('summary').click();
   await summary.click();
   const help = page.getByRole('button', { name: 'Help', exact: true }).first();
+  const perfToggle = page.getByRole('button', { name: 'Perf', exact: true }).first();
+  const perf = page.locator('aside.perf');
+  const drawLimit = perf.locator('dt:text-is("Draw limit") + dd');
+  await perfToggle.click();
+  await drawLimit.filter({ hasText: /^Display rate$/ }).waitFor();
   await help.click();
   await page
     .getByText('Click Throw on glass or drag the cup', { exact: false })
@@ -252,6 +257,7 @@ async function exercise(browser, base) {
   for (const rate of ['60', '30']) {
     await fps.selectOption(rate);
     assert.equal(await fps.inputValue(), rate);
+    await drawLimit.filter({ hasText: new RegExp('^' + rate + ' FPS$') }).waitFor();
   }
   const reading = controls.getByRole('combobox', { name: 'Reading size' });
   assert.equal(await reading.inputValue(), '100');
@@ -318,6 +324,8 @@ async function exercise(browser, base) {
   await closeHelp.click();
   assert.ok(await help.evaluate((el) => el === el.ownerDocument.activeElement));
   await pace.waitFor({ state: 'hidden' });
+  await perfToggle.click();
+  await perf.waitFor({ state: 'detached' });
   await help.click();
   assert.equal(await pace.inputValue(), '50');
   assert.equal(await fps.inputValue(), '30');
@@ -922,6 +930,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
+    'Perf display rate and desktop caps,',
     'Prone attacker warning and removal,',
     'Bane recipient and undo,',
     'Cleave training and missing equipment,',

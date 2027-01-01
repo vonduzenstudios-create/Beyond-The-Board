@@ -687,6 +687,7 @@ export async function bootstrap({
   };
   const togglePerf = (): void => {
     ui.perfVisible.value = !ui.perfVisible.value;
+    if (!ui.perfVisible.value) ui.perf.value = undefined;
   };
   new KeyboardShortcuts({
     board: (intent) => {
@@ -936,7 +937,7 @@ export async function bootstrap({
 
   const perf = new PerfMonitor();
   perf.subscribe((snapshot) => {
-    if (ui.perfVisible.value) ui.perf.value = snapshot;
+    if (ui.perfVisible.value) ui.perf.value = { ...snapshot, drawLimit: drawLimit.activeLimit };
     if (scene.perfPanel.mesh.visible) scene.perfPanel.draw(snapshot);
   });
 

@@ -60,7 +60,12 @@ export function rememberFrameLimit(
 export class DesktopFrameLimit {
   private next = 0;
   private previous = -1;
-  private rate = 0;
+  private rate: 0 | 15 | 30 | 60 = 0;
+
+  /** Last draw decision, including background limits and dice playback. */
+  get activeLimit() {
+    return this.rate;
+  }
 
   reset() {
     this.rate = 0;

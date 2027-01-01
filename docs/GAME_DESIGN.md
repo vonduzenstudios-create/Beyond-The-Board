@@ -57,6 +57,13 @@ limit returns when you come back. The session keeps running and visible
 dice throws still use the display rate. This option starts off and is
 saved in this browser.
 
+Open **Perf** or press **F2** to compare measured FPS with the active
+**Draw limit**. **Display rate** means the game is drawing whenever
+the display requests a frame. A number is the current cap. **Frame**
+and **Worst** show the average and longest gaps between drawn frames.
+**CPU** averages the work on ticks that drew a frame. Press **F2**
+again to close the panel.
+
 **Help → Desktop 3D resolution** adjusts the tabletop and first-person view.
 Choose 75% or 50% to draw fewer pixels. Fine details may look softer. The
 menus stay sharp and the view covers the same area. Choose 100% to restore
@@ -629,7 +636,8 @@ a Long Rest the browser previews Greataxe training, checks the Cleave
 instructions and missing equipment warning, then restores Javelin.
 It changes Nora's Javelin training to Quarterstaff,
 discards the change and then repeats it through completion. The Javelin
-stays on the sheet without Slow and the Greatsword keeps Graze. It then
+stays on the sheet without Slow and the Greatsword keeps Graze. The
+browser compares Perf with the display, 60 FPS and 30 FPS settings. It then
 checks the speed control, reopens Help to verify the choice, switches to
 first person, turns with an arrow key and verifies that the on-screen
 bearing changes before returning to the table. On the same page it opens the
