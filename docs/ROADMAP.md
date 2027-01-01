@@ -27,16 +27,20 @@ the six additional class builds used in tests remain separate.
   combat or through First aid between encounters. The ally stays at zero HP.
   The recovery timer survives saving and reloading.
 
-### Next three tasks in order
+- **Area spells** (#643). Spellbook and typed casts flag automatic Dexterity
+  failures and identify Restrained as a source of Disadvantage. The GitHub
+  browser compares Burning Hands and Thunderwave with level-three Eli.
+- **Walking** (#646, #647). Each loaded world pack keeps its own references
+  to named objects. Each camera placement reads the current map transform
+  once. Tests cover replacement views, cutaways, doors, collision fixtures,
+  moving map frames and the return to a customized tabletop camera.
 
-1. [#643](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/643) Show when a creature in a spell’s area will fail
-   a Dexterity save automatically. Preserve ally warnings and distinguish
-   Constitution saves.
-2. [#646](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/646) Find named scene objects once per world pack. Check
-   that switching cameras or receiving a replacement view still updates
-   visibility and collision fixtures.
-3. [#647](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/647) Read the map transform once per camera placement.
-   Verify movement between floors, eye level and the return to the table.
+### Next tasks in order
+
+1. [#651](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/651) Show visible Dexterity save effects for Sacred Flame.
+   Keep cover and attack modifiers out of that preview.
+2. [#652](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/652) Show which target receives each ray or dart before
+   confirming a split cast, including repeated targets.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

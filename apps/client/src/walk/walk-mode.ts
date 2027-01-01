@@ -279,6 +279,10 @@ export class WalkMode {
   }
   private floor: string | undefined;
   private readonly walker = new Walker();
+  private readonly frameTurn = new Quaternion();
+  private readonly frameScale = new Vector3();
+  private readonly lookTurn = new Quaternion();
+  private readonly lookAngles = new Euler(0, 0, 0, 'YXZ');
   private readonly held = new Set<'forward' | 'back' | 'left' | 'right'>();
   private readonly looking = new Set<string>();
   private accepted: Position | undefined;
@@ -1024,19 +1028,18 @@ export class WalkMode {
       this.deps.ui.characterEyeLevel.value && character.miniature && !eye
         ? Math.min(sceneHeight, standingEyeHeight(character.miniature) ?? sceneHeight)
         : sceneHeight;
-    const point = frame.localToWorld(
-      eye
-        ? new Vector3(eye.position.x * METERS_PER_UNIT, 0.5, eye.position.z * METERS_PER_UNIT)
-        : new Vector3(this.walker.x, height, this.walker.z),
-    );
-    const scale = frame.getWorldScale(new Vector3()).x;
-    const frameTurn = frame.getWorldQuaternion(new Quaternion());
-    const look = new Quaternion().setFromEuler(
-      new Euler(this.walker.pitch, this.walker.yaw, 0, 'YXZ'),
-    );
+    // Read one current frame matrix. localToWorld and the world getters
+    // would each update the same ancestor chain again.
     const camera = scene.camera;
-    camera.position.copy(point);
-    camera.quaternion.copy(frameTurn.multiply(look));
+    const matrix = frame.matrixWorld;
+    const point = camera.position;
+    matrix.decompose(point, this.frameTurn, this.frameScale);
+    const scale = this.frameScale.x;
+    if (eye) point.set(eye.position.x * METERS_PER_UNIT, 0.5, eye.position.z * METERS_PER_UNIT);
+    else point.set(this.walker.x, height, this.walker.z);
+    point.applyMatrix4(matrix);
+    this.lookTurn.setFromEuler(this.lookAngles.set(this.walker.pitch, this.walker.yaw, 0));
+    camera.quaternion.copy(this.frameTurn.multiply(this.lookTurn));
     const near = 0.05 * scale;
     if (Math.abs(camera.near - near) > near * 0.01) {
       camera.near = near;
