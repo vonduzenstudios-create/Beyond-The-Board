@@ -7851,6 +7851,64 @@ describe('SRD combat actions', () => {
     });
     expect(t.state.encounter?.effects?.[0]?.kind).toBe('help');
   });
+  it('keeps both sight modifiers on a known shot across a stair and restores the same dice (#417)', () => {
+    const adventure = stairArena();
+    const cells = adventure.placements as { cell: number[] }[];
+    cells[0]!.cell = [9, 1];
+    cells[1]!.cell = [2, 2];
+    cells[3]!.cell = [9, 2];
+    const bundle = content({ adventure });
+    const t = table(1, bundle);
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    const world = t.session.world,
+      id = 'hero-2',
+      far = 'rat-2';
+    const actor = t.state.creatures[id]!,
+      weapon = findAttack(world, actor, 'shortbow')!;
+    const near = attackEdges(world, t.state, actor, t.state.creatures['rat-1']!, weapon);
+    expect(near).toEqual([]);
+    const labels = ['Unseen attacker', 'Unseen target'];
+    const state = SessionStateSchema.parse(t.state);
+    const edges = () => attackEdges(world, state, actor, state.creatures[far]!, weapon);
+    expect(edges().map((e) => e.label)).toEqual(labels);
+    expect(edgeOf(edges())).toBe('none');
+    state.encounter!.effects = [
+      { kind: 'blinded', creatureId: id, targetId: id, round: 1 },
+      { kind: 'hidden', creatureId: id, targetId: id, round: 1 },
+    ];
+    expect(edges().map((e) => e.label)).toEqual(['Blinded', 'Hidden']);
+    state.encounter!.effects = [{ kind: 'blinded', creatureId: id, targetId: far, round: 1 }];
+    expect(edges().map((e) => e.label)).toEqual(['Blinded target', 'Unseen target']);
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAttack',
+        payload: { characterId: id, ...turnOf(t, id), attackId: 'shortbow', targetId: far },
+      }),
+    );
+    const request = t.state.encounter!.roll!.request;
+    expect(request.edges?.map((e) => e.label)).toEqual(labels);
+    expect(request.terms[0]!.count).toBe(1);
+    const back = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!back.ok) throw Error(back.problems.join(', '));
+    expect(back.session.getState().encounter!.roll!.request).toEqual(request);
+    rollPending(t, d20(1));
+    const attack = t.session.getEventLog().find((e) => e.event.type === 'AttackRolled');
+    expect(attack?.event.payload).toMatchObject({ attackerId: id, targetId: far, edge: 'none' });
+  });
+  it('gives the unseen target edge only to the party that cannot see (#417)', () => {
+    const t = table();
+    startFight(t);
+    const state = SessionStateSchema.parse(t.state);
+    const world = t.session.world,
+      actor = state.creatures['hero-2']!,
+      target = state.creatures['rat-1']!;
+    state.encounter!.effects = [
+      { kind: 'hidden', creatureId: target.entityId, targetId: target.entityId, round: 1 },
+    ];
+    const edges = attackEdges(world, state, actor, target, findAttack(world, actor, 'shortbow')!);
+    expect(edges.map((e) => e.label)).toEqual(['Unseen target']);
+    expect(edgeOf(edges)).toBe('disadvantage');
+  });
   it('only applies Dodge and close interference if the enemy can see the attacker (#321)', () => {
     const t = table();
     startFight(t, { 'hero-1': 1, 'hero-2': 20 });
