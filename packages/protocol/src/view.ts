@@ -372,6 +372,7 @@ export const EncounterViewSchema = z.object({
       canReckless: z.literal(true).optional(),
       innateSorcery: z.number().int().positive().optional(),
       fontSlots: z.array(z.number().int().min(1).max(5)).min(1).max(5).optional(),
+      magicSlots: MagicSlotsSchema.optional(),
       rage: z
         .strictObject({
           action: z.enum(['rage', 'extend-rage']),
@@ -442,6 +443,7 @@ import {
   MasteryWeaponsSchema,
   PreparationSchema,
   CampSchema,
+  MagicSlotsSchema,
   CompanionSchema,
   ExtendedBookSchema,
 } from './extended';

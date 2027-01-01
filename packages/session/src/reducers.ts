@@ -222,6 +222,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           p.action === 'arcane' ||
           p.action === 'cunning' ||
           p.action === 'restore-sorcery' ||
+          p.action === 'font-of-magic' ||
           p.action === 'font-of-inspiration'
         )
           return { ...c, expended: p.expended };

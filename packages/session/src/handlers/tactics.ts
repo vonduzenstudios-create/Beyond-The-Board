@@ -1,6 +1,6 @@
 import { canUsePrimalKnowledge, rageAction, renewedRage } from '../rage';
 import { ammunitionFor } from '../ammunition';
-import { exchangeInspiration } from './recovery';
+import { exchangeSlot } from './recovery';
 import { preserveLifeChoices, divineSparkChoices, layOnHandsChoices } from '../combat-choices';
 import { protectedMove } from './move-character';
 import {
@@ -45,6 +45,7 @@ export function tactics(
     rages: number | undefined;
     innateSorcery: number;
     fontSlots: readonly number[] | undefined;
+    magicSlots: readonly { level: number; gain: number }[] | undefined;
     handsPool: number | undefined;
     preserveLife: { level: number; uses: number } | undefined;
     divineSpark: { uses: number; dc: number; modifier: number; count: number } | undefined;
@@ -72,10 +73,10 @@ export function tactics(
       return invalid('Primal Knowledge requires Rage and a matching skill.');
   }
   switch (action) {
+    case 'font-of-magic':
     case 'font-of-inspiration':
-      if (p.fontSeq !== state.lastSeq)
-        return invalid('Choose a current slot for Font of Inspiration.');
-      return exchangeInspiration(actor, features.fontSlots, p.level);
+      if (p.fontSeq !== state.lastSeq) return invalid('Choose a current slot to exchange.');
+      return exchangeSlot(actor, features, action, p.level);
     case 'innate-sorcery':
       if (!features.innateSorcery || turn.bonusUsed || on('innate-sorcery'))
         return invalid('Innate Sorcery needs a Bonus Action and an available use while inactive.');

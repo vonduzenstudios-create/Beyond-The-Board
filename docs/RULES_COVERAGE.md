@@ -374,6 +374,13 @@ The neutral Sorcerer can activate Innate Sorcery as a Bonus Action
 (#570, pp. 65–66). For ten rounds the Sorcerer’s spell attacks have
 Advantage and their Sorcerer spells use +1 save DC. Each Long Rest
 restores two uses. Weapons and spells from other sources are unaffected.
+
+From level two, **Font of Magic** (#619, p. 66) exchanges one slot
+for Sorcery Points, one per slot level up to the Sorcerer's maximum.
+The neutral character can choose a level between rests or on their
+own combat turn. Check the gain on the button before spending the
+slot. The exchange leaves actions and casting available. Creating
+extra spell slots and using Metamagic remain separate work.
 The roster stays unchanged. Slot conversion and Metamagic remain separate.
 
 ## Barbarian build mechanics (#283)

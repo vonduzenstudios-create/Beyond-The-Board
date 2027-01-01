@@ -45,11 +45,16 @@ export function resourceLimitsOf(
   return undefined;
 }
 
-/** SRD 5.2.1 p. 32. Exchanging a slot is not casting a spell. Offer
- * exactly the levels the Bard can currently pay for (levels 1–5 in scope). */
-export function fontSlots(world: SessionWorld, actor: CreatureRecord, enabled: boolean) {
-  const pool = { kind: 'uses', resourceId: 'bardic-inspiration' } as const;
-  if (!enabled || !expendedOf(actor.expended, pool) || actor.shortRest || actor.resting) return;
+/** SRD 5.2.1 pp. 32, 66. An exchange is not a spell cast. Offer only
+ * current slot levels and only if there is a missing use or point. */
+function exchangeSlots(
+  world: SessionWorld,
+  actor: CreatureRecord,
+  resourceId: 'bardic-inspiration' | 'sorcery-points',
+) {
+  const pool = { kind: 'uses', resourceId } as const;
+  const spent = expendedOf(actor.expended, pool);
+  if (!spent || actor.shortRest || actor.resting) return;
   const limits = resourceLimitsOf(world, actor);
   if (!limits || !limitOf(limits, pool)) return;
   const levels = limits.spellSlots
@@ -57,7 +62,17 @@ export function fontSlots(world: SessionWorld, actor: CreatureRecord, enabled: b
     .flatMap((max, i) =>
       expendedOf(actor.expended, { kind: 'spell-slot', level: i + 1 }) < max ? [i + 1] : [],
     );
-  return levels.length ? levels : undefined;
+  return levels.length ? { levels, spent } : undefined;
+}
+
+export function fontSlots(world: SessionWorld, actor: CreatureRecord, enabled: boolean) {
+  return enabled ? exchangeSlots(world, actor, 'bardic-inspiration')?.levels : undefined;
+}
+
+export function magicSlots(world: SessionWorld, actor: CreatureRecord, enabled: boolean) {
+  if (!enabled) return;
+  const offer = exchangeSlots(world, actor, 'sorcery-points');
+  return offer?.levels.map((level) => ({ level, gain: Math.min(level, offer.spent) }));
 }
 
 /** The limit of one resource, or undefined when the character does not have it. */

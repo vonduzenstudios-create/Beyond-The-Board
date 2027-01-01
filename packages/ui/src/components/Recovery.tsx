@@ -30,6 +30,26 @@ export function FontOfInspiration({
   );
 }
 
+export function FontOfMagic({
+  slots,
+  spend,
+}: {
+  slots: readonly { level: number; gain: number }[];
+  spend: (level: number) => void;
+}) {
+  return (
+    <fieldset class="play__chips">
+      <legend>Font of Magic · Regain Sorcery Points</legend>
+      <small>No action or spell cast. Gains stop at your maximum.</small>
+      {slots.map(({ level, gain }) => (
+        <button key={level} class="chip" type="button" onClick={() => spend(level)}>
+          Spend level {level} slot · +{gain} {gain === 1 ? 'Sorcery Point' : 'Sorcery Points'}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
 export function RecoveryPanel({
   camp,
   combat,
@@ -53,6 +73,12 @@ export function RecoveryPanel({
   const canRoll = missing > 0 && dice.some((d) => d.left);
   return (
     <>
+      {camp.recovery?.magicSlots && !short && !camp.pending && (
+        <FontOfMagic
+          slots={camp.recovery.magicSlots}
+          spend={(level) => combat.recover({ ...base, action: 'font-of-magic', slots: [level] })}
+        />
+      )}
       {camp.recovery?.fontSlots && !short && !camp.pending && (
         <FontOfInspiration
           levels={camp.recovery.fontSlots}

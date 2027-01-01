@@ -1,5 +1,5 @@
 import { CompanionPanel, SensesPanel } from './Camp';
-import { FontOfInspiration } from './Recovery';
+import { FontOfInspiration, FontOfMagic } from './Recovery';
 import { useState } from 'preact/hooks';
 import type { CommandOf, AttackOption } from '@btb/protocol';
 import { describeDice, edgeOf, type DiceRequest } from '@btb/rules';
@@ -1004,6 +1004,23 @@ export function CombatPanel({
                 <PreserveLife key={turn.turnId + '-' + view?.seq} combat={combat} />
               )}
               {turn.divineSpark && <DivineSpark combat={combat} />}
+              {turn.magicSlots && view && (
+                <FontOfMagic
+                  slots={turn.magicSlots}
+                  spend={(level) =>
+                    combat.act({
+                      type: 'CombatAction',
+                      payload: {
+                        characterId: turn.creatureId,
+                        turnId: turn.turnId,
+                        action: 'font-of-magic',
+                        level,
+                        fontSeq: view.seq,
+                      },
+                    })
+                  }
+                />
+              )}
               {turn.fontSlots && view && (
                 <FontOfInspiration
                   levels={turn.fontSlots}
