@@ -354,6 +354,11 @@ export function HelpPanel({
             bearing in view. In first person it also shows which way to turn. Press I again to
             close.
           </dd>
+          <dt>P · Face pin</dt>
+          <dd>
+            Release the walking and arrow keys, then turn once toward a pinned direction in first
+            person. You stay in place.
+          </dd>
           <dt>E · Doors and hatches</dt>
           <dd>
             Face a door to open or close it. Step onto open stairs or a hatch to change floors. You

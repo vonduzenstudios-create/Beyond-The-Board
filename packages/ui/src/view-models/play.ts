@@ -1027,7 +1027,7 @@ const localCell = (position: { x: number; z: number }) => ({
 
 /** A reference to a known square, independent of tactical movement.
  * A wide door may have cells on two sides of an area boundary. */
-export function nearbyGuide(view: PlayerView, actor: string, facing?: string) {
+export function nearbyBearing(view: PlayerView, actor: string, facing?: string) {
   const me = view.creatures.find((c) => c.entityId === actor);
   const here = me && regionAt(view, me.position);
   if (!me || !here) return;
@@ -1041,19 +1041,25 @@ export function nearbyGuide(view: PlayerView, actor: string, facing?: string) {
       if (regionAt(view, { x: cell.col * CELL_UNITS, z: cell.row * CELL_UNITS }) !== here) continue;
       const x = cell.col - origin.col,
         y = cell.row - origin.row;
-      if (x === 0 && y === 0) return 'Here';
+      if (x === 0 && y === 0) return { label: 'Here', heading: undefined };
       const distance = Math.max(Math.abs(x), Math.abs(y)) * FEET_PER_CELL;
       if (best && best.distance <= distance) continue;
       const octant = Math.round((Math.atan2(x, -y) * 4) / Math.PI);
       best = { distance, octant: (octant + 8) % 8 };
     }
     if (!best) return;
-    const label = best.distance + ' ft ' + compass[best.octant];
+    const heading = compass[best.octant]!;
+    const label = best.distance + ' ft ' + heading;
     const from = compass.findIndex((d) => d === facing);
-    if (from < 0) return label;
     const offset = (best.octant - from + 8) % 8;
-    return label + ' · ' + relativeHeadings[offset];
+    return { heading, label: from < 0 ? label : label + ' · ' + relativeHeadings[offset] };
   };
+}
+
+export function nearbyGuide(view: PlayerView, actor: string, facing?: string) {
+  const bearing = nearbyBearing(view, actor, facing);
+  if (!bearing) return;
+  return (other: VisibleObject | PlayerView['creatures'][number]) => bearing(other)?.label;
 }
 
 const relativeHeadings = [

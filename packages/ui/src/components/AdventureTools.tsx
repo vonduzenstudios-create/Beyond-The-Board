@@ -24,6 +24,7 @@ import type { HandoutReader } from '../view-models/adventure';
 import {
   currentRegion,
   groundByRegion,
+  nearbyBearing,
   nearbyGuide,
   objectsHere,
   heldKeys,
@@ -53,12 +54,19 @@ function pinnedDirection(
       : view.objects.find((o) => o.id === pin.id && !o.carriedBy);
   if (!entry) return;
   const compass = facing?.value;
-  const bearing = nearbyGuide(
+  const bearing = nearbyBearing(
     view,
     actor,
     compass?.actor === actor ? compass.heading : undefined,
   )?.(entry);
-  return bearing ? { name: entry.name, bearing } : undefined;
+  if (!bearing) return;
+  const { heading, label } = bearing;
+  const turn = compass?.actor === actor ? compass.face : undefined;
+  return {
+    name: entry.name,
+    bearing: label,
+    face: heading && turn ? () => turn(view, actor, heading) : undefined,
+  };
 }
 
 interface Props {
@@ -134,6 +142,29 @@ export function AdventureTools({
   const [pin, remember] = useState<DirectionPin>();
   const current = pin?.scope === scope && here ? pin : undefined;
   const landmark = pinnedDirection(view, actor, current, facing);
+  const face = landmark?.face;
+  useEffect(() => {
+    if (!face || shortcutsPaused) return;
+    const facePin = (event: KeyboardEvent) => {
+      if (
+        event.key.toLowerCase() !== 'p' ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.repeat ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        handouts.current.value ||
+        (event.target instanceof HTMLElement &&
+          (event.target.isContentEditable || event.target.matches('input,textarea,select')))
+      )
+        return;
+      event.preventDefault();
+      face();
+    };
+    window.addEventListener('keydown', facePin);
+    return () => window.removeEventListener('keydown', facePin);
+  }, [face, shortcutsPaused, handouts]);
   const invalid = !!pin && !landmark;
   useEffect(() => {
     if (invalid) remember((old) => (old === pin ? undefined : old));
@@ -206,6 +237,17 @@ export function AdventureTools({
           <span>
             <strong>{landmark.name}</strong> · {landmark.bearing}
           </span>
+          {face && (
+            <button
+              class="chip"
+              type="button"
+              onClick={face}
+              disabled={shortcutsPaused || !!handouts.current.value}
+              aria-keyshortcuts="P"
+            >
+              P · Face pin
+            </button>
+          )}
           <button class="chip" type="button" onClick={() => remember(undefined)}>
             Clear direction
           </button>
