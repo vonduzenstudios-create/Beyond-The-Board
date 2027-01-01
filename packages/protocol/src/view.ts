@@ -321,6 +321,8 @@ export const EncounterViewSchema = z.object({
       /** Actual cost of a grid step in units of five feet, for the acting player. */
       movementCostFactor: z.number().int().min(1).max(3).optional(),
       halflingNimbleness: z.literal(true).optional(),
+      /** First steps out of a visible foe's reach, for the current controller only. */
+      departureRisks: z.array(GridCellSchema).min(1).max(8).optional(),
       actionUsed: z.boolean(),
       extraAttacks: z.number().int().min(1).max(2).optional(),
       bonusUsed: z.boolean().optional(),

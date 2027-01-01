@@ -1060,10 +1060,20 @@ it.each([true, false])(
       t.ui.view.value = view;
       t.frames(1);
       expect(t.hint.textContent).not.toContain('Difficult ground');
+      const turn = projected.encounter!.turn!;
+      turn.departureRisks = [{ col: 2, row: 2 }];
+      t.ui.view.value = projected;
+      t.frames(1);
+      expect(t.hint.textContent).toContain('Opportunity Attack risk on first step east');
+      turn.movementLeftFeet = 5;
+      t.frames(1);
+      expect(t.hint.textContent).not.toContain('Opportunity Attack');
+      turn.movementLeftFeet = 10;
       projected.encounter!.turn!.yours = false;
       t.ui.view.value = projected;
       t.frames(1);
       expect(t.hint.textContent).toContain('Waiting for your turn');
+      expect(t.hint.textContent).not.toContain('Opportunity Attack');
       expect(t.hint.textContent).not.toContain('Difficult ground');
     }
     expect(t.sent).toHaveLength(0);
@@ -1226,6 +1236,7 @@ it.each([false, true])(
     const turn = ui.view.value!.encounter!.turn!;
     turn.movementLeftFeet = 0;
     turn.tacticalShiftFeet = 15;
+    turn.departureRisks = [{ col: 2, row: 2 }];
     turn.secondWind = 2;
     const submit = vi.fn();
     const combat = createCombatModel({ ui, submit });
@@ -1255,6 +1266,7 @@ it.each([false, true])(
     interaction.hover(ray, 'mouse');
     expect(board.setPathPreview).toHaveBeenLastCalledWith([floor.cell], true);
     expect(ui.tooltip.value?.text).toContain('15 ft available');
+    expect(ui.tooltip.value?.text).not.toContain('Opportunity Attack');
     expect(submit).not.toHaveBeenCalled();
     if (drag) interaction.drop(ray);
     else interaction.select(ray, 'mouse');

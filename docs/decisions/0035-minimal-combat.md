@@ -227,6 +227,15 @@ applies to ranged spell attack rolls (#440). A save, an automatic hit
 or a melee spell attack does not use it. Keep the warning and Half Cover
 on the final typed choice when a player names a single target.
 
+## First step out of reach (#445)
+
+The acting player can receive up to eight adjacent anchors with an
+Opportunity Attack risk. Compute this on the party map, from visible foes
+who can still spend a reaction and see the mover. Send no attacker IDs or
+statistics. This describes a step out of reach only. The controller still
+checks route cost and landing, and the session still resolves each ordinary
+step in sequence. Do not apply the warning to Tactical Shift.
+
 ## Weapon reach feedback (#266)
 
 For the active controller, each weapon can carry optional reach problems against

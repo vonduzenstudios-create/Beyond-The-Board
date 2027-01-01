@@ -638,6 +638,20 @@ export class WalkMode {
       }
       hint += ground.hint;
     }
+    if (
+      !locked &&
+      !tooShort &&
+      turn?.departureRisks &&
+      !turn.disengaged &&
+      !this.pending &&
+      !this.returning
+    ) {
+      const directions = turn.departureRisks
+        .filter((c) => combatStepCost(grid, c, size, factor) <= turn.movementLeftFeet)
+        .map((c) => walkBearing(Math.atan2(standing.col - c.col, standing.row - c.row)));
+      if (directions.length)
+        hint += ' · Opportunity Attack risk on first step ' + directions.join(', ');
+    }
     if (this.returning) {
       this.showHint(hint);
       const target = fitStandingPoint(
