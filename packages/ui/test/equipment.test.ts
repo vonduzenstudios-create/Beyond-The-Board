@@ -176,12 +176,13 @@ it('uses the worn instance at its original index and never sends a gear change t
           controlledBy: 'owner',
           gear,
           recoverableAmmo: 2,
+          keys: canEquip ? ['gate', 'private-lock'] : [],
           canEquip,
           position: { x: 300, y: 0, z: 300 },
         },
       ],
       location: { id: 'field' },
-      objects: [],
+      objects: [{ id: 'gate', kind: 'door', name: 'East gate', state: 'locked', cells: [] }],
       journal: [],
       queue: [],
       transcript: [],
@@ -227,6 +228,10 @@ it('uses the worn instance at its original index and never sends a gear change t
         .find((b) => b.textContent?.includes('Recover ammunition'))!
         .click(),
     );
+    const keys = () => host.querySelector('[aria-label="Carried keys"]');
+    expect(keys()!.textContent).toContain('Key to East gate');
+    expect(keys()!.textContent).toContain('1 key · Lock outside this view');
+    expect(keys()!.textContent).not.toContain('private-lock');
     expect(sent[1]).toEqual({
       type: 'RecoverAmmunition',
       payload: { characterId: 'hero', seq: 23 },
@@ -243,6 +248,7 @@ it('uses the worn instance at its original index and never sends a gear change t
     const inventory = () =>
       [...host.querySelectorAll('button')].find((b) => b.textContent === 'Inventory')!;
     await act(() => inventory().click());
+    expect(keys()).toBeNull();
     await act(() => pack().querySelector('summary')!.click());
     expect(pack().textContent).toContain('Holy Water × 0');
     const use = () => pack().querySelector('button')!;

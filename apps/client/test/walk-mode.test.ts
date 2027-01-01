@@ -243,6 +243,14 @@ it('shows the same projected door that E selects and follows changes while stand
   expect(t.useDoor).toHaveBeenCalledExactlyOnceWith('oak', 'hero-1');
   expect(show('open')).toContain('E · Close Oak gate');
   expect(show('locked')).toContain('Oak gate · Locked');
+  const actor = view.creatures.find((c) => c.entityId === 'hero-1')!;
+  actor.keys = ['oak'];
+  expect(show('locked')).toContain('E · Draft unlock · Oak gate');
+  t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'e', repeat: false }));
+  expect(t.useDoor).toHaveBeenCalledTimes(2);
+  expect(t.useDoor).toHaveBeenLastCalledWith('oak', 'hero-1');
+  actor.keys = [];
+  expect(show('locked')).not.toContain('Draft unlock');
   expect(show('open', true)).toContain('Walk through Oak gate');
   expect(t.hint.textContent).not.toContain('E ·');
   t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'ArrowRight' }));

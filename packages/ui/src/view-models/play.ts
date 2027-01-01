@@ -1026,7 +1026,19 @@ export function objectsHere(view: PlayerView, actor: string | undefined) {
   );
 }
 
+/** ADR 0023. Only show key matches for the focused character.
+ * A key may have no matching object in this projection. Never display its id. */
+export function heldKeys(view: PlayerView, actor: string | undefined) {
+  if (!actor || actor !== view.you.characterIds[0]) return [];
+  return (
+    view.creatures.find((c) => c.entityId === actor && c.controlledBy === view.you.playerId)
+      ?.keys ?? []
+  );
+}
+
 export function doorAction(view: PlayerView, actor: string | undefined, door: VisibleObject) {
+  if (door.state === 'locked' && heldKeys(view, actor).includes(door.id))
+    return 'Draft unlock · ' + door.name;
   if (door.state === 'locked') return door.name + ' (locked)';
   if (door.state !== 'open' && door.state !== 'broken') return 'Open ' + door.name;
   if (door.state === 'open') return 'Close ' + door.name;
@@ -1498,6 +1510,13 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         return;
       }
       if (door.state === 'locked') {
+        if (!cross && heldKeys(current, actor).includes(door.id)) {
+          if (model.prepareAction('I unlock the ' + door.name.toLowerCase() + ' with my key.')) {
+            chosenTargets.value = [id];
+            ui.notify('Unlock drafted. Review it before sending.');
+          } else ui.notify('Finish the current action before drafting an unlock.');
+          return;
+        }
         ui.notify('Locked. Tell the GM how you want to get through.');
         return;
       }
