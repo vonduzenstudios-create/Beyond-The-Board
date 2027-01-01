@@ -547,6 +547,53 @@ describe('the visible tabletop faces', () => {
       expect(plan.map((d) => d.kept)).toEqual([true, false]);
     }
   });
+  it.each([
+    [3, 14, 14, 3],
+    [3, 14, 3, 3],
+    [3, 3, 3, 3],
+  ] as const)(
+    'marks only the selected d20 in %i, %i keeping %i plus a d4 of %i (#595)',
+    (a, b, keep, bonus) => {
+      const dice: CombatDice = {
+        ...roll,
+        rawDice: [
+          { sides: 20, value: a },
+          { sides: 20, value: b },
+          { sides: 4, value: bonus },
+        ],
+        kept: [keep, bonus],
+        total: roll.modifierTotal + keep + bonus,
+      };
+      for (const floor of [undefined, { x: 0, z: 0, side: 4 * CELL }]) {
+        const plan = planThrow(dice, cosmeticRandom(117), floor);
+        expect(plan.map((d) => d.kept)).toEqual([a === keep, b === keep, false]);
+        expect(plan.map((d) => d.tie)).toEqual([a === b, a === b, false]);
+        expect(plan[2]!.caption).toBe('BONUS ' + plan[2]!.shape.name);
+        expect(plan[0]!.caption).toBe(a === b ? 'TIE' : a === keep ? 'KEPT' : plan[0]!.shape.name);
+        expect(
+          plan.map(
+            (d) =>
+              resultFace(d.shape, visualOrientation(d.trajectory.finalOrientation(), d.symmetry))
+                .label,
+          ),
+        ).toEqual([a, b, bonus]);
+      }
+    },
+  );
+  it('leaves ordinary or inconsistent pools unmarked (#595)', () => {
+    for (const kept of [
+      [7, 17, 2],
+      [7, 3],
+      [4, 2],
+    ]) {
+      const plan = planThrow(
+        { ...roll, rawDice: [...roll.rawDice, { sides: 4, value: 2 }], kept },
+        cosmeticRandom(122),
+      );
+      expect(plan.every((d) => !d.kept && !d.tie && d.caption === d.shape.name)).toBe(true);
+    }
+  });
+
   it('uses committed faces for advantage, disadvantage, ties and 100', () => {
     const faces = (result: CombatDice) =>
       planThrow(result, cosmeticRandom(2026)).map((die) => ({
