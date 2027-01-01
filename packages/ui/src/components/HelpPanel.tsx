@@ -8,6 +8,7 @@ export interface KeyBinding {
 
 export function HelpPanel({
   bindings,
+  renderPercent,
   walkPercent,
   snapTurn,
   lookPercent,
@@ -16,6 +17,7 @@ export function HelpPanel({
   onClose,
 }: {
   readonly bindings: readonly KeyBinding[];
+  readonly renderPercent: UiState['renderPercent'];
   readonly walkPercent: UiState['walkPercent'];
   readonly snapTurn: UiState['snapTurn'];
   readonly lookPercent: UiState['lookPercent'];
@@ -26,6 +28,26 @@ export function HelpPanel({
   return (
     <aside class="help" aria-label="Controls">
       <h2>Controls</h2>
+      <label class="help__pace">
+        Desktop 3D resolution
+        <select
+          class="hud__select"
+          aria-label="Desktop 3D resolution"
+          aria-describedby="render-scale-info"
+          value={String(renderPercent.value)}
+          onChange={(event) => {
+            const percent = Number(event.currentTarget.value);
+            if (percent === 100 || percent === 75 || percent === 50) renderPercent.value = percent;
+          }}
+        >
+          <option value="100">100% · Default</option>
+          <option value="75">75%</option>
+          <option value="50">50%</option>
+        </select>
+      </label>
+      <p id="render-scale-info">
+        Lower settings draw fewer pixels and soften the 3D scene. Menus and text keep their size.
+      </p>
       <label class="help__pace">
         First-person arrow keys
         <select

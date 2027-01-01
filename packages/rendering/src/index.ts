@@ -1,4 +1,4 @@
-export { createRenderer } from './renderer';
+export { createRenderer, desktopPixelRatio } from './renderer';
 export { createSharedMaterials, type SharedMaterials } from './materials';
 export { TabletopScene, PLAYER_SEAT, DESKTOP_VIEW } from './tabletop-scene';
 export { TABLE } from './scene/table';
