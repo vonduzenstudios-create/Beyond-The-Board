@@ -57,6 +57,13 @@ export function rememberEyeLevel(
   return rememberControl(value, storage, 'btb.characterEyeLevel', [false, true]);
 }
 
+export function rememberLookMode(
+  value: UiState['dragLookOnly'],
+  storage: WalkStorage = () => localStorage,
+) {
+  return rememberControl(value, storage, 'btb.dragLookOnly', [false, true]);
+}
+
 export function rememberPointerLook(
   ui: Pick<UiState, 'lookPercent' | 'invertLook'>,
   storage: WalkStorage = () => localStorage,
@@ -259,7 +266,11 @@ export class WalkMode {
       }
     | undefined;
   private paused = false;
-  private walkHint = '';
+  private walkerName = '';
+  private get walkHint() {
+    const look = this.deps.ui.dragLookOnly.value ? 'Drag to look' : 'Esc frees cursor';
+    return `Walking as ${this.walkerName}. WASD to walk · Shift to hurry · E for doors · T to talk · ${look} · F returns to table`;
+  }
   private floor: string | undefined;
   private readonly walker = new Walker();
   private readonly held = new Set<'forward' | 'back' | 'left' | 'right'>();
@@ -308,7 +319,7 @@ export class WalkMode {
     window.addEventListener('pointercancel', () => (this.drag = undefined));
     document.addEventListener('pointerlockchange', () => {
       if (!this.locked) this.mouseLook = false;
-      else if (!this.mouseLook) document.exitPointerLock();
+      else if (!this.mouseLook || deps.ui.dragLookOnly.value) this.releaseMouse();
       this.drag = undefined;
     });
     this.hint = document.createElement('div');
@@ -379,7 +390,16 @@ export class WalkMode {
       else action = 'E · ' + doorAction(view, this.characterId, door);
     }
     const talk = person ? 'T · Talk to ' + person.name : '';
-    return [stairs, action, talk, 'WASD to walk', 'F returns to table'].filter(Boolean).join(' · ');
+    return [
+      stairs,
+      action,
+      talk,
+      'WASD to walk',
+      this.deps.ui.dragLookOnly.value ? 'Drag to look' : '',
+      'F returns to table',
+    ]
+      .filter(Boolean)
+      .join(' · ');
   }
 
   private transition(): void {
@@ -467,7 +487,7 @@ export class WalkMode {
     this.applySky(world);
     // Request capture synchronously while F still carries the browser's user activation.
     if (!view.encounter) this.startMouseLook();
-    this.walkHint = `Walking as ${character.name}. WASD to walk · Shift to hurry · E for doors · T to talk · Esc frees cursor · F returns to table`;
+    this.walkerName = character.name;
     this.showHint(this.walkHint);
     this.hint.hidden = false;
     this.sight.hidden = false;
@@ -536,7 +556,13 @@ export class WalkMode {
       this.exit();
       return;
     }
-    if (view.encounter || typing(document.activeElement) || ui.helpOpen.value) this.releaseMouse();
+    if (
+      ui.dragLookOnly.value ||
+      view.encounter ||
+      typing(document.activeElement) ||
+      ui.helpOpen.value
+    )
+      this.releaseMouse();
     const link = view.companions?.find(
       (c) => c.characterId === character.entityId && c.senses?.active && c.senses.canSee,
     );
@@ -1158,10 +1184,12 @@ export class WalkMode {
     if (!this.walking) return;
     if (this.locked) {
       this.deps.cancelPress();
-      if (e.button === 0 && !this.sharing && !this.deps.ui.helpOpen.value) this.deps.aim?.();
+      if (this.deps.ui.dragLookOnly.value) this.releaseMouse();
+      else if (e.button === 0 && !this.sharing && !this.deps.ui.helpOpen.value) this.deps.aim?.();
       return;
     }
-    // Never let entering mouse look also select, attack, or submit a move.
+    // Reserve plain exploration presses in both modes. They can begin a drag
+    // but must never also select, attack, or submit a move.
     const lock =
       e.button === 0 &&
       e.pointerType === 'mouse' &&
@@ -1170,7 +1198,13 @@ export class WalkMode {
     if (lock) this.deps.cancelPress();
     this.deps.canvas.focus({ preventScroll: true });
     this.deps.canvas.setPointerCapture(e.pointerId);
-    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, travel: 0, lock };
+    this.drag = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      travel: 0,
+      lock: lock && !this.deps.ui.dragLookOnly.value,
+    };
   };
 
   private readonly onPointerUp = (e: PointerEvent): void => {
@@ -1183,6 +1217,7 @@ export class WalkMode {
   };
 
   private startMouseLook(): void {
+    if (this.deps.ui.dragLookOnly.value) return;
     this.mouseLook = true;
     // Sandboxed browsers can deny capture. Hovering the canvas still turns the eye
     // until Escape, without requiring a button or following the cursor over the UI.
@@ -1202,6 +1237,7 @@ export class WalkMode {
     if (
       !this.walking ||
       !this.mouseLook ||
+      this.deps.ui.dragLookOnly.value ||
       this.drag ||
       this.deps.ui.view.value?.encounter ||
       typing(document.activeElement) ||

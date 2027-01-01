@@ -56,6 +56,7 @@ import {
   WalkMode,
   rememberWalkingSpeed,
   rememberSnapTurn,
+  rememberLookMode,
   rememberFieldOfView,
   rememberEyeLevel,
   rememberPointerLook,
@@ -149,6 +150,7 @@ export async function bootstrap({
   rememberFrameLimit(ui.frameLimit);
   rememberWalkingSpeed(ui.walkPercent);
   rememberSnapTurn(ui.snapTurn);
+  rememberLookMode(ui.dragLookOnly);
   rememberFieldOfView(ui.walkFov);
   rememberEyeLevel(ui.characterEyeLevel);
   rememberPointerLook(ui);

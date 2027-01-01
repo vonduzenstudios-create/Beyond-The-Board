@@ -30,6 +30,7 @@ import {
   walkBearing,
   rememberWalkingSpeed,
   rememberSnapTurn,
+  rememberLookMode,
   rememberFieldOfView,
   rememberEyeLevel,
   rememberPointerLook,
@@ -459,6 +460,102 @@ it('remembers both look settings separately and tolerates unavailable storage (#
   expect(prefs.get('btb.lookPercent')).toBe('125');
   off();
 });
+function pointMouse(t: ReturnType<typeof table>, type: string, x = 100, shiftKey = false) {
+  t.target.dispatchEvent(
+    Object.assign(new Event(type), {
+      pointerId: 7,
+      pointerType: 'mouse',
+      button: 0,
+      shiftKey,
+      clientX: x,
+      clientY: 100,
+    }),
+  );
+}
+
+it('keeps the cursor free on entry and clicks, turns on drag and resumes continuous look only on demand (#523)', () => {
+  const request = vi.fn().mockResolvedValue(undefined),
+    t = table(false, request, false);
+  expect(request).toHaveBeenCalledOnce();
+  const exit = vi.fn(() => {
+    Object.assign(document, { pointerLockElement: null });
+  });
+  Object.assign(document, { pointerLockElement: t.target, exitPointerLock: exit });
+  t.ui.dragLookOnly.value = true;
+  expect(moveMouse(t)).toBeCloseTo(0);
+  expect(exit).toHaveBeenCalledOnce();
+  t.walk.exit();
+  request.mockClear();
+  t.walk.enter();
+  t.frames(1);
+  expect(t.hint.textContent).toContain('Drag to look');
+  pointMouse(t, 'pointerdown');
+  pointMouse(t, 'pointerup');
+  expect(t.cancelPress).toHaveBeenCalledOnce();
+  pointMouse(t, 'pointerdown', 100, true);
+  pointMouse(t, 'pointerup', 100, true);
+  expect(t.cancelPress).toHaveBeenCalledOnce();
+  const before = t.scene.camera.quaternion.clone();
+  pointMouse(t, 'pointerdown');
+  pointMouse(t, 'pointermove', 150);
+  pointMouse(t, 'pointerup', 150);
+  t.frames(1);
+  expect(t.scene.camera.quaternion.angleTo(before)).toBeCloseTo(50 * 0.00356);
+  expect(t.cancelPress).toHaveBeenCalledTimes(2);
+  expect(request).not.toHaveBeenCalled();
+  expect(moveMouse(t)).toBeCloseTo(0);
+  t.ui.dragLookOnly.value = false;
+  t.frames(1);
+  expect(moveMouse(t)).toBeCloseTo(0);
+  pointMouse(t, 'pointerdown');
+  pointMouse(t, 'pointerup');
+  expect(request).toHaveBeenCalledOnce();
+  expect(moveMouse(t)).toBeCloseTo(50 * 0.00356);
+  t.ui.dragLookOnly.value = true;
+  t.frames(1);
+  t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+  expect(t.walk.active).toBe(false);
+  expect(t.sent).toEqual([]);
+});
+
+it('leaves a combat click available for targeting in drag mode (#523)', () => {
+  const request = vi.fn().mockResolvedValue(undefined),
+    t = table(true, request, false);
+  t.ui.dragLookOnly.value = true;
+  pointMouse(t, 'pointerdown');
+  pointMouse(t, 'pointerup');
+  expect(t.cancelPress).not.toHaveBeenCalled();
+  expect(request).not.toHaveBeenCalled();
+  expect(moveMouse(t)).toBeCloseTo(0);
+  t.walk.exit();
+});
+
+it('remembers drag look only in this browser and works without storage (#523)', () => {
+  const prefs = new Map([['btb.dragLookOnly', 'invalid']]);
+  const storage = () => ({
+    getItem: (k: string) => prefs.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      prefs.set(k, v);
+    },
+  });
+  const ui = createUiState(),
+    stop = rememberLookMode(ui.dragLookOnly, storage);
+  expect(ui.dragLookOnly.value).toBe(false);
+  ui.dragLookOnly.value = true;
+  stop();
+  expect(prefs.get('btb.dragLookOnly')).toBe('true');
+  const fresh = createUiState(),
+    done = rememberLookMode(fresh.dragLookOnly, storage);
+  expect(fresh.dragLookOnly.value).toBe(true);
+  done();
+  const off = rememberLookMode(fresh.dragLookOnly, () => {
+    throw Error('Storage disabled');
+  });
+  fresh.dragLookOnly.value = false;
+  expect(prefs.get('btb.dragLookOnly')).toBe('true');
+  off();
+});
+
 it('looks without a press even if capture is denied, then frees the pointer on Escape', async () => {
   const request = vi.fn().mockRejectedValue(new Error('denied'));
   const t = table(false, request);

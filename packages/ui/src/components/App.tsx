@@ -130,6 +130,7 @@ export function App({
           frameLimit={ui.frameLimit}
           walkPercent={ui.walkPercent}
           snapTurn={ui.snapTurn}
+          dragLookOnly={ui.dragLookOnly}
           walkFov={ui.walkFov}
           characterEyeLevel={ui.characterEyeLevel}
           lookPercent={ui.lookPercent}

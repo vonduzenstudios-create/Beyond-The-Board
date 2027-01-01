@@ -251,6 +251,9 @@ async function exercise(browser, base) {
   assert.equal(await pace.inputValue(), '100');
   const turning = page.getByRole('combobox', { name: 'First-person arrow keys' });
   assert.equal(await turning.inputValue(), 'smooth');
+  const mouseMode = page.getByRole('combobox', { name: 'First-person mouse', exact: true });
+  assert.equal(await mouseMode.inputValue(), 'continuous');
+  await mouseMode.selectOption('drag');
   const fov = page.getByRole('combobox', { name: 'First-person field of view' });
   assert.equal(await fov.inputValue(), '71');
   const eyeHeight = page.getByRole('combobox', { name: 'First-person eye level' });
@@ -275,6 +278,7 @@ async function exercise(browser, base) {
   assert.equal(await pace.inputValue(), '50');
   assert.equal(await fps.inputValue(), '30');
   assert.equal(await turning.inputValue(), 'snap');
+  assert.equal(await mouseMode.inputValue(), 'drag');
   assert.equal(await fov.inputValue(), '85');
   assert.equal(await eyeHeight.inputValue(), 'character');
   assert.equal(await sensitivity.inputValue(), '75');
@@ -290,6 +294,8 @@ async function exercise(browser, base) {
   const walking = page.locator('.walk-hint');
   await walking.waitFor({ state: 'visible' });
   assert.match(await walking.innerText(), /WASD to walk/);
+  assert.match(await walking.innerText(), /Drag to look/);
+  assert.equal(await page.evaluate(() => document.pointerLockElement === null), true);
   await page.locator('.walk-sight').waitFor({ state: 'visible' });
   const directions = [
     'north',
@@ -517,7 +523,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only',
   );
 }
 

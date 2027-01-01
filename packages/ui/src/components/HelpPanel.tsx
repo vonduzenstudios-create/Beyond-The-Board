@@ -13,6 +13,7 @@ export function HelpPanel({
   frameLimit,
   walkPercent,
   snapTurn,
+  dragLookOnly,
   walkFov,
   characterEyeLevel,
   lookPercent,
@@ -25,6 +26,7 @@ export function HelpPanel({
   readonly frameLimit: UiState['frameLimit'];
   readonly walkPercent: UiState['walkPercent'];
   readonly snapTurn: UiState['snapTurn'];
+  readonly dragLookOnly: UiState['dragLookOnly'];
   readonly walkFov: UiState['walkFov'];
   readonly characterEyeLevel: UiState['characterEyeLevel'];
   readonly lookPercent: UiState['lookPercent'];
@@ -161,6 +163,25 @@ export function HelpPanel({
           eye level. This has no effect on reach or cover.
         </p>
         <label class="help__pace">
+          First-person mouse
+          <select
+            class="hud__select"
+            aria-label="First-person mouse"
+            aria-describedby="walk-mouse-info"
+            value={dragLookOnly.value ? 'drag' : 'continuous'}
+            onChange={(e) => {
+              dragLookOnly.value = e.currentTarget.value === 'drag';
+            }}
+          >
+            <option value="continuous">Continuous · Default</option>
+            <option value="drag">Drag only</option>
+          </select>
+        </label>
+        <p id="walk-mouse-info">
+          Drag only keeps the cursor free. Drag the scene or use the arrow keys to look around. In
+          continuous mode, click the scene to resume mouse look after closing Help.
+        </p>
+        <label class="help__pace">
           First-person arrow keys
           <select
             aria-label="First-person arrow keys"
@@ -263,8 +284,8 @@ export function HelpPanel({
           <dt>F · Walk or return to the table</dt>
           <dd>
             Move with WASD and hold Shift to hurry. Look with the mouse, drag or arrow keys. Click
-            with the crosshair to select a target. Escape frees the cursor. Shift-click picks
-            without capturing the mouse. Combat uses the grid.
+            with the crosshair to select a target while the cursor is captured. Escape releases it.
+            With the cursor free, Shift-click picks. Combat uses the grid.
           </dd>
           <dt>G · One combat step</dt>
           <dd>

@@ -83,7 +83,10 @@ and grid map remain the public fallback and the regression baseline.
   in over the portal while it is captioned and spoken. A paid model's own introduction is later
   work.
 - **Walking.** F walks as your character inside the pack's scene: first person at `eyeHeight`,
-  WASD to move, arrows or drag to look. Outside combat F also starts mouse look, using
+  WASD to move, arrows or drag to look. A local Drag only preference
+  keeps the pointer free and ignores hover. Reserve a plain mouse press for
+  dragging during exploration. Keep Shift-click for picking and leave
+  combat targeting available. In the default mode outside combat F starts mouse look, using
   pointer lock when possible and canvas motion otherwise. Escape frees the cursor. A plain
   click resumes mouse look and Shift-click picks. The hall and
   the mask are put away, ceilings and roofs come back.
