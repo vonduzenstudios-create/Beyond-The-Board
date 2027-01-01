@@ -1225,6 +1225,37 @@ it('arms Tactical Shift for this view only and accepts an explicit destination',
     },
   ]);
 });
+it.each(['hide', 'escape'] as const)(
+  'allows a separate Strength choice for %s during Rage (#545)',
+  async (action) => {
+    const sent = await mountFight((f) => {
+      f.turn!.primalKnowledge = true;
+      f.turn!.canEscape = action === 'escape';
+    });
+    expect(button('Hide behind cover')).toBeDefined();
+    if (action === 'escape') expect(button('Escape · acrobatics')).toBeDefined();
+    else expect(root.textContent).not.toContain('Escape · Strength');
+    const name = action === 'hide' ? 'Hide · Strength (Stealth)' : 'Escape · Strength (Acrobatics)';
+    await act(() => button(name).click());
+    expect(sent).toEqual([
+      {
+        type: 'CombatAction',
+        payload: {
+          characterId: 'c0',
+          turnId: 45,
+          action,
+          primalKnowledge: true,
+          ...(action === 'escape' ? { detail: 'acrobatics' } : {}),
+        },
+      },
+    ]);
+  },
+);
+it('keeps ordinary Hide when Primal Knowledge is absent (#545)', async () => {
+  await mountFight(() => {});
+  expect(root.textContent).not.toContain('Primal Knowledge');
+  expect(button('Hide behind cover')).toBeDefined();
+});
 it.each(['rage', 'extend-rage'] as const)(
   'submits only the offered %s action and its turn (#531)',
   async (action) => {

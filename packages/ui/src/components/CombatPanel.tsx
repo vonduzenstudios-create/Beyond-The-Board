@@ -565,6 +565,19 @@ export function CombatPanel({
         },
       });
   };
+  const primalCheck = (action: 'hide' | 'escape') => {
+    if (turn?.primalKnowledge)
+      combat.act({
+        type: 'CombatAction',
+        payload: {
+          characterId: turn.creatureId,
+          turnId: turn.turnId,
+          action,
+          primalKnowledge: true,
+          ...(action === 'escape' ? { detail: 'acrobatics' } : {}),
+        },
+      });
+  };
   const unarmedOptions = turn && (!turn.actionUsed || !!turn.extraAttacks) && (
     <>
       <small>
@@ -1045,6 +1058,19 @@ export function CombatPanel({
                   <details class="combat__extras">
                     <summary>More actions</summary>
                     <TacticalChoice key={turn.turnId} combat={combat} />
+                    {turn.primalKnowledge && (
+                      <fieldset class="play__chips">
+                        <legend>Primal Knowledge · Use Strength during Rage</legend>
+                        <button type="button" class="chip" onClick={() => primalCheck('hide')}>
+                          Hide · Strength (Stealth)
+                        </button>
+                        {turn.canEscape && (
+                          <button type="button" class="chip" onClick={() => primalCheck('escape')}>
+                            Escape · Strength (Acrobatics)
+                          </button>
+                        )}
+                      </fieldset>
+                    )}
                     {turn.canEscape &&
                       (['athletics', 'acrobatics'] as const).map((skill) => (
                         <button

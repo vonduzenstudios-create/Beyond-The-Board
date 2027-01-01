@@ -399,6 +399,8 @@ export const CombatActionCommandSchema = command(
       'escape',
       'ready-counter',
     ]),
+    /** Choose Strength on Hide or an Acrobatics grapple escape during Rage. */
+    primalKnowledge: z.literal(true).optional(),
     /** A new critical hit on the same turn cannot reuse an earlier selection. */
     criticalMoveId: z.number().int().positive().optional(),
     withdrawId: z.number().int().positive().optional(),

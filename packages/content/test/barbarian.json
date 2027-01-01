@@ -119,11 +119,9 @@
     {
       "level": 3,
       "name": "Primal Knowledge during Rage",
-      "summary": "Certain skill checks can use Strength during Rage.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["combat"]
-      }
+      "summary": "During Rage you can choose Strength to Hide with Stealth or escape a grapple with Acrobatics. Other Primal Knowledge checks are pending.",
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "primal-knowledge" }]
     },
     {
       "level": 4,

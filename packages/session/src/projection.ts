@@ -22,7 +22,7 @@ import {
 } from './combat-tools';
 import { footprintCells, isBloodied, combatSpellRule } from '@btb/rules';
 import { isConscious, profileOf } from './vitality';
-import { activeRage, rageAction, rageDamage } from './rage';
+import { activeRage, canUsePrimalKnowledge, rageAction, rageDamage } from './rage';
 import { changeCost, gearBusy, gearOf, spellSupplies } from './gear';
 import { recoverable } from './ammunition';
 import { combatLoadout, spellAttack } from './combat-magic';
@@ -666,6 +666,9 @@ export function encounterView(
                   hasAttackAlly: hasAttackAlly(world, state, turn.creatureId),
                   ...(blockedAdjacentTargets.length ? { blockedAdjacentTargets } : {}),
                   canEscape: !!effectOn(state, turn.creatureId, 'grapple')?.dc,
+                  ...(!turn.actionUsed && canUsePrimalKnowledge(world, state, turnCreature)
+                    ? { primalKnowledge: true as const }
+                    : {}),
                 }
               : {}),
             actionUsed: turn.actionUsed,
