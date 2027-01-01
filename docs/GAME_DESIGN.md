@@ -64,6 +64,11 @@ For tight corners, open **Help → First-person walking speed** and choose
 The setting scales both walking and hurrying. Turning, collision clearance
 and combat movement costs stay the same. Choose 100% to restore the default.
 
+**Help → First-person field of view** changes how much of the scene fits
+on screen. Choose 60° for a narrower view or 85° for more peripheral
+vision. The default is 71°. This browser remembers the vertical angle.
+Returning to the table restores the tabletop camera.
+
 **Help → First-person arrow keys** switches between smooth keyboard turning
 and a 45° snap on each press of Left or Right. The camera can still look up
 and down smoothly. Mouse look stays continuous in both modes.

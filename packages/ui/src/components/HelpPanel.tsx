@@ -12,6 +12,7 @@ export function HelpPanel({
   frameLimit,
   walkPercent,
   snapTurn,
+  walkFov,
   lookPercent,
   invertLook,
   watchRolls,
@@ -22,6 +23,7 @@ export function HelpPanel({
   readonly frameLimit: UiState['frameLimit'];
   readonly walkPercent: UiState['walkPercent'];
   readonly snapTurn: UiState['snapTurn'];
+  readonly walkFov: UiState['walkFov'];
   readonly lookPercent: UiState['lookPercent'];
   readonly invertLook: UiState['invertLook'];
   readonly watchRolls: UiState['watchRolls'];
@@ -70,6 +72,26 @@ export function HelpPanel({
       </label>
       <p id="render-scale-info">
         Lower settings draw fewer pixels and soften the 3D scene. Menus and text keep their size.
+      </p>
+      <label class="help__pace">
+        First-person field of view
+        <select
+          class="hud__select"
+          aria-label="First-person field of view"
+          aria-describedby="walk-fov-info"
+          value={String(walkFov.value)}
+          onChange={(e) => {
+            const fov = Number(e.currentTarget.value);
+            if (fov === 60 || fov === 71 || fov === 85) walkFov.value = fov;
+          }}
+        >
+          <option value="60">60° · Narrow</option>
+          <option value="71">71° · Default</option>
+          <option value="85">85° · Wide</option>
+        </select>
+      </label>
+      <p id="walk-fov-info">
+        A wider view shows more of your surroundings. This angle is measured vertically.
       </p>
       <label class="help__pace">
         First-person arrow keys

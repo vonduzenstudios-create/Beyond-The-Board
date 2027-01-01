@@ -38,6 +38,13 @@ export function rememberSnapTurn(
   return rememberControl(snap, storage, 'btb.snapTurn', [false, true]);
 }
 
+export function rememberFieldOfView(
+  value: UiState['walkFov'],
+  storage: WalkStorage = () => localStorage,
+) {
+  return rememberControl(value, storage, 'btb.walkFov', [60, 71, 85]);
+}
+
 export function rememberPointerLook(
   ui: Pick<UiState, 'lookPercent' | 'invertLook'>,
   storage: WalkStorage = () => localStorage,
@@ -416,7 +423,7 @@ export class WalkMode {
     if (character.position.heading !== undefined)
       this.walker.yaw = (-character.position.heading * Math.PI) / 180;
     fitStandingPoint(this.walker, scene.board.walkFixtures);
-    camera.fov = 71;
+    camera.fov = this.deps.ui.walkFov.value;
     camera.updateProjectionMatrix();
     this.resetStep();
     this.accepted = character.position;
@@ -509,12 +516,16 @@ export class WalkMode {
       scene.board.setCreatureHidden(eye?.entityId ?? character.entityId);
       this.floor = undefined;
     }
+    // A personal lens affects this camera only. Reapply it if a floor
+    // change or tabletop layout update reset the camera projection.
+    if (scene.camera.fov !== ui.walkFov.value) {
+      scene.camera.fov = ui.walkFov.value;
+      scene.camera.updateProjectionMatrix();
+    }
     // Do not interpolate the eye through the gap between two floor meshes.
     if (this.floor !== world.activeSceneId) {
       this.floor = world.activeSceneId;
       scene.board.setCreatureHidden(eye?.entityId ?? character.entityId);
-      scene.camera.fov = 71;
-      scene.camera.updateProjectionMatrix();
       this.resetStep();
       this.clearInput();
       this.walker.placeAt(

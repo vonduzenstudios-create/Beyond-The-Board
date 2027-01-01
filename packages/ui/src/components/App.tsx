@@ -130,6 +130,7 @@ export function App({
           frameLimit={ui.frameLimit}
           walkPercent={ui.walkPercent}
           snapTurn={ui.snapTurn}
+          walkFov={ui.walkFov}
           lookPercent={ui.lookPercent}
           invertLook={ui.invertLook}
           watchRolls={ui.watchRolls}

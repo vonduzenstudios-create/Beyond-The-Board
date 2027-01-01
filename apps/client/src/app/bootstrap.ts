@@ -55,6 +55,7 @@ import {
   WalkMode,
   rememberWalkingSpeed,
   rememberSnapTurn,
+  rememberFieldOfView,
   rememberPointerLook,
 } from '../walk/walk-mode';
 import { Arrival } from './arrival';
@@ -146,6 +147,7 @@ export async function bootstrap({
   rememberFrameLimit(ui.frameLimit);
   rememberWalkingSpeed(ui.walkPercent);
   rememberSnapTurn(ui.snapTurn);
+  rememberFieldOfView(ui.walkFov);
   rememberPointerLook(ui);
   const content = loadBundledContent(preview ? [preview.adventure] : []);
 
