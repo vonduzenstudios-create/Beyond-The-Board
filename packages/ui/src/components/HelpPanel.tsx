@@ -148,6 +148,11 @@ export function HelpPanel({
           with the crosshair to select a target. Escape frees the cursor. Shift-click picks without
           capturing the mouse. Combat uses the grid.
         </dd>
+        <dt>G · One combat step</dt>
+        <dd>
+          Release WASD. Face a clear square on your turn and check the price beside G · Step. Press
+          G once to move there. Use ordinary walking for stairs.
+        </dd>
         <dt>G · Move past a creature</dt>
         <dd>
           Face a companion and release the walking keys. G · Walk past appears when there is a clear

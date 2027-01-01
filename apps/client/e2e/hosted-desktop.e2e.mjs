@@ -169,6 +169,7 @@ async function exercise(browser, base) {
   const watch = page.getByRole('checkbox', { name: 'Watch public dice on glass' });
   assert.equal(await watch.isChecked(), false);
   await watch.check();
+  await page.getByText('G · One combat step', { exact: true }).waitFor({ state: 'visible' });
   await page.getByText('G · Move past a creature', { exact: true }).waitFor({ state: 'visible' });
   await page.getByText(/G · Walk past appears/).waitFor({ state: 'visible' });
   const resolution = page.getByRole('combobox', { name: 'Desktop 3D resolution' });

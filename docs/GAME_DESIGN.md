@@ -76,6 +76,10 @@ walking keys. **G · Walk past** takes you to the first free square beyond
 them. A willing escort can also let you through. Walls, furniture and
 guards can still block the route. The camera waits for confirmation.
 
+For one precise step in combat, release WASD and face an open square.
+**G · Step** shows the direction and price. Press G once and wait for your
+character to move. Each step needs a fresh press. Use WASD for stairs.
+
 On a combat turn, **G · Move** shows the cost of crossing passable
 creatures. Check the price before pressing G. Normal reactions still
 apply. To choose a detour, return to the board with F.
