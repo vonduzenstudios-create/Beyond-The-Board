@@ -199,11 +199,13 @@ it('recognizes a stale welcome before attempting to use its old single-map paylo
 });
 
 it.each([
-  ['hostile', 15],
-  ['party', 10],
+  ['hostile', 15, false],
+  ['party', 10, false],
+  ['hostile', 15, true],
+  ['party', 15, true],
 ] as const)(
-  'previews a legal Halfling route past larger creatures on the %s side',
-  (faction, cost) => {
+  'previews the full Halfling route past a larger %s creature, cost %i, rough %s (#488)',
+  (faction, cost, rough) => {
     vi.stubGlobal('window', new EventTarget());
     try {
       const { client, ui, session, send } = table(false);
@@ -217,6 +219,21 @@ it.each([
       };
       ui.view.value = {
         ...view,
+        location: {
+          ...view.location,
+          map: {
+            ...view.location.map,
+            ...(rough
+              ? {
+                  difficultTerrain: [
+                    [2, 1],
+                    [2, 2],
+                    [2, 3],
+                  ] as [number, number][],
+                }
+              : {}),
+          },
+        },
         creatures: [
           { ...hero, size: 'small' },
           ...[1, 2, 3].map((row) => ({
@@ -243,10 +260,15 @@ it.each([
       expect(interaction.beginDrag(ray)).toBe(true);
       pick = { kind: 'cell', cell: { col: 3, row: 1 } };
       interaction.hover(ray, 'mouse');
-      expect(ui.tooltip.value?.text).toContain(cost + ' ft to move');
+      expect(ui.tooltip.value?.text).toContain('2 squares · ' + cost + ' ft to move');
+      expect(ui.tooltip.value?.text).toContain('5 ft short');
+      if (cost === 15) expect(ui.tooltip.value?.text).toContain('+5 ft difficult ground');
+      else expect(ui.tooltip.value?.text).not.toContain('difficult ground');
+      expect(ui.tooltip.value?.text).not.toContain('Difficult terrain ·');
       expect(board.setPathPreview).toHaveBeenLastCalledWith(null, false);
       turn.movementLeftFeet = cost;
       interaction.hover(ray, 'mouse');
+      expect(ui.tooltip.value?.text).toContain('0 ft left after moving');
       expect(board.setPathPreview).toHaveBeenLastCalledWith(
         [expect.objectContaining({ col: 2 }), pick.cell],
         true,
@@ -371,7 +393,7 @@ it('previews difficult ground, prevents an unaffordable drop and adds crawling o
     pick = { kind: 'cell', cell: { col: 1, row: 2 } };
     interaction.hover(ray, 'mouse');
     expect(ui.tooltip.value?.text).toContain(
-      'Difficult terrain · Half Cover across this square · 15 ft',
+      'Difficult terrain · Half Cover across this square · 1 square · 15 ft',
     );
     expect(ui.tooltip.value?.text).not.toContain('Opportunity Attack');
     expect(board.setPathPreview).toHaveBeenLastCalledWith(null, false);
@@ -396,7 +418,7 @@ it('previews difficult ground, prevents an unaffordable drop and adds crawling o
     };
     interaction.hover(ray, 'mouse');
     expect(ui.tooltip.value?.text).toContain(
-      'Difficult terrain · Three-Quarters Cover across this square · 15 ft',
+      'Difficult terrain · Three-Quarters Cover across this square · 1 square · 15 ft',
     );
     expect(ui.tooltip.value?.text).not.toContain('Half Cover');
     expect(send).not.toHaveBeenCalled();

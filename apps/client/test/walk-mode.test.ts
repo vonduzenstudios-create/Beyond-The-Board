@@ -1528,6 +1528,7 @@ it.each([
       withdraw ? 'Withdraw' : critical ? 'Remarkable Athlete' : 'Tactical Shift',
     );
     expect(ui.tooltip.value?.text).not.toContain('Opportunity Attack');
+    expect(ui.tooltip.value?.text).toContain(critical || withdraw ? '5 ft unused' : '10 ft unused');
     expect(submit).not.toHaveBeenCalled();
     if (drag) interaction.drop(ray);
     else interaction.select(ray, 'mouse');
@@ -1554,6 +1555,11 @@ it('prices a dragged path against the current turn and cancels it if the turn en
   const turn = ui.view.value!.encounter!.turn!;
   turn.movementLeftFeet = 5;
   turn.movementCostFactor = 2;
+  const view = ui.view.value!;
+  ui.view.value = {
+    ...view,
+    location: { ...view.location, map: { ...view.location.map, difficultTerrain: [[2, 2]] } },
+  };
   const submit = vi.fn();
   const hero = { kind: 'creature', entityId: 'hero-1' };
   const floor = { kind: 'cell', cell: { col: 2, row: 2 } };
@@ -1576,14 +1582,18 @@ it('prices a dragged path against the current turn and cancels it if the turn en
   piece = false;
   interaction.hover(ray, 'mouse');
   expect(board.setPathPreview).toHaveBeenLastCalledWith(null, false);
+  expect(ui.tooltip.value?.text).toContain('Difficult terrain · 1 square · 15 ft to move');
+  expect(ui.tooltip.value?.text).toContain('+5 ft crawling or dragging · +5 ft difficult ground');
+  expect(ui.tooltip.value?.text).toContain('10 ft short');
   interaction.drop(ray);
   expect(submit).not.toHaveBeenCalled();
-  turn.movementLeftFeet = 10;
+  turn.movementLeftFeet = 20;
   piece = true;
   expect(interaction.beginDrag(ray)).toBe(true);
   piece = false;
   interaction.hover(ray, 'mouse');
   expect(board.setPathPreview).toHaveBeenLastCalledWith([floor.cell], true);
+  expect(ui.tooltip.value?.text).toContain('5 ft left after moving');
   turn.turnId++;
   interaction.drop(ray);
   expect(submit).not.toHaveBeenCalled();

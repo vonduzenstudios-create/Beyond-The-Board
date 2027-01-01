@@ -533,14 +533,17 @@ summary:focus-visible {
 }
 
 .tooltip {
-  position: absolute;
+  position: fixed;
   pointer-events: none !important;
   padding: 0.25rem 0.5rem;
   border-radius: 6px;
   background: rgba(10, 8, 6, 0.9);
   border: 1px solid var(--panel-edge);
   font-size: 0.82rem;
-  white-space: nowrap;
+  width: max-content;
+  max-width: min(24rem, calc(50vw - 22px));
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 
 /* Text play (phase 3). */

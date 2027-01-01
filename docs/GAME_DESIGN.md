@@ -82,6 +82,12 @@ look and dragging. **Invert vertical look** makes a downward motion look
 up. Both settings stay in this browser when storage is available. They
 leave arrow keys, walking speed and the tabletop camera alone.
 
+Hover over a destination or drag your miniature in combat to see the number
+of squares and the full movement cost. The total includes the listed extra
+feet for difficult ground, crawling or dragging. Check how much movement
+would remain or how far short the route falls. Unused distance from a
+special move expires when you take it.
+
 A typical combat step costs 5 feet, or 10 feet to enter difficult terrain.
 Crawling or dragging can change the price. Normal exploration has no
 movement budget. Travel lists the number of known difficult squares in

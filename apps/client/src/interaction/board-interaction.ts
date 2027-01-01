@@ -1,7 +1,7 @@
 import type { PointerIntentHandlers, PointerSource } from '@btb/input';
 import type { CreatureView, PlayerView } from '@btb/protocol';
 import type { BoardPick, BoardView } from '@btb/rendering';
-import { movementPreview } from './movement-preview';
+import { movementPreview, routePrice } from './movement-preview';
 import {
   cellKey,
   cellsEqual,
@@ -180,10 +180,7 @@ export class BoardInteraction implements PointerIntentHandlers {
             : cover
               ? 'Half Cover across this square · '
               : '') +
-          path.costFeet +
-          ' ft to move · ' +
-          this.budget(view.encounter.turn) +
-          ' ft available' +
+          routePrice(path, turn, this.budget(turn), !!this.shift?.shifting.value) +
           (risky ? ' · First step may provoke an Opportunity Attack' : ''),
         x: this.pointer.x,
         y: this.pointer.y,
