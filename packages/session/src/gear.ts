@@ -1,5 +1,5 @@
 import { type CreatureTemplate, startingEquipmentProblems } from '@btb/content';
-import { armorChangeCost, type EquipmentRecord } from '@btb/rules';
+import { armorChangeCost, healerKitUses, type EquipmentRecord } from '@btb/rules';
 import type { CreatureRecord, SessionState } from './state';
 import { requireTemplate, type SessionWorld } from './world';
 
@@ -51,7 +51,7 @@ export function equippedTemplate(world: SessionWorld, actor: CreatureRecord): Cr
   };
 }
 
-/** Only worn flags and ammunition counters can change. Do not let restores inject items,
+/** Only worn flags and ammunition or kit counters can change. Do not let restores inject items,
  * edit quantities, or use another creature's identifiers. */
 export function gearProblems(world: SessionWorld, actor: CreatureRecord): string[] {
   const gear = actor.gear;
@@ -72,6 +72,8 @@ export function gearProblems(world: SessionWorld, actor: CreatureRecord): string
   )
     return ['Equipment differs from the character’s original items.'];
   for (const stack of gear) {
+    if (stack.kitSpent !== undefined && (healerKitUses(stack) ?? -1) < 0)
+      return ['Invalid Healer’s Kit count.'];
     if (stack.spent === undefined && stack.fired === undefined) continue;
     const definition = world.content.items.get(stack.item);
     if (

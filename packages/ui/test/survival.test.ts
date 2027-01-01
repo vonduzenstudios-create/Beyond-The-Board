@@ -30,6 +30,33 @@ it('sends the projected rescuer and sequence and offers recovery only to the own
     targetId: 'down',
     seq: 42,
   });
+  const withKit = (kitSpent: number) =>
+    ({
+      ...view,
+      creatures: [
+        patient,
+        {
+          entityId: 'helper',
+          name: 'Ally',
+          gear: [{ item: 'healers-kit', quantity: 1, kitSpent }],
+        },
+      ],
+    }) as unknown as PlayerView;
+  draw(withKit(9));
+  expect(root.querySelectorAll('button')).toHaveLength(2);
+  expect(root.textContent).toContain('Healer’s Kit (1 left) · No check · Utilize action');
+  expect(root.textContent).toContain('Medicine DC 10');
+  root.querySelector('button')!.click();
+  expect(survival).toHaveBeenLastCalledWith({
+    action: 'use-kit',
+    characterId: 'helper',
+    targetId: 'down',
+    seq: 42,
+  });
+  draw(withKit(10));
+  expect(root.querySelectorAll('button')).toHaveLength(1);
+  expect(root.textContent).not.toContain('Healer’s Kit');
+  expect(root.textContent).toContain('Medicine DC 10');
   const stable = {
     ...patient,
     rescuers: [],

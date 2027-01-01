@@ -1,4 +1,5 @@
 import type { PlayerView } from '@btb/protocol';
+import { healerKitUses } from '@btb/rules';
 import type { CombatModel } from '../view-models/combat';
 
 export function SurvivalPanel({
@@ -56,6 +57,29 @@ export function SurvivalPanel({
                     Roll next death save
                   </button>
                 )}
+                {c.rescuers?.map((id) => {
+                  const helper = view.creatures.find((other) => other.entityId === id);
+                  const uses =
+                    helper?.gear?.reduce((sum, e) => sum + (healerKitUses(e) ?? 0), 0) ?? 0;
+                  return uses > 0 ? (
+                    <button
+                      key={'kit-' + id}
+                      class="button button--small"
+                      type="button"
+                      onClick={() =>
+                        combat.survival({
+                          seq,
+                          characterId: id,
+                          action: 'use-kit',
+                          targetId: characterId,
+                        })
+                      }
+                    >
+                      {helper?.name} · Stabilize · Healer’s Kit ({uses} left) · No check
+                      {view.encounter ? ' · Utilize action' : ''}
+                    </button>
+                  ) : null;
+                })}
                 {c.rescuers?.map((id) => (
                   <button
                     key={id}

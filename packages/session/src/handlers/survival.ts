@@ -1,4 +1,5 @@
-import { resolveRoll } from '@btb/rules';
+import { healerKitUses, resolveRoll } from '@btb/rules';
+import { gearOf } from '../gear';
 import { clearPath } from '../combat';
 import { activity, effectOn, combatSkillCheck, virtualDice } from '../combat-tools';
 import { isCreatureVisibleToParty } from '../knowledge';
@@ -51,10 +52,35 @@ export const survivalAction: CommandDefinition<'SurvivalAction'> = {
     if (p.seq !== state.lastSeq || state.attention || state.casting || !state.gameMasterId)
       return reject('not-now', 'Check the current situation before acting.');
     const events: PendingEvent[] = [];
-    if (p.action === 'stabilize') {
+    if (p.action === 'stabilize' || p.action === 'use-kit') {
       const target = p.targetId && state.creatures[p.targetId];
       if (!target || !canStabilize(world, state, actor, target))
         return reject('not-now', 'Choose a dying ally within reach while you can act.');
+      if (p.action === 'use-kit') {
+        const carried = gearOf(world, actor);
+        const kit = carried.find((e) => (healerKitUses(e) ?? 0) > 0);
+        if (!kit) return reject('not-now', 'No Healer’s Kit uses left.');
+        events.push({
+          type: 'EquipmentChanged',
+          audience: { kind: 'party' },
+          payload: {
+            characterId: actor.entityId,
+            endsSpell: false,
+            label: 'Spends one Healer’s Kit use',
+            gear: carried.map((e) => (e === kit ? { ...e, kitSpent: (e.kitSpent ?? 0) + 1 } : e)),
+          },
+        });
+        if (state.encounter)
+          events.push(
+            activity(state, actor.entityId, 'uses a Healer’s Kit to stabilize', {
+              cost: 'action',
+              targetId: target.entityId,
+            }),
+          );
+        const hours = recoveryHours(state, events);
+        events.push(survivalEvent(target, { status: 'stable', hours }, 'First aid · Healer’s Kit'));
+        return accept(...events);
+      }
       const request = combatSkillCheck(world, state, actor, 'medicine');
       const total = resolveRoll(request, virtualDice(state, request, events)).total;
       if (state.encounter)

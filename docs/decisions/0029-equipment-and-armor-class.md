@@ -158,6 +158,15 @@ leaves a pack intact and prevents using an empty loose stack. Existing saves
 need no changes. Record a new portion only after the previous supply runs
 out, matching the existing Spells control. There is no new source of items.
 
+## Healer’s Kit (#421)
+
+Protocol 50 adds a First aid choice. Stabilization, the Utilize action
+in combat and one kit use resolve together. The session selects the first
+nonempty stack in equipment order. Each kit in a stack starts with ten uses.
+Store kitSpent alongside its stable instance identifier. Missing counters
+mean a full kit. Validate the item type and maximum on restore. The kit retains
+its catalog weight. The controller sees the balance, others see the first aid.
+
 ## Original consequences
 
 - No change to protocol, saves, session state, GM context or existing adventure content. Wren and

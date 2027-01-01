@@ -117,6 +117,15 @@ async function exercise(browser, base) {
   await sword.waitFor({ state: 'visible' });
   assert.match(await sword.innerText(), /Choose Graze in Spellbook/);
   await attacks.locator('summary').click();
+  const equipment = page
+    .locator('.play__drawer .sheet__section')
+    .filter({ has: page.getByText('Equipment', { exact: true }) })
+    .first();
+  await equipment.locator('summary').click();
+  const kit = equipment.locator('li').filter({ hasText: 'Healer’s Kit' });
+  await kit.waitFor({ state: 'visible' });
+  assert.match(await kit.innerText(), /10 kit uses remaining/);
+  await equipment.locator('summary').click();
   const tracker = page.locator('.play__drawer .tracker').first();
   const hp = tracker.locator('.tracker__value').first();
   const original = (await hp.innerText()).trim();
@@ -243,7 +252,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses',
   );
 }
 
