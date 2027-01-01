@@ -1,5 +1,5 @@
 import type { CreatureView, PlayerView } from '@btb/protocol';
-import { footprintCells } from '@btb/rules';
+import { footprintCells, GRID_STEP_COST_FEET } from '@btb/rules';
 import {
   anchorCellAt,
   findPath,
@@ -9,7 +9,38 @@ import {
   withOccupiedTerrain,
   type GridCell,
   type GridMap,
+  type PathResult,
 } from '@btb/spatial';
+
+type Turn = NonNullable<NonNullable<PlayerView['encounter']>['turn']>;
+function costFactor(turn: Turn) {
+  return turn.movementCostFactor ?? (turn.prone ? 2 : 1);
+}
+
+/** Use the price of the actual preview. Its grid already accounts for
+ * passable enemies and only charges overlapping terrain once. */
+export function routePrice(
+  path: PathResult,
+  turn: Turn,
+  budget: number,
+  protectedMove: boolean,
+): string {
+  const steps = path.cells.length;
+  const base = steps * GRID_STEP_COST_FEET;
+  const penalty = base * (costFactor(turn) - 1);
+  const terrain = path.costFeet - base - penalty;
+  const left = budget - path.costFeet;
+  return [
+    steps + (steps === 1 ? ' square' : ' squares'),
+    path.costFeet + ' ft to move',
+    ...(penalty > 0 ? ['+' + penalty + ' ft crawling or dragging'] : []),
+    ...(terrain > 0 ? ['+' + terrain + ' ft difficult ground'] : []),
+    budget + ' ft available',
+    left < 0
+      ? -left + ' ft short'
+      : left + (protectedMove ? ' ft unused' : ' ft left after moving'),
+  ].join(' · ');
+}
 
 /** Use the active player's projected board for both cameras. */
 export function movementPreview(view: PlayerView, mover: CreatureView, map: GridMap) {
@@ -45,7 +76,7 @@ export function movementPreview(view: PlayerView, mover: CreatureView, map: Grid
         footprint: size,
         impassable,
         noStopping,
-        ...(turn ? { combatCostFactor: turn.movementCostFactor ?? (turn.prone ? 2 : 1) } : {}),
+        ...(turn ? { combatCostFactor: costFactor(turn) } : {}),
       }),
   };
 }
