@@ -10407,6 +10407,221 @@ describe('SRD combat actions', () => {
     });
   });
 
+  describe('Bane (#623)', () => {
+    function setup(seed = 1) {
+      const choices = cleric.character.choices;
+      const result = magic(
+        {
+          ...cleric,
+          character: {
+            ...cleric.character,
+            choices: {
+              ...choices,
+              'cleric.prepared': choices['cleric.prepared'].map((id) =>
+                id === 'command' ? 'bane' : id,
+              ),
+            },
+          },
+        },
+        false,
+        seed,
+      );
+      const { t, turn } = result;
+      const view = () => PlayerViewSchema.parse(t.session.projectFor('host')).encounter!;
+      const spell = () => view().spells!.find((s) => s.id === 'bane')!;
+      const group = (targets: string[], level = 1) =>
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            action: 'cast',
+            spellId: 'bane',
+            characterId: 'hero-1',
+            turnId: turn.turnId,
+            source: spell().source,
+            targets,
+            level,
+          },
+        });
+      return { ...result, view, spell, group };
+    }
+    it('requires unique visible enemies and clear sight before spending anything', () => {
+      const { t, spell, group } = setup();
+      expect(spell()).toMatchObject({ level: 1, limit: 3, concentration: true, rangeFeet: 30 });
+      expect(spell().targets?.slice().sort()).toEqual(['rat-1', 'rat-2']);
+      const before = t.state;
+      t.rejected(group(['hero-2']), 'unknown-target');
+      t.rejected(group(['rat-1', 'rat-1']), 'not-now');
+      expect(t.state).toBe(before);
+      t.ok(condition(t, 'hero-1', 'blinded'));
+      expect(spell().unavailable).toContain('sight');
+      t.rejected(group(['rat-1']), 'not-now');
+      expect(t.state.encounter?.turn?.actionUsed).toBe(false);
+    });
+    it('ends the previous Bane before the new save so a recast cannot penalize itself', () => {
+      const { t, cast, turn, spell } = setup();
+      const copy = SessionStateSchema.parse(t.state);
+      copy.encounter!.effects = [
+        {
+          kind: 'bane',
+          creatureId: 'hero-1',
+          targetId: 'rat-1',
+          duration: 10,
+          round: copy.encounter!.round,
+          concentration: true,
+        },
+      ];
+      const recast = createGameSession(t.session.world, copy);
+      const result = recast.submit(
+        playerIssuer('host'),
+        {
+          id: 'recast',
+          type: 'CombatAction',
+          payload: {
+            action: 'cast',
+            characterId: 'hero-1',
+            turnId: turn.turnId,
+            spellId: 'bane',
+            targetId: 'rat-1',
+            source: spell().source,
+            level: 1,
+          },
+        },
+        t.now,
+      );
+      expect(result.outcome).toBe('accepted');
+      t.ok(cast('bane', 'rat-1'));
+      // Both casts use the same one d20. The recast must not draw an extra d4.
+      expect(recast.getState().rng).toEqual(t.state.rng);
+      expect(recast.getState().encounter?.effects).toEqual(t.state.encounter?.effects);
+    });
+    it('rolls independent saves, maintains only failures, and ends the whole casting together', () => {
+      let resisted = 0,
+        affected = 0;
+      for (let seed = 1; seed <= 12 && (!resisted || !affected); seed++) {
+        const { t, bundle, group, view, turn } = setup(seed);
+        const before = t.state;
+        const result = t.ok(group(['rat-1', 'rat-2'], 2));
+        const events = result.batches.flatMap((b) => b.events).map((r) => r.event);
+        expect(events.reduce(applyEvent, before)).toEqual(t.state);
+        const saves = events.flatMap((e) =>
+          e.type === 'CombatActionTaken' && e.payload.label.startsWith('Charisma save ')
+            ? [e.payload]
+            : [],
+        );
+        expect(saves.map((s) => s.creatureId)).toEqual(['rat-1', 'rat-2']);
+        expect(view().turn).toMatchObject({ actionUsed: true, slotUsed: true });
+        expect(t.state.creatures['hero-1']!.expended?.spellSlots).toEqual({ '2': 1 });
+        const fight = t.state.encounter!;
+        for (const choice of saves) {
+          const foe = t.state.creatures[choice.creatureId]!;
+          const spell = fight.effects?.find(
+            (e) => e.targetId === foe.entityId && e.kind === 'bane',
+          );
+          const held = !choice.label.includes('resists');
+          const attack = attackRollRequest(
+            t.session.world,
+            t.state,
+            foe,
+            t.state.creatures['hero-1']!,
+            findAttack(t.session.world, foe, 'bite')!,
+          );
+          expect(!!attack.bane).toBe(held);
+          const check = savingThrowRequest(t.session.world, t.state, foe, 'strength');
+          expect(typeof check !== 'string' && !!check.bane).toBe(held);
+          expect(!!spell).toBe(held);
+          if (!held) {
+            resisted++;
+            continue;
+          }
+          affected++;
+          expect(spell).toMatchObject({ duration: 10, concentration: true, creatureId: 'hero-1' });
+          expect(effectsAtTurn(fight, 'hero-1', spell!.round + 9)).toContainEqual(spell);
+          expect(effectsAtTurn(fight, 'hero-1', spell!.round + 10)).not.toContainEqual(spell);
+        }
+        const restored = restoreSession(
+          JSON.parse(JSON.stringify(createSaveFile(t.session))),
+          bundle,
+        );
+        expect(restored.ok && restored.session.getState()).toEqual(t.state);
+        if (fight.effects?.some((e) => e.kind === 'bane')) {
+          expect(view().turn?.concentration).toBe('bane');
+          t.ok(
+            t.player('host', {
+              type: 'CombatAction',
+              payload: {
+                characterId: 'hero-1',
+                turnId: turn.turnId,
+                action: 'drop-concentration',
+              },
+            }),
+          );
+          expect(t.state.encounter!.effects?.some((e) => e.kind === 'bane')).toBeFalsy();
+        } else expect(view().turn?.concentration).toBeUndefined();
+      }
+      expect(resisted).toBeGreaterThan(0);
+      expect(affected).toBeGreaterThan(0);
+    });
+    it('rolls one Bane d4 alongside Bless and keeps a natural 20 on a manual attack', () => {
+      const { t } = setup();
+      const state = SessionStateSchema.parse(t.state),
+        world = t.session.world;
+      const hero = state.creatures['hero-1']!,
+        foe = state.creatures['rat-1']!;
+      const fight = state.encounter!;
+      const base = {
+        targetId: hero.entityId,
+        round: fight.round,
+        concentration: true,
+        duration: 10,
+      };
+      fight.effects = [
+        { ...base, kind: 'bless', creatureId: 'hero-2' },
+        { ...base, kind: 'bane', creatureId: 'rat-1' },
+        { ...base, kind: 'bane', creatureId: 'rat-2' },
+      ];
+      const club = findAttack(world, hero, 'club')!;
+      const request = attackRollRequest(world, state, hero, foe, club);
+      expect(request.terms.map((s) => s.sides)).toEqual([20, 4, 4]);
+      expect(combatSkillCheck(world, state, hero, 'athletics').terms.map((s) => s.sides)).toEqual([
+        20,
+      ]);
+      fight.roll = {
+        rollId: state.lastSeq,
+        kind: 'attack',
+        creatureId: hero.entityId,
+        attackId: club.id,
+        attackName: club.name,
+        targetId: foe.entityId,
+        request,
+        deadlineAt: null,
+      };
+      const events = resolveCombatRoll(
+        world,
+        state,
+        {
+          method: 'manual',
+          dice: [
+            { sides: 20, value: 20 },
+            { sides: 4, value: 2 },
+            { sides: 4, value: 4 },
+          ],
+        },
+        'player',
+        0,
+      );
+      if ('problem' in events) throw Error(events.problem);
+      const roll = events.find((e) => e.type === 'AttackRolled');
+      if (roll?.type !== 'AttackRolled') throw Error('Missing attack');
+      expect(roll.payload).toMatchObject({
+        hit: true,
+        critical: true,
+        bane: true,
+        kept: [20, 2, 4],
+        total: 18 + roll.payload.modifierTotal,
+      });
+    });
+  });
+
   describe('Protection from Poison (#571)', () => {
     const id = 'protection-from-poison',
       actor = 'hero-1',

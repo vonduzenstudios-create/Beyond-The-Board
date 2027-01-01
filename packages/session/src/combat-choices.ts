@@ -355,6 +355,7 @@ export function spellChoices(
   // still needs a sight line for spells that specify a visible target.
   const needsSight = [
     'blindness-deafness',
+    'bane',
     'hold-person',
     'command',
     'healing-word',

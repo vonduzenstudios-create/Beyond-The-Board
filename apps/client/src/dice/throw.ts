@@ -145,19 +145,21 @@ export function* planThrowSteps(
         tie,
         set,
         caption:
-          i === result.mindIndex
-            ? 'MIND d10'
-            : set
-              ? kept
-                ? set + ' KEPT'
-                : 'SET ' + set
-              : tie
-                ? 'TIE'
-                : kept
-                  ? 'KEPT'
-                  : choice && i >= 2
-                    ? 'BONUS ' + die.shape.name
-                    : die.shape.name,
+          result.bane && i === result.rawDice.length - 1
+            ? 'BANE −d4'
+            : i === result.mindIndex
+              ? 'MIND d10'
+              : set
+                ? kept
+                  ? set + ' KEPT'
+                  : 'SET ' + set
+                : tie
+                  ? 'TIE'
+                  : kept
+                    ? 'KEPT'
+                    : choice && i >= 2
+                      ? 'BONUS ' + die.shape.name
+                      : die.shape.name,
       };
     });
   } finally {

@@ -145,6 +145,17 @@ export function combatSpellRule(
       );
     case 'mage-armor':
       return effect(5, 'Unarmored ally · base AC 13 + Dex · 8 hours');
+    // SRD 5.2.1 p. 112. Pick a group of visible foes.
+    case 'bane':
+      return effect(
+        30,
+        'Up to ' + (level + 2) + ' foes · Charisma save · −1d4 on attacks and saves · 1 minute',
+        {
+          kind: 'condition',
+          limit: level + 2,
+          concentration: true,
+        },
+      );
     case 'bless':
       return effect(30, 'Add 1d4 to attacks and saves · 1 minute', {
         limit: level + 2,

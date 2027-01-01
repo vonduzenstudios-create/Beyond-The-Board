@@ -117,6 +117,41 @@ export function cast(
     return invalid('Out of reach. Choose delivery through your familiar.');
   const groupProblem = !area && spellGroupProblem(rule, ids);
   if (groupProblem) return invalid(groupProblem);
+  if (id === 'bane') {
+    // Stop the caster's old concentration before rolling. A recast
+    // cannot penalize the saves against its replacement.
+    events.push(activity(state, creatureId, label, spend));
+    const casting = applyPending(state, events);
+    for (const tid of ids) {
+      const check = save(world, casting, casting.creatures[tid]!, 'charisma', dc, events);
+      events.push(
+        activity(
+          state,
+          tid,
+          'Charisma save ' +
+            check.total +
+            ' vs DC ' +
+            dc +
+            (check.success ? ' · resists Bane' : ' · Bane · −1d4 on attacks and saves'),
+          {
+            saveSource: creatureId,
+            ...(!check.success
+              ? {
+                  effect: {
+                    ...base,
+                    kind: 'bane' as const,
+                    targetId: tid,
+                    concentration: true,
+                    duration: 10,
+                  },
+                }
+              : {}),
+          },
+        ),
+      );
+    }
+    return accept(...events);
+  }
   if (id === 'protection-from-poison') {
     return accept(
       ...events,

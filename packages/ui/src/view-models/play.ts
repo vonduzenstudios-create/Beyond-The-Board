@@ -130,6 +130,7 @@ export interface RollPrompt {
   /** Weapon dice per alternative. Any dice after both sets apply once. */
   readonly savageSetSize?: number;
   readonly greatWeaponFighting?: true;
+  readonly bane?: true;
   readonly tacticalMind?: true;
   /** The check's adjudication; for a combat roll (ADR 0035), its roll id. */
   readonly adjudicationId: number;
@@ -1348,6 +1349,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
           ? { savageSetSize: combatRoll.request.terms[0]!.count }
           : {}),
         ...(combatRoll.request.greatWeaponFighting ? { greatWeaponFighting: true as const } : {}),
+        ...(combatRoll.request.bane ? { bane: true as const } : {}),
         modifiers: combatRoll.request.modifiers.map((m) => ({ label: m.label, value: m.value })),
         advantage: advantageOf(combatRoll.request),
         edges: (combatRoll.request.edges ?? []).map((e) => ({ effect: e.effect, label: e.label })),

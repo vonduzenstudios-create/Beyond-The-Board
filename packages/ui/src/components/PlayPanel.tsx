@@ -668,7 +668,16 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
             {prompt.slots.map((sides, index) => {
               const value = values[index] ?? '';
               const n = prompt.savageSetSize;
-              const group = !n ? '' : index < n ? 'Set A' : index < 2 * n ? 'Set B' : 'Extra';
+              const group =
+                prompt.bane && index === prompt.slots.length - 1
+                  ? 'Bane'
+                  : !n
+                    ? ''
+                    : index < n
+                      ? 'Set A'
+                      : index < 2 * n
+                        ? 'Set B'
+                        : 'Extra';
               const number = n && index < 2 * n ? (index % n) + 1 : index + 1 - 2 * (n ?? 0);
               return (
                 <label

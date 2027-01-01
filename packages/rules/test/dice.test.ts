@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   abilityModifier,
   consequenceWithinBound,
+  combatSpellRule,
+  spellGroupProblem,
   describeDice,
   DiceRequestSchema,
   diceSlots,
@@ -22,6 +24,56 @@ const persuasionWithAdvantage: DiceRequest = {
 };
 
 describe('resolveRoll (ADR 0019)', () => {
+  it('limits Bane to three distinct targets plus one per higher level (#623)', () => {
+    const four = ['a', 'b', 'c', 'd'];
+    expect(spellGroupProblem(combatSpellRule('bane', 1, 3)!, four)).toContain('up to 3');
+    expect(spellGroupProblem(combatSpellRule('bane', 2, 3)!, four)).toBeUndefined();
+    expect(spellGroupProblem(combatSpellRule('bane', 3, 5)!, [...four, 'e'])).toBeUndefined();
+    expect(spellGroupProblem(combatSpellRule('bane', 2, 3)!, ['a', 'a'])).toContain('only once');
+  });
+  it('subtracts the Bane die once, retaining physical faces, kept d20 and other bonuses (#623)', () => {
+    const request = DiceRequestSchema.parse({
+      purpose: 'attack',
+      bane: true,
+      terms: [
+        { count: 2, sides: 20, keep: { which: 'highest', count: 1 } },
+        { count: 1, sides: 4 },
+        { count: 1, sides: 4 },
+      ],
+      modifiers: [{ label: 'Ability', value: 2, provenance: 'srd-5.2.1' }],
+    });
+    expect(diceSlots(request)).toEqual([20, 20, 4, 4]);
+    expect(describeDice(request)).toBe('2d20 (keep highest 1) + 1d4 − 1d4 (Bane)');
+    const dice = [
+      { sides: 20, value: 2 },
+      { sides: 20, value: 20 },
+      { sides: 4, value: 1 },
+      { sides: 4, value: 4 },
+    ] as const;
+    expect(manualDiceProblem(request, dice.slice(0, -1))).toBeTruthy();
+    const result = resolveRoll(request, dice);
+    expect(result.terms.map((t) => t.kept)).toEqual([[20], [1], [4]]);
+    expect(result).toMatchObject({ modifierTotal: 2, total: 19 });
+    expect(DiceRequestSchema.safeParse({ ...request, purpose: 'damage' }).success).toBe(false);
+    expect(
+      DiceRequestSchema.safeParse({ ...request, terms: [{ count: 1, sides: 20 }] }).success,
+    ).toBe(false);
+    const save = DiceRequestSchema.parse({
+      purpose: 'saving-throw',
+      bane: true,
+      terms: [
+        { count: 1, sides: 20 },
+        { count: 1, sides: 4 },
+      ],
+      modifiers: [],
+    });
+    expect(
+      resolveRoll(save, [
+        { sides: 20, value: 1 },
+        { sides: 4, value: 4 },
+      ]).total,
+    ).toBe(-3);
+  });
   it('compares adjusted weapon sets before adding other damage dice and preserves every face (#382)', () => {
     const request = DiceRequestSchema.parse({
       purpose: 'damage',

@@ -260,6 +260,13 @@ party member or choose yourself. The spell gives Resistance to the chosen
 damage type while you concentrate, up to an hour in combat. If two people
 cast it on you, only the latest applies while both last.
 
+Ava can prepare **Bane** at a Long Rest. Choose up to three visible
+foes within 30 feet or type “I cast Bane on slot 2 and slot 3.”
+Each higher slot level allows one more foe. A failed Charisma save
+means the foe subtracts a d4 on attacks and saving throws for up to ten
+rounds while Ava concentrates. Look for the minus sign in the combat
+log. The last d4 is the penalty die, even if Bless adds another d4.
+
 Ava’s **Aid** raises current and maximum HP for up to three allies,
 including herself. Choose a slot to see the gain for each target.
 A level 3 cast gives 10 HP to an ally without Aid, or another 5 HP to
