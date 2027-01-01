@@ -26,7 +26,6 @@ the six additional class builds used in tests remain separate.
 - **Recovery** (#637, #639). Level-five Ava can use Spare the Dying in
   combat or through First aid between encounters. The ally stays at zero HP.
   The recovery timer survives saving and reloading.
-
 - **Area spells** (#643). Spellbook and typed casts flag automatic Dexterity
   failures and identify Restrained as a source of Disadvantage. The GitHub
   browser compares Burning Hands and Thunderwave with level-three Eli.
@@ -34,13 +33,17 @@ the six additional class builds used in tests remain separate.
   to named objects. Each camera placement reads the current map transform
   once. Tests cover replacement views, cutaways, doors, collision fixtures,
   moving map frames and the return to a customized tabletop camera.
+- **Spell targeting** (#651, #652). Sacred Flame shows visible Dexterity
+  save effects. Split casts number each ray or dart beside its recipient
+  and initiative slot.
+- **Weapon practice** (#656). Long Rest training explains how to use
+  Cleave on a direct hit and warns when the weapon is missing.
 
-### Next tasks in order
+### Next task
 
-1. [#651](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/651) Show visible Dexterity save effects for Sacred Flame.
-   Keep cover and attack modifiers out of that preview.
-2. [#652](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/652) Show which target receives each ray or dart before
-   confirming a split cast, including repeated targets.
+[#658](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/658)
+Limit the number of path searches for a retreat while keeping the chosen
+exit square, route, movement price and hidden destinations unchanged.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

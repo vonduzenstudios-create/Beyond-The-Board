@@ -383,12 +383,13 @@ train a weapon type before you acquire it.
 Select **Keep current training** to discard your edits. Finish the rest
 to apply them. Training a weapon type leaves your gear unchanged. Check
 the Attacks section to see which weapons you carry and which properties
-apply. Cleave is marked **Sheet only**.
+apply.
 
-For **Cleave**, choose a second foe in initiative or Spellbook, then
-attack one of the listed first targets. Both must be within reach of
-the trained Greataxe or Halberd and within 5 ft of each other. A hit
-allows one extra swing at the second foe. Roll the attack separately.
+For **Cleave**, choose a second foe in initiative or Spellbook before
+making a direct attack against a listed first target. Both must be
+within reach of the trained Greataxe or Halberd and within 5 ft of
+each other. Once per turn, a hit allows one extra swing at the second
+foe. Roll the attack separately.
 You keep any negative ability modifier to the second damage roll.
 The current party starts without those weapons.
 
@@ -614,7 +615,9 @@ merge to main, CI waits for the [official playtest](https://vonduzenstudios-crea
 to serve the matching entry script. It opens the character sheet, checks the
 active class feature label, Nora’s 120 ft Darkvision, Savage Attacker and Greatsword mastery,
 sets five temporary HP, takes seven damage and heals the two HP lost. During
-a Long Rest the browser changes Nora's Javelin training to Quarterstaff,
+a Long Rest the browser previews Greataxe training, checks the Cleave
+instructions and missing equipment warning, then restores Javelin.
+It changes Nora's Javelin training to Quarterstaff,
 discards the change and then repeats it through completion. The Javelin
 stays on the sheet without Slow and the Greatsword keeps Graze. It then
 checks the speed control, reopens Help to verify the choice, switches to
