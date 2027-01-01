@@ -866,6 +866,44 @@ it('requires a choice for Reckless Attack and explains incoming Advantage', asyn
   ]);
   expect(input().checked).toBe(false);
 });
+it.each([true, false])(
+  'applies Trip only to the designated Sneak Attack targets for a typed order (eligible %s)',
+  async (eligible) => {
+    const sent = await mountFight((f) => {
+      f.attacks[1]!.sneak = { dice: 3, targets: ['c1', 'c2'], trip: { dc: 15, targets: ['c2'] } };
+    });
+    await act(() => button('Spellbook').click());
+    const choose = (prefix: string) =>
+      root.querySelector<HTMLInputElement>(
+        'input[aria-label="' + prefix + ' Cunning Strike Trip with Shortbow"]',
+      )!;
+    expect(choose('Use').checked).toBe(false);
+    await act(() => choose('Use').click());
+    expect(root.textContent).toContain('Sneak Attack +2d6 · Trip');
+    expect(root.textContent).toContain('Sneak Attack +3d6');
+    await act(() => button('Spellbook').click());
+    expect(choose('Next attack ·').checked).toBe(true);
+    await draft('I am shooting the wolf.');
+    const list = root.querySelectorAll<HTMLButtonElement>(
+      '[aria-label="Choose attack target"] button',
+    );
+    await act(() => list[eligible ? 1 : 0]!.click());
+    expect(sent).toEqual([
+      {
+        type: 'CombatAttack',
+        payload: {
+          turnId: 45,
+          characterId: 'c0',
+          attackId: 'bow',
+          targetId: eligible ? 'c2' : 'c1',
+          ...(eligible ? { cunningTrip: true } : {}),
+        },
+      },
+    ]);
+    expect(choose('Next attack ·').checked).toBe(false);
+  },
+);
+
 it('shares the Savage Attacker choice, keeps the grip independent and clears both on attack', async () => {
   const sent = await mountFight((f) =>
     Object.assign(f.attacks[0]!, {

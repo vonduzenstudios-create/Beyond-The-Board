@@ -70,6 +70,13 @@ into Uncanny Dodge. A Life Domain Cleric chooses between individual healing
 or damage with Divine Spark and dividing healing with Preserve Life. Both
 use Channel Divinity.
 
+A level-five Rogue can choose **Cunning Strike** with a weapon in initiative
+or Spellbook. Targets marked **Trip** show one fewer Sneak Attack die.
+On a hit that deals damage, a surviving target must make a Dexterity save
+or fall Prone. Use Trip only on direct attacks against Large or smaller
+targets. Poison, Withdraw and Cunning Strike on reactions are unavailable.
+Unarmed Trip remains a different action.
+
 Eli can prepare Burning Hands from his spellbook after a Long Rest. In combat
 select a direction to check the cone, including allies and targets with Half
 Cover. Confirm the cast or type “I cast Burning Hands east.” The host rolls

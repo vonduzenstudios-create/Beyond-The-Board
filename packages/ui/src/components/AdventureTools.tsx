@@ -14,6 +14,7 @@ import {
   shotText,
   DEX_COVER_TEXT,
   masteryHint,
+  sneakText,
   castCommand,
   spellProblem,
   type CombatModel,
@@ -921,8 +922,7 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
                     }}
                   >
                     {label}
-                    {weapon.sneak?.targets.includes(row.creatureId) &&
-                      ' · Sneak Attack +' + weapon.sneak.dice + 'd6'}
+                    {sneakText(weapon, row.creatureId, combat.tripId.value)}
                     {hint}
                   </button>
                 );

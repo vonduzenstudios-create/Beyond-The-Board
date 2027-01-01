@@ -8034,6 +8034,174 @@ describe('SRD rogue combat and actions', () => {
       t.player('host', { type: 'CombatAction', payload: { ...payload, action: 'aim' } });
     return { t, payload, attack, close, aim };
   }
+  describe('Cunning Strike · Trip (#409)', () => {
+    const hero = {
+      ...rogueFive,
+      id: 'hero',
+      character: { ...rogueFive.character, equipment: [{ item: 'shortbow' }, { item: 'arrows' }] },
+    };
+    const bundle = content({
+      creatures: [hero],
+      rat: { ...RAT, combat: { ...(RAT['combat'] as object), hitPoints: 50, initiative: -10 } },
+    });
+    const archer = (seed = 1, scenario = bundle) => {
+      const t = table(seed, scenario);
+      startFight(t);
+      const turnId = t.state.encounter!.turn!.turnId;
+      const payload = { characterId: 'hero-1', turnId, attackId: 'shortbow', targetId: 'rat-1' };
+      const trip = (sneak = true) =>
+        t.player('host', {
+          type: 'CombatAttack',
+          payload: { ...payload, sneak, cunningTrip: true },
+        });
+      const aim = () =>
+        t.ok(
+          t.player('host', {
+            type: 'CombatAction',
+            payload: { characterId: 'hero-1', turnId, action: 'aim' },
+          }),
+        );
+      const bow = () =>
+        PlayerViewSchema.parse(t.session.projectFor('host')).encounter!.attacks.find(
+          (a) => a.attackId === 'shortbow',
+        )!;
+      return { t, trip, aim, bow };
+    };
+    const hit = (t: Table, value: number) =>
+      rollPending(t, {
+        method: 'manual',
+        dice: [
+          { sides: 20, value },
+          { sides: 20, value },
+        ],
+      });
+    const damage = (t: Table, count: number) =>
+      rollPending(t, {
+        method: 'manual',
+        dice: Array.from({ length: count }, () => ({ sides: 6 as const, value: 1 })),
+      });
+    it('requires an eligible Sneak Attack and the grant before reserving any dice', () => {
+      const { t, aim, trip, bow } = archer();
+      expect(bow().sneak).toBeUndefined();
+      t.rejected(trip(), 'not-now');
+      aim();
+      const sneak = bow().sneak;
+      expect(sneak).toMatchObject({ dice: 3, trip: { dc: 15 } });
+      expect(sneak?.trip?.targets).toContain('rat-1');
+      const before = t.state;
+      t.rejected(trip(false), 'not-now');
+      expect(t.state).toEqual(before);
+      t.ok(trip());
+      hit(t, 1);
+      expect(t.state.encounter!.roll).toBeNull();
+      expect(t.state.encounter!.turn?.sneakUsed ?? []).not.toContain('hero-1');
+      expect(t.state.encounter!.effects?.some((e) => e.kind === 'prone')).not.toBe(true);
+      const low = scout();
+      low.t.ok(low.aim());
+      low.t.rejected(
+        low.t.player('host', {
+          type: 'CombatAttack',
+          payload: { ...low.payload, attackId: 'shortbow', targetId: 'rat-1', cunningTrip: true },
+        }),
+        'not-now',
+      );
+      low.t.ok(low.attack('shortbow'));
+      expect(low.t.state.encounter!.roll!.sneakDice).toBe(2);
+    });
+    it.each(['large', 'huge'] as const)(
+      'keeps the size limit and skips the save for a downed %s target',
+      (size) => {
+        const adventure = arena();
+        (adventure.placements as unknown[]).pop();
+        (adventure.encounters as { foes: string[] }[])[0]!.foes = ['rat-1'];
+        const { t, bow, aim, trip } = archer(
+          1,
+          content({
+            adventure,
+            creatures: [hero],
+            rat: {
+              ...RAT,
+              size,
+              combat: { ...(RAT['combat'] as object), hitPoints: 1, initiative: -10 },
+            },
+          }),
+        );
+        aim();
+        expect(bow().sneak?.targets).toContain('rat-1');
+        if (size === 'huge') {
+          expect(bow().sneak?.trip).toBeUndefined();
+          t.rejected(trip(), 'not-now');
+          return;
+        }
+        expect(bow().sneak?.trip?.targets).toEqual(['rat-1']);
+        t.ok(trip());
+        hit(t, 16);
+        const events = damage(t, 3).batches.flatMap((b) => b.events.map((e) => e.event));
+        expect(events.some((e) => e.type === 'DamageDealt' && e.payload.down)).toBe(true);
+        expect(
+          events.some(
+            (e) =>
+              e.type === 'CombatActionTaken' && e.payload.label.includes('Trip · Dexterity save'),
+          ),
+        ).toBe(false);
+      },
+    );
+    it('trades one die before critical doubling and restores the same save after damage', () => {
+      const { t, aim, trip } = archer();
+      aim();
+      t.ok(trip());
+      expect(t.state.encounter!.roll).toMatchObject({ tripDc: 15, sneakDice: 2 });
+      hit(t, 20);
+      const roll = t.state.encounter!.roll!;
+      expect(roll.tripDc).toBe(15);
+      expect(roll.request.terms).toEqual([
+        { sides: 6, count: 2 },
+        { sides: 6, count: 4 },
+      ]);
+      expect(t.state.encounter!.turn?.sneakUsed).toEqual(['hero-1']);
+      expect(t.state.encounter!.effects?.some((e) => e.kind === 'prone')).not.toBe(true);
+      const back = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!back.ok) throw Error(back.problems.join(', '));
+      const result = damage(t, 6);
+      for (const batch of result.batches) back.session.replay(batch);
+      expect(back.session.getState()).toEqual(t.state);
+      const events = result.batches.flatMap((b) => b.events.map((e) => e.event));
+      const first = events.findIndex((e) => e.type === 'DamageDealt');
+      expect(first).toBeGreaterThanOrEqual(0);
+      expect(
+        events.findIndex(
+          (e) =>
+            e.type === 'CombatActionTaken' && e.payload.label.includes('Trip · Dexterity save'),
+        ),
+      ).toBeGreaterThan(first);
+    });
+    it('knocks the target Prone only after a failed Dexterity save', () => {
+      const outcomes = new Set<boolean>();
+      for (let seed = 1; seed <= 24 && outcomes.size < 2; seed++) {
+        const { t, aim, trip } = archer(seed);
+        aim();
+        t.ok(trip());
+        hit(t, 16);
+        expect(t.state.encounter!.roll!.request.terms).toEqual([
+          { sides: 6, count: 1 },
+          { sides: 6, count: 2 },
+        ]);
+        const events = damage(t, 3).batches.flatMap((b) => b.events.map((e) => e.event));
+        const labels = events.flatMap((e) =>
+          e.type === 'CombatActionTaken' && e.payload.label.includes('Trip · Dexterity save')
+            ? [e.payload.label]
+            : [],
+        );
+        expect(labels).toHaveLength(1);
+        const failed = labels[0]!.includes('vs DC 15 fails');
+        expect(
+          !!t.state.encounter!.effects?.some((e) => e.kind === 'prone' && e.targetId === 'rat-1'),
+        ).toBe(failed);
+        outcomes.add(failed);
+      }
+      expect(outcomes.size).toBe(2);
+    });
+  });
   it('allows aiming at a distant foe even when a different enemy cancels the ranged Advantage', () => {
     const { t, attack, aim } = scout(false, false, true);
     const bow = () =>
