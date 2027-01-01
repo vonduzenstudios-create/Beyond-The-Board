@@ -83,14 +83,34 @@ export function walkBearing(yaw: number): string {
 }
 
 /** A deliberate combat step or a straight route past passable occupants.
- * Keep free walking continuous outside combat. Detours and stairs use
- * the board or ordinary walking. */
+ * Outside combat, also allow a deliberate step onto a known stair run.
+ * Never choose a detour, predict the far side or quote a combat stair price. */
 function passageAhead(view: PlayerView, mover: CreatureView, grid: GridMap, bearing: string) {
   if (footprintCells(mover.size) !== 1) return;
   const angle = (bearings.indexOf(bearing) * Math.PI) / 4;
   const dc = Math.round(Math.sin(angle)),
     dr = -Math.round(Math.cos(angle));
   const { from, impassable, noStopping, pathTo } = movementPreview(view, mover, grid);
+  if (!view.encounter && view.location.stairs?.length) {
+    const approach = stairApproach(view, grid, mover);
+    if (approach && approach.tile.col === from.col + dc && approach.tile.row === from.row + dr) {
+      const destination = approach.treads.at(-1)!;
+      const path = pathTo(destination);
+      if (
+        !path ||
+        path.cells.length !== approach.treads.length ||
+        !path.cells.every((cell, i) => cellsEqual(cell, approach.treads[i]!))
+      )
+        return;
+      return {
+        destination,
+        feet: path.costFeet,
+        steps: path.cells.length,
+        line: path.cells,
+        stair: true,
+      };
+    }
+  }
   const line: GridCell[] = [];
   // Allow for four occupied squares (one Gargantuan footprint).
   for (let i = 1; i <= 5; i++) {
@@ -109,7 +129,7 @@ function passageAhead(view: PlayerView, mover: CreatureView, grid: GridMap, bear
     const path = pathTo(cell);
     if (!path || path.cells.length !== i || !path.cells.every((c, j) => cellsEqual(c, line[j]!)))
       return;
-    return { destination: cell, feet: path.costFeet, steps: i, line };
+    return { destination: cell, feet: path.costFeet, steps: i, line, stair: false };
   }
   return undefined;
 }
@@ -780,7 +800,9 @@ export class WalkMode {
       const route = this.passage.route;
       if (route)
         hint += !turn
-          ? ' · G · Walk past · ' + route.steps + ' squares ' + bearing
+          ? route.stair
+            ? ' · G · Take stairs'
+            : ' · G · Walk past · ' + route.steps + ' squares ' + bearing
           : route.steps === 1
             ? route.feet <= turn.movementLeftFeet
               ? ' · G · Step ' + bearing + ' · ' + route.feet + ' ft'
@@ -1008,6 +1030,7 @@ export class WalkMode {
       const route = this.clearPassage(view, actor, this.gridFor(view), last.bearing);
       if (
         !route ||
+        route.stair !== last.route.stair ||
         !cellsEqual(route.destination, last.route.destination) ||
         route.feet !== last.route.feet ||
         (turn && route.feet > turn.movementLeftFeet)
