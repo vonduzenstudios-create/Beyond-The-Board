@@ -7909,6 +7909,28 @@ describe('a companion at 0 Hit Points (review round 3, Codex)', () => {
     t.narrateAndComplete(a);
   }
 
+  it('shows an escorted ally’s Aid bonus only while on the visible party roster (#599)', () => {
+    const t = table(1, bundle);
+    escortSquire(t);
+    startFight(t);
+    const state = SessionStateSchema.parse(t.state);
+    const current = state.creatures['squire']!;
+    expect(current.faction).toBe('neutral');
+    current.aid = 5;
+    state.creatures['rat-1']!.aid = 10;
+    const read = () =>
+      PlayerViewSchema.parse(createGameSession(t.session.world, state).projectFor('host'))
+        .creatures;
+    expect(read().find((c) => c.entityId === 'squire')?.hitPointBonus).toBe(5);
+    expect(read().find((c) => c.entityId === 'rat-1')?.hitPointBonus).toBeUndefined();
+    const slot = state.encounter!.combatants.find((c) => c.creatureId === 'squire')!;
+    slot.fled = true;
+    expect(read().find((c) => c.entityId === 'squire')?.hitPointBonus).toBeUndefined();
+    state.encounter = null;
+    delete current.escortedBy;
+    expect(read().find((c) => c.entityId === 'squire')?.hitPointBonus).toBeUndefined();
+  });
+
   it('stops following its leader once it drops, and stays behind after the fight', () => {
     const t = table(1, bundle);
     escortSquire(t);
