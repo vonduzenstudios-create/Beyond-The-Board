@@ -17,6 +17,7 @@ import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import { TERMS, UNITS_PER_CELL } from '@btb/core';
 import {
   SkillSchema,
+  ENERGY_TYPES,
   skillName,
   footprintCells,
   HALF_COVER_BONUS,
@@ -524,7 +525,7 @@ function actionOrder(
     (sense === 'blindness' ? 'blinded' : sense ? 'deafened' : undefined) ||
     skill ||
     cure ||
-    /^(?:cast|use) (?:command|resistance) (halt|grovel|approach|flee|drop|acid|bludgeoning|cold|fire|lightning|necrotic|piercing|poison|radiant|slashing|thunder) (?:on|at) /.exec(
+    /^(?:cast|use) (?:command|resistance|protection from energy) (halt|grovel|approach|flee|drop|acid|bludgeoning|cold|fire|lightning|necrotic|piercing|poison|radiant|slashing|thunder) (?:on|at) /.exec(
       line,
     )?.[1];
   if (detail && !cure && !skill && !sense) line = line.replace(' ' + detail + ' ', ' ');
@@ -611,6 +612,10 @@ function actionOrder(
   if (spell?.kind === 'command' && !detail)
     return wait(
       'Choose Halt, Grovel, Flee, Approach or Drop. Try “I cast Command Halt on slot 2”.',
+    );
+  if (spell?.id === 'protection-from-energy' && !ENERGY_TYPES.some((type) => type === detail))
+    return wait(
+      'Choose Acid, Cold, Fire, Lightning or Thunder. Try “I cast Protection from Energy fire on myself”.',
     );
   if (spell?.kind === 'resistance' && !detail)
     return wait('Choose a damage type. Try “I cast Resistance piercing on myself”.');

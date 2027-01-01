@@ -2,7 +2,7 @@ import { spiritOf } from '../familiar-link';
 import { tacticalRuling } from './tactical-ruling';
 import { applyPending } from '../adjudication/consequences';
 import type { CommandOf, CombatEffect } from '@btb/protocol';
-import { combatSpellRule, damageRequest, SkillSchema, skillName } from '@btb/rules';
+import { combatSpellRule, damageRequest, ENERGY_TYPES, SkillSchema, skillName } from '@btb/rules';
 import { creatureFootprint } from '../knowledge';
 import { activity, save } from '../combat-tools';
 import { attackRollRequest, moveEvent, rollDeadline } from '../combat';
@@ -127,6 +127,18 @@ export function cast(
     return accept(
       ...events,
       activity(state, creatureId, label + ' · ends ' + cure + ' on', { ...spend, targetId, cure }),
+    );
+  }
+  if (id === 'protection-from-energy') {
+    const detail = ENERGY_TYPES.find((t) => t === p.detail);
+    if (!detail) return invalid('Choose Acid, Cold, Fire, Lightning or Thunder.');
+    return accept(
+      ...events,
+      activity(state, creatureId, label + ' (' + detail + ') on', {
+        ...spend,
+        targetId,
+        effect: { ...base, targetId, kind: id, concentration: true, duration: 600, detail },
+      }),
     );
   }
   if (id === 'guidance' || id === 'protection-from-evil-and-good') {

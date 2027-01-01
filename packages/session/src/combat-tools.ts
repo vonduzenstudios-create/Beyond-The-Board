@@ -30,6 +30,14 @@ import { profileOf, exhaustionPenalty, isConscious } from './vitality';
 import { equippedTemplate } from './gear';
 import { requireTemplate, type SessionWorld } from './world';
 
+/** Equal castings don't combine. Earlier wards can become active again
+ * if the most recent one ends first (SRD 5.2.1 p. 106). */
+export function energyWard(state: SessionState, targetId: string) {
+  return state.encounter?.effects?.findLast(
+    (e) => e.targetId === targetId && e.kind === 'protection-from-energy',
+  );
+}
+
 export function effectOn(state: SessionState, id: string, kind: CombatEffect['kind']) {
   return state.encounter?.effects?.find((e) => e.kind === kind && e.targetId === id);
 }

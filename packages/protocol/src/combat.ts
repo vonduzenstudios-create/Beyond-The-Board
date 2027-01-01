@@ -104,6 +104,7 @@ export const CombatEffectSchema = z.object({
     'bless',
     'sanctuary',
     'shield-of-faith',
+    'protection-from-energy',
     'shield',
     'shield-auto',
     'uncanny-auto',

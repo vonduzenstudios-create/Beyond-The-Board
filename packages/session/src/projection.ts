@@ -16,6 +16,7 @@ import {
 import {
   armorClassOf,
   effectOn,
+  energyWard,
   movementCostFactor,
   halfSpeedFeet,
   hasNimbleness,
@@ -602,6 +603,7 @@ export function encounterView(
             .filter(
               (e) =>
                 e.targetId === c.creatureId &&
+                (e.kind !== 'protection-from-energy' || energyWard(state, c.creatureId) === e) &&
                 !['reaction', 'shield-auto', 'uncanny-auto'].includes(e.kind),
             )
             .filter(
@@ -614,21 +616,23 @@ export function encounterView(
                 i === all.findIndex((v) => v.kind === e.kind),
             )
             .map((e) =>
-              e.kind === 'shield-of-faith'
-                ? 'Shield of Faith · +2 AC'
-                : e.kind === 'rage'
-                  ? 'Rage · physical Resistance · no spells'
-                  : e.kind === 'reckless'
-                    ? 'Reckless Attack · incoming attacks have Advantage'
-                    : e.kind === 'shocking-grasp'
-                      ? 'Shocking Grasp · No Opportunity Attacks until next turn'
-                      : e.kind === 'sap'
-                        ? 'Sap · next attack at Disadvantage'
-                        : e.kind === 'slow'
-                          ? 'Slow · Speed reduced by 10 ft'
-                          : e.kind === 'guidance'
-                            ? 'guidance · ' + e.detail?.replaceAll('-', ' ')
-                            : e.kind.replaceAll('-', ' '),
+              e.kind === 'protection-from-energy'
+                ? 'Protection from Energy · ' + e.detail + ' resistance'
+                : e.kind === 'shield-of-faith'
+                  ? 'Shield of Faith · +2 AC'
+                  : e.kind === 'rage'
+                    ? 'Rage · physical Resistance · no spells'
+                    : e.kind === 'reckless'
+                      ? 'Reckless Attack · incoming attacks have Advantage'
+                      : e.kind === 'shocking-grasp'
+                        ? 'Shocking Grasp · No Opportunity Attacks until next turn'
+                        : e.kind === 'sap'
+                          ? 'Sap · next attack at Disadvantage'
+                          : e.kind === 'slow'
+                            ? 'Slow · Speed reduced by 10 ft'
+                            : e.kind === 'guidance'
+                              ? 'guidance · ' + e.detail?.replaceAll('-', ' ')
+                              : e.kind.replaceAll('-', ' '),
             ),
           ...(creature?.exhaustion ? ['Exhaustion ' + creature.exhaustion] : []),
           ...(creature?.aid ? ['aid'] : []),
