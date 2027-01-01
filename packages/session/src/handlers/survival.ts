@@ -1,13 +1,14 @@
 import { healerKitUses, resolveRoll } from '@btb/rules';
 import { characterBuild } from '@btb/content';
-import { equippedTemplate, gearOf } from '../gear';
+import { equippedTemplate, gearOf, gearBusy } from '../gear';
+import { expendedOf, resourceLimitsOf } from '../resources';
 import { clearPath } from '../combat';
 import { activity, effectOn, combatSkillCheck, virtualDice } from '../combat-tools';
 import { isCreatureVisibleToParty } from '../knowledge';
 import { recoveryHours, rollDeathSave, survivalEvent, survivalOf } from '../survival';
-import { isConscious } from '../vitality';
+import { isConscious, hitPointsOf } from '../vitality';
 import type { CreatureRecord, SessionState } from '../state';
-import type { SessionWorld } from '../world';
+import { requireTemplate, type SessionWorld } from '../world';
 import { accept, reject, type CommandDefinition, type PendingEvent } from './types';
 
 /** Shared with projection. Only adjacent, accessible allies can give first aid. */
@@ -55,6 +56,43 @@ export function canStabilize(
   return clearPath(world, state, actor, target, 'effect', 5);
 }
 
+/** SRD 5.2.1 pp. 53–54. The same pool pays for combat and exploration.
+ * Outside initiative, include only party characters known to the player. */
+export function healingTouch(world: SessionWorld, state: SessionState, actor: CreatureRecord) {
+  if (
+    gearBusy(state, actor) ||
+    actor.faction !== 'party' ||
+    !actor.controlledBy ||
+    !requireTemplate(world, actor.templateId).character?.classes.some(
+      (c) => c.class === 'paladin',
+    ) ||
+    !isConscious(world, actor) ||
+    !characterBuild(equippedTemplate(world, actor), world.content)?.combatFeatures.has(
+      'lay-on-hands',
+    )
+  )
+    return;
+  const max = resourceLimitsOf(world, actor)?.uses.find((r) => r.id === 'lay-on-hands')?.uses ?? 0;
+  const pool = max - expendedOf(actor.expended, { kind: 'uses', resourceId: 'lay-on-hands' });
+  if (pool <= 0) return;
+  const targets = Object.values(state.creatures).flatMap((target) => {
+    if (
+      target.faction !== 'party' ||
+      !target.controlledBy ||
+      target.locationId !== actor.locationId ||
+      target.vanished ||
+      target.exhaustion === 6 ||
+      target.survival?.status === 'dead' ||
+      !isCreatureVisibleToParty(world, state, target) ||
+      !clearPath(world, state, actor, target, 'effect', 5)
+    )
+      return [];
+    const limit = Math.min(pool, hitPointsOf(world, target)?.lost ?? 0);
+    return limit > 0 ? [{ targetId: target.entityId, limit }] : [];
+  });
+  return targets.length ? { pool, targets } : undefined;
+}
+
 export const survivalAction: CommandDefinition<'SurvivalAction'> = {
   issuers: { player: 'any' },
   notPermitted: 'Only players can resolve a character’s death saves.',
@@ -64,6 +102,27 @@ export const survivalAction: CommandDefinition<'SurvivalAction'> = {
       return reject('not-authorized', 'Choose your own character.');
     if (p.seq !== state.lastSeq || state.attention || state.casting || !state.gameMasterId)
       return reject('not-now', 'Check the current situation before acting.');
+    if (p.action === 'lay-on-hands') {
+      const option = healingTouch(world, state, actor);
+      if (!option)
+        return reject(
+          'not-now',
+          'Lay On Hands needs a free Paladin and an injured party member within touch outside combat.',
+        );
+      const target = option.targets.find((t) => t.targetId === p.targetId);
+      if (!target || !p.heal || !Number.isInteger(p.heal) || p.heal < 1 || p.heal > target.limit)
+        return reject(
+          'out-of-bounds',
+          'Choose a listed recipient and spend only the points needed.',
+        );
+      return accept({
+        type: 'LayOnHandsUsed',
+        audience: { kind: 'party' },
+        payload: { characterId: p.characterId, targetId: target.targetId, points: p.heal },
+      });
+    }
+    if (p.heal !== undefined)
+      return reject('out-of-bounds', 'Choose Lay On Hands to spend healing points.');
     const events: PendingEvent[] = [];
     const fastKit = p.action === 'fast-kit';
     if (p.action === 'stabilize' || p.action === 'use-kit' || fastKit) {

@@ -8017,7 +8017,7 @@ describe('a companion at 0 Hit Points (review round 3, Codex)', () => {
 describe('Lay On Hands (#415)', () => {
   const id = 'hero-1',
     ally = 'hero-2';
-  function fight(spent = 0, distant = false) {
+  function outside(spent = 0, distant = false) {
     const adventure = arena();
     if (distant) (adventure['placements'] as { cell: number[] }[])[1]!.cell = [3, 1];
     const bundle = content({ creatures: [paladinData()], adventure });
@@ -8043,6 +8043,89 @@ describe('Lay On Hands (#415)', () => {
           },
         }),
       );
+    const view = (who = 'host') =>
+      PlayerViewSchema.parse(t.session.projectFor(who)).creatures.find((c) => c.entityId === id)
+        ?.healingTouch;
+    const use = (targetId: string, heal: number, who = 'host', seq = t.state.lastSeq) =>
+      t.player(who, {
+        type: 'SurvivalAction',
+        payload: { characterId: id, targetId, heal, seq, action: 'lay-on-hands' },
+      });
+    return { t, bundle, view, use };
+  }
+  it('shares touch healing and points across exploration, saves and combat (#628)', () => {
+    const { t, bundle, use, view } = outside(16);
+    expect(view('guest')).toBeUndefined();
+    expect(view()?.pool).toBe(9);
+    expect(view()?.targets).toEqual(
+      expect.arrayContaining([
+        { targetId: id, limit: 6 },
+        { targetId: ally, limit: 9 },
+      ]),
+    );
+    const before = t.state;
+    t.rejected(use(ally, 2, 'guest'), 'not-authorized');
+    t.rejected(use(ally, 1, 'host', before.lastSeq - 1), 'not-now');
+    t.rejected(use(id, 7), 'out-of-bounds');
+    t.rejected(use(ally, 10), 'out-of-bounds');
+    t.rejected(use('rat-1', 1), 'out-of-bounds');
+    expect(t.state).toEqual(before);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    for (const result of [t.ok(use(ally, 2)), t.ok(use(id, 6))])
+      for (const batch of result.batches) saved.session.replay(batch);
+    expect(saved.session.getState()).toEqual(t.state);
+    expect(t.state.creatures[ally]!.survival).toBeUndefined();
+    expect(t.state.creatures[ally]!.expended?.hitPointsLost).toBe(10);
+    expect(t.state.creatures[id]!.expended?.uses).toEqual({ 'lay-on-hands': 24 });
+    expect(view()).toEqual({ pool: 1, targets: [{ targetId: ally, limit: 1 }] });
+    t.rejected(use(id, 1), 'out-of-bounds');
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!restored.ok) throw Error(restored.problems.join(', '));
+    expect(restored.session.getState()).toEqual(t.state);
+    startFight(t);
+    expect(view()).toBeUndefined();
+    expect(t.session.projectFor('host').encounter!.turn?.layOnHands?.pool).toBe(1);
+    t.rejected(use(ally, 1), 'not-now');
+  });
+  it('withholds out of reach, exhausted and unavailable healing choices (#628)', () => {
+    const { t, use, view } = outside(19, true);
+    expect(view()?.targets).toEqual([{ targetId: id, limit: 6 }]);
+    t.rejected(use(ally, 1), 'out-of-bounds');
+    t.ok(use(id, 6));
+    expect(view()).toBeUndefined();
+    t.rejected(use(id, 1), 'not-now');
+    const down = outside();
+    down.t.ok(
+      down.t.player('host', {
+        type: 'CorrectCharacterResource',
+        payload: {
+          characterId: id,
+          resource: { kind: 'hit-points' },
+          expended: resourceLimitsOf(down.t.session.world, down.t.state.creatures[id]!)!
+            .hitPointMaximum,
+        },
+      }),
+    );
+    expect(down.view()).toBeUndefined();
+    down.t.rejected(down.use(ally, 1), 'not-now');
+  });
+  it('offers help to stable characters and declines to revive the dead (#628)', () => {
+    const { t, bundle } = outside();
+    const save = createSaveFile(t.session);
+    for (const survival of [{ status: 'stable', hours: 3 }, { status: 'dead' }] as const) {
+      const state = SessionStateSchema.parse(t.state);
+      state.creatures[ally]!.survival = survival;
+      const copy = restoreSession({ ...save, state }, bundle);
+      if (!copy.ok) throw Error(copy.problems.join(', '));
+      const helper = copy.session.projectFor('host').creatures.find((c) => c.entityId === id)!;
+      expect(helper.healingTouch?.targets.some((row) => row.targetId === ally)).toBe(
+        survival.status === 'stable',
+      );
+    }
+  });
+  function fight(spent = 0, distant = false) {
+    const { t, bundle } = outside(spent, distant);
     startFight(t);
     const turnId = t.state.encounter!.turn!.turnId;
     const view = (who = 'host') =>

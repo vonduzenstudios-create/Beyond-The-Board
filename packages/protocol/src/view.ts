@@ -96,6 +96,15 @@ export const CreatureViewSchema = z.object({
   /** Characters controlled by the recipient who can help this ally right now. */
   rescuers: z.array(ContentIdSchema).optional(),
   fastKitRescuers: z.array(ContentIdSchema).optional(),
+  /** Controller-only healing choices outside initiative. */
+  healingTouch: z
+    .object({
+      pool: z.number().int().positive(),
+      targets: z
+        .array(z.object({ targetId: ContentIdSchema, limit: z.number().int().positive() }))
+        .min(1),
+    })
+    .optional(),
   canResolveSurvival: z.literal(true).optional(),
   hitDiceUsed: z.array(z.number().int()).optional(),
   exhaustion: z.number().int().min(0).max(6).optional(),

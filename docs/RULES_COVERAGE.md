@@ -346,8 +346,10 @@ Channel Divinity use and a Long Rest resets all four pools.
 The neutral Paladin can spend Lay On Hands points as a Bonus Action in
 combat to heal self or a visible ally within touch. Each point restores
 one missing HP. Five more points can end Poisoned, even at full HP.
-The playable roster is unchanged. Out-of-combat use, Divine Smite, Find
-Steed, Blessed Warrior and oath powers remain separate.
+Outside combat, First aid (#628) offers the same pool to heal a wounded
+player character within touch. See [the event and limits](decisions/0035-minimal-combat.md#lay-on-hands-415).
+The playable roster is unchanged. Divine Smite, Find Steed, Blessed
+Warrior and oath powers remain separate.
 
 ## Ranger and Paladin preparation (#542)
 

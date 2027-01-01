@@ -2,7 +2,7 @@ import { adventureAt } from './world';
 import { canUseTacticalMind } from './adjudication/resolution';
 import { knownGate } from './handlers/arrival';
 import { survivalOf } from './survival';
-import { canStabilize } from './handlers/survival';
+import { canStabilize, healingTouch } from './handlers/survival';
 import { offersFor } from './offers';
 import { campFor } from './handlers/rest';
 import { companionFor } from './handlers/familiar';
@@ -193,6 +193,7 @@ function projectLocation(
           ? recoverable(world, creature).count
           : 0;
       const survival = survivalOf(world, creature);
+      const touch = gear ? healingTouch(world, state, creature) : undefined;
       const rescuersFor = (fastKit = false) =>
         survival?.status === 'dying'
           ? player.characterIds.filter((id) => {
@@ -213,6 +214,7 @@ function projectLocation(
           ? { canEquip: true as const }
           : {}),
         ...(survival ? { survival } : {}),
+        ...(touch ? { healingTouch: touch } : {}),
         ...(survival &&
         survival.status !== 'dead' &&
         creature.controlledBy === playerId &&
@@ -1120,6 +1122,10 @@ export function projectEventFor(
     case 'EquipmentChanged':
       return creatureVisible(event.payload.characterId) &&
         state.creatures[event.payload.characterId]?.controlledBy === playerId
+        ? event
+        : undefined;
+    case 'LayOnHandsUsed':
+      return creatureVisible(event.payload.characterId) && creatureVisible(event.payload.targetId)
         ? event
         : undefined;
     case 'SurvivalResolved':

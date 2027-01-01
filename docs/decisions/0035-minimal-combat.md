@@ -234,6 +234,12 @@ cost, Bonus Action, healing and optional cure in one event. Restore
 consciousness through the usual healing path. There is no roll or spell
 slot. A Long Rest restores all points (SRD 5.2.1 pp. 53–54).
 
+Protocol 89 (#628) uses First aid outside initiative. The controlling
+player chooses a party character within touch and how many points
+to spend. The session checks the current sequence, availability, range,
+missing HP and points again. A single LayOnHandsUsed event pays from
+the same pool and applies healing. Conditions still end with combat.
+
 ## Personal sight on an attack (#417)
 
 For an otherwise legal attack, check the attacker's view of the target
