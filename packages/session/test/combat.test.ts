@@ -8098,6 +8098,90 @@ describe('a companion at 0 Hit Points (review round 3, Codex)', () => {
   });
 });
 
+describe('Spare the Dying in First aid (#639)', () => {
+  const characterId = 'hero-1',
+    targetId = 'hero-2';
+  function outside(
+    which: typeof clericFive | typeof cleric = clericFive,
+    distance = 6,
+    wall = false,
+  ) {
+    const adventure = arena();
+    (adventure['placements'] as { cell: number[] }[])[1]!.cell = [1 + distance, 2];
+    if (wall)
+      (adventure['locations'] as { map: { layout: string[] } }[])[0]!.map.layout[2] = '#A#AAAABB#';
+    const actor = {
+      ...which,
+      id: 'hero',
+      character: { ...which.character, equipment: [{ item: 'club' }] },
+    };
+    const bundle = content({ creatures: [actor], adventure });
+    const t = table(1, bundle);
+    t.ok(
+      t.player('guest', {
+        type: 'CorrectCharacterResource',
+        payload: { characterId: targetId, resource: { kind: 'hit-points' }, expended: 12 },
+      }),
+    );
+    const view = (who = 'host') =>
+      PlayerViewSchema.parse(t.session.projectFor(who)).creatures.find(
+        (c) => c.entityId === targetId,
+      );
+    const use = (who = 'host', seq = t.state.lastSeq) =>
+      t.player(who, {
+        type: 'SurvivalAction',
+        payload: { action: 'spare-the-dying', characterId, targetId, seq },
+      });
+    return { t, bundle, view, use };
+  }
+  it('uses the prepared spell range independently of adjacent first aid and keeps the rolled timer', () => {
+    const { t, bundle, view, use } = outside();
+    expect(view()?.spareRescuers).toEqual([characterId]);
+    expect(view()?.rescuers).toBeUndefined();
+    expect(view('guest')?.spareRescuers).toBeUndefined();
+    const before = t.state;
+    t.rejected(use('guest'), 'not-authorized');
+    t.rejected(use('host', before.lastSeq - 1), 'not-now');
+    expect(t.state).toEqual(before);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    const result = t.ok(use());
+    for (const batch of result.batches) saved.session.replay(batch);
+    expect(saved.session.getState()).toEqual(t.state);
+    const timer = view()?.survival;
+    if (timer?.status !== 'stable') throw Error('Expected a stable ally');
+    expect([1, 2, 3, 4]).toContain(timer.hours);
+    expect(view()?.spareRescuers).toBeUndefined();
+    expect(t.state.creatures[targetId]?.expended?.hitPointsLost).toBe(12);
+    expect(t.state.creatures[characterId]).toEqual(before.creatures[characterId]);
+    const after = t.state;
+    t.rejected(use(), 'not-now');
+    expect(t.state).toEqual(after);
+    const restored = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    expect(restored.ok && restored.session.getState()).toEqual(after);
+  });
+  it('keeps the combat action mandatory, including when the caster has an unused action', () => {
+    const { t, view, use } = outside(clericFive, 1);
+    expect(view()?.spareRescuers).toEqual([characterId]);
+    startFight(t);
+    expect(view()?.spareRescuers).toBeUndefined();
+    t.rejected(use(), 'not-now');
+    expect(t.session.projectFor('host').encounter?.turn?.actionUsed).toBeFalsy();
+  });
+  it('requires the cantrip, a clear path and a target within range', () => {
+    for (const { t, view, use } of [
+      outside(cleric, 1),
+      outside(clericFive, 7),
+      outside(clericFive, 2, true),
+    ]) {
+      expect(view()?.spareRescuers).toBeUndefined();
+      const before = t.state;
+      t.rejected(use(), 'not-now');
+      expect(t.state).toEqual(before);
+    }
+  });
+});
+
 describe('Lay On Hands (#415)', () => {
   const id = 'hero-1',
     ally = 'hero-2';

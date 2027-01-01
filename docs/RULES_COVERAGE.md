@@ -667,6 +667,9 @@ In combat, use a Magic action to make a dying party character Stable.
 The range starts at 15 ft and doubles at levels 5, 11 and 17.
 An already Stable ally keeps their existing recovery time.
 
+Between fights, **First aid** also offers the cantrip to its caster
+under the same targeting and recovery rules (#639, SRD 5.2.1 p. 163).
+
 **Choosing a mastery (#335).** Use the checkbox above initiative or in
 Spellbook. Choose a target on the board, in the list or with an attack
 command. The choice applies to one matching attack. Changing weapons or

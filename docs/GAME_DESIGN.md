@@ -490,6 +490,10 @@ Spellbook or type “I cast Spare the Dying on slot 2.” This cantrip
 costs an action and leaves the ally Stable and unconscious at 0 HP.
 It uses no spell slot, kit or Medicine check.
 
+If combat ends while an ally is still dying, Ava can use that same
+cantrip from **First aid**. She can help from up to 30 ft away if
+the path is clear. Switching panels cannot bypass a combat action.
+
 The neutral Paladin can also spend Lay On Hands points through First
 aid between fights. Select HP and confirm the cost for yourself or a
 wounded party character within touch. The same points pay for healing

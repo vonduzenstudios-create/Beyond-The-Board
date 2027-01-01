@@ -2,7 +2,7 @@ import { adventureAt } from './world';
 import { canUseTacticalMind } from './adjudication/resolution';
 import { knownGate } from './handlers/arrival';
 import { survivalOf } from './survival';
-import { canStabilize, healingTouch } from './handlers/survival';
+import { canSpare, canStabilize, healingTouch } from './handlers/survival';
 import { offersFor } from './offers';
 import { campFor } from './handlers/rest';
 import { companionFor } from './handlers/familiar';
@@ -206,6 +206,13 @@ function projectLocation(
           : [];
       const rescuers = rescuersFor();
       const fastKitRescuers = state.encounter ? rescuersFor(true) : [];
+      const spareRescuers =
+        !state.encounter && survival?.status === 'dying'
+          ? player.characterIds.filter((id) => {
+              const actor = state.creatures[id];
+              return actor?.controlledBy === playerId && canSpare(world, state, actor, creature);
+            })
+          : [];
       return {
         ...(gear ? { gear } : {}),
         ...(supplies?.length ? { spellSupplies: supplies } : {}),
@@ -226,6 +233,7 @@ function projectLocation(
           : {}),
         ...(rescuers.length ? { rescuers } : {}),
         ...(fastKitRescuers.length ? { fastKitRescuers } : {}),
+        ...(spareRescuers.length ? { spareRescuers } : {}),
         entityId: creature.entityId,
         templateId: creature.templateId,
         name: creature.name ?? template.name,
