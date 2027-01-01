@@ -262,7 +262,10 @@ export function HelpPanel({
             Opportunity Attacks still apply.
           </dd>
           <dt>I · Inspect surroundings</dt>
-          <dd>Open Nearby to review known people, objects and exits. Press I again to close.</dd>
+          <dd>
+            Open Nearby to review known people, objects and exits. Choose Pin direction to keep one
+            bearing in view. Press I again to close.
+          </dd>
           <dt>E · Doors and hatches</dt>
           <dd>
             Face a door to open or close it. Step onto open stairs or a hatch to change floors. You

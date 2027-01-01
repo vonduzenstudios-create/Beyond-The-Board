@@ -329,6 +329,13 @@ The list updates when you change characters or rooms. In first person this
 also releases the cursor. Looking here leaves doors, action drafts and
 targets alone. Press **I** again to close.
 
+Use **Pin direction** under a description to keep one name, distance
+and direction beside the adventure controls when Nearby closes. It
+updates as you move and stays visible when you switch cameras. Choose
+**Clear direction** to remove it. Leaving the area, changing characters
+or losing sight of the entry clears it. This is a local reminder.
+It never walks your character or selects a target for an action.
+
 The direction beside a name matches the first-person compass. The distance
 is an estimate across the grid to the nearest listed square in this area.
 A door can have a different direction on each side. **Here** means your
