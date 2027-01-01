@@ -68,6 +68,10 @@ A level-five Wizard who prepares Lightning Bolt can aim along any of eight
 compass directions. The preview extends up to 20 squares. Check for allies
 before confirming, or type “I cast Lightning Bolt northeast.”
 
+With Fireball prepared, pick a listed combatant’s square as the center,
+or type “I cast Fireball at 4, 2.” Check the highlighted blast before
+confirming. Even the caster can be hit within the 20 ft radius.
+
 The [combat tests](../packages/session/test/combat.test.ts) cover costs,
 pending rolls and restored saves. The [controls tests](../packages/ui/test/combat-controls.test.ts)
 cover selections and commands. The [walking tests](../apps/client/test/walk-mode.test.ts)

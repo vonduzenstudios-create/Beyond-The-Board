@@ -9,6 +9,7 @@ export interface SpellRule {
     | 'cube'
     | 'cone'
     | 'line'
+    | 'sphere'
     | 'shield'
     | 'condition'
     | 'command'
@@ -113,6 +114,15 @@ export function combatSpellRule(
       });
     case 'misty-step':
       return effect(30, 'Teleport to a visible empty space', { kind: 'teleport', bonus: true });
+    case 'fireball':
+      return {
+        kind: 'sphere',
+        mode: 'area',
+        type: 'fire',
+        rangeFeet: 150,
+        dice: { count: level + 5, die: 6 },
+        summary: '20 ft radius · ' + (level + 5) + 'd6 fire · Dex save for half',
+      };
     case 'lightning-bolt':
       return {
         kind: 'line',

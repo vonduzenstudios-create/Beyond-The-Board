@@ -6515,6 +6515,86 @@ describe('SRD combat actions', () => {
     }
     expect(t.state.creatures['rat-2']!.expended?.hitPointsLost).toBeUndefined();
   });
+  function fireball(wall = false) {
+    const adventure = arena();
+    const room = (adventure.locations as { map: { layout: string[] } }[])[0]!;
+    if (wall) room.map.layout[2] = '#AAAA#ABB#';
+    const placements = adventure.placements as { cell: number[] }[];
+    placements[1]!.cell = [3, 2];
+    placements[2]!.cell = [4, 2];
+    placements[3]!.cell = [6, 2];
+    const { t, bundle, turn } = magic(
+      wizardFive,
+      false,
+      1,
+      false,
+      { ...RAT, combat: { ...(RAT['combat'] as object), hitPoints: 50 } },
+      adventure,
+    );
+    const option = PlayerViewSchema.parse(t.session.projectFor('host')).encounter!.spells!.find(
+      (s) => s.id === 'fireball',
+    )!;
+    const blast = option.areas!.find((a) => a.direction === 'at 4, 2')!;
+    const cast = (detail: string, level = 3) =>
+      t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          characterId: 'hero-1',
+          turnId: turn.turnId,
+          action: 'cast',
+          source: option.source,
+          spellId: option.id,
+          detail,
+          level,
+        },
+      });
+    return { t, bundle, blast, option, cast };
+  }
+  it('limits Fireball centers and rays to the known map and includes the point of origin (#396)', () => {
+    const { t, blast, option, cast } = fireball(true);
+    expect(option.kind).toBe('sphere');
+    expect(blast.cells).toContainEqual({ col: 4, row: 2 });
+    expect(blast.cells).not.toContainEqual({ col: 6, row: 2 });
+    expect(blast.targets).not.toContain('rat-2');
+    expect(option.areas?.some((a) => a.direction === 'at 6, 2')).toBe(false);
+    const before = t.state;
+    t.rejected(cast('at 6, 2'), 'unknown-target');
+    t.rejected(cast('at 4, 2', 2), 'not-now');
+    expect(t.state).toBe(before);
+  });
+  it('saves the exposed caster, ally and foes against the same Fireball from the chosen point (#396)', () => {
+    const { t, bundle, blast, option, cast } = fireball();
+    expect([...blast.targets].sort()).toEqual(['hero-1', 'hero-2', 'rat-1', 'rat-2']);
+    expect(blast.halfCoverTargets).toEqual(['hero-1']);
+    const distant = option.areas!.find((a) => a.direction === 'at 6, 2')!;
+    expect(distant.cells).toContainEqual({ col: 2, row: 2 });
+    expect(distant.cells).not.toContainEqual({ col: 2, row: 1 });
+    expect(distant.targets).not.toContain('hero-1');
+    const before = t.state;
+    t.ok(cast('at 4, 2'));
+    expect(t.state.creatures['hero-1']!.expended?.spellSlots['3']).toBe(1);
+    expect(t.state.encounter!.roll!.request.terms).toEqual([{ sides: 6, count: 8 }]);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    const result = rollPending(t, manual(6, 8, 1));
+    for (const batch of result.batches) saved.session.replay(batch);
+    expect(saved.session.getState()).toEqual(t.state);
+    const events = result.batches.flatMap((b) => b.events.map((e) => e.event));
+    expect(
+      events.filter(
+        (e) => e.type === 'CombatActionTaken' && e.payload.label.includes('Dexterity save'),
+      ),
+    ).toHaveLength(4);
+    const damage = events.flatMap((e) => (e.type === 'DamageDealt' ? [e.payload] : []));
+    expect(damage).toHaveLength(4);
+    for (const id of blast.targets) {
+      const hit = damage.find((d) => d.targetId === id)!;
+      expect(hit.damageType).toBe('fire');
+      expect(hit.dice?.total).toBe(8);
+      expect([4, 8]).toContain(hit.amount);
+      expect(t.state.creatures[id]!.position).toEqual(before.creatures[id]!.position);
+    }
+  });
   function fireCone(blocked = false, cover = false) {
     const adventure = arena();
     const [room] = adventure.locations as { map: { layout: string[] } }[];
