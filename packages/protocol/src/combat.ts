@@ -213,6 +213,8 @@ export const AttackOptionSchema = z.object({
   targetIssues: z
     .array(z.object({ targetId: ContentIdSchema, reason: z.enum(['blocked', 'distance']) }))
     .optional(),
+  /** An adjacent, visible enemy sees the shooter. Do not identify the enemy. */
+  enemyClose: z.literal(true).optional(),
   /** The shortest clear shot is beyond normal range. This source can be cancelled. */
   longRangeTargets: z.array(ContentIdSchema).optional(),
   /** Visible targets with Half Cover. No intervening creature IDs or Armor Classes. */

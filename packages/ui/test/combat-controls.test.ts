@@ -547,6 +547,31 @@ it('explains Sap only for the selected mastered weapon', async () => {
   expect(status()).not.toContain('Sap on hit');
 });
 
+it('warns about an adjacent enemy on all ranged choices, including shots at another target (#428)', async () => {
+  const sent = await mountFight((f) => {
+    f.attacks[1]!.enemyClose = true;
+    f.attacks[1]!.halfCoverTargets = ['c2'];
+  });
+  const note = ' · Enemy within 5 ft (Disadvantage)';
+  const protectedShot = note + ' · Half Cover (+2 AC)';
+  await act(() => button('Spellbook').click());
+  expect(button('Shortbow attack against Wolf · 3 · 10 ft' + protectedShot).disabled).toBe(false);
+  await act(() => button('Spellbook').click());
+  await draft('I am shooting the wolf.');
+  const list = root.querySelectorAll<HTMLButtonElement>(
+    '[aria-label="Choose attack target"] button',
+  );
+  expect(list[0]!.textContent).toContain(note);
+  expect(list[1]!.textContent).toContain(protectedShot);
+  expect(button('Attack Wolf in slot 3 with Shortbow' + protectedShot).disabled).toBe(false);
+  await act(() => list[1]!.click());
+  expect(sent).toEqual([
+    {
+      type: 'CombatAttack',
+      payload: { turnId: 45, characterId: 'c0', attackId: 'bow', targetId: 'c2' },
+    },
+  ]);
+});
 it('warns about long range alongside cover without blocking a legal shot', async () => {
   const sent = await mountFight((f) => {
     f.attacks[1]!.range = { normal: 5, long: 20 };

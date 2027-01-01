@@ -52,6 +52,7 @@ import {
   findAttack,
   weaponReach,
   rangedCover,
+  interferesWithRangedAttacks,
   adjacentOpen,
   attackOptions,
   damageText,
@@ -502,6 +503,21 @@ export function encounterView(
   const from = turnCreature ? creatureFootprint(world, turnCreature) : [];
   const cover =
     turnCreature && attackMap ? rangedCover(world, state, turnCreature, attackMap) : undefined;
+  // Only a known, open adjacent square can add a warning. The actual
+  // attack always checks the full board and resolves cancelling effects.
+  const enemyClose =
+    turnCreature &&
+    attackMap &&
+    ordered.some((c) => {
+      if (c.side !== 'foes' || c.fled || unseen(c.creatureId)) return false;
+      const foe = state.creatures[c.creatureId];
+      return (
+        foe &&
+        !effectOn(state, c.creatureId, 'hidden') &&
+        adjacentOpen(attackMap, creatureFootprint(world, foe), from) &&
+        interferesWithRangedAttacks(world, state, turnCreature, foe)
+      );
+    });
   const blockedAdjacentTargets = attackMap
     ? ordered.flatMap((c) => {
         if (c.side !== 'foes' || c.fled || unseen(c.creatureId)) return [];
@@ -746,6 +762,7 @@ export function encounterView(
                 ? { savageAttacker: true as const }
                 : {}),
               ...(targetIssues.length ? { targetIssues } : {}),
+              ...(enemyClose && weapon.type === 'ranged' ? { enemyClose: true as const } : {}),
               ...(longRangeTargets.length ? { longRangeTargets } : {}),
               ...(halfCoverTargets.length ? { halfCoverTargets } : {}),
               ...(dice
