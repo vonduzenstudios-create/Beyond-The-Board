@@ -1,6 +1,7 @@
 import { CompanionPanel, SensesPanel } from './Camp';
 import { useState } from 'preact/hooks';
 import type { CommandOf, AttackOption } from '@btb/protocol';
+import { describeDice, edgeOf, type DiceRequest } from '@btb/rules';
 import { signed } from '../view-models/character';
 import type { PlayModel } from '../view-models/play';
 import { survivalText } from '../view-models/resources';
@@ -18,6 +19,28 @@ import {
   type CombatModel,
   type CombatantRow,
 } from '../view-models/combat';
+
+function EscapeRoll({ check }: { check: DiceRequest | undefined }) {
+  if (!check) return null;
+  const edges = check.edges ?? [];
+  const edge = edgeOf(edges);
+  const total = check.modifiers.reduce((sum, m) => sum + m.value, 0);
+  return (
+    <small>
+      {' · ' + describeDice(check) + ' ' + signed(total)}
+      {edges.length > 0 &&
+        ' · ' +
+          (edge === 'none'
+            ? 'Advantage and Disadvantage cancel'
+            : edge === 'advantage'
+              ? 'Advantage'
+              : 'Disadvantage') +
+          ' (' +
+          edges.map((e) => e.label).join(', ') +
+          ')'}
+    </small>
+  );
+}
 
 export function WeaponChoices({
   combat,
@@ -1136,6 +1159,9 @@ export function CombatPanel({
                   <details class="combat__extras">
                     <summary>More actions</summary>
                     <TacticalChoice key={turn.turnId} combat={combat} />
+                    {turn.escapeChecks && (
+                      <p>Escape the grapple · Choose one check for your action.</p>
+                    )}
                     {turn.primalKnowledge && (
                       <fieldset class="play__chips">
                         <legend>Primal Knowledge · Use Strength during Rage</legend>
@@ -1145,6 +1171,7 @@ export function CombatPanel({
                         {turn.canEscape && (
                           <button type="button" class="chip" onClick={() => primalCheck('escape')}>
                             Escape · Strength (Acrobatics)
+                            <EscapeRoll check={turn.escapeChecks?.primalAcrobatics} />
                           </button>
                         )}
                       </fieldset>
@@ -1158,6 +1185,7 @@ export function CombatPanel({
                           onClick={() => tactic('escape', false, undefined, skill)}
                         >
                           Escape · {skill}
+                          <EscapeRoll check={turn.escapeChecks?.[skill]} />
                         </button>
                       ))}
                     <div class="play__chips">

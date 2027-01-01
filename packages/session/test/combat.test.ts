@@ -2575,6 +2575,19 @@ describe('Barbarian Rage (#531)', () => {
           effects.push({ kind: 'blinded', targetId: foe.creatureId, creatureId: id, round: 1 });
       const game = createGameSession(world, state),
         copy = createGameSession(world, SessionStateSchema.parse(state));
+      const previews = () =>
+        PlayerViewSchema.parse(game.projectFor('host')).encounter?.turn?.escapeChecks;
+      if (action === 'escape') {
+        const expected = {
+          athletics: combatSkillCheck(world, state, actor, 'athletics', 'escape-grapple'),
+          acrobatics: request(false),
+          primalAcrobatics: request(true),
+        };
+        expect(previews()).toEqual(expected);
+        expect(game.projectFor('guest').encounter?.turn?.escapeChecks).toBeUndefined();
+        expect(previews()).toEqual(expected);
+        expect(game.getState()).toEqual(copy.getState());
+      } else expect(previews()).toBeUndefined();
       const issuer = playerIssuer('host');
       const result = game.submit(
         issuer,
@@ -2606,6 +2619,7 @@ describe('Barbarian Rage (#531)', () => {
       ).toBe(true);
       expect(game.getState().encounter?.turn?.actionUsed).toBe(true);
       expect(game.projectFor('host').encounter?.turn?.primalKnowledge).toBeUndefined();
+      expect(previews()).toBeUndefined();
       for (const batch of result.batches) copy.replay(batch);
       expect(copy.getState()).toEqual(game.getState());
     },

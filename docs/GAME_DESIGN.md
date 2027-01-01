@@ -170,6 +170,12 @@ and Remarkable Athlete protect their own moves.
 A nearby foe who can see you can interfere even if you aim at someone
 else. You can still take the shot.
 
+If grappled, open **More actions** to compare the Athletics and
+Acrobatics checks to escape. Each button shows the dice, the total
+modifier and any Advantage or Disadvantage. When the two cancel, the
+button shows both sources and a single d20. Choosing a check spends
+your action.
+
 **Long range** means the nearest clear shot with this weapon is beyond
 normal range. You can still attack. This adds a source of Disadvantage
 which Advantage can cancel. Cover affects Armor Class separately.

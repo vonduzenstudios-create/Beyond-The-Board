@@ -14,6 +14,7 @@ import {
   layOnHandsChoices,
 } from './combat-choices';
 import {
+  combatSkillCheck,
   armorClassOf,
   effectOn,
   energyWard,
@@ -514,6 +515,37 @@ export function encounterView(
     turnCreature && !paralyzed && controls(turnCreature.entityId)
       ? combatLoadout(world, turnCreature)
       : undefined;
+  const canEscape = !!(
+    turnCreature &&
+    loadout &&
+    effectOn(state, turnCreature.entityId, 'grapple')?.dc
+  );
+  const primalKnowledge = !!(
+    turn &&
+    !turn.actionUsed &&
+    turnCreature &&
+    loadout &&
+    canUsePrimalKnowledge(world, state, turnCreature)
+  );
+  const escapeChecks =
+    turn && turnCreature && canEscape && !turn.actionUsed && !encounter.roll && !state.attention
+      ? {
+          athletics: combatSkillCheck(world, state, turnCreature, 'athletics', 'escape-grapple'),
+          acrobatics: combatSkillCheck(world, state, turnCreature, 'acrobatics', 'escape-grapple'),
+          ...(primalKnowledge
+            ? {
+                primalAcrobatics: combatSkillCheck(
+                  world,
+                  state,
+                  turnCreature,
+                  'acrobatics',
+                  'escape-grapple',
+                  true,
+                ),
+              }
+            : {}),
+        }
+      : undefined;
   const withdrawFeet =
     turnCreature && loadout?.cunningWithdraw && !encounter.roll && !state.attention
       ? halfSpeedFeet(world, state, turnCreature)
@@ -688,10 +720,9 @@ export function encounterView(
                   speedFeet: combatSpeed(world, state, turnCreature),
                   hasAttackAlly: hasAttackAlly(world, state, turn.creatureId),
                   ...(blockedAdjacentTargets.length ? { blockedAdjacentTargets } : {}),
-                  canEscape: !!effectOn(state, turn.creatureId, 'grapple')?.dc,
-                  ...(!turn.actionUsed && canUsePrimalKnowledge(world, state, turnCreature)
-                    ? { primalKnowledge: true as const }
-                    : {}),
+                  canEscape,
+                  ...(escapeChecks ? { escapeChecks } : {}),
+                  ...(primalKnowledge ? { primalKnowledge: true as const } : {}),
                 }
               : {}),
             actionUsed: turn.actionUsed,
