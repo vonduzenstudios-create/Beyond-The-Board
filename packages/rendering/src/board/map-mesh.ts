@@ -1,5 +1,5 @@
 import { METERS_PER_CELL } from '@btb/core';
-import { gridMapFromView, isFloor, type GridCell, type MapView } from '@btb/spatial';
+import { cellKey, gridMapFromView, isFloor, type GridCell, type MapView } from '@btb/spatial';
 import {
   BoxGeometry,
   BufferGeometry,
@@ -157,7 +157,7 @@ export class MapMesh {
     }
     // A shield outline leaves the amber difficult-ground hatching visible.
     // Batch all obstacles and use the grid's visibility even with a world pack.
-    if (view.halfCover?.length) {
+    if (view.halfCover?.length || view.threeQuartersCover?.length) {
       const marks: number[] = [];
       const shield = [
         [0.5, 0.12],
@@ -168,11 +168,22 @@ export class MapMesh {
         [0.16, 0.23],
         [0.5, 0.12],
       ] as const;
-      for (const [col, row] of view.halfCover) {
-        if (!isFloor(map, { col, row })) continue;
+      const outline = (col: number, row: number, scale: number) => {
+        if (!isFloor(map, { col, row })) return;
         for (let i = 1; i < shield.length; i++)
           for (const [x, z] of [shield[i - 1]!, shield[i]!])
-            marks.push((col + x) * METERS_PER_CELL, 0.018, (row + z) * METERS_PER_CELL);
+            marks.push(
+              (col + 0.5 + (x - 0.5) * scale) * METERS_PER_CELL,
+              0.018,
+              (row + 0.5 + (z - 0.5) * scale) * METERS_PER_CELL,
+            );
+      };
+      // Give the stronger tier an inner outline in the same batch.
+      for (const [col, row] of view.halfCover ?? [])
+        if (!map.threeQuartersCover?.has(cellKey({ col, row }))) outline(col, row, 1);
+      for (const [col, row] of view.threeQuartersCover ?? []) {
+        outline(col, row, 1);
+        outline(col, row, 0.64);
       }
       const geometry = new BufferGeometry();
       geometry.setAttribute('position', new Float32BufferAttribute(marks, 3));

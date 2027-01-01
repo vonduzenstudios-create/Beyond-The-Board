@@ -9,6 +9,7 @@ const Layer = z.strictObject({
   edges: MapDefinitionSchema.shape.edges,
   difficultTerrain: MapDefinitionSchema.shape.difficultTerrain,
   halfCover: MapDefinitionSchema.shape.halfCover,
+  threeQuartersCover: MapDefinitionSchema.shape.threeQuartersCover,
   stairs: LocationSchema.shape.stairs,
   patches: z.array(
     z.strictObject({
@@ -73,6 +74,12 @@ function layer(
     if (key === '#') throw Error('Half Cover must be on floor.');
     if (keep(key)) halfCover.push(cell);
   }
+  const threeQuartersCover = [...(overlay.threeQuartersCover ?? [])];
+  for (const cell of base.threeQuartersCover ?? []) {
+    const key = keyAt(base, cell);
+    if (key === '#') throw Error('Three-Quarters Cover must be on floor.');
+    if (keep(key)) threeQuartersCover.push(cell);
+  }
   const map: MapDefinition = {
     minCol,
     layout,
@@ -80,6 +87,7 @@ function layer(
     edges: [],
     ...(difficultTerrain.length ? { difficultTerrain } : {}),
     ...(halfCover.length ? { halfCover } : {}),
+    ...(threeQuartersCover.length ? { threeQuartersCover } : {}),
     ...(retired.length ? { formerFloor: Object.fromEntries(retired) } : {}),
   };
   map.edges = base.edges.filter(

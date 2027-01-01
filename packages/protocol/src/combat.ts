@@ -66,6 +66,7 @@ export const CombatSpellSchema = z.object({
       z.object({
         direction: z.string(),
         halfCoverTargets: z.array(ContentIdSchema).optional(),
+        threeQuartersCoverTargets: z.array(ContentIdSchema).optional(),
         targets: z.array(ContentIdSchema),
         cells: z
           .array(z.object({ col: z.number().int(), row: z.number().int() }))
@@ -86,6 +87,7 @@ export const CombatSpellSchema = z.object({
   summary: z.string(),
   enemyClose: z.literal(true).optional(),
   halfCoverTargets: z.array(ContentIdSchema).optional(),
+  threeQuartersCoverTargets: z.array(ContentIdSchema).optional(),
   targets: z.array(ContentIdSchema).optional(),
 });
 export type CombatSpell = z.infer<typeof CombatSpellSchema>;
@@ -195,6 +197,7 @@ export const PendingCombatRollSchema = z.object({
       rays: z.number().int(),
       /** Locked at cast time, before resolving any of the simultaneous saves. */
       halfCoverTargets: z.array(ContentIdSchema).optional(),
+      threeQuartersCoverTargets: z.array(ContentIdSchema).optional(),
       targets: z.array(ContentIdSchema).optional(),
       potent: z.boolean().optional(),
       half: z.boolean().optional(),
@@ -220,8 +223,9 @@ export const AttackOptionSchema = z.object({
   enemyClose: z.literal(true).optional(),
   /** The shortest clear shot is beyond normal range. This source can be cancelled. */
   longRangeTargets: z.array(ContentIdSchema).optional(),
-  /** Visible targets with Half Cover. No intervening creature IDs or Armor Classes. */
+  /** Distinct degrees of cover. Never include blockers or Armor Classes. */
   halfCoverTargets: z.array(ContentIdSchema).optional(),
+  threeQuartersCoverTargets: z.array(ContentIdSchema).optional(),
   sap: z.literal(true).optional(),
   slow: z.literal(true).optional(),
   grazeDamage: z.number().int().positive().optional(),

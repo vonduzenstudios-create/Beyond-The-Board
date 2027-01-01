@@ -16,6 +16,7 @@ export const MapViewSchema = z.object({
   rows: z.array(z.string()),
   difficultTerrain: z.array(CellTupleSchema).optional(),
   halfCover: z.array(CellTupleSchema).optional(),
+  threeQuartersCover: z.array(CellTupleSchema).optional(),
   regions: z.array(z.object({ key: z.string().length(1), id: z.string(), name: z.string() })),
   walls: z.array(z.string().regex(/^-?\d+,-?\d+:[es]$/)),
 });
@@ -25,6 +26,7 @@ export function projectMap(map: GridMap, revealedRegions: ReadonlySet<number>): 
   const rows: string[] = [];
   const difficultTerrain: [number, number][] = [];
   const halfCover: [number, number][] = [];
+  const threeQuartersCover: [number, number][] = [];
   for (let row = 0; row < map.height; row += 1) {
     let line = '';
     for (let col = 0; col < map.width; col += 1) {
@@ -34,6 +36,8 @@ export function projectMap(map: GridMap, revealedRegions: ReadonlySet<number>): 
       // Scan visible floor in row order. Hidden entries cannot affect ordering or presence.
       if (info && map.difficultTerrain?.has(cellKey({ col: col + map.minCol, row })))
         difficultTerrain.push([col + map.minCol, row]);
+      if (info && map.threeQuartersCover?.has(cellKey({ col: col + map.minCol, row })))
+        threeQuartersCover.push([col + map.minCol, row]);
       if (info && map.halfCover?.has(cellKey({ col: col + map.minCol, row })))
         halfCover.push([col + map.minCol, row]);
     }
@@ -52,6 +56,7 @@ export function projectMap(map: GridMap, revealedRegions: ReadonlySet<number>): 
     rows,
     ...(difficultTerrain.length ? { difficultTerrain } : {}),
     ...(halfCover.length ? { halfCover } : {}),
+    ...(threeQuartersCover.length ? { threeQuartersCover } : {}),
     regions,
     walls,
   };
@@ -75,6 +80,13 @@ export function gridMapFromView(view: MapView): GridMap {
     secretDoors: new Set(),
     ...(view.halfCover?.length
       ? { halfCover: new Set(view.halfCover.map(([col, row]) => cellKey({ col, row }))) }
+      : {}),
+    ...(view.threeQuartersCover?.length
+      ? {
+          threeQuartersCover: new Set(
+            view.threeQuartersCover.map(([col, row]) => cellKey({ col, row })),
+          ),
+        }
       : {}),
     ...(view.difficultTerrain?.length
       ? {

@@ -102,6 +102,38 @@ it('ranks only reachable equal-cost goals and keeps deterministic order (#471)',
   expect(findPathToAny(grid, origin, goal, {}, () => 1)).toEqual(findPathToAny(grid, origin, goal));
 });
 
+it('keeps stronger cover on known floor only and rejects duplicate high obstacles (#479)', () => {
+  const make = (cells: number[][]) =>
+    MapDefinitionSchema.parse({
+      ...floor,
+      minCol: -1,
+      layout: ['AAB#'],
+      regions: { ...floor.regions, B: { id: 'east', name: 'East' } },
+      threeQuartersCover: cells,
+    });
+  const project = (cells: number[][]) => projectMap(buildGridMap(make(cells)), new Set([0]));
+  expect(project([[1, 0]])).toEqual(project([]));
+  const seen = MapViewSchema.parse(
+    project([
+      [-1, 0],
+      [1, 0],
+    ]),
+  );
+  expect(seen.threeQuartersCover).toEqual([[-1, 0]]);
+  const grid = gridMapFromView(seen);
+  expect(grid.threeQuartersCover).toEqual(new Set(['-1,0']));
+  expect(findPath(grid, cell(0), cell(-1), { combatCostFactor: 1 })?.costFeet).toBe(5);
+  expect(
+    validateMapDefinition(
+      make([
+        [2, 0],
+        [0, 0],
+        [0, 0],
+      ]),
+    ),
+  ).toHaveLength(2);
+});
+
 describe('difficult terrain', () => {
   it('chooses a longer, cheaper route, bounded by the actual cost, only in combat', () => {
     const grid = buildGridMap(

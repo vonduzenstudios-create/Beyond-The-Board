@@ -301,8 +301,19 @@ endpoints. Reuse the single bonus when another combatant or more terrain
 covers the same shot. This also applies to the Dexterity saves already
 using creature cover. Only revealed marks reach the board or its previews.
 The markings have no effect on movement, discovery, line of sight or the
-walls. Automatic height inference, melee reach and three-quarters cover
-remain separate.
+walls. Automatic height inference and melee reach remain separate.
+
+### Three-Quarters Cover (#479)
+
+A separate `threeQuartersCover` cell grants +5 when crossed. Keep the
+strongest bonus on each open line (SRD p. 15). Compare all open lines in
+the best available range band, using the lowest bonus for a target with
+multiple squares. An area spell compares only the squares reached by the
+spell. Keep the selected tiers with the pending roll. Target lists and
+the attack record carry the applicable tier without blocker identity or
+enemy AC. The tactical tie break prefers the lower cover bonus after
+comparing sight. A shield with a second inner outline distinguishes this
+tier independently of color. Protocol 59 retains old Half Cover data.
 
 ### Fireball (#396)
 

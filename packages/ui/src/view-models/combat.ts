@@ -15,7 +15,15 @@ import type {
 import { campOrder, extendedOrder } from './extended';
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import { TERMS, UNITS_PER_CELL } from '@btb/core';
-import { SkillSchema, skillName, footprintCells, HALF_COVER_BONUS } from '@btb/rules';
+import {
+  SkillSchema,
+  skillName,
+  footprintCells,
+  HALF_COVER_BONUS,
+  THREE_QUARTERS_COVER_BONUS,
+  coverLabel,
+  type CoverBonus,
+} from '@btb/rules';
 import type { UiState } from './ui-state';
 
 /**
@@ -79,14 +87,29 @@ function separation(actor: CreatureView | undefined, target: CreatureView | unde
   );
 }
 
-export const HALF_COVER_TEXT = 'Half Cover (+' + HALF_COVER_BONUS + ' AC)';
-export const DEX_COVER_TEXT = 'Half Cover (+' + HALF_COVER_BONUS + ' Dex save)';
-export function coverText(weapon: Pick<AttackOption, 'halfCoverTargets'>, id: string) {
-  return weapon.halfCoverTargets?.includes(id) ? ' · ' + HALF_COVER_TEXT : '';
+function coverHint(value: CoverBonus, save = false) {
+  return value ? ' · ' + coverLabel(value) + ' (+' + value + (save ? ' Dex save)' : ' AC)') : '';
+}
+export function coverText(
+  choice: Pick<AttackOption, 'halfCoverTargets' | 'threeQuartersCoverTargets'> | undefined,
+  id: string,
+  save = false,
+) {
+  return coverHint(
+    choice?.threeQuartersCoverTargets?.includes(id)
+      ? THREE_QUARTERS_COVER_BONUS
+      : choice?.halfCoverTargets?.includes(id)
+        ? HALF_COVER_BONUS
+        : 0,
+    save,
+  );
 }
 
 export function shotText(
-  weapon: Pick<AttackOption, 'longRangeTargets' | 'halfCoverTargets' | 'enemyClose'>,
+  weapon: Pick<
+    AttackOption,
+    'longRangeTargets' | 'halfCoverTargets' | 'threeQuartersCoverTargets' | 'enemyClose'
+  >,
   id: string,
 ) {
   const range = weapon.longRangeTargets?.includes(id) ? ' · Long range (Disadvantage)' : '';
@@ -372,7 +395,7 @@ function specialOrder(
       const names = targets.map(
         (id) =>
           (view.creatures.find((c) => c.entityId === id)?.name ?? 'Creature') +
-          (choice?.halfCoverTargets?.includes(id) ? ' · ' + DEX_COVER_TEXT : ''),
+          coverText(choice, id, true),
       );
       return {
         ...send('cast', { spellId: spell.id, source: spell.source, level, detail: direction }),
@@ -941,7 +964,13 @@ export function combatLogText(item: CombatItem, nameOf: (id: string) => string):
             : '';
       const result = item.critical ? 'a Critical Hit!' : item.hit ? 'a hit.' : 'a miss.';
       const ac = item.armorClass !== undefined ? ` against AC ${item.armorClass}` : '';
-      const cover = item.halfCover ? ' · ' + HALF_COVER_TEXT : '';
+      const cover = coverHint(
+        item.threeQuartersCover
+          ? THREE_QUARTERS_COVER_BONUS
+          : item.halfCover
+            ? HALF_COVER_BONUS
+            : 0,
+      );
       return `${nameOf(item.attackerId)} attacks ${nameOf(item.targetId)} with ${item.attackName}${edge}: ${diceText(item.dice)}${ac}${cover}, ${result}`;
     }
     case 'combat-action':
