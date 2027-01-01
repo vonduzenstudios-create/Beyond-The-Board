@@ -115,10 +115,11 @@
     {
       "level": 5,
       "name": "Font of Inspiration",
-      "summary": "A Short Rest restores all uses. Slot exchanges remain pending.",
+      "summary": "A Short Rest restores all uses. Spend a spell slot to restore one missing use without an action.",
       "automation": {
-        "status": "described"
-      }
+        "status": "applied"
+      },
+      "grants": [{ "kind": "spell-feature", "feature": "font-of-inspiration" }]
     }
   ],
   "resources": [

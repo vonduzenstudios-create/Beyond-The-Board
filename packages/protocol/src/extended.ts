@@ -56,6 +56,7 @@ export const CampSchema = z.object({
     .object({
       short: z.enum(['resting', 'spending']).optional(),
       memorize: z.literal(true).optional(),
+      fontSlots: z.array(z.number().int().min(1).max(5)).min(1).max(5).optional(),
       cunning: z
         .object({
           level: z.number().int().min(1).max(5),

@@ -136,6 +136,7 @@ describe('Bard and College of Lore (#371, SRD 5.2.1 pp. 31–35)', () => {
       expect(build.skills.size).toBe(level >= 3 ? 9 : 6);
       expect(build.skills.has('deception')).toBe(level >= 3);
       expect(build.jackOfAllTrades).toBe(level >= 2);
+      expect(build.spellFeatures.has('font-of-inspiration')).toBe(level >= 5);
       const stats = creatureStatistics(actor, bundle);
       const bonuses = (skill: 'medicine' | 'performance' | 'deception') =>
         abilityCheckModifiers(stats, { ability: 'wisdom', skill }).filter(

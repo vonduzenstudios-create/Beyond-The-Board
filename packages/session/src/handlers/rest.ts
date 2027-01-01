@@ -7,7 +7,7 @@ import {
 } from '@btb/content';
 import type { Camp } from '@btb/protocol';
 import { combatSpellRule, remainingHitDice, abilityModifier } from '@btb/rules';
-import { expendedOf, withExpended } from '../resources';
+import { expendedOf, fontSlots, withExpended } from '../resources';
 import { gearOf } from '../gear';
 import type { CreatureRecord } from '../state';
 import { isConscious } from '../vitality';
@@ -70,6 +70,8 @@ export function campFor(world: SessionWorld, actor: CreatureRecord): Camp | unde
     if (practice) camp.practice = practice;
   }
   const build = characterBuild(template, world.content);
+  const font = fontSlots(world, actor, !!build?.spellFeatures.has('font-of-inspiration'));
+  if (camp.recovery && font) camp.recovery.fontSlots = font;
   if (
     actor.shortRest === 'spending' &&
     camp.recovery &&

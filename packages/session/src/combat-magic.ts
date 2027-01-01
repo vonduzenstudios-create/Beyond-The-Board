@@ -8,7 +8,7 @@ import {
   type SpellcastingNumbers,
   type SpellRule,
 } from '@btb/rules';
-import { expendedOf, resourceLimitsOf } from './resources';
+import { expendedOf, fontSlots, resourceLimitsOf } from './resources';
 import type { CreatureRecord } from './state';
 import { equippedTemplate, gearOf } from './gear';
 import type { SessionWorld } from './world';
@@ -141,6 +141,7 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
   return {
     rages: build?.combatFeatures.has('rage') ? useCount('rage') : undefined,
     innateSorcery: useCount('innate-sorcery'),
+    fontSlots: fontSlots(world, actor, !!build?.spellFeatures.has('font-of-inspiration')),
     handsPool: build?.combatFeatures.has('lay-on-hands') ? useCount('lay-on-hands') : undefined,
     preserveLife: build?.combatFeatures.has('preserve-life')
       ? {

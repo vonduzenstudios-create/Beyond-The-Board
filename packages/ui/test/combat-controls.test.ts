@@ -3133,6 +3133,57 @@ it('clicks and declares the same familiar delivery, keeping direct casts free of
   expect(sent[0]?.payload).toMatchObject({ targetId: 'c2', viaFamiliar: true });
   expect(cast('I cast Cure Wounds on slot 3.')).toEqual(sent[0]);
 });
+it('chooses exactly one available slot for Font of Inspiration between rests (#590)', async () => {
+  const sent: CommandInput[] = [];
+  const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });
+  const recovery = { exhaustion: 0, constitution: 1, missing: 0, dice: [], fontSlots: [1, 3] };
+  const camp = { characterId: 'c0', rested: false, hours: 8, recovery };
+  await act(() => render(h(RestPanel, { camp, combat, seq: 20 }), root));
+  expect(root.textContent).toContain('Restore one Bardic Inspiration');
+  expect(root.textContent).not.toContain('Spend level 2 slot');
+  await act(() => button('Spend level 3 slot').click());
+  expect(sent).toEqual([
+    {
+      type: 'Recover',
+      payload: { characterId: 'c0', seq: 20, action: 'font-of-inspiration', slots: [3] },
+    },
+  ]);
+  await act(() =>
+    render(
+      h(RestPanel, {
+        camp: { ...camp, recovery: { ...recovery, fontSlots: undefined } },
+        combat,
+        seq: 21,
+      }),
+      root,
+    ),
+  );
+  expect(root.textContent).not.toContain('Font of Inspiration');
+});
+
+it('offers the Font exchange with a spent action, Bonus Action and spell cast (#590)', async () => {
+  const sent = await mountFight((f) => {
+    f.turn!.fontSlots = [2];
+    f.turn!.actionUsed = true;
+    f.turn!.bonusUsed = true;
+    f.turn!.slotUsed = true;
+  });
+  expect(root.textContent).toContain('No action or spell cast.');
+  await act(() => button('Spend level 2 slot').click());
+  expect(sent).toEqual([
+    {
+      type: 'CombatAction',
+      payload: {
+        characterId: 'c0',
+        turnId: 45,
+        action: 'font-of-inspiration',
+        level: 2,
+        fontSeq: 1,
+      },
+    },
+  ]);
+});
+
 it('confirms a Magical Cunning rite without letting the client choose the count or level', async () => {
   const sent: CommandInput[] = [];
   const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });

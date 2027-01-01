@@ -10,6 +10,26 @@ function penalty(level: number) {
       : 'No penalty';
 }
 
+export function FontOfInspiration({
+  levels,
+  spend,
+}: {
+  levels: readonly number[];
+  spend: (level: number) => void;
+}) {
+  return (
+    <fieldset class="play__chips">
+      <legend>Font of Inspiration · Restore one Bardic Inspiration</legend>
+      <small>Spend one slot. No action or spell cast.</small>
+      {levels.map((level) => (
+        <button key={level} class="chip" type="button" onClick={() => spend(level)}>
+          Spend level {level} slot
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
 export function RecoveryPanel({
   camp,
   combat,
@@ -33,6 +53,15 @@ export function RecoveryPanel({
   const canRoll = missing > 0 && dice.some((d) => d.left);
   return (
     <>
+      {camp.recovery?.fontSlots && !short && !camp.pending && (
+        <FontOfInspiration
+          levels={camp.recovery.fontSlots}
+          spend={(level) =>
+            combat.recover({ ...base, action: 'font-of-inspiration', slots: [level] })
+          }
+        />
+      )}
+
       {camp.recovery?.cunning && !short && !camp.pending && (
         <section aria-label="Magical Cunning">
           <h3>Magical Cunning · 1 minute</h3>

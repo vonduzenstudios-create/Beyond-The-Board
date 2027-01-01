@@ -765,6 +765,9 @@ export function encounterView(
               ? { rage: rageAction(world, state, turnCreature, loadout.rages) }
               : {}),
             ...(loadout?.actionSurge ? { actionSurge: loadout.actionSurge } : {}),
+            ...(loadout?.fontSlots && !encounter.roll && !state.attention
+              ? { fontSlots: loadout.fontSlots }
+              : {}),
             surged: turn.surged,
             canAim: !!loadout?.steadyAim && !turn.moved && !turn.bonusUsed,
             aimed: turn.aimed,
@@ -1055,6 +1058,10 @@ export function projectEventFor(
     }
     case 'RecoveryChanged': {
       if (state.creatures[event.payload.characterId]?.controlledBy === playerId) return event;
+      if (event.payload.action === 'font-of-inspiration') {
+        const { expended: _spent, ...shared } = event.payload;
+        return { ...event, payload: shared };
+      }
       const { preparation: _preparation, ...payload } = event.payload;
       return { ...event, payload };
     }
