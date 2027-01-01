@@ -748,8 +748,36 @@ async function exercise(browser, base) {
   const baseAC = (await activeHealth.innerText()).match(/AC (\d+)/);
   assert.ok(baseAC, 'Ava should have visible Armor Class on her turn');
   const armor = Number(baseAC[1]);
+  async function applyToFoes(hero, condition) {
+    await rulesToggle.click();
+    await rules.getByText('Correct a condition', { exact: true }).click();
+    const foes = await conditionTarget
+      .locator('option')
+      .evaluateAll(
+        (options, name) =>
+          options.filter((o) => o.value && !o.textContent.startsWith(name)).map((o) => o.value),
+        hero,
+      );
+    assert.ok(foes.length);
+    for (const id of foes) {
+      await conditionTarget.selectOption(id);
+      await rules.getByRole('button', { name: 'Apply ' + condition, exact: true }).click();
+      await rules.getByRole('button', { name: 'Remove ' + condition, exact: true }).waitFor();
+    }
+    await rulesToggle.click();
+  }
+  await applyToFoes('Ava', 'restrained');
   await page.getByRole('button', { name: 'Spellbook', exact: true }).first().click();
   const spells = page.getByRole('region', { name: 'Combat spells' });
+  const flame = spells.getByRole('button', { name: 'Sacred Flame', exact: true });
+  await flame.click();
+  const flameTarget = spells
+    .getByRole('button', { name: /^Cast Sacred Flame on .*Restrained \(Dex save Disadvantage\)$/ })
+    .first();
+  await flameTarget.waitFor();
+  assert.equal(await flameTarget.isEnabled(), true);
+  assert.doesNotMatch(await flameTarget.innerText(), /Cover|critical|Advantage/);
+  await flame.click();
   await spells.getByRole('button', { name: 'Protection from Poison', exact: true }).waitFor();
   const cure = spells.getByRole('button', { name: 'Cure Wounds', exact: true });
   await cure.click();
@@ -839,20 +867,7 @@ async function exercise(browser, base) {
   await doors.getByRole('button', { name: /^Climb back up$/i }).waitFor({ timeout: 90000 });
   await page.getByRole('button', { name: /^Start a fight/ }).click();
   await startTurn();
-  await rulesToggle.click();
-  await rules.getByText('Correct a condition', { exact: true }).click();
-  const foes = await conditionTarget
-    .locator('option')
-    .evaluateAll((options) =>
-      options.filter((o) => o.value && !o.textContent.startsWith('Eli')).map((o) => o.value),
-    );
-  assert.ok(foes.length);
-  for (const id of foes) {
-    await conditionTarget.selectOption(id);
-    await rules.getByRole('button', { name: 'Apply paralyzed', exact: true }).click();
-    await rules.getByRole('button', { name: 'Remove paralyzed', exact: true }).waitFor();
-  }
-  await rulesToggle.click();
+  await applyToFoes('Eli', 'paralyzed');
   await page.getByRole('button', { name: 'Spellbook', exact: true }).first().click();
   await spells.getByRole('button', { name: 'Burning Hands', exact: true }).click();
   const cone = spells.getByRole('group', { name: 'Burning Hands targets' });
@@ -869,6 +884,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
+    'Sacred Flame restrained save preview,',
     'Burning Hands automatic save warning and Thunderwave comparison,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',
   );

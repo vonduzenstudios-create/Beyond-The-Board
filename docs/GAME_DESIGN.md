@@ -314,6 +314,11 @@ applies to each ally, up to their maximum HP. It takes a Bonus Action
 and a level 3 slot. You can also type “I cast Mass Healing Word on
 slot 1 and slot 2” using the party’s initiative numbers.
 
+For **Sacred Flame**, check the foe’s Dexterity save in the Spellbook
+or type “I cast Sacred Flame on slot 2.” Paralyzed means automatic
+failure. Restrained gives Disadvantage on the save. Cover gives no
+bonus against this cantrip.
+
 Ava can prepare **Inflict Wounds** at a Long Rest. Pick a foe within
 reach in the Spellbook or type “I cast Inflict Wounds on the wolf.”
 The target makes a Constitution save. Roll 2d10 Necrotic damage, plus
@@ -622,7 +627,8 @@ compares the number of objectives to the exploration drawer, searches,
 clears the filters and verifies the movement budget stays the same.
 The same page reloads for Ava. She prepares Shield of Faith and
 Protection from Poison at a Long Rest, descends and starts combat.
-The browser checks both spells in her Spellbook, casts Shield of Faith
+The browser checks the Sacred Flame preview against a restrained foe,
+checks both prepared spells in her Spellbook, casts Shield of Faith
 and compares Armor Class in initiative and Party before and after
 ending concentration. A third game prepares Burning Hands for Eli.
 The browser applies paralysis to visible foes and compares the warning
