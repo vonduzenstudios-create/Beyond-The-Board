@@ -343,6 +343,10 @@ export const EncounterViewSchema = z.object({
       disengaged: z.boolean().optional(),
       cunningAction: z.boolean().optional(),
       concentration: z.string().optional(),
+      /** Caster only. Includes the current round, subject to losing concentration. */
+      concentrationDetail: z
+        .object({ name: z.string(), rounds: z.number().int().positive() })
+        .optional(),
       shieldAuto: z.boolean().optional(),
       /** Present only for an eligible controller. */
       uncannyAuto: z.boolean().optional(),

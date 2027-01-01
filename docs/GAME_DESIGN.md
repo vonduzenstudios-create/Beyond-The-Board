@@ -204,6 +204,12 @@ A level-five Wizard who prepares Lightning Bolt can aim along any of eight
 compass directions. The preview extends up to 20 squares. Check for allies
 before confirming, or type “I cast Lightning Bolt northeast.”
 
+When you concentrate on a spell, initiative shows its name and how
+many rounds it can still last, counting this turn. The Spellbook warns
+you before a different spell replaces it. Damage or an early end to
+combat can cut the duration short. Choose **End Concentration** on
+your turn to stop the effect yourself.
+
 In combat, Ava can cast **Shield of Faith** on a party member within
 60 feet, including herself. It costs a Bonus Action and one spell slot.
 The initiative list shows the extra 2 AC. The spell lasts up to ten

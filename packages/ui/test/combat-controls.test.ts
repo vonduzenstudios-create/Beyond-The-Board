@@ -2248,6 +2248,39 @@ it('allows protective casting on an ally without an existing poison through eith
   });
 });
 
+it.each([1, 9])(
+  'shows the caster which spell would end with %i round(s) left (#574)',
+  async (rounds) => {
+    const sent = await mountFight((fight) => {
+      fight.turn!.concentration = 'paralyzed';
+      fight.turn!.concentrationDetail = { name: 'Hold Person', rounds };
+      fight.spells!.push({
+        ...fight.spells![0]!,
+        id: 'guidance',
+        name: 'Guidance',
+        kind: 'party',
+        rangeFeet: 5,
+        concentration: true,
+        targets: ['c0'],
+      });
+    });
+    const status =
+      'Hold Person · up to ' + rounds + (rounds === 1 ? ' round' : ' rounds') + ' left';
+    expect(root.textContent).toContain('Concentrating on ' + status);
+    expect(root.textContent).not.toContain('Concentrating on paralyzed');
+    await act(() => button('Spellbook').click());
+    expect(root.textContent).toContain('Replaces ' + status);
+    await act(() => button('Spellbook').click());
+    expect(sent).toEqual([]);
+    await act(() => button('End Concentration').click());
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      type: 'CombatAction',
+      payload: { action: 'drop-concentration', characterId: 'c0', turnId: 45 },
+    });
+  },
+);
+
 it('casts Guidance on the same ally with the same skill by name or Spellbook', async () => {
   const sent = await mountFight((fight) => {
     fight.spells!.push({

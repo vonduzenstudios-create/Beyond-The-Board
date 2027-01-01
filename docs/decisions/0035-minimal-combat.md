@@ -426,6 +426,14 @@ Losing one caster's concentration leaves other sources in place.
 Use the same Armor Class helper for initiative, attacks and the
 Shield reaction. The sheet still shows equipment and base defenses.
 
+### Concentration time (#574)
+
+Protocol 79 adds a display name and remaining rounds for the current
+caster's controller. Use the original effect round, including on a
+repeated Spiritual Weapon attack. Take one effect from a group casting
+and resolve Hold Person by its recorded spell source. Keep the public
+condition label, casting commands, saves and expiration checks intact.
+
 ### Protection from Poison (#571)
 
 Protocol 78. Use one combat activity to clear all Poisoned sources on

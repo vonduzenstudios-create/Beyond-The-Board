@@ -13,6 +13,7 @@ import {
   weaponBlocked,
   shotText,
   coverText,
+  concentrationText,
   masteryHint,
   masteryName,
   sneakText,
@@ -853,7 +854,7 @@ function SpellRow({
         {spell.concentration &&
           !spell.repeat &&
           turn.concentration &&
-          ' · Replaces ' + turn.concentration}
+          ' · Replaces ' + concentrationText(turn)}
         {problem ? ' · ' + problem : ''}
       </small>
       {open && !problem && (

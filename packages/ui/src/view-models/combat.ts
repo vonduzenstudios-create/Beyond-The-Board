@@ -183,6 +183,17 @@ export function reachHint(weapon: AttackOption, feet: number | undefined, target
 }
 
 type Turn = NonNullable<EncounterView['turn']>;
+
+export function concentrationText(turn: Turn) {
+  const detail = turn.concentrationDetail;
+  return detail
+    ? detail.name +
+        ' · up to ' +
+        detail.rounds +
+        (detail.rounds === 1 ? ' round' : ' rounds') +
+        ' left'
+    : turn.concentration;
+}
 export function spellProblem(spell: CombatSpell, turn: Turn, level: number) {
   if (spell.unavailable) return spell.unavailable;
   if (spell.kind === 'shield') return;
