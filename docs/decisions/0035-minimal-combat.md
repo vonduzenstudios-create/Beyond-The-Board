@@ -222,7 +222,10 @@ A nearby enemy can interfere even when the player aims at a different
 target (SRD 5.2.1 p. 15). Show this source of Disadvantage only for a
 visible enemy with a known open step who qualifies under the existing
 sight check. The controller sees a flag, with no creature identifiers.
-The warning never disables a shot or predicts the final dice.
+The warning never disables a shot or predicts the final dice. It also
+applies to ranged spell attack rolls (#440). A save, an automatic hit
+or a melee spell attack does not use it. Keep the warning and Half Cover
+on the final typed choice when a player names a single target.
 
 ## Weapon reach feedback (#266)
 

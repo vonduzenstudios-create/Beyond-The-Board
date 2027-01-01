@@ -82,6 +82,7 @@ export const CombatSpellSchema = z.object({
   bonus: z.boolean(),
   healing: z.boolean(),
   summary: z.string(),
+  enemyClose: z.literal(true).optional(),
   halfCoverTargets: z.array(ContentIdSchema).optional(),
   targets: z.array(ContentIdSchema).optional(),
 });

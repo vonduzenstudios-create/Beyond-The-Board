@@ -10,7 +10,6 @@ import {
   spellSide,
   reachHint,
   weaponBlocked,
-  coverText,
   shotText,
   DEX_COVER_TEXT,
   masteryHint,
@@ -795,7 +794,7 @@ function SpellRow({
                 ' · ' +
                 (i + 1) +
                 (row.feet !== undefined ? ' · ' + row.feet + ' ft' : '') +
-                coverText(spell, row.creatureId);
+                (far ? '' : shotText(spell, row.creatureId));
               if (spell.familiarTargets?.includes(row.creatureId)) {
                 const routes = spell.directTargets?.includes(row.creatureId)
                   ? [false, true]

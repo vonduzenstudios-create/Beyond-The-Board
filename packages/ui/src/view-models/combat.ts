@@ -85,7 +85,10 @@ export function coverText(weapon: Pick<AttackOption, 'halfCoverTargets'>, id: st
   return weapon.halfCoverTargets?.includes(id) ? ' · ' + HALF_COVER_TEXT : '';
 }
 
-export function shotText(weapon: AttackOption, id: string) {
+export function shotText(
+  weapon: Pick<AttackOption, 'longRangeTargets' | 'halfCoverTargets' | 'enemyClose'>,
+  id: string,
+) {
   const range = weapon.longRangeTargets?.includes(id) ? ' · Long range (Disadvantage)' : '';
   const close = weapon.enemyClose ? ' · Enemy within 5 ft (Disadvantage)' : '';
   return close + range + coverText(weapon, id);
@@ -572,7 +575,7 @@ function actionOrder(
         name: target.name,
         slot: i + 1,
         feet,
-        ...(spell ? { cover: coverText(spell, target.entityId) } : {}),
+        ...(spell ? { cover: shotText(spell, target.entityId) } : {}),
         problem:
           !spell && turn.blockedAdjacentTargets?.includes(target.entityId)
             ? 'No clear path within reach.'
@@ -629,6 +632,7 @@ function actionOrder(
           choice.name +
           ' · ' +
           choice.slot +
+          (choice.cover ?? '') +
           (choice.command.type === 'CombatAction' && choice.command.payload.viaFamiliar
             ? ' via familiar · Reaction'
             : ''),
@@ -867,7 +871,8 @@ export function combatOrder(
       ' → ' +
       target.name +
       ' · ' +
-      target.slot,
+      target.slot +
+      (target.cover ?? ''),
     command: target.command,
   };
 }
