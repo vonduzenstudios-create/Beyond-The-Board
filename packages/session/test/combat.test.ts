@@ -5205,6 +5205,64 @@ describe('automated approach (review round 1)', () => {
       expect(!!hit.payload.halfCover).toBe(mode === 'rough' || mode === 'rock');
     },
   );
+  it.each(['clear second', 'equal cover', 'extra cost'] as const)(
+    'compares equally affordable shots across targets, %s (#477)',
+    (mode) => {
+      const adventure = arena();
+      const [location] = adventure.locations as {
+        map: { halfCover?: number[][]; difficultTerrain?: number[][] };
+      }[];
+      const map = location!.map;
+      map.halfCover =
+        mode === 'equal cover'
+          ? [
+              [2, 1],
+              [2, 2],
+              [2, 3],
+            ]
+          : [
+              [2, 1],
+              [2, 2],
+            ];
+      if (mode === 'extra cost') map.difficultTerrain = [[3, 3]];
+      const places = adventure.placements as { cell: number[] }[];
+      places[0]!.cell = [1, 1];
+      places[1]!.cell = [1, 3];
+      places[2]!.cell = [4, 2];
+      places.pop();
+      (adventure.encounters as { foes: string[] }[])[0]!.foes = ['rat-1'];
+      const bundle = content({
+        adventure,
+        rat: armedRat(10, [{ ...dart, range: { normal: 10, long: 30 } }]),
+      });
+      const t = table(1, bundle);
+      startFight(t);
+      const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!saved.ok) throw Error(saved.problems.join(', '));
+      const result = t.ok(
+        t.player('host', {
+          type: 'EndTurn',
+          payload: { characterId: 'hero-1', turnId: t.state.encounter!.turn!.turnId },
+        }),
+      );
+      for (const batch of result.batches) saved.session.replay(batch);
+      expect(saved.session.getState()).toEqual(t.state);
+      const events = result.batches.flatMap((b) => b.events.map((e) => e.event));
+      const move = events.find((e) => e.type === 'CreatureMoved' && e.payload.entityId === 'rat-1');
+      const hit = events.find((e) => e.type === 'AttackRolled' && e.payload.attackerId === 'rat-1');
+      if (hit?.type !== 'AttackRolled') throw Error('Expected a ranged attack');
+      const second = mode === 'clear second';
+      expect(move?.payload).toMatchObject({
+        distanceFeet: 5,
+        path: [{ col: 3, row: second ? 3 : 2 }],
+      });
+      expect(hit.payload).toMatchObject({
+        attackId: 'dart',
+        targetId: second ? 'hero-2' : 'hero-1',
+      });
+      expect(!!hit.payload.halfCover).toBe(!second);
+    },
+  );
   it('takes a clear shot now and breaks equal-distance ties by target id', () => {
     const result = firstAttack({ speedFeet: 5, attacks: [jab, dart] });
     expect(result.move).toBeUndefined();
