@@ -987,6 +987,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         halfCover,
         threeQuartersCover,
         sap,
+        mirrorImage,
         hit,
         critical,
         modifiers: _m,
@@ -999,7 +1000,16 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           ...encounter,
           roll: settled(encounter.roll, 'attack', attackerId),
           effects: [
-            ...(encounter.effects ?? []).filter(
+            ...(mirrorImage
+              ? (encounter.effects ?? []).flatMap((e) =>
+                  e.kind === 'mirror-image' && e.targetId === targetId
+                    ? mirrorImage.remaining
+                      ? [{ ...e, value: mirrorImage.remaining }]
+                      : []
+                    : [e],
+                )
+              : (encounter.effects ?? [])
+            ).filter(
               (e) =>
                 // Rolling spends Sap even on a miss or when Advantage cancels the penalty.
                 !(

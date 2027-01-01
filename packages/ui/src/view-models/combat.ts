@@ -769,6 +769,12 @@ function actionOrder(
       : undefined;
   if (problem) return wait(problem);
   if (strike?.[1] === 'grapple' && turn.grappling) return wait(RELEASE_FIRST);
+  if (spell?.id === 'mirror-image' && !cast?.[3])
+    return {
+      kind: 'combat',
+      label: 'Mirror Image · Level ' + level + ' · Self',
+      command: castCommand(turn, spell, level, turn.creatureId),
+    };
   const subject = help?.[2] ?? cast?.[3],
     nearest = help?.[1] ?? cast?.[2];
   const slot = subject && /^(?:(.+?) (?:in )?)??(?:slot |#|· ?)?(\d+)$/.exec(subject);
@@ -781,6 +787,7 @@ function actionOrder(
     if (c.side !== spellSide(spell) || c.status === 'fled' || (!party && c.status !== 'fighting'))
       return [];
     const target = view.creatures.find((t) => t.entityId === c.creatureId);
+    if (spell?.id === 'mirror-image' && c.creatureId !== turn.creatureId) return [];
     if (!target || (slot && i + 1 !== Number(slot[2]))) return [];
     const name = target.name.toLowerCase();
     if (noun) {

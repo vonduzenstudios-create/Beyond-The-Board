@@ -138,6 +138,11 @@ export function combatSpellRule(
           ' · 1 hour in combat',
         { limit: level },
       );
+    case 'mirror-image':
+      return effect(
+        0,
+        'Self · 3 duplicates · roll 1d6 per duplicate on a hit · any 3+ diverts it · 1 minute',
+      );
     case 'mage-armor':
       return effect(5, 'Unarmored ally · base AC 13 + Dex · 8 hours');
     case 'bless':

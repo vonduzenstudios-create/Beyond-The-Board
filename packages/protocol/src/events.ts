@@ -774,6 +774,14 @@ export const AttackRolledEventSchema = event(
     armorClass: z.number().int().optional(),
     halfCover: z.literal(true).optional(),
     threeQuartersCover: z.literal(true).optional(),
+    /** Mirror Image d6 faces and resulting count. The attack's own dice
+     * and success against the intended creature remain separate. */
+    mirrorImage: z
+      .object({
+        faces: z.array(z.number().int().min(1).max(6)).min(1).max(3),
+        remaining: z.number().int().min(0).max(3),
+      })
+      .optional(),
     /** This hit applied Sap. Older attack records do not acquire it on replay. */
     sap: z.literal(true).optional(),
     hit: z.boolean(),

@@ -10443,6 +10443,201 @@ describe('SRD combat actions', () => {
     expect(t.state.encounter?.effects?.some((e) => e.kind === 'sanctuary')).toBe(false);
     expect(t.state.encounter?.turn?.turnId).toBe(turn.turnId);
   });
+  describe('Mirror Image (#607)', () => {
+    const id = 'hero-1',
+      kind = 'mirror-image';
+    function setup(seed = 1) {
+      const choices = wizardFive.character.choices;
+      const caster = {
+        ...wizardFive,
+        character: {
+          ...wizardFive.character,
+          choices: {
+            ...choices,
+            'wizard.prepared': choices['wizard.prepared'].map((s) =>
+              s === 'mage-armor' ? kind : s,
+            ),
+          },
+        },
+      };
+      const room = arena();
+      (room.placements as { cell: number[] }[])[2]!.cell = [2, 1];
+      const result = magic(caster, false, seed, false, RAT, room);
+      const { t, cast } = result;
+      const view = () => PlayerViewSchema.parse(t.session.projectFor('host')).encounter!;
+      const before = t.state;
+      t.rejected(cast(kind, 'hero-2'), 'unknown-target');
+      expect(t.state).toBe(before);
+      t.ok(cast(kind, id));
+      return { ...result, view };
+    }
+    it('spends one action and slot on the caster, refreshing three images for ten rounds', () => {
+      const { t, bundle, view, turn } = setup();
+      expect(view().turn).toMatchObject({ actionUsed: true, slotUsed: true });
+      expect(view().turn?.concentration).toBeUndefined();
+      expect(view().combatants.find((c) => c.creatureId === id)?.conditions).toContain(
+        'Mirror Image · 3 duplicates',
+      );
+      expect(t.state.creatures[id]!.expended?.spellSlots).toEqual({ 2: 1 });
+      const fight = t.state.encounter!,
+        effect = fight.effects!.find((e) => e.kind === kind)!;
+      expect(effect).toMatchObject({ targetId: id, creatureId: id, value: 3, duration: 10 });
+      expect(effectsAtTurn(fight, id, effect.round + 9)).toContainEqual(effect);
+      expect(effectsAtTurn(fight, id, effect.round + 10)).not.toContainEqual(effect);
+      const state = SessionStateSchema.parse(t.state);
+      state.encounter!.effects!.find((e) => e.kind === kind)!.value = 1;
+      state.encounter!.turn!.actionUsed = false;
+      state.encounter!.turn!.slotUsed = false;
+      const again = createGameSession(t.session.world, state);
+      const renewed = again.submit(
+        playerIssuer('host'),
+        {
+          id: 'refresh',
+          type: 'CombatAction',
+          payload: {
+            action: 'cast',
+            characterId: id,
+            turnId: turn.turnId,
+            spellId: kind,
+            source: 'wizard',
+            level: 2,
+            targetId: id,
+          },
+        },
+        t.now,
+      );
+      expect(renewed.outcome).toBe('accepted');
+      expect(again.getState().encounter!.effects!.filter((e) => e.kind === kind)).toEqual([effect]);
+      const restored = restoreSession(
+        JSON.parse(JSON.stringify(createSaveFile(t.session))),
+        bundle,
+      );
+      expect(restored.ok && restored.session.getState()).toEqual(t.state);
+    });
+    function attack(seed: number, count: number, face: number, mode?: 'blind' | 'shield') {
+      const { t } = setup(seed);
+      const world = t.session.world,
+        state = SessionStateSchema.parse(t.state),
+        fight = state.encounter!;
+      const defender = state.creatures[id]!,
+        foe = state.creatures['rat-1']!;
+      fight.effects!.find((e) => e.kind === kind)!.value = count;
+      if (mode === 'blind')
+        fight.effects!.push({
+          kind: 'blinded',
+          creatureId: foe.entityId,
+          targetId: foe.entityId,
+          round: fight.round,
+        });
+      if (mode === 'shield') {
+        fight.turn!.slotUsed = false;
+        fight.effects!.push({
+          kind: 'shield-auto',
+          creatureId: id,
+          targetId: id,
+          round: fight.round,
+        });
+      }
+      const bite = findAttack(world, foe, 'bite', state)!;
+      const request = attackRollRequest(world, state, foe, defender, bite);
+      fight.roll = {
+        kind: 'attack',
+        rollId: state.lastSeq,
+        creatureId: foe.entityId,
+        targetId: id,
+        attackId: bite.id,
+        attackName: bite.name,
+        deadlineAt: null,
+        request,
+      };
+      const value = mode === 'shield' ? armorClassOf(world, state, defender) - 4 : face;
+      const events = resolveCombatRoll(
+        world,
+        state,
+        {
+          method: 'manual',
+          dice: Array.from({ length: request.terms[0]!.count }, () => ({
+            sides: 20 as const,
+            value,
+          })),
+        },
+        'system',
+        0,
+      );
+      if (!Array.isArray(events)) throw Error(events.problem);
+      const result = events.find((e) => e.type === 'AttackRolled')!;
+      if (result.type !== 'AttackRolled') throw Error('Missing attack');
+      const remaining = applyPending(state, events).encounter?.effects?.find(
+        (e) => e.kind === kind,
+      )?.value;
+      return {
+        p: result.payload,
+        remaining,
+        damage: events.some((e) => e.type === 'DamageDealt'),
+        events,
+      };
+    }
+    it('rolls after Shield, skips misses and lets a blinded attacker bypass the images', () => {
+      const miss = attack(1, 3, 1);
+      expect(miss.p.hit).toBe(false);
+      const shield = attack(1, 3, 10, 'shield');
+      expect(shield.p.hit).toBe(false);
+      expect(
+        shield.events.some(
+          (e) => e.type === 'CombatActionTaken' && e.payload.label.startsWith('casts Shield'),
+        ),
+      ).toBe(true);
+      const blind = attack(1, 3, 20, 'blind');
+      expect(blind.p).toMatchObject({ hit: true, critical: true });
+      expect(blind.damage).toBe(true);
+      for (const result of [miss, shield, blind]) {
+        expect(result.p.mirrorImage).toBeUndefined();
+        expect(result.remaining).toBe(3);
+      }
+    });
+    it('rolls one d6 per image, redirects even a critical, and removes the last image only on success', () => {
+      const outcomes = new Set<boolean>();
+      for (let seed = 1; seed <= 16 && outcomes.size < 2; seed++) {
+        const { p, damage, remaining } = attack(seed, 1, 20);
+        const mirror = p.mirrorImage!;
+        expect(mirror.faces).toHaveLength(1);
+        const diverted = mirror.faces[0]! >= 3;
+        outcomes.add(diverted);
+        expect([p.hit, p.critical, damage]).toEqual([!diverted, !diverted, !diverted]);
+        expect(remaining).toBe(diverted ? undefined : 1);
+        expect(mirror.remaining).toBe(diverted ? 0 : 1);
+      }
+      expect(outcomes.size).toBe(2);
+      for (const count of [2, 3]) {
+        const { p, remaining } = attack(2, count, 20);
+        expect(p.mirrorImage?.faces).toHaveLength(count);
+        expect(remaining).toBe(count - Number(p.mirrorImage!.faces.some((v) => v >= 3)));
+        expect(p.attackName).toContain('Mirror Image d6');
+      }
+    });
+    it('replays an Opportunity Attack and the same image count without a new roll', () => {
+      for (let seed = 1; seed <= 12; seed++) {
+        const { t, turn, bundle } = setup(seed);
+        const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+        if (!saved.ok) throw Error(saved.problems.join(', '));
+        const move = t.ok(
+          t.player('host', {
+            type: 'MoveCharacter',
+            payload: { characterId: id, turnId: turn.turnId, destination: { col: 1, row: 3 } },
+          }),
+        );
+        const events = move.batches.flatMap((b) => b.events.map((r) => r.event));
+        const hit = events.find((e) => e.type === 'AttackRolled' && e.payload.reaction);
+        if (hit?.type !== 'AttackRolled' || !hit.payload.mirrorImage) continue;
+        expect(hit.payload.mirrorImage.faces).toHaveLength(3);
+        for (const batch of move.batches) saved.session.replay(batch);
+        expect(saved.session.getState()).toEqual(t.state);
+        return;
+      }
+      throw Error('Expected an Opportunity Attack to reach Mirror Image');
+    });
+  });
+
   it('spends Shield at most once for a blockable hit and resolves that hit against raised AC', () => {
     let blocks = 0,
       hits = 0;

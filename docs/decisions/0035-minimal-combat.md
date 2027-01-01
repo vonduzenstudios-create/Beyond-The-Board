@@ -472,6 +472,21 @@ caster's remaining movement on the current turn. Later turns and Dash
 use current Speed. End the effect after 600 rounds or with the encounter.
 The current spellbooks and free exploration pace are unchanged.
 
+### Mirror Image (#607)
+
+SRD 5.2.1 p. 150. A prepared caster targets themselves. Store three
+duplicates in one non-concentration effect for ten rounds. Recasting
+replaces the count and duration. Check after Shield and before on-hit
+features. Use session dice for one d6 per remaining image. Any result
+of at least 3 diverts the attack and removes a single image. Commit
+the faces and count on AttackRolled with that attack's audience.
+The intended target takes no damage from a diverted hit, including
+Graze and Potent Cantrip. Damage without an attack roll ignores the images.
+
+A Blinded attacker ignores the duplicates. No current attacker profile
+models Blindsight or Truesight. A bat familiar cannot attack. Include both
+exceptions when introducing attackers with those senses.
+
 ### Protection from Poison (#571)
 
 Protocol 78. Use one combat activity to clear all Poisoned sources on

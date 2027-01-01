@@ -104,6 +104,7 @@ export const CombatEffectSchema = z.object({
     'bless',
     'sanctuary',
     'longstrider',
+    'mirror-image',
     'shield-of-faith',
     'protection-from-energy',
     'protection-from-poison',

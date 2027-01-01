@@ -221,6 +221,14 @@ export function cast(
         );
         continue;
       }
+      if (id === 'mirror-image') {
+        events.push(
+          activity(state, creatureId, 'creates three duplicates with Mirror Image', {
+            effect: { ...base, kind: id, targetId: creatureId, duration: 10, value: 3 },
+          }),
+        );
+        continue;
+      }
       if (id === 'mage-armor') {
         if (current.mageArmor) return invalid('Mage Armor is already active.');
         events.push(

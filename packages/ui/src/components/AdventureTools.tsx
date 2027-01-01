@@ -1068,6 +1068,7 @@ function SpellRow({
             !spell.areas &&
             combat.rows.value.map((row, i) => {
               if (
+                (spell.id === 'mirror-image' && row.creatureId !== turn.creatureId) ||
                 row.side !== spellSide(spell) ||
                 row.status === 'fled' ||
                 (spellSide(spell) !== 'party' && row.status !== 'fighting')

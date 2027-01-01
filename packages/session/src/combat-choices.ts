@@ -396,6 +396,7 @@ export function spellChoices(
   if (option.kind === 'cube' || option.kind === 'cone' || option.kind === 'line')
     return { ...option, areas: waveAreas(world, state, actor, option.kind) };
   if (option.kind === 'shield') return option;
+  if (option.id === 'mirror-image') return { ...option, targets: [actor.entityId] };
   const party = option.healing || option.kind === 'party' || option.kind === 'resistance';
   const marker = option.kind === 'weapon' && effectOn(state, actor.entityId, 'spiritual-weapon');
   const repeat = !!marker && marker.source === option.source;

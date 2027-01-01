@@ -2556,6 +2556,40 @@ it.each(['direct', 'familiar'])(
   },
 );
 
+it('casts Mirror Image only on the acting character with an available slot (#607)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.combatants[1]!.side = 'party';
+    f.spells!.push({
+      ...f.spells![1]!,
+      id: 'mirror-image',
+      name: 'Mirror Image',
+      level: 2,
+      slots: [2, 3],
+      rangeFeet: 0,
+      kind: 'party',
+      targets: ['c0'],
+    });
+  }, ui);
+  const order = (line: string) => combatOrder(line, ui.view.value!)?.command;
+  const self = order('I cast Mirror Image.');
+  expect(self).toMatchObject({
+    payload: { spellId: 'mirror-image', source: 'wizard', level: 2, targetId: 'c0' },
+  });
+  expect(order('I cast Mirror Image on myself')).toEqual(self);
+  expect(order('I cast Mirror Image at level 3')).toMatchObject({
+    payload: { level: 3, targetId: 'c0' },
+  });
+  expect(order('I cast Mirror Image on slot 2')).toBeUndefined();
+  expect(order('I cast Mirror Image at level 1')).toBeUndefined();
+  await act(() => button('Spellbook').click());
+  await act(() => button('Mirror Image').click());
+  expect(root.querySelector('[aria-label^="Cast Mirror Image on Wolf"]')).toBeNull();
+  expect(sent).toEqual([]);
+  await act(() => button('Cast Mirror Image on Hero · 1').click());
+  expect(sent).toEqual([self]);
+});
+
 it('can split darts and only commits the completed assignment', async () => {
   const sent = await mountFight();
   await act(() => button('Spellbook').click());
