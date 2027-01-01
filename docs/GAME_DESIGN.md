@@ -147,6 +147,11 @@ have several damage entries when it affects multiple targets. Private rolls
 stay out of the list. Reconnecting replaces the list with results retained
 in your current view.
 
+Open **Journal → Combat log** to review recent shared encounters, including
+initiative, actions, attacks, damage and retreats. Filter by entry type
+or search for a fight, a name or a result. The list uses the history in
+your current view, so the oldest fight may be incomplete.
+
 A host can open **Journal → Event review** to look up recent shared actions,
 rolls and combat, updates, places or narration. The list uses completed entries
 already visible to that player. Private exchanges are excluded. This view cannot

@@ -46,6 +46,7 @@ import {
   combatOrder,
   combatRollLabel,
   type CombatOrder,
+  type CombatItem,
   type TargetChoice,
   type CombatModel,
 } from './combat';
@@ -90,6 +91,7 @@ export interface PlayDeps {
 }
 
 export interface LogEntry {
+  readonly combat?: { name: string; kind: CombatItem['kind'] };
   readonly key: string;
   /** A record with actual dice attached. Do not interpret prose as a roll. */
   readonly dice?: {
@@ -1190,6 +1192,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
 
   /** Names seen so far: a creature that fled the board is still named in the record. */
   const names = new Map<string, string>();
+  let nameScope: string | undefined;
 
   const rollPrompt = computed<RollPrompt | null>(() => {
     // A combat roll waiting for you comes first: the fight waits for it (ADR 0035).
@@ -1273,13 +1276,31 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
    */
   const log = computed<readonly LogEntry[]>(() => {
     const current = view();
+    const scope =
+      current && JSON.stringify([current.sessionId, current.adventureId, current.you.playerId]);
+    if (scope !== nameScope) {
+      names.clear();
+      nameScope = scope;
+    }
     for (const creature of current?.creatures ?? []) names.set(creature.entityId, creature.name);
     const nameOf = (id: string): string =>
       current?.creatures.find((creature) => creature.entityId === id)?.name ??
       names.get(id) ??
       'Someone';
     const entries: (LogEntry & { order: number })[] = [];
-    for (const { seq, item, private: isPrivate } of current?.transcript ?? []) {
+    // The retained window may begin in the middle of a fight. Its first
+    // boundary tells us whether the earlier records belonged to that fight.
+    // Without a boundary only an ongoing encounter can include these rows.
+    // Outside initiative, gear and rest messages also use combat-action.
+    const transcript = current?.transcript ?? [];
+    const boundary = transcript.find((t) => !t.private && t.item.kind === 'encounter')?.item;
+    let fight =
+      boundary?.kind === 'encounter'
+        ? boundary.change === 'ended'
+          ? boundary.name
+          : undefined
+        : current?.encounter?.name;
+    for (const { seq, item, private: isPrivate } of transcript) {
       const dice = item.kind === 'roll' ? item : 'dice' in item ? item.dice : undefined;
       const shared = {
         order: seq,
@@ -1357,12 +1378,15 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         case 'combat-action':
         case 'damage':
         case 'fled':
+          if (!isPrivate && item.kind === 'encounter') fight = item.name;
           entries.push({
             ...shared,
+            ...(!isPrivate && fight ? { combat: { name: fight, kind: item.kind } } : {}),
             key: `combat-${seq}`,
             kind: item.kind === 'encounter' || item.kind === 'fled' ? 'notice' : 'roll',
             text: combatLogText(item, nameOf),
           });
+          if (!isPrivate && item.kind === 'encounter' && item.change === 'ended') fight = undefined;
           break;
       }
     }

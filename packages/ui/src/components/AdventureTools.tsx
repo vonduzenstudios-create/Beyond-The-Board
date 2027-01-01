@@ -75,7 +75,7 @@ export function AdventureTools({
     return () => window.removeEventListener('keydown', keydown);
   }, [shortcutsPaused, handouts]);
   const [search, setSearch] = useState('');
-  const [review, setReview] = useState<'notes' | 'dice' | 'events'>('notes');
+  const [review, setReview] = useState<'notes' | 'dice' | 'combat' | 'events'>('notes');
   useEffect(() => {
     if (tab !== 'Journal' || (!view.you.isHost && review === 'events')) setReview('notes');
   }, [tab, view.you.isHost, review]);
@@ -352,6 +352,14 @@ export function AdventureTools({
                 >
                   Dice history
                 </button>
+                <button
+                  type="button"
+                  class="chip"
+                  aria-pressed={review === 'combat'}
+                  onClick={() => setReview('combat')}
+                >
+                  Combat log
+                </button>
                 {view.you.isHost && (
                   <button
                     type="button"
@@ -363,10 +371,14 @@ export function AdventureTools({
                   </button>
                 )}
               </div>
-              {review === 'dice' ? (
-                <EventReview key={'dice-' + view.you.playerId} log={play.log.value} diceOnly />
-              ) : view.you.isHost && review === 'events' ? (
-                <EventReview key={'events-' + view.you.playerId} log={play.log.value} />
+              {review === 'dice' ||
+              review === 'combat' ||
+              (review === 'events' && view.you.isHost) ? (
+                <EventReview
+                  key={JSON.stringify([view.sessionId, view.you.playerId, review])}
+                  log={play.log.value}
+                  mode={review}
+                />
               ) : (
                 <>
                   <h3>Journal · {view.journal.length}</h3>

@@ -9,54 +9,103 @@ const sections = {
   room: 'Places',
   narration: 'Narration',
 } as const;
+const combatLabels = {
+  encounter: 'Encounter',
+  initiative: 'Initiative',
+  attack: 'Attack',
+  damage: 'Damage',
+  'combat-action': 'Action',
+  fled: 'Retreat',
+} satisfies Record<NonNullable<LogEntry['combat']>['kind'], string>;
 const kinds = ['Check', 'Initiative', 'Attack', 'Damage', 'Healing'] as const;
+const panels = {
+  events: {
+    name: 'Recent shared events',
+    title: 'Shared events',
+    note: 'Recent entries visible to you, newest first. Private exchanges stay out of this list.',
+    search: 'Search shared events',
+    hint: 'Find a name, place or result',
+    filter: 'Event type',
+    all: 'All events',
+    options: Object.entries(sections),
+    empty: 'No shared events yet.',
+    missing: 'No matching events.',
+    older: 'Show older events',
+  },
+  dice: {
+    name: 'Recent shared dice',
+    title: 'Dice history',
+    note: 'Shared results, newest first. An area roll may appear once per target.',
+    search: 'Search dice history',
+    hint: 'Name, result or roll method',
+    filter: 'Roll type',
+    all: 'All rolls',
+    options: kinds.map((name) => [name, name] as const),
+    empty: 'No shared rolls yet.',
+    missing: 'No matching rolls.',
+    older: 'Show older results',
+  },
+  combat: {
+    name: 'Recent shared combat',
+    title: 'Combat log',
+    note: 'Shared combat entries, newest first. Older fights may be incomplete.',
+    search: 'Search combat log',
+    hint: 'Fight, combatant or result',
+    filter: 'Combat entry type',
+    all: 'All combat entries',
+    options: Object.entries(combatLabels),
+    empty: 'No shared combat entries yet.',
+    missing: 'No matching combat entries.',
+    older: 'Show older combat entries',
+  },
+};
+
 type Recorded = LogEntry & { kind: keyof typeof sections };
 
 /** Only the current recipient's existing public, committed record. Never retain an older view. */
 export function EventReview({
   log,
-  diceOnly = false,
+  mode = 'events',
 }: {
   log: readonly LogEntry[];
-  diceOnly?: boolean;
+  mode?: keyof typeof panels;
 }) {
   const [query, setQuery] = useState(''),
     [category, setCategory] = useState('all'),
     [limit, setLimit] = useState(batch);
   const needle = query.trim().toLowerCase();
-  const shared = log.filter(
-    (e): e is Recorded =>
-      !e.private && e.kind !== 'streaming' && (!diceOnly || (e.kind === 'roll' && !!e.dice)),
-  );
+  const panel = panels[mode];
+  const shared = log.filter((e): e is Recorded => {
+    if (e.private || e.kind === 'streaming') return false;
+    if (mode === 'dice') return e.kind === 'roll' && !!e.dice;
+    return mode === 'events' || !!e.combat;
+  });
+  function heading(e: Recorded) {
+    if (mode === 'dice' && e.dice) return e.dice.kind + ' · ' + e.dice.method;
+    if (mode === 'combat' && e.combat) return combatLabels[e.combat.kind] + ' · ' + e.combat.name;
+    return sections[e.kind];
+  }
   const matches = shared
-    .filter(
-      (e) =>
-        (category === 'all' || category === (diceOnly ? e.dice?.kind : e.kind)) &&
-        (!needle ||
-          [
-            e.title,
-            e.text,
-            diceOnly ? e.dice?.method : undefined,
-            diceOnly ? e.dice?.kind : undefined,
-          ].some((t) => t?.toLowerCase().includes(needle))),
-    )
+    .filter((e) => {
+      const kind = mode === 'dice' ? e.dice?.kind : mode === 'combat' ? e.combat?.kind : e.kind;
+      if (category !== 'all' && category !== kind) return false;
+      return (
+        !needle ||
+        [e.title, e.text, mode === 'events' ? undefined : heading(e)].some((t) =>
+          t?.toLowerCase().includes(needle),
+        )
+      );
+    })
     .reverse();
   return (
-    <section
-      class="event-review"
-      aria-label={diceOnly ? 'Recent shared dice' : 'Recent shared events'}
-    >
-      <h3>{diceOnly ? 'Dice history' : 'Shared events'}</h3>
-      <small>
-        {diceOnly
-          ? 'Shared results, newest first. An area roll may appear once per target.'
-          : 'Recent entries visible to you, newest first. Private exchanges stay out of this list.'}
-      </small>
+    <section class="event-review" aria-label={panel.name}>
+      <h3>{panel.title}</h3>
+      <small>{panel.note}</small>
       <div class="event-review__filters">
         <input
           type="search"
-          aria-label={diceOnly ? 'Search dice history' : 'Search shared events'}
-          placeholder={diceOnly ? 'Name, result or roll method' : 'Find a name, place or result'}
+          aria-label={panel.search}
+          placeholder={panel.hint}
           value={query}
           onInput={(event) => {
             setQuery(event.currentTarget.value);
@@ -64,25 +113,19 @@ export function EventReview({
           }}
         />
         <select
-          aria-label={diceOnly ? 'Roll type' : 'Event type'}
+          aria-label={panel.filter}
           value={category}
           onChange={(event) => {
             setCategory(event.currentTarget.value);
             setLimit(batch);
           }}
         >
-          <option value="all">{diceOnly ? 'All rolls' : 'All events'}</option>
-          {diceOnly
-            ? kinds.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))
-            : Object.entries(sections).map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
+          <option value="all">{panel.all}</option>
+          {panel.options.map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
         </select>
         {(query || category !== 'all') && (
           <button
@@ -100,20 +143,16 @@ export function EventReview({
       </div>
       <small role="status">
         {!shared.length
-          ? diceOnly
-            ? 'No shared rolls yet.'
-            : 'No shared events yet.'
+          ? panel.empty
           : !matches.length
-            ? diceOnly
-              ? 'No matching rolls.'
-              : 'No matching events.'
+            ? panel.missing
             : 'Showing ' + Math.min(limit, matches.length) + ' of ' + matches.length}
       </small>
       <ol class="event-review__entries">
         {matches.slice(0, limit).map((e) => (
           <li key={e.key}>
             <strong>
-              {diceOnly && e.dice ? e.dice.kind + ' · ' + e.dice.method : sections[e.kind]}
+              {heading(e)}
               {e.title && ' · ' + e.title}
             </strong>
             <p>{e.text}</p>
@@ -122,7 +161,7 @@ export function EventReview({
       </ol>
       {matches.length > limit && (
         <button class="chip" type="button" onClick={() => setLimit((previous) => previous + batch)}>
-          {diceOnly ? 'Show older results' : 'Show older events'}
+          {panel.older}
         </button>
       )}
     </section>
