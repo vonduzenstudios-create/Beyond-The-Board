@@ -16,10 +16,8 @@
       "level": 3,
       "name": "Frenzy",
       "summary": "Reckless Attack during Rage can increase damage on the first Strength hit of your turn.",
-      "automation": {
-        "status": "unavailable",
-        "needs": ["combat", "damage"]
-      }
+      "automation": { "status": "applied" },
+      "grants": [{ "kind": "combat-feature", "feature": "frenzy" }]
     }
   ]
 }

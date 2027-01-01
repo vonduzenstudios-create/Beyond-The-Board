@@ -2711,6 +2711,148 @@ describe('Barbarian Rage (#531)', () => {
   );
 });
 
+describe('Berserker Frenzy (#534)', () => {
+  const id = 'hero-1';
+  function setup(level = 5) {
+    const hero = barbarianData(
+      level,
+      [{ item: 'longsword' }, { item: 'shortbow' }, { item: 'arrows' }],
+      {
+        'barbarian.weapon-mastery': ['dagger', 'greatsword'],
+        ...(level >= 4 ? { 'barbarian.weapon-mastery-4': ['club'] } : {}),
+      },
+    );
+    const bundle = content({
+      creatures: [hero],
+      rat: { ...RAT, combat: { ...(RAT['combat'] as object), hitPoints: 60, initiative: -10 } },
+    });
+    const t = table(1, bundle);
+    startFight(t);
+    const base = { characterId: id, ...turnOf(t, id) };
+    const rage = () =>
+      t.ok(t.player('host', { type: 'CombatAction', payload: { ...base, action: 'rage' } }));
+    const approach = () =>
+      t.ok(
+        t.player('host', {
+          type: 'MoveCharacter',
+          payload: { ...base, destination: { col: 3, row: 2 } },
+        }),
+      );
+    const hit = (value: number, reckless: boolean, attackId = 'longsword', savage = false) => {
+      t.ok(
+        t.player('host', {
+          type: 'CombatAttack',
+          payload: {
+            ...base,
+            targetId: 'rat-1',
+            attackId,
+            ...(reckless ? { reckless: true as const } : {}),
+            ...(savage ? { savageAttacker: true as const } : {}),
+          },
+        }),
+      );
+      const count = t.state.encounter!.roll!.request.terms[0]!.count;
+      return rollPending(t, {
+        method: 'manual',
+        dice: Array.from({ length: count }, () => ({ sides: 20 as const, value })),
+      });
+    };
+    const damage = (value = 1) => {
+      const request = t.state.encounter!.roll!.request;
+      expect(request.purpose).toBe('damage');
+      return rollPending(t, {
+        method: 'manual',
+        dice: request.terms.flatMap((term) =>
+          Array.from({ length: term.count }, () => ({ sides: term.sides, value })),
+        ),
+      });
+    };
+    return { t, bundle, rage, approach, hit, damage };
+  }
+  it('adds one set after both Savage Attacker sets, records use on the hit and restores the pending damage', () => {
+    const { t, bundle, rage, approach, hit, damage } = setup();
+    approach();
+    rage();
+    const result = hit(16, true, 'longsword', true);
+    expect(
+      result.batches
+        .flatMap((b) => b.events.map((e) => e.event))
+        .find((e) => e.type === 'AttackRolled')?.payload,
+    ).toMatchObject({ frenzyDice: 2 });
+    expect(t.state.encounter!.turn?.frenzyUsed).toBe(true);
+    const pending = t.state.encounter!.roll!;
+    expect(pending.attackName).toContain('Frenzy (2d6)');
+    expect(pending.request.terms).toEqual([
+      { count: 1, sides: 8 },
+      { count: 1, sides: 8 },
+      { count: 2, sides: 6 },
+    ]);
+    const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!saved.ok) throw Error(saved.problems.join(', '));
+    expect(saved.session.getState()).toEqual(t.state);
+    const dealt = damage(2);
+    expect(
+      dealt.batches
+        .flatMap((b) => b.events.map((e) => e.event))
+        .find((e) => e.type === 'DamageDealt')?.payload,
+    ).toMatchObject({ amount: 11, damageType: 'slashing' });
+    for (const batch of dealt.batches) saved.session.replay(batch);
+    expect(saved.session.getState()).toEqual(t.state);
+    hit(20, false);
+    expect(t.state.encounter!.roll!.request.terms).toEqual([{ count: 2, sides: 8 }]);
+    expect(t.state.encounter!.roll!.attackName).not.toContain('Frenzy');
+  });
+  it.each(['miss', 'archery'])(
+    'allows a later Strength hit after %s, and only doubles dice on an unarmed critical',
+    (first) => {
+      const { t, approach, hit, rage, damage } = setup();
+      rage();
+      if (first === 'archery') {
+        hit(16, true, 'shortbow');
+        expect(t.state.encounter!.roll!.attackName).not.toContain('Frenzy');
+        damage();
+        approach();
+      } else {
+        approach();
+        hit(1, true);
+      }
+      expect(t.state.encounter!.turn?.frenzyUsed).toBeUndefined();
+      hit(20, false, 'unarmed-strike');
+      expect(t.state.encounter!.roll!.request.terms).toEqual([{ count: 4, sides: 6 }]);
+      const blow = damage(3);
+      expect(
+        blow.batches
+          .flatMap((b) => b.events.map((e) => e.event))
+          .find((e) => e.type === 'DamageDealt')?.payload,
+      ).toMatchObject({ amount: 18, critical: true, damageType: 'bludgeoning' });
+    },
+  );
+  it('grants the extra dice at level three, doubles them on a critical and leaves the Rage bonus flat', () => {
+    const { t, approach, hit, rage, damage } = setup(3);
+    approach();
+    rage();
+    hit(20, true);
+    expect(t.state.encounter!.roll!.request.terms).toEqual([
+      { count: 2, sides: 8 },
+      { count: 4, sides: 6 },
+    ]);
+    const dealt = damage(2);
+    expect(
+      dealt.batches
+        .flatMap((b) => b.events.map((e) => e.event))
+        .find((e) => e.type === 'DamageDealt')?.payload,
+    ).toMatchObject({ amount: 17, critical: true });
+  });
+  it.each(['level two', 'no Rage', 'late Rage', 'ordinary attack'])('excludes %s', (reason) => {
+    const { t, approach, hit, rage } = setup(reason === 'level two' ? 2 : 5);
+    approach();
+    if (reason === 'late Rage') hit(1, true);
+    if (reason !== 'no Rage') rage();
+    hit(16, reason !== 'ordinary attack' && reason !== 'late Rage');
+    expect(t.state.encounter!.turn?.frenzyUsed).toBeUndefined();
+    expect(t.state.encounter!.roll!.request.terms).toEqual([{ count: 1, sides: 8 }]);
+  });
+});
 describe('Reckless Attack (#344)', () => {
   const id = 'hero-1';
   function ready(level = 5) {

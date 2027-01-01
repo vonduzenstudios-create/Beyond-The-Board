@@ -970,6 +970,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         attackId: _attack,
         bonusAttack,
         sneakDice,
+        frenzyDice,
         lightWeapon,
         reaction,
         effect,
@@ -1020,6 +1021,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
             ? {
                 ...encounter.turn,
                 ...(encounter.turn.creatureId === attackerId ? { attacked: true as const } : {}),
+                ...(frenzyDice ? { frenzyUsed: true as const } : {}),
                 ...(sneakDice
                   ? { sneakUsed: [...(encounter.turn.sneakUsed ?? []), attackerId] }
                   : {}),

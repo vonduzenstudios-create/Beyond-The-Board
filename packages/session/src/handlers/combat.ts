@@ -227,6 +227,9 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
           activity(state, characterId, 'declares Reckless Attack', {
             effect: {
               kind: 'reckless',
+              // Reckless Attack must be declared during Rage. Entering Rage later
+              // on the same turn cannot qualify the second attack retroactively.
+              ...(effectOn(state, characterId, 'rage') ? { source: 'rage' } : {}),
               creatureId: characterId,
               targetId: characterId,
               round: encounter.round,

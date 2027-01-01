@@ -227,11 +227,7 @@ describe('Barbarian and Berserker (SRD 5.2.1 pp. 28–30)', () => {
       expect(build.combatFeatures.has('reckless-attack')).toBe(level >= 2);
       expect(build.combatFeatures.has('tactical-shift')).toBe(false);
       expect(build.skills.has('nature')).toBe(level >= 3);
-      expect(
-        build.features.some(
-          (f) => f.feature.name === 'Frenzy' && f.feature.automation.status === 'unavailable',
-        ),
-      ).toBe(level >= 3);
+      expect(build.combatFeatures.has('frenzy')).toBe(level >= 3);
       expect(combatProfile(actor, bundle)).toMatchObject({ armorClass: ac, speedFeet: speed });
     },
   );

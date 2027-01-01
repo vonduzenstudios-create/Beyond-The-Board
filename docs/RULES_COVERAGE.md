@@ -387,7 +387,13 @@ checks and saves. Rage ends Concentration and prevents spellcasting.
 Rage lasts through the next turn. On that turn extend it with a Bonus
 Action, an attack roll against a foe or a forced enemy save. It stops
 on incapacitation, after 100 rounds or when combat ends. The active
-Primal Knowledge choice and Frenzy are separate.
+Primal Knowledge choice is separate.
+
+**Frenzy (#534).** [SRD 5.2.1 p. 30](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=30).
+A neutral level 3–5 Berserker who declares Reckless Attack during Rage
+adds 2d6 on their first Strength hit that turn. Critical Hits add 4d6
+instead. The extra dice use the weapon or Unarmed Strike damage type.
+With Savage Attacker, roll Frenzy once after the two weapon sets.
 
 ## Combat armor and ability checks (#291)
 

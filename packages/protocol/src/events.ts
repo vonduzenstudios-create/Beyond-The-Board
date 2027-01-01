@@ -760,6 +760,8 @@ export const AttackRolledEventSchema = event(
     attackName: z.string(),
     bonusAttack: z.boolean().optional(),
     sneakDice: z.number().int().positive().optional(),
+    /** Frenzy d6s on this hit, including dice added for a Critical Hit. */
+    frenzyDice: z.number().int().positive().optional(),
     lightWeapon: z.boolean().optional(),
     reaction: z.boolean().optional(),
     effect: CombatEffectSchema.optional(),

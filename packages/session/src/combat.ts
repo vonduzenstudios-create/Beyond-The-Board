@@ -1867,8 +1867,23 @@ function attackResultEvents(
       !!effectOn(state, target.entityId, 'paralyzed') &&
       distanceFeet(cellsOf(world, attacker), cellsOf(world, target)) <= 5);
   const graze = !hit && roll.graze && !roll.spell ? attack.grazeDamage : undefined;
+  const rageBonus = roll.spell ? 0 : rageDamage(state, attacker.entityId, attack);
+  // SRD p. 30. The final hit after Shield spends Frenzy. Damage immunity
+  // cannot refund it. Neither an earlier miss nor a Dexterity hit spends it.
+  const frenzyDice =
+    hit &&
+    rageBonus &&
+    encounter.turn?.creatureId === attacker.entityId &&
+    !encounter.turn.frenzyUsed &&
+    effectOn(state, attacker.entityId, 'reckless')?.source === 'rage' &&
+    characterBuild(requireTemplate(world, attacker.templateId), world.content)?.combatFeatures.has(
+      'frenzy',
+    )
+      ? rageBonus * (critical ? 2 : 1)
+      : 0;
   const attackName =
     attack.name +
+    (frenzyDice ? ' + Frenzy (' + frenzyDice + 'd6)' : '') +
     (graze ? ' · Graze' : '') +
     (hit && roll.savageAttacker ? ' · Savage Attacker' : '') +
     (hit && roll.greatWeaponFighting ? ' · Great Weapon Fighting' : '') +
@@ -1897,6 +1912,7 @@ function attackResultEvents(
       attackId: attack.id,
       attackName,
       ...(roll.sneakDice && hit ? { sneakDice: roll.sneakDice } : {}),
+      ...(frenzyDice ? { frenzyDice } : {}),
       ...(attack.light && !roll.bonusAttack ? { lightWeapon: true } : {}),
       ...((roll.bonusAttack && !attack.nick) || attack.id === 'spiritual-weapon'
         ? { bonusAttack: true }
@@ -2031,9 +2047,8 @@ function attackResultEvents(
       }),
     );
   const afterDodge = (amount: number) => (dodge ? Math.floor(amount / 2) : amount);
-  const rageBonus = roll.spell ? 0 : rageDamage(state, attacker.entityId, attack);
   const damage = attack.damage;
-  if (damage.kind === 'average') {
+  if (damage.kind === 'average' && !frenzyDice) {
     events.push(
       ...damageEvent(
         world,
@@ -2050,11 +2065,23 @@ function attackResultEvents(
     );
     return events;
   }
-  const request = damageRequest(
-    damage.dice,
-    weaponDamageModifiers(attack, !!roll.bonusAttack, rageBonus),
-    critical,
-  );
+  // An Unarmed Strike normally has flat damage. Only the Frenzy dice
+  // roll in that case. Preserve the base damage and Rage as flat terms.
+  const request =
+    damage.kind === 'average'
+      ? damageRequest(
+          { count: frenzyDice, die: 6 },
+          [
+            { value: damage.amount, label: attack.name, provenance: 'srd-5.2.1' },
+            { value: rageBonus, label: 'Rage', provenance: 'srd-5.2.1' },
+          ],
+          false,
+        )
+      : damageRequest(
+          damage.dice,
+          weaponDamageModifiers(attack, !!roll.bonusAttack, rageBonus),
+          critical,
+        );
   if (roll.greatWeaponFighting) request.greatWeaponFighting = true;
   if (roll.savageAttacker) {
     // The first term already accounts for a Critical Hit. Duplicate that
@@ -2062,6 +2089,7 @@ function attackResultEvents(
     request.savageAttacker = true;
     request.terms.push({ ...request.terms[0]! });
   }
+  if (frenzyDice && damage.kind === 'dice') request.terms.push({ count: frenzyDice, sides: 6 });
   if (roll.sneakDice) request.terms.push({ count: roll.sneakDice * (critical ? 2 : 1), sides: 6 });
   if (roll.reaction || automated(state, attacker.entityId)) {
     const rolled: PendingEvent[] = [];
