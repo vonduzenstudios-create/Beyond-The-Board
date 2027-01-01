@@ -9,6 +9,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { signed, type CharacterSheet } from '../view-models/character';
 import {
   aidHint,
+  healingHint,
   foesOnlyArea,
   spellSide,
   reachHint,
@@ -1048,7 +1049,9 @@ function SpellRow({
             <>
               <small>
                 {split ? 'Assign each hit' : 'Choose up to ' + max} · {picks.length}/{max}{' '}
-                {picks.map(name).join(', ')}
+                {picks
+                  .map((id) => name(id) + (healingHint(combat.tableView.value, spell, id) ?? ''))
+                  .join(', ')}
               </small>
               <button
                 type="button"
@@ -1121,7 +1124,11 @@ function SpellRow({
                 ' · ' +
                 (i + 1) +
                 (row.feet !== undefined ? ' · ' + row.feet + ' ft' : '') +
-                (far ? '' : (aid?.label ?? shotText(spell, row.creatureId)));
+                (far
+                  ? ''
+                  : (aid?.label ??
+                    healingHint(combat.tableView.value, spell, row.creatureId) ??
+                    shotText(spell, row.creatureId)));
               const viaAvailable = spell.familiarTargets?.includes(row.creatureId);
               if (viaAvailable && !multi) {
                 const routes = spell.directTargets?.includes(row.creatureId)

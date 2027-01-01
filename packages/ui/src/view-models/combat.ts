@@ -284,6 +284,21 @@ export function foesOnlyArea(spell: CombatSpell, fight: EncounterView) {
   return best;
 }
 
+/** Healing can replace lost HP only. Initiative already includes active
+ * changes to maximum HP and keeps temporary HP in a separate balance. */
+export function healingHint(view: PlayerView | undefined, spell: CombatSpell, id: string) {
+  if (!spell.healing || !['cure-wounds', 'healing-word', 'mass-healing-word'].includes(spell.id))
+    return;
+  const hp = view?.encounter?.combatants.find(
+    (c) => c.creatureId === id && c.side === 'party',
+  )?.hitPoints;
+  if (!hp) return;
+  const missing = hp.maximum - hp.current;
+  return missing > 0
+    ? ' · ' + (hp.current === 0 ? '0 HP · ' : '') + 'Missing ' + missing + ' HP'
+    : ' · Full HP · No healing';
+}
+
 export function aidHint(
   view: PlayerView | undefined,
   spell: CombatSpell | undefined,
@@ -637,7 +652,7 @@ function specialOrder(
     const groupProblem = spellGroupProblem(rule, ids);
     if (groupProblem) return wait(groupProblem);
     const order = send('cast', { ...first.payload, targets: ids });
-    return group[1] === 'aid'
+    return group[1] === 'aid' || group[1] === 'mass healing word'
       ? { ...order, label: orders.map((o) => o!.label).join(' · ') }
       : order;
   }
@@ -829,7 +844,14 @@ function actionOrder(
           : !spell && turn.blockedAdjacentTargets?.includes(target.entityId)
             ? { blockedPath: true }
             : {}),
-        ...(spell ? { cover: aid?.label ?? shotText(spell, target.entityId) } : {}),
+        ...(spell
+          ? {
+              cover:
+                aid?.label ??
+                healingHint(view, spell, target.entityId) ??
+                shotText(spell, target.entityId),
+            }
+          : {}),
         problem:
           aid?.problem ??
           maneuverProblem ??

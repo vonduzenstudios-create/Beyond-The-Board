@@ -286,6 +286,11 @@ for every hit or list each hit separately. “I cast Magic Missile on
 slot 2, slot 3 and slot 2” sends two darts to the first foe and one
 to the second. Check the assignment before confirming **Cast**.
 
+Cure Wounds, Healing Word and Mass Healing Word show each party
+member’s missing HP before you cast. A character at full health gains
+nothing from the healing roll. Temporary HP stay separate. Check the
+list of recipients and use **Undo** to remove the last selection.
+
 At level 5, Ava always has **Mass Healing Word** available. In the
 Spellbook, select up to six visible party members within 60 feet,
 including yourself. Confirm the group and roll once. The same total
