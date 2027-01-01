@@ -420,6 +420,8 @@ it compares sets.
 ### Throwing dice at the table
 
 Click **Throw on glass**, or hold the button and move the cup with the mouse.
+The cup leans into a flick and stays visible at the edge of the window.
+If your device requests reduced motion, the cup stays upright.
 Pause before release for a gentle drop. Flick for a faster throw. Press Escape
 before release to cancel the drag. The session determines the result. Once
 submitted, Escape only skips playback. In first person, face clear floor

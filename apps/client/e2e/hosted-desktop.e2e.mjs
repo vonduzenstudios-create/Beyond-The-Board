@@ -469,6 +469,34 @@ async function exercise(browser, base) {
   await doors.getByRole('button', { name: /^Climb back up$/i }).waitFor({ timeout: 90000 });
   await page.getByRole('button', { name: /^Start a fight/ }).click();
   const roll = page.locator('.roll');
+  // Cancel the gesture without committing initiative. This runs only in
+  // the one hosted browser and preserves the deterministic manual route.
+  const throwButton = roll.getByRole('button', { name: 'Throw on glass', exact: true });
+  await throwButton.scrollIntoViewIfNeeded();
+  await throwButton.hover();
+  const cup = roll.locator('.roll__cup');
+  await page.mouse.down();
+  try {
+    await page.mouse.move(1, 1, { steps: 3 });
+    await cup.waitFor({ state: 'visible' });
+    const edge = await cup.boundingBox();
+    assert.ok(
+      edge && edge.x >= 0 && edge.y >= 0 && edge.x < 32 && edge.y < 32,
+      'Expected a visible cup near the corner',
+    );
+    assert.equal(
+      await cup.evaluate((node) => {
+        const screen = node.ownerDocument.defaultView;
+        return new screen.DOMMatrixReadOnly(screen.getComputedStyle(node).transform).b;
+      }),
+      0,
+    );
+    await page.keyboard.press('Escape');
+    await cup.waitFor({ state: 'hidden' });
+  } finally {
+    await page.mouse.up();
+  }
+  await throwButton.waitFor({ state: 'visible' });
   await roll.getByRole('radio', { name: 'Enter my own dice' }).click();
   const d20s = roll.locator('input[type="number"][max="20"]');
   await d20s.first().waitFor();
@@ -525,7 +553,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation',
   );
 }
 

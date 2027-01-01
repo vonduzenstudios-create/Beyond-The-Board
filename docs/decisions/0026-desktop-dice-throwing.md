@@ -162,6 +162,12 @@ visibility or prompt changes. Changing perspective after submitting drops
 the gesture and retains the command id until the matching event arrives.
 The floor uses its usual safe landing.
 
+Keep the visible cup inside the viewport, including during a flick (#528).
+Limit lean to 12 degrees and return it upright after a pause. Disable
+lean and transitions under reduced motion. Clamp only the presentation.
+Release uses the original samples. The GitHub browser cancels a drag at
+the window corner and verifies that initiative still awaits a roll.
+
 ## Watching a public roll (#394)
 
 The recipient's projection may mark another player's virtual roll as
