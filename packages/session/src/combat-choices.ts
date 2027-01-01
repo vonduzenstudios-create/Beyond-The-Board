@@ -138,6 +138,94 @@ export function teleportSpaces(
   return spaces.sort((a, b) => a.feet - b.feet);
 }
 
+/** Resolve a footprint once per creature. The preview and the pending
+ * damage roll use the exact same target and cover lists. */
+function areaAt(
+  world: SessionWorld,
+  state: SessionState,
+  actor: CreatureRecord,
+  map: ReturnType<typeof partyKnownMap>,
+  origin: GridCell,
+  cells: GridCell[],
+  direction: string,
+  blocks: ReturnType<typeof coverBlockers>,
+  includeCaster = false,
+) {
+  const targets = state.encounter!.combatants.flatMap((c) => {
+    const target = state.creatures[c.creatureId];
+    if (
+      c.fled ||
+      !target ||
+      target.locationId !== actor.locationId ||
+      (!includeCaster && target.entityId === actor.entityId) ||
+      !isCreatureVisibleToParty(world, state, target)
+    )
+      return [];
+    if (!isConscious(world, target)) {
+      const survival = survivalOf(world, target);
+      if (!survival || survival.status === 'dead') return [];
+    }
+    return creatureFootprint(world, target).some((t) =>
+      cells.some((c) => c.col === t.col && c.row === t.row),
+    )
+      ? [target.entityId]
+      : [];
+  });
+  // A large target needs only one clear line to an affected part of its footprint.
+  const halfCoverTargets = blocks
+    ? targets.filter((id) =>
+        creatureFootprint(world, state.creatures[id]!)
+          .filter((cell) => cells.some((c) => c.col === cell.col && c.row === cell.row))
+          .every((cell) => {
+            let covered = false;
+            clearLine(map, origin, cell, undefined, (through) => {
+              if (blocks(through, id)) covered = true;
+            });
+            return covered;
+          }),
+      )
+    : [];
+  return { direction, cells, targets, ...(halfCoverTargets.length ? { halfCoverTargets } : {}) };
+}
+
+/** SRD pp. 131 and 188. On this board a sphere includes cell centers
+ * inside the radius. Aim at the anchor of a known combatant. This keeps
+ * the view bounded by the encounter rather than the size of the map. */
+export function fireballAreas(world: SessionWorld, state: SessionState, actor: CreatureRecord) {
+  const from = creatureFootprint(world, actor);
+  const map = partyKnownMap(world, state, actor.locationId);
+  const blocks = coverBlockers(world, state, actor, true);
+  const centers = new Set<string>();
+  return state.encounter!.combatants.flatMap((c) => {
+    const target = state.creatures[c.creatureId];
+    if (
+      c.fled ||
+      !target ||
+      target.locationId !== actor.locationId ||
+      !isCreatureVisibleToParty(world, state, target)
+    )
+      return [];
+    const center = creatureFootprint(world, target)[0]!;
+    const direction = 'at ' + center.col + ', ' + center.row;
+    if (
+      centers.has(direction) ||
+      !isFloor(map, center) ||
+      !from.some((cell) => distanceFeet([cell], [center]) <= 150 && clearLine(map, cell, center))
+    )
+      return [];
+    centers.add(direction);
+    const cells: GridCell[] = [];
+    for (let y = -4; y <= 4; y++) {
+      for (let x = -4; x <= 4; x++) {
+        if (x * x + y * y > 16) continue;
+        const cell = { col: center.col + x, row: center.row + y };
+        if (isFloor(map, cell) && clearLine(map, center, cell)) cells.push(cell);
+      }
+    }
+    return [areaAt(world, state, actor, map, center, cells, direction, blocks, true)];
+  });
+}
+
 export function waveAreas(
   world: SessionWorld,
   state: SessionState,
@@ -180,41 +268,7 @@ export function waveAreas(
         };
         if (isFloor(map, cell) && clearLine(map, origin, cell)) cells.push(cell);
       }
-    const targets = state.encounter!.combatants.flatMap((c) => {
-      const target = state.creatures[c.creatureId];
-      if (
-        c.fled ||
-        !target ||
-        target.locationId !== actor.locationId ||
-        target.entityId === actor.entityId ||
-        !isCreatureVisibleToParty(world, state, target)
-      )
-        return [];
-      if (!isConscious(world, target)) {
-        const survival = survivalOf(world, target);
-        if (!survival || survival.status === 'dead') return [];
-      }
-      return creatureFootprint(world, target).some((t) =>
-        cells.some((c) => c.col === t.col && c.row === t.row),
-      )
-        ? [target.entityId]
-        : [];
-    });
-    // A large target needs only one clear line to an affected part of its footprint.
-    const halfCoverTargets = blocks
-      ? targets.filter((id) =>
-          creatureFootprint(world, state.creatures[id]!)
-            .filter((cell) => cells.some((c) => c.col === cell.col && c.row === cell.row))
-            .every((cell) => {
-              let covered = false;
-              clearLine(map, origin, cell, undefined, (through) => {
-                if (blocks(through, id)) covered = true;
-              });
-              return covered;
-            }),
-        )
-      : [];
-    return { direction, cells, targets, ...(halfCoverTargets.length ? { halfCoverTargets } : {}) };
+    return areaAt(world, state, actor, map, origin, cells, direction, blocks);
   });
 }
 
@@ -275,6 +329,7 @@ export function spellChoices(
         unavailable: 'Requires a flask of Holy Water worth at least 25 GP. Casting consumes it.',
       };
   }
+  if (option.kind === 'sphere') return { ...option, areas: fireballAreas(world, state, actor) };
   if (option.kind === 'teleport')
     return {
       ...option,

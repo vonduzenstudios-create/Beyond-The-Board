@@ -610,7 +610,11 @@ function SpellRow({
                 </button>
               </>
             ) : (
-              <small>Choose a direction to preview the blast.</small>
+              <small>
+                {spell.kind === 'sphere'
+                  ? 'Choose a combatant’s square to preview Fireball. The caster can be caught in the blast.'
+                  : 'Choose a direction to preview the blast.'}
+              </small>
             ))}
           {spell.destinations && (
             <>

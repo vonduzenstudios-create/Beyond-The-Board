@@ -100,7 +100,9 @@ export function cast(
     return reject(
       'unknown-target',
       option.areas
-        ? 'Choose a direction containing a creature.'
+        ? option.kind === 'sphere'
+          ? 'Choose a listed Fireball center.'
+          : 'Choose a direction containing a creature.'
         : 'Choose a visible target in range with a clear path.',
     );
   if (!spirit && option.directTargets && ids.some((id) => !option.directTargets!.includes(id)))

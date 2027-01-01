@@ -1236,6 +1236,43 @@ it('sends the same diagonal Lightning Bolt from the Spellbook and typed command 
     payload: { spellId: 'lightning-bolt', detail: 'northeast', level: 3 },
   });
 });
+it('shows the party at risk and confirms a Fireball center by button or typed command (#396)', async () => {
+  const sent = await mountFight((f) => {
+    f.spells!.push({
+      ...f.spells![0]!,
+      id: 'fireball',
+      name: 'Fireball',
+      level: 3,
+      slots: [3],
+      kind: 'sphere',
+      areas: [
+        {
+          direction: 'at -3, 2',
+          targets: ['c1', 'c0'],
+          halfCoverTargets: ['c0'],
+          cells: [
+            { col: -3, row: 2 },
+            { col: -2, row: 2 },
+          ],
+        },
+      ],
+    });
+  });
+  await act(() => button('Spellbook').click());
+  await act(() => button('Fireball').click());
+  expect(root.textContent).toContain('The caster can be caught');
+  await act(() =>
+    button('at -3, 2 · Wolf · 2, Ally · Hero · 1 · Half Cover (+2 Dex save)').click(),
+  );
+  expect(root.textContent).toContain('2 squares');
+  expect(root.textContent).toContain('Allies in blast');
+  expect(sent).toEqual([]);
+  await act(() => button('Cast Fireball at -3, 2').click());
+  await draft('I cast Fireball at -3, 2 at level 3.');
+  await act(() => button('Cast').click());
+  expect(sent[0]).toEqual(sent[1]);
+  expect(sent[0]).toMatchObject({ payload: { spellId: 'fireball', detail: 'at -3, 2', level: 3 } });
+});
 it('previews a cube before casting, including allies, and supports the same direction in chat', async () => {
   const sent = await mountFight((f) => {
     f.spells!.push({

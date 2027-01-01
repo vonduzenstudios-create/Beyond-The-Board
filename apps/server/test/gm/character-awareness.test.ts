@@ -68,7 +68,10 @@ describe('built character inputs to Aldric', () => {
       expect.objectContaining({ name: 'Magic Missile', mode: 'combat' }),
     );
     expect(spells).toContainEqual(
-      expect.objectContaining({ name: 'Fireball', mode: 'unavailable' }),
+      expect.objectContaining({ name: 'Fireball', mode: 'combat', castLevels: [3] }),
+    );
+    expect(spells).toContainEqual(
+      expect.objectContaining({ name: 'Counterspell', mode: 'unavailable' }),
     );
     const wizard = sheet.spells!.find((s) => s.source === 'Wizard')!;
     expect(wizard.bookOnly).toContain('Sleep');
@@ -109,6 +112,9 @@ describe('built character inputs to Aldric', () => {
     expect(JSON.stringify(now)).not.toContain('freeCast');
     expect(current.prepared).toContainEqual(
       expect.objectContaining({ name: 'Shield', castLevels: [] }),
+    );
+    expect(current.prepared).toContainEqual(
+      expect.objectContaining({ name: 'Fireball', mode: 'combat', castLevels: [] }),
     );
     const cleric = fixture('demo-cleric').sheet;
     expect(cleric.spells!.flatMap((s) => s.prepared)).toContainEqual(

@@ -205,6 +205,19 @@ counts. The preview uses the party map and the server resolves the current
 shot against the actual map. No intervening creature identifiers travel with
 the hint. Fixed terrain heights, melee reach and three-quarters cover remain separate.
 
+### Fireball (#396)
+
+Apply the sphere in [SRD pp. 131, 188](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=131)
+as a circle through the centers of grid squares, including its own center.
+Use the normal range and line of effect for reaching a center. Then measure
+a 20 ft radius by straight-line distance from that point and check the known
+floor, walls and creature cover from there. Include the caster and allies.
+Each affected combatant makes a separate Dexterity save before defenses.
+
+To bound preview size, only visible combatants’ anchor squares are offered.
+This is an implementation limit. Empty centers, vertical areas and scenery
+ignition remain future work.
+
 ### Lightning Bolt (#390)
 
 Use the board’s five-foot steps for the line in

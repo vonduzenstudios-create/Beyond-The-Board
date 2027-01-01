@@ -38,6 +38,7 @@ export const CombatSpellSchema = z.object({
       'cube',
       'cone',
       'line',
+      'sphere',
       'shield',
       'condition',
       'command',
@@ -66,7 +67,7 @@ export const CombatSpellSchema = z.object({
         targets: z.array(ContentIdSchema),
         cells: z
           .array(z.object({ col: z.number().int(), row: z.number().int() }))
-          .max(20)
+          .max(49)
           .optional(),
       }),
     )

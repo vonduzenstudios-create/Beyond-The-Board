@@ -702,7 +702,12 @@ export function clearLine(
 }
 
 /** SRD 5.2.1 p. 179. No invisible, hidden or prone creature can change a projected cover hint. */
-export function coverBlockers(world: SessionWorld, state: SessionState, attacker: CreatureRecord) {
+export function coverBlockers(
+  world: SessionWorld,
+  state: SessionState,
+  attacker: CreatureRecord,
+  includeCaster = false,
+) {
   const key = (cell: GridCell) => cell.col + ',' + cell.row;
   const occupied = new Map<string, string>();
   for (const entry of state.encounter?.combatants ?? []) {
@@ -710,7 +715,7 @@ export function coverBlockers(world: SessionWorld, state: SessionState, attacker
     const other = state.creatures[id];
     if (
       !other ||
-      id === attacker.entityId ||
+      (!includeCaster && id === attacker.entityId) ||
       other.locationId !== attacker.locationId ||
       entry.fled ||
       involvesUnseenFoe(world, state, id) ||
@@ -1409,7 +1414,8 @@ export function resolveCombatRoll(
         roll.spell?.targets &&
         (roll.attackId === 'thunderwave' ||
           roll.attackId === 'burning-hands' ||
-          roll.attackId === 'lightning-bolt')
+          roll.attackId === 'lightning-bolt' ||
+          roll.attackId === 'fireball')
       ) {
         const wave = roll.attackId === 'thunderwave';
         const prepared = combatLoadout(world, actor).spells.find(
