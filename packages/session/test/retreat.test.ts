@@ -1,3 +1,4 @@
+import type * as Spatial from '@btb/spatial';
 import {
   findPath,
   findPathToAny,
@@ -15,7 +16,7 @@ import { retreatPath } from '../src/retreat';
 
 // Count calls while running both real pathfinders.
 vi.mock('@btb/spatial', async (importOriginal) => {
-  const spatial = await importOriginal<typeof import('@btb/spatial')>();
+  const spatial = await importOriginal<typeof Spatial>();
   return {
     ...spatial,
     findPath: vi.fn(spatial.findPath),
