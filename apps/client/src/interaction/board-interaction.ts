@@ -1,17 +1,11 @@
 import type { PointerIntentHandlers, PointerSource } from '@btb/input';
 import type { CreatureView, PlayerView } from '@btb/protocol';
 import type { BoardPick, BoardView } from '@btb/rendering';
-import { footprintCells } from '@btb/rules';
+import { movementPreview } from './movement-preview';
 import {
-  anchorCellAt,
   cellKey,
-  findPath,
-  footprintAt,
   gridMapFromView,
   isFloor,
-  occupancyFor,
-  occupantOf,
-  withOccupiedTerrain,
   type GridCell,
   type GridMap,
   type PathResult,
@@ -324,40 +318,9 @@ export class BoardInteraction implements PointerIntentHandlers {
     const map = this.mapFor(view);
     if (view.attention || mover.down || view.encounter?.roll || !isFloor(map, destination))
       return null;
-    const size = footprintCells(mover.size);
-    // As the session does: a creature that is down can be passed but not stopped on.
     const turn = view.encounter?.turn;
-    const incapacitated = new Set(
-      view.encounter?.combatants?.filter((c) => c.incapacitated).map((c) => c.creatureId),
-    );
-    const occupied = occupancyFor(
-      occupantOf(mover, [], turn ? mover.size : undefined),
-      view.creatures.map((c) =>
-        occupantOf(
-          c,
-          footprintAt(c.position, footprintCells(c.size)),
-          c.size,
-          // A creature knocked out before initiative is not on the combat roster.
-          !!c.down ||
-            incapacitated.has(c.entityId) ||
-            (!!turn && c.effects?.includes('knocked-out')),
-        ),
-      ),
-      !!turn?.halflingNimbleness,
-    );
-    const { impassable, noStopping } = occupied;
     if (view.encounter && (turn?.creatureId !== mover.entityId || turn.paralyzed)) return null;
-    const path = findPath(
-      withOccupiedTerrain(map, occupied),
-      anchorCellAt(mover.position, size),
-      destination,
-      {
-        footprint: size,
-        impassable,
-        noStopping,
-        ...(turn ? { combatCostFactor: turn.movementCostFactor ?? (turn.prone ? 2 : 1) } : {}),
-      },
-    );
+    const path = movementPreview(view, mover, map).pathTo(destination);
     if (!path || path.cells.length === 0) return null;
     return { ...path, withinBudget: !turn || path.costFeet <= this.budget(turn) };
   }

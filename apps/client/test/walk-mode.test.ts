@@ -602,6 +602,125 @@ it('stores a personal turning preference independently of walking pace', () => {
   expect(prefs.get('btb.walkPercent')).toBe('50');
   end();
 });
+function passage(condition: 'ally' | 'blocked' | 'down' | 'tiny' = 'ally', feet = 15) {
+  const t = table(true, undefined, false);
+  const view = t.ui.view.value!;
+  const hero = view.creatures.find((c) => c.entityId === 'hero-1')!;
+  const guards = [1, 2, 3].map((row) => ({
+    ...hero,
+    controlledBy: null,
+    entityId: 'guard-' + row,
+    faction: condition === 'ally' ? ('party' as const) : ('hostile' as const),
+    size: condition === 'tiny' ? ('tiny' as const) : ('medium' as const),
+    ...(condition === 'down' ? { down: true as const } : {}),
+    position: { ...hero.position, x: 1500, z: 600 * row + 300 },
+  }));
+  const turn = { ...view.encounter!.turn!, movementLeftFeet: feet };
+  t.ui.view.value = {
+    ...view,
+    creatures: [hero, ...guards],
+    encounter: { ...view.encounter!, turn },
+  };
+  t.ui.snapTurn.value = true;
+  const key = (key: string, repeat = false) =>
+    t.target.dispatchEvent(Object.assign(new Event('keydown'), { key, repeat }));
+  key('ArrowRight');
+  key('ArrowRight');
+  t.frames(1);
+  return { ...t, key };
+}
+
+it.each([
+  ['ally', 10],
+  ['down', 15],
+  ['tiny', 10],
+] as const)('offers a confirmed two-square passage through %s for %i ft (#398)', (kind, cost) => {
+  const t = passage(kind, cost);
+  expect(t.hint.textContent).toContain('G · Move 2 squares east · ' + cost + ' ft');
+  t.key('g', true);
+  expect(t.sent).toEqual([]);
+  t.key('g');
+  t.key('g');
+  t.frames(1);
+  expect(t.sent).toHaveLength(1);
+  expect(t.sent[0]).toMatchObject({
+    type: 'MoveCharacter',
+    payload: {
+      turnId: 10,
+      characterId: 'hero-1',
+      destination: { col: 3, row: 2 },
+      immediateOnly: true,
+    },
+  });
+  expect(t.scene.camera.position.x).toBeCloseTo(t.start);
+  expect(t.hint.textContent).not.toContain('G · Move');
+  t.walk.exit();
+});
+it('does not offer a blocked passage or allow an occupied landing past the known floor', () => {
+  const t = passage('blocked');
+  expect(t.hint.textContent).not.toContain('G · Move');
+  t.key('g');
+  const view = t.ui.view.value!;
+  const hero = view.creatures[0]!;
+  t.ui.view.value = {
+    ...view,
+    creatures: [
+      hero,
+      ...[1, 2].map((row) => ({
+        ...hero,
+        entityId: 'next-' + row,
+        controlledBy: null,
+        position: { ...hero.position, z: row === 1 ? 900 : 300 },
+      })),
+    ],
+  };
+  t.key('ArrowLeft');
+  t.key('ArrowLeft');
+  t.frames(1);
+  t.key('g');
+  expect(t.hint.textContent).not.toContain('G · Move');
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
+it('requires the full cost even as the player holds a direction', () => {
+  const t = passage('down', 10);
+  expect(t.hint.textContent).toContain('Moving past requires 15 ft');
+  t.key('g');
+  t.hold();
+  t.frames(12);
+  t.key('g');
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
+it('drops a passage when the bearing, roll prompt or turn changes before the keypress', () => {
+  const t = passage();
+  t.key('ArrowRight');
+  t.key('g');
+  t.key('ArrowLeft');
+  t.frames(1);
+  const view = t.ui.view.value!;
+  const encounter = view.encounter!;
+  t.ui.view.value = {
+    ...view,
+    encounter: { ...encounter, roll: { rollId: 2 } as NonNullable<typeof encounter.roll> },
+  };
+  t.key('g');
+  t.frames(1);
+  t.key('g');
+  expect(t.hint.textContent).not.toContain('G · Move');
+  t.ui.view.value = view;
+  t.frames(1);
+  t.ui.view.value = {
+    ...view,
+    encounter: { ...encounter, turn: { ...encounter.turn!, turnId: 11, yours: false } },
+  };
+  t.key('g');
+  t.frames(1);
+  t.key('g');
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
+
 it('waits for the confirmed player view before taking another step', () => {
   const t = table();
   const result = t.session.submit(playerIssuer('p1'), t.sent[0]!, 1);

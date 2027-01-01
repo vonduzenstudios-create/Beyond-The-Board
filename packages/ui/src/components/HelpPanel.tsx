@@ -83,6 +83,11 @@ export function HelpPanel({
           with the crosshair to select a target. Escape frees the cursor. Shift-click picks without
           capturing the mouse. Combat uses the grid.
         </dd>
+        <dt>G · Move past a creature</dt>
+        <dd>
+          On your combat turn, face a passable creature. If a straight route is available, check the
+          cost and press G to reach the first free square. Attacks of opportunity still apply.
+        </dd>
         <dt>E · Doors and hatches</dt>
         <dd>
           Face a door to open or close it. Step onto open stairs or a hatch to change floors. You
