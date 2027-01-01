@@ -203,6 +203,9 @@ function projectLocation(
         name: creature.name ?? template.name,
         // Drawn from this, not from client content: a private adventure's creatures are not in
         // any client bundle (ADR 0024 §6).
+        ...(creature.masteryWeapons && creature.controlledBy === playerId
+          ? { masteryWeapons: creature.masteryWeapons }
+          : {}),
         ...(creature.preparation && creature.controlledBy === playerId
           ? { preparation: creature.preparation }
           : {}),
@@ -928,7 +931,7 @@ export function projectEventFor(
     // preparation list on both the live stream and reconnect.
     case 'RestChanged': {
       if (state.creatures[event.payload.characterId]?.controlledBy === playerId) return event;
-      const { preparation: _preparation, ...payload } = event.payload;
+      const { preparation: _preparation, masteryWeapons: _training, ...payload } = event.payload;
       return { ...event, payload };
     }
     case 'RecoveryChanged': {

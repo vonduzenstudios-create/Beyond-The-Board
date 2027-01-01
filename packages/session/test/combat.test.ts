@@ -10516,6 +10516,148 @@ describe('casting between fights', () => {
       },
     });
   }
+  describe('Weapon Mastery practice (#496)', () => {
+    function drills(level = 1) {
+      const base = (FIGHTER as { character: { choices: object } }).character;
+      const hero = {
+        ...FIGHTER,
+        id: 'hero',
+        character: {
+          ...base,
+          classes: [{ class: 'fighter', level }],
+          equipment: [{ item: 'greatsword' }, { item: 'quarterstaff' }, { item: 'longsword' }],
+          choices: {
+            ...base.choices,
+            ...(level === 5
+              ? {
+                  'fighter.weapon-mastery-4': ['greatsword'],
+                  'fighter.subclass': 'champion',
+                  'fighter.feat-4': 'ability-score-improvement',
+                  'fighter.feat-4.increase': { strength: 2 },
+                }
+              : {}),
+          },
+        },
+      };
+      const bundle = content({ creatures: [hero] });
+      const t = table(1, bundle);
+      const practice = () =>
+        PlayerViewSchema.parse(t.session.projectFor('host')).camps!.find(
+          (c) => c.characterId === id,
+        )?.practice;
+      return { t, bundle, practice };
+    }
+    it.each([1, 5])(
+      'keeps one change private, plays it and restores it at Fighter level %i',
+      (level) => {
+        const { t, bundle, practice } = drills(level);
+        const gear = t.state.creatures[id]!.gear;
+        const original = ['longsword', 'shortbow', 'club', ...(level === 5 ? ['greatsword'] : [])];
+        const ids = [...original.slice(0, -1), 'quarterstaff'];
+        expect(practice()).toBeUndefined();
+        t.rejected(rest(t, 'begin', { masteryWeapons: ids }), 'not-now');
+        t.ok(rest(t, 'begin'));
+        expect(practice()).toMatchObject({ limit: 1, ids: original });
+        expect(
+          t.session.projectFor('guest').camps?.find((c) => c.characterId === id),
+        ).toBeUndefined();
+        const before = t.state;
+        for (const bad of [
+          ids.slice(1),
+          [...ids.slice(0, -1), 'shortbow'],
+          ['dagger', ...ids.slice(1)],
+          [...ids.slice(0, -1), 'chain-mail'],
+        ]) {
+          t.rejected(rest(t, 'finish', { masteryWeapons: bad }), 'not-now');
+        }
+        t.rejected(rest(t, 'finish', { masteryWeapons: ids, seq: 0 }), 'not-now');
+        t.rejected(rest(t, 'finish', { masteryWeapons: ids }, 'guest'), 'not-authorized');
+        expect(t.state).toBe(before);
+        const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+        if (!saved.ok) throw Error(saved.problems.join(', '));
+        const result = t.ok(rest(t, 'finish', { masteryWeapons: ids }));
+        for (const batch of result.batches) saved.session.replay(batch);
+        expect(saved.session.getState()).toEqual(t.state);
+        const record = t.session
+          .getEventLog()
+          .find((r) => r.event.type === 'RestChanged' && r.event.payload.masteryWeapons)!;
+        expect(projectEventFor(t.session.world, t.state, record, 'host')?.payload).toHaveProperty(
+          'masteryWeapons',
+          ids,
+        );
+        expect(
+          projectEventFor(t.session.world, t.state, record, 'guest')?.payload,
+        ).not.toHaveProperty('masteryWeapons');
+        const mine = (who: string) =>
+          PlayerViewSchema.parse(t.session.projectFor(who)).creatures.find(
+            (c) => c.entityId === id,
+          )!.masteryWeapons;
+        expect(mine('host')).toEqual(ids);
+        expect(mine('guest')).toBeUndefined();
+        expect(t.state.creatures[id]!.gear).toEqual(gear);
+        const file = createSaveFile(t.session);
+        const loaded = restoreSession(JSON.parse(JSON.stringify(file)), bundle);
+        expect(loaded.ok && loaded.session.getState().creatures[id]?.masteryWeapons).toEqual(ids);
+        const corrupt = JSON.parse(JSON.stringify(file)) as typeof file;
+        corrupt.state.creatures[id]!.masteryWeapons = ['dagger', 'dagger', 'shortbow'];
+        expect(restoreSession(corrupt, bundle).ok).toBe(false);
+        t.ok(rest(t, 'begin', { elapsed16: true }));
+        expect(practice()?.ids).toEqual(ids);
+        t.ok(rest(t, 'finish'));
+        startFight(t);
+        const weapons = t.session.projectFor('host').encounter!.attacks;
+        expect(weapons.find((w) => w.attackId === 'quarterstaff')?.toppleDc).toBe(
+          level === 5 ? 15 : 13,
+        );
+        expect(weapons.find((w) => w.attackId === 'greatsword')?.grazeDamage).toBeUndefined();
+        expect(weapons.find((w) => w.attackId === 'longsword')?.sap).toBe(true);
+      },
+    );
+    it('rejects edits after interruption and keeps training intact on cancellation', () => {
+      const { t, practice } = drills();
+      t.ok(rest(t, 'begin'));
+      const masteryWeapons = ['dagger', 'shortbow', 'club'];
+      t.ok(
+        t.player('host', {
+          type: 'CorrectCharacterResource',
+          payload: { characterId: id, resource: { kind: 'hit-points' }, expended: 1 },
+        }),
+      );
+      expect(t.state.creatures[id]!.resting?.interrupted).toBe(true);
+      expect(practice()).toBeUndefined();
+      t.rejected(rest(t, 'finish', { masteryWeapons }), 'not-now');
+      t.rejected(rest(t, 'cancel', { masteryWeapons }), 'not-now');
+      t.ok(rest(t, 'cancel'));
+      expect(t.state.creatures[id]!.masteryWeapons).toBeUndefined();
+    });
+    it('lets a Rogue change both weapons but rejects nonproficient choices', () => {
+      const hero = {
+        ...rogueFive,
+        id: 'hero',
+        character: {
+          ...rogueFive.character,
+          equipment: [
+            { item: 'dagger' },
+            { item: 'shortbow' },
+            { item: 'arrows' },
+            { item: 'club' },
+          ],
+        },
+      };
+      const bundle = content({ creatures: [hero] });
+      const t = table(1, bundle);
+      t.ok(rest(t, 'begin'));
+      const plan = t.session.projectFor('host').camps!.find((c) => c.characterId === id)!.practice!;
+      expect(plan.limit).toBe(2);
+      expect(plan.choices.map((c) => c.id)).not.toContain('greatsword');
+      t.rejected(rest(t, 'finish', { masteryWeapons: ['greatsword', 'dagger'] }), 'not-now');
+      t.ok(rest(t, 'finish', { masteryWeapons: ['club', 'dagger'] }));
+      expect(t.state.creatures[id]!.masteryWeapons).toEqual(['club', 'dagger']);
+      startFight(t);
+      const attacks = t.session.projectFor('host').encounter!.attacks;
+      expect(attacks.find((w) => w.attackId === 'club')?.slow).toBe(true);
+    });
+  });
   function order(
     t: Table,
     action: CommandOf<'FamiliarOrder'>['payload']['action'],

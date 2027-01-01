@@ -181,6 +181,15 @@ the distance. Signed coordinates work in text too, for example “I cast
 Misty Step to -2, 1” when that square is available. The host checks the
 destination when you cast.
 
+## Weapon practice
+
+Begin a **Long Rest** and open **Weapon Mastery**. Nora can change one
+weapon type. Finn can change one or both to weapons he is proficient with.
+Select **Keep current training** to discard your edits. Finish the rest
+to apply them. Training a weapon type leaves your gear unchanged. Check
+the Attacks section to see which weapons you carry and which properties
+apply. Push and Cleave are marked **Sheet only**.
+
 ## Tactical Mind
 
 From level 2, a Fighter can check **Tactical Mind** on an ability check
@@ -309,7 +318,10 @@ on a GitHub-hosted runner. Pull requests exercise the candidate build. After a
 merge to main, CI waits for the [official playtest](https://vonduzenstudios-create.github.io/Beyond-The-Board/)
 to serve the matching entry script. It opens the character sheet, checks the
 active class feature label, Nora’s 120 ft Darkvision, Savage Attacker and Greatsword mastery,
-sets five temporary HP, takes seven damage and heals the two HP lost. It then
+sets five temporary HP, takes seven damage and heals the two HP lost. During
+a Long Rest the browser changes Nora's Javelin training to Quarterstaff,
+discards the change and then repeats it through completion. The Javelin
+stays on the sheet without Slow and the Greatsword keeps Graze. It then
 checks the speed control, reopens Help to verify the choice, switches to
 first person, turns with an arrow key and verifies that the on-screen
 bearing changes before returning to the table. On the same page it opens the

@@ -1,4 +1,4 @@
-import { PreparationSchema, ExtendedChoiceSchema } from './extended';
+import { MasteryWeaponsSchema, PreparationSchema, ExtendedChoiceSchema } from './extended';
 import { ContentIdSchema, RuntimeIdSchema, PositionSchema } from '@btb/core';
 import {
   ActionPurposeSchema,
@@ -521,6 +521,7 @@ export const LongRestCommandSchema = command(
     restedHour: z.boolean().optional(),
     restId: z.number().int().positive().optional(),
     preparation: PreparationSchema.optional(),
+    masteryWeapons: MasteryWeaponsSchema.optional(),
   }),
 );
 export const FamiliarOrderCommandSchema = command(

@@ -687,6 +687,80 @@ export function characterWeaponAttacks(
   return attacks;
 }
 
+/** Long Rest practice (SRD pp. 48, 62). Keep the base choice and a
+ * Fighter's fourth pick in the same order as the original class keys.
+ * Supplying a list never adds a grant the build did not already have. */
+function masterySlots(template: CreatureTemplate) {
+  const character = template.character;
+  if (!character || character.classes.length !== 1) return;
+  const name = character.classes[0]!.class;
+  if (name !== 'fighter' && name !== 'rogue') return;
+  const first = name + '.weapon-mastery',
+    fourth = 'fighter.weapon-mastery-4';
+  const keys = [first];
+  if (name === 'fighter' && character.classes[0]!.level >= 4) keys.push(fourth);
+  const ids: string[] = [];
+  for (const key of keys) {
+    const group = character.choices[key];
+    const size = key === fourth ? 1 : name === 'fighter' ? 3 : 2;
+    if (!Array.isArray(group) || group.length !== size) return;
+    for (const weapon of group) {
+      if (typeof weapon !== 'string') return;
+      ids.push(weapon);
+    }
+  }
+  return {
+    key: first,
+    fourth,
+    ids,
+    proficientOnly: name === 'rogue',
+    limit: name === 'fighter' ? 1 : 2,
+  };
+}
+
+export function masteryPractice(template: CreatureTemplate, catalog: CharacterCatalog) {
+  const slots = masterySlots(template);
+  if (!slots) return;
+  const proficiencies = characterWeaponProficiencies(template, catalog);
+  const choices = [...catalog.items.values()]
+    .flatMap((item) => {
+      if (item.kind !== 'weapon') return [];
+      if (
+        slots.proficientOnly &&
+        !weaponProficient(proficiencies, { id: item.id, spec: item.weapon })
+      )
+        return [];
+      return [{ id: item.id, name: item.name, mastery: item.weapon.mastery }];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  return { ids: slots.ids, limit: slots.limit, choices };
+}
+
+export function validPractice(
+  plan: ReturnType<typeof masteryPractice>,
+  ids: readonly string[],
+): boolean {
+  return (
+    !!plan &&
+    ids.length === plan.ids.length &&
+    new Set(ids).size === ids.length &&
+    ids.every((id) => plan.choices.some((c) => c.id === id))
+  );
+}
+
+/** Only use a validated player list. Never change the content definition. */
+export function trainedTemplate(
+  source: CreatureTemplate,
+  ids?: readonly string[],
+): CreatureTemplate {
+  if (!ids || !source.character) return source;
+  const slots = masterySlots(source);
+  if (!slots || slots.ids.length !== ids.length) return source;
+  const choices = { ...source.character.choices, [slots.key]: ids.slice(0, 3) };
+  if (ids.length === 4) choices[slots.fourth] = ids.slice(3);
+  return { ...source, character: { ...source.character, choices } };
+}
+
 /**
  * A character's weapon proficiencies: the initial class's core traits plus those features grant
  * (Protector Divine Order: Martial weapons, C3e).

@@ -116,6 +116,11 @@ async function exercise(browser, base) {
     .first();
   await sword.waitFor({ state: 'visible' });
   assert.match(await sword.innerText(), /Choose Graze in Spellbook/);
+  const javelin = attacks
+    .locator('li')
+    .filter({ has: page.getByText('Javelin', { exact: true }) })
+    .first();
+  assert.match(await javelin.innerText(), /Choose Slow in Spellbook/);
   await attacks.locator('summary').click();
   const equipment = page
     .locator('.play__drawer .sheet__section')
@@ -161,6 +166,28 @@ async function exercise(browser, base) {
   await member.waitFor({ state: 'visible' });
   assert.ok((await member.innerText()).includes(current + '/' + maximum + ' HP'));
   await partyToggle.click();
+  const restToggle = page.getByRole('button', { name: 'Rest', exact: true }).first();
+  await restToggle.click();
+  const rest = page.getByRole('region', { name: 'Rest', exact: true });
+  const begin = rest.getByRole('button', { name: 'Begin Long Rest' });
+  await begin.click();
+  await rest.locator('summary').filter({ hasText: 'Weapon Mastery' }).click();
+  const third = rest.getByRole('combobox', { name: 'Mastery weapon 3' });
+  assert.equal(await third.inputValue(), 'javelin');
+  await third.selectOption('quarterstaff');
+  await rest.getByRole('button', { name: 'Keep current training' }).click();
+  assert.equal(await third.inputValue(), 'javelin');
+  await third.selectOption('quarterstaff');
+  await rest.getByRole('button', { name: 'Finish Long Rest' }).click();
+  await begin.waitFor();
+  await restToggle.click();
+  await summary.click();
+  await attacks.locator('summary').click();
+  await javelin.waitFor({ state: 'visible' });
+  assert.doesNotMatch(await javelin.innerText(), /Slow/);
+  assert.match(await sword.innerText(), /Choose Graze in Spellbook/);
+  await attacks.locator('summary').click();
+  await summary.click();
   const help = page.getByRole('button', { name: 'Help', exact: true }).first();
   await help.click();
   await page
@@ -436,7 +463,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice',
   );
 }
 

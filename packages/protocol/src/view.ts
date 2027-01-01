@@ -69,6 +69,7 @@ export const CreatureViewSchema = z.object({
    * table sees it (shared storytelling); the limits come from content.
    */
   preparation: PreparationSchema.optional(),
+  masteryWeapons: MasteryWeaponsSchema.optional(),
   expended: ExpendedResourcesSchema.optional(),
   temporaryHp: z.number().int().positive().max(EXPENDED_MAX).optional(),
   /** Aid raises the current maximum independently of temporary HP. */
@@ -405,7 +406,13 @@ export const EncounterViewSchema = z.object({
 });
 export type EncounterView = z.infer<typeof EncounterViewSchema>;
 
-import { PreparationSchema, CampSchema, CompanionSchema, ExtendedBookSchema } from './extended';
+import {
+  MasteryWeaponsSchema,
+  PreparationSchema,
+  CampSchema,
+  CompanionSchema,
+  ExtendedBookSchema,
+} from './extended';
 /** Only what the player may see on one occupied board (ADR 0036). */
 export const LocationViewSchema = z.object({
   camps: z.array(CampSchema).optional(),

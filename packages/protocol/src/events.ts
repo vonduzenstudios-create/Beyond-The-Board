@@ -1,5 +1,5 @@
 import { OfferRecordSchema } from './offers';
-import { PreparationSchema, CastingSchema, FamiliarSchema } from './extended';
+import { MasteryWeaponsSchema, PreparationSchema, CastingSchema, FamiliarSchema } from './extended';
 import { ExpendedResourcesSchema } from './shared';
 import { ContentIdSchema, PositionSchema, RngStateSchema, RuntimeIdSchema } from '@btb/core';
 import {
@@ -668,6 +668,7 @@ export const RestChangedEventSchema = event(
     label: z.string(),
     restedHour: z.boolean().optional(),
     preparation: PreparationSchema.optional(),
+    masteryWeapons: MasteryWeaponsSchema.optional(),
     expended: ExpendedResourcesSchema.optional(),
   }),
 );

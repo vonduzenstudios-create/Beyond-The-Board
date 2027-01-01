@@ -6,7 +6,11 @@ import type { CombatModel } from '../view-models/combat';
 export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatModel; seq: number }) {
   const [elapsed, confirm] = useState(false);
   const [restedHour, reportHour] = useState(false);
-  const { characterId, pending, preparation } = camp;
+  const { characterId, pending, preparation, practice } = camp;
+  const weaponsBase = JSON.stringify([characterId, pending?.restId, practice?.ids]);
+  const [drills, practiceWith] = useState<{ base: string; ids: string[] }>();
+  const weapons = drills?.base === weaponsBase ? drills.ids : (practice?.ids ?? []);
+  const swaps = weapons.filter((id) => !practice?.ids.includes(id)).length;
   // During a resumed Long Rest, Memorize Spell can change the host list
   // without changing the rest ID. Keep edits only for their original list.
   const base = JSON.stringify([characterId, pending?.restId, preparation?.key, preparation?.ids]);
@@ -66,6 +70,58 @@ export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatMod
           {pending.interrupted && (
             <p role="status">Your rest was interrupted. Resume immediately or cancel.</p>
           )}
+          {practice && !pending.interrupted && (
+            <details>
+              <summary>
+                Weapon Mastery · {swaps} of {practice.limit} changed
+              </summary>
+              <p>
+                {practice.limit === 1
+                  ? 'Change one weapon type.'
+                  : 'Change one or both proficient weapon types.'}{' '}
+                You keep your equipment. The choice takes effect when you finish this rest.
+              </p>
+              {weapons.map((weapon, i) => (
+                <label key={i} class="play__field">
+                  Weapon {i + 1}
+                  <select
+                    class="hud__select"
+                    aria-label={'Mastery weapon ' + (i + 1)}
+                    value={weapon}
+                    onChange={(e) => {
+                      const ids = [...weapons];
+                      ids[i] = e.currentTarget.value;
+                      practiceWith({ base: weaponsBase, ids });
+                    }}
+                  >
+                    {practice.choices.map((item) => (
+                      <option
+                        key={item.id}
+                        value={item.id}
+                        disabled={
+                          item.id !== weapon &&
+                          (weapons.includes(item.id) ||
+                            (swaps >= practice.limit &&
+                              practice.ids.includes(weapon) &&
+                              !practice.ids.includes(item.id)))
+                        }
+                      >
+                        {item.name} · {item.mastery}
+                        {item.mastery === 'push' || item.mastery === 'cleave'
+                          ? ' · Sheet only'
+                          : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              {swaps > 0 && (
+                <button type="button" class="chip" onClick={() => practiceWith(undefined)}>
+                  Keep current training
+                </button>
+              )}
+            </details>
+          )}
           {preparation && !pending.interrupted && (
             <details>
               <summary>Prepare spells · {picks.length} choices</summary>
@@ -108,6 +164,7 @@ export function RestPanel({ camp, combat, seq }: { camp: Camp; combat: CombatMod
                   seq,
                   action: 'finish',
                   restId: pending.restId,
+                  ...(practice && swaps ? { masteryWeapons: weapons } : {}),
                   ...(changed && preparation
                     ? { preparation: { key: preparation.key, ids: picks } }
                     : {}),

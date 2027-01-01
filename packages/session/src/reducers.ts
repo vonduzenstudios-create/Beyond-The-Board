@@ -262,6 +262,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           ...(exhaustion && exhaustion > 1 ? { exhaustion: exhaustion - 1 } : {}),
           ...(p.hours < 8 ? { aid, mageArmor } : {}),
           ...(p.preparation ? { preparation: p.preparation } : {}),
+          ...(p.masteryWeapons ? { masteryWeapons: p.masteryWeapons } : {}),
         };
       });
       return withTranscript(result, {
@@ -349,6 +350,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           hitDiceUsed: _hitDice,
           exhaustion: _exhaustion,
           preparation: _prepared,
+          masteryWeapons: _training,
           incenseAcquired: _acquired,
           incenseSpent: _incense,
           familiar: _familiar,

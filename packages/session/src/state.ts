@@ -2,6 +2,7 @@ import { ContentIdSchema, PositionSchema, RngStateSchema, RuntimeIdSchema } from
 import {
   OfferRecordSchema,
   RestSchema,
+  MasteryWeaponsSchema,
   PreparationSchema,
   FamiliarSchema,
   PendingCastingSchema,
@@ -106,6 +107,7 @@ export const CreatureRecordSchema = z.object({
   exhaustion: z.number().int().min(0).max(6).optional(),
   rested: z.boolean().optional(),
   preparation: PreparationSchema.optional(),
+  masteryWeapons: MasteryWeaponsSchema.optional(),
   incenseSpent: z.number().int().nonnegative().optional(),
   familiar: FamiliarSchema.optional(),
   prayerReceived: z.boolean().optional(),

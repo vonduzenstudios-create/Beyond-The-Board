@@ -40,6 +40,7 @@ export const CastingSchema = z.object({
 export const PendingCastingSchema = CastingSchema.extend({
   castingId: z.number().int().positive(),
 });
+export const MasteryWeaponsSchema = z.array(ContentIdSchema).min(2).max(4);
 export const PreparationSchema = z.object({
   key: z.enum(['cleric.prepared', 'wizard.prepared']),
   ids: z.array(ContentIdSchema).max(30),
@@ -83,6 +84,13 @@ export const CampSchema = z.object({
   hours: z.number().int().positive(),
   rested: z.boolean(),
   pending: RestSchema.optional(),
+  practice: z
+    .object({
+      ids: MasteryWeaponsSchema,
+      limit: z.number().int().min(1).max(2),
+      choices: z.array(z.object({ id: ContentIdSchema, name: z.string(), mastery: z.string() })),
+    })
+    .optional(),
   preparation: PreparationSchema.extend({
     choices: z.array(
       z.object({ id: ContentIdSchema, name: z.string(), sheetOnly: z.literal(true).optional() }),
