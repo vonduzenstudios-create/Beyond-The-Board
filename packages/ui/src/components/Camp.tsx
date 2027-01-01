@@ -126,7 +126,6 @@ export function RestPanel({
                         >
                           {item.name} · {item.mastery}
                           {carried?.has(item.id) ? ' · Carried' : ''}
-                          {item.mastery === 'cleave' ? ' · Sheet only' : ''}
                         </option>
                       ))}
                     </select>

@@ -189,6 +189,14 @@ async function exercise(browser, base) {
   const practiceNote = rest.locator('#practice-note-2');
   assert.match(await third.locator('option:checked').innerText(), /Carried/);
   assert.match(await practiceNote.innerText(), /Choose Slow/);
+  await third.selectOption('greataxe');
+  assert.equal(await third.locator('option:checked').innerText(), 'Greataxe · cleave');
+  assert.match(
+    await practiceNote.innerText(),
+    /Missing from your equipment[.].*Before a direct attack, choose a second foe/,
+  );
+  await rest.getByRole('button', { name: 'Keep current training' }).click();
+  assert.equal(await third.inputValue(), 'javelin');
   await third.selectOption('quarterstaff');
   assert.match(await practiceNote.innerText(), /Missing from your equipment[.].*Choose Topple/);
   await rest.getByRole('button', { name: 'Keep current training' }).click();
@@ -902,6 +910,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
+    'Cleave training and missing equipment,',
     'ordered split rays and undo,',
     'Sacred Flame restrained save preview,',
     'Burning Hands automatic save warning and Thunderwave comparison,',

@@ -4403,11 +4403,13 @@ it('limits Fighter practice, clears a draft and submits only the weapon choices 
   const practice = {
     ids: ['greatsword', 'flail', 'javelin'],
     limit: 1,
-    choices: ['greatsword', 'flail', 'javelin', 'club', 'quarterstaff'].map((id, i) => ({
-      id,
-      name: id,
-      mastery: (['graze', 'sap', 'slow', 'slow', 'topple'] as const)[i]!,
-    })),
+    choices: ['greatsword', 'flail', 'javelin', 'club', 'quarterstaff', 'greataxe', 'halberd'].map(
+      (id, i) => ({
+        id,
+        name: id,
+        mastery: (['graze', 'sap', 'slow', 'slow', 'topple', 'cleave', 'cleave'] as const)[i]!,
+      }),
+    ),
   };
   const camp = {
     characterId: 'c0',
@@ -4426,9 +4428,9 @@ it('limits Fighter practice, clears a draft and submits only the weapon choices 
   await act(() => render(h(RestPanel, { camp, combat, seq: 12, gear }), root));
   const pick = (i: number) =>
     root.querySelector<HTMLSelectElement>('[aria-label="Mastery weapon ' + i + '"]')!;
-  const drill = async () =>
+  const drill = async (weapon = 'quarterstaff') =>
     act(() => {
-      pick(1).value = 'quarterstaff';
+      pick(1).value = weapon;
       pick(1).dispatchEvent(new Event('change', { bubbles: true }));
     });
   expect(pick(1).value).toBe('greatsword');
@@ -4440,6 +4442,17 @@ it('limits Fighter practice, clears a draft and submits only the weapon choices 
   expect(note(3)).toContain('Missing from your equipment.');
   expect(note(3)).toContain('Choose Slow');
   expect(pick(2).querySelector<HTMLOptionElement>('[value="greatsword"]')!.disabled).toBe(true);
+  for (const weapon of ['greataxe', 'halberd']) {
+    await drill(weapon);
+    expect(pick(1).value).toBe(weapon);
+    expect(pick(1).querySelector('option[value="' + weapon + '"]')?.textContent).toBe(
+      weapon + ' · cleave',
+    );
+    expect(note(1)).toContain('Missing from your equipment.');
+    expect(note(1)).toContain('Before a direct attack, choose a second foe');
+    await act(() => button('Keep current training').click());
+    expect(pick(1).value).toBe('greatsword');
+  }
   await drill();
   expect(pick(2).querySelector<HTMLOptionElement>('[value="club"]')!.disabled).toBe(true);
   expect(note(1)).toContain('Missing from your equipment.');

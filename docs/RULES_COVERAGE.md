@@ -677,8 +677,9 @@ receiving a fresh view clears it. A blocked target cannot consume it.
 
 **Weapon Mastery practice (#496).** Single-class Fighter and Rogue changes
 take effect on Long Rest completion. See [ADR 0031](decisions/0031-character-origins-features-and-choices.md).
-Eligibility follows the weapon catalog and class proficiencies. Cleave
-remains manual. SRD 5.2.1 pp. 48, 62.
+Eligibility follows the weapon catalog and class proficiencies. Greataxe
+and Halberd training explain the direct attack supported by Cleave (#561).
+Training does not grant the weapon. SRD 5.2.1 pp. 48, 62, 90.
 
 **Neutral weapon practice (#529).** A Barbarian can swap one melee type,
 including the third choice from level four. Ranger and Paladin can swap

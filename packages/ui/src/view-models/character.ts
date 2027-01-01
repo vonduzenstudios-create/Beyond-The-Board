@@ -352,7 +352,7 @@ export function masteryNote(property: WeaponMastery): string {
     case 'nick':
       return 'The extra Light attack uses your Attack action and leaves your Bonus Action free.';
     case 'cleave':
-      return 'Choose a second foe in reach within 5 ft of the first. A hit allows a second swing once per turn. Omit the positive ability bonus to its damage.';
+      return 'Before a direct attack, choose a second foe in reach within 5 ft of the first. On a hit, swing at the second foe once per turn without a positive ability bonus to damage.';
     case 'push':
       return 'Choose 5 or 10 ft before a hit to push a Large or smaller foe straight away along a row, column or diagonal. Obstacles can shorten the push.';
     case 'topple':
