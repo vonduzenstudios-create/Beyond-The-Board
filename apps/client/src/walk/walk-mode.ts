@@ -16,39 +16,13 @@ import {
   type GridMap,
 } from '@btb/spatial';
 import { doorAction, type UiState } from '@btb/ui';
-import type { Signal } from '@preact/signals';
+import { rememberControl, type PreferenceStore as WalkStorage } from '../app/desktop-preferences';
 import { Color, Euler, Quaternion, Vector3 } from 'three';
 import type { GameClient } from '../net/game-client';
 import { samePosition, walkPosition } from './walk-position';
 import { Walker, passageClear } from './walker';
 import { movementPreview } from '../interaction/movement-preview';
 import { stairDestination, stairApproach } from './stair-step';
-
-type WalkStorage = () => Pick<Storage, 'getItem' | 'setItem'>;
-function rememberControl<T extends number | boolean>(
-  control: Signal<T>,
-  storage: WalkStorage,
-  key: string,
-  choices: readonly T[],
-) {
-  try {
-    const value = storage().getItem(key);
-    const chosen = choices.find((choice) => String(choice) === value);
-    if (chosen !== undefined) control.value = chosen;
-  } catch {
-    // Storage may be disabled. The control still works for this session.
-  }
-  let current = control.value;
-  return control.subscribe((next) => {
-    if (next === current) return;
-    current = next;
-    try {
-      storage().setItem(key, String(next));
-    } catch {
-      // Retain the session preference even if the write fails.
-    }
-  });
-}
 
 /** Independent desktop preferences. These stay outside campaign saves. */
 export function rememberWalkingSpeed(

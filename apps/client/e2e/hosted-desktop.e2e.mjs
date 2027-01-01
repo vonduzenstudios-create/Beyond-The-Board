@@ -161,6 +161,23 @@ async function exercise(browser, base) {
   await watch.check();
   await page.getByText('G · Move past a creature', { exact: true }).waitFor({ state: 'visible' });
   await page.getByText(/G · Walk past appears/).waitFor({ state: 'visible' });
+  const resolution = page.getByRole('combobox', { name: 'Desktop 3D resolution' });
+  assert.equal(await resolution.inputValue(), '100');
+  const canvas = page.locator('canvas#scene');
+  const viewport = await canvas.boundingBox();
+  assert.ok(viewport && viewport.width > 0 && viewport.height > 0);
+  const width = Number(await canvas.getAttribute('width'));
+  const height = Number(await canvas.getAttribute('height'));
+  assert.ok(width > 0 && height > 0);
+  for (const percent of [75, 50, 100]) {
+    await resolution.selectOption(String(percent));
+    const w = Math.floor(width * (percent / 100)),
+      h = Math.floor(height * (percent / 100));
+    await page
+      .locator('canvas#scene[width="' + w + '"][height="' + h + '"]')
+      .waitFor({ state: 'visible' });
+    assert.deepEqual(await canvas.boundingBox(), viewport);
+  }
   const pace = page.getByRole('combobox', { name: 'First-person walking speed' });
   assert.equal(await pace.inputValue(), '100');
   const turning = page.getByRole('combobox', { name: 'First-person arrow keys' });
@@ -286,7 +303,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution',
   );
 }
 

@@ -13,6 +13,7 @@ import {
 } from '@btb/input';
 import {
   createRenderer,
+  desktopPixelRatio,
   createSharedMaterials,
   DESKTOP_VIEW,
   loadWorldPack,
@@ -57,6 +58,7 @@ import {
   rememberPointerLook,
 } from '../walk/walk-mode';
 import { Arrival } from './arrival';
+import { rememberResolution } from './desktop-preferences';
 import { SpeechDirector } from '../speech/director';
 import { browserEngine } from '../speech/engine';
 import { localSettingsStore } from '../speech/settings';
@@ -140,6 +142,7 @@ export async function bootstrap({
   await installXrEmulatorIfRequested();
 
   const ui = createUiState();
+  rememberResolution(ui.renderPercent);
   rememberWalkingSpeed(ui.walkPercent);
   rememberSnapTurn(ui.snapTurn);
   rememberPointerLook(ui);
@@ -881,14 +884,16 @@ export async function bootstrap({
 
   // Sizing and the frame loop. The same loop drives desktop and XR frames.
   const resize = (): void => {
-    if (renderer.xr.isPresenting) return;
+    if (!desktop() || renderer.xr.isPresenting) return;
     const { clientWidth, clientHeight } = container;
+    const ratio = desktopPixelRatio(window.devicePixelRatio, ui.renderPercent.value);
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     renderer.setSize(clientWidth, clientHeight, false);
     scene.setAspect(clientWidth, clientHeight);
     portal.invalidate();
   };
   new ResizeObserver(resize).observe(container);
-  resize();
+  effect(resize);
 
   const perf = new PerfMonitor();
   perf.subscribe((snapshot) => {

@@ -106,6 +106,7 @@ export function App({
       {ui.helpOpen.value && (
         <HelpPanel
           bindings={keyBindings}
+          renderPercent={ui.renderPercent}
           walkPercent={ui.walkPercent}
           snapTurn={ui.snapTurn}
           lookPercent={ui.lookPercent}

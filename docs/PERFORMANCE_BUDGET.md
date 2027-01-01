@@ -15,6 +15,14 @@ sample used a hardware GPU. The provisional targets below remain headset targets
 | Textures        | as few as possible                        | Vertex colours instead of a palette texture  |
 | Shader programs | under 15                                  |                                              |
 
+## Desktop resolution
+
+The desktop renderer caps device pixel ratio at 2 before applying the
+player's resolution preference. At 50% each dimension halves, so the 3D
+canvas draws a quarter as many pixels. This leaves draw calls and geometry
+unchanged. Record the setting when comparing runs. The pixel count alone
+does not predict a frame rate. The default remains 100%.
+
 ## Desktop acceptance, 2026-12-30
 
 Measured the [official playtest](https://vonduzenstudios-create.github.io/Beyond-The-Board/)

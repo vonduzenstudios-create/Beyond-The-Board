@@ -33,6 +33,13 @@ The session resolves routine mechanics directly. A ruling can lead to clarificat
 outcome or a committed check. After any roll, the session validates the consequences
 before narration. The updated world determines the party's next choices.
 
+## Desktop display
+
+**Help → Desktop 3D resolution** adjusts the tabletop and first-person view.
+Choose 75% or 50% to draw fewer pixels. Fine details may look softer. The
+menus stay sharp and the view covers the same area. Choose 100% to restore
+the original resolution. This preference stays in the current browser.
+
 ## Moving and fighting
 
 Use **F** to switch between the table and first person. The compass shows
