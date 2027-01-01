@@ -21,7 +21,7 @@ import { Color, Euler, Quaternion, Vector3 } from 'three';
 import type { GameClient } from '../net/game-client';
 import { samePosition, walkPosition } from './walk-position';
 import { Walker, passageClear } from './walker';
-import { movementPreview } from '../interaction/movement-preview';
+import { firstRiskStep, movementPreview } from '../interaction/movement-preview';
 import { stairDestination, stairApproach } from './stair-step';
 
 /** Independent desktop preferences. These stay outside campaign saves. */
@@ -788,16 +788,13 @@ export class WalkMode {
             : route.feet <= turn.movementLeftFeet
               ? ' · G · Move ' + route.steps + ' squares ' + bearing + ' · ' + route.feet + ' ft'
               : ' · Moving past requires ' + route.feet + ' ft';
-      if (
-        route &&
-        // The ordinary first-step warning already includes single steps.
-        route.steps > 1 &&
-        turn &&
-        route.feet <= turn.movementLeftFeet &&
-        !turn.disengaged &&
-        turn.departureRisks?.some((c) => cellsEqual(c, route.line[0]!))
-      )
-        hint += ' · G may provoke an Opportunity Attack on the first step';
+      if (route && route.steps > 1 && turn && route.feet <= turn.movementLeftFeet) {
+        const step = firstRiskStep(turn, route.line);
+        if (step)
+          hint +=
+            ' · G may provoke an Opportunity Attack on ' +
+            (step === 1 ? 'the first step' : 'step ' + step);
+      }
     } else this.passage = undefined;
     this.showHint(hint);
     if (this.dirty && !this.pending) {

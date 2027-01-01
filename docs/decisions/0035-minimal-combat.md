@@ -270,6 +270,17 @@ statistics. This describes a step out of reach only. The controller still
 checks route cost and landing, and the session still resolves each ordinary
 step in sequence. Do not apply the warning to Tactical Shift.
 
+## Later steps out of reach (#500)
+
+A route can enter and leave reach within one command. Include anonymous
+departure and arrival pairs for later steps, restricted to visible threats
+and known floor. Bound origins by the movement budget and the first twelve
+steps. The eight adjacent exits at the actual position keep the existing
+first-step field. Each additional origin can have up to eight exits.
+The browser checks its chosen path in order. Ignore unaffordable routes
+and protected moves. A later reveal or an actual reaction may change
+the result. No preview consumes a reaction or advances the dice.
+
 ## Weapon reach feedback (#266)
 
 For the active controller, each weapon can carry optional reach problems against

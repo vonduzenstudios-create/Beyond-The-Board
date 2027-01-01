@@ -1069,6 +1069,32 @@ it.each([
     expect(t.sent).toEqual([]);
   },
 );
+it('warns on a later step across an ally only for an affordable route (#500)', () => {
+  const t = passage('ally', 10);
+  const view = t.ui.view.value!;
+  const from = { col: 2, row: 2 },
+    to = { col: 3, row: 2 };
+  const show = (feet: number, arrival = to) => {
+    t.ui.view.value = {
+      ...view,
+      encounter: {
+        ...view.encounter!,
+        turn: {
+          ...view.encounter!.turn!,
+          movementLeftFeet: feet,
+          routeRisks: [{ from, to: [arrival] }],
+        },
+      },
+    };
+    t.frames(2);
+    return t.hint.textContent;
+  };
+  expect(show(10)).toContain('G may provoke an Opportunity Attack on step 2');
+  expect(show(5)).not.toContain('Opportunity Attack');
+  expect(show(10, { col: 3, row: 3 })).not.toContain('Opportunity Attack');
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
 it('does not offer a blocked passage or allow an occupied landing past the known floor', () => {
   const t = passage('blocked');
   expect(t.hint.textContent).not.toContain('G · Move');
@@ -1550,6 +1576,40 @@ it.each([
   },
 );
 
+it('quotes the earliest risky step on the actual board route (#500)', () => {
+  const { ui } = passage('ally', 10);
+  const turn = ui.view.value!.encounter!.turn!;
+  const from = { col: 2, row: 2 },
+    to = { col: 3, row: 2 };
+  turn.routeRisks = [{ from, to: [to] }];
+  let piece = true;
+  const board = {
+    pick: () => (piece ? { kind: 'creature', entityId: 'hero-1' } : { kind: 'cell', cell: to }),
+    setHover: vi.fn(),
+    setObjectHover: vi.fn(),
+    setSelected: vi.fn(),
+    setPathPreview: vi.fn(),
+  };
+  const submit = vi.fn();
+  const interaction = new BoardInteraction(
+    board as unknown as TabletopScene['board'],
+    ui,
+    { submit } as unknown as GameClient,
+    vi.fn(),
+  );
+  const ray = new Ray();
+  expect(interaction.beginDrag(ray)).toBe(true);
+  piece = false;
+  interaction.hover(ray, 'mouse');
+  expect(ui.tooltip.value?.text).toContain('Step 2 may provoke an Opportunity Attack');
+  turn.departureRisks = [from];
+  interaction.hover(ray, 'mouse');
+  expect(ui.tooltip.value?.text).toContain('First step may provoke an Opportunity Attack');
+  turn.disengaged = true;
+  interaction.hover(ray, 'mouse');
+  expect(ui.tooltip.value?.text).not.toContain('Opportunity Attack');
+  expect(submit).not.toHaveBeenCalled();
+});
 it('prices a dragged path against the current turn and cancels it if the turn ends', () => {
   const { ui } = table(true);
   const turn = ui.view.value!.encounter!.turn!;

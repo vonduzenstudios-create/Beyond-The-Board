@@ -328,6 +328,12 @@ export const EncounterViewSchema = z.object({
       halflingNimbleness: z.literal(true).optional(),
       /** First steps out of a visible foe's reach, for the current controller only. */
       departureRisks: z.array(GridCellSchema).min(1).max(8).optional(),
+      /** Anonymous edges after step one. At most 23 × 23 departure squares. */
+      routeRisks: z
+        .array(z.object({ from: GridCellSchema, to: z.array(GridCellSchema).min(1).max(8) }))
+        .min(1)
+        .max(528)
+        .optional(),
       actionUsed: z.boolean(),
       extraAttacks: z.number().int().min(1).max(2).optional(),
       bonusUsed: z.boolean().optional(),
