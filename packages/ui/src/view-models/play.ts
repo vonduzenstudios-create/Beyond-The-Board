@@ -64,6 +64,9 @@ export type CommandInput = Command extends infer C
     : never
   : never;
 
+/** Short, local-only history in tray metres and seconds. Never part of a command. */
+export type CupMotion = readonly { readonly x: number; readonly z: number; readonly t: number }[];
+
 export interface PlayDeps {
   readonly ui: UiState;
   readonly combat?: Pick<CombatModel, 'attackId' | 'attack'> &
@@ -73,7 +76,7 @@ export interface PlayDeps {
   readonly glass?: {
     readonly onFloor?: () => boolean;
     available(slots: readonly DieSides[]): boolean;
-    readonly submit: (command: CommandInput) => void;
+    readonly submit: (command: CommandInput, motion?: CupMotion) => void;
   };
   /** Where the player's own roll method preference is kept between sessions. */
   readonly preferences?: { get(): RollMethod | undefined; set(method: RollMethod): void };
@@ -1054,7 +1057,7 @@ export interface PlayModel {
   readonly answer: () => void;
   readonly rollVirtual: () => void;
   readonly rollOnFloor: ReadonlySignal<boolean>;
-  readonly rollOnGlass: ReadonlySignal<(() => void) | null>;
+  readonly rollOnGlass: ReadonlySignal<((motion?: CupMotion) => void) | null>;
   readonly submitManual: () => void;
   readonly setDefaultMethod: (method: RollMethod) => void;
   readonly skip: () => void;
@@ -1621,8 +1624,16 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       const glass = deps.glass;
       const prompt = rollPrompt.value;
       if (!glass || !prompt || !glass.available(prompt.slots)) return null;
-      return () => {
-        if (rollPrompt.value === prompt && glass.available(prompt.slots)) virtualRoll(glass.submit);
+      const floor = glass.onFloor?.() ?? false;
+      return (motion?: CupMotion) => {
+        if (
+          rollPrompt.value !== prompt ||
+          !glass.available(prompt.slots) ||
+          (glass.onFloor?.() ?? false) !== floor
+        )
+          return;
+        if (motion?.length && !floor) virtualRoll((command) => glass.submit(command, motion));
+        else virtualRoll(glass.submit);
       };
     }),
     submitManual() {

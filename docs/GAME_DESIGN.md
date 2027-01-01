@@ -123,19 +123,27 @@ with no connection to a game server. This checks software behavior only.
 Aldric's responses require independent live Haiku evidence. Runner graphics timings
 do not establish desktop or headset performance.
 
+### Throwing dice at the table
+
+Click **Throw on glass**, or hold the button and move the cup with the mouse.
+Pause before release for a gentle drop. Flick for a faster throw. Press Escape
+before release to cancel the drag. The session determines the result. Once
+submitted, Escape only skips playback. In first person, face clear floor
+for a regular physical throw. Instant and manual rolls remain available.
+
 ## Status
 
-| Area         | Available now                                                                                                                                               | Remaining work                                                                         |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Desktop play | Tavern, portal, individual board controls, miniature inspection and dragging, facing, free walking, grid combat, stairs and map travel                      | Broader device and sustained performance checks                                        |
-| Visibility   | Region discovery, party maps, weapon reach and visible creatures providing Half Cover on ranged shots                                                       | General lighting, sight, terrain cover and three-quarters cover                        |
-| Rolls        | Instant roll, manual entry, physical throws on glass or clear floor, shared result history where visible                                                    | Mouse pickup remains in the dice lab. Shared spectator playback is a separate feature. |
-| Characters   | Character choice, sheets, inventory, wearing or stowing armor and shields, ammunition spending and recovery, resources, prepared spells and rests           | Six more level-five demonstration characters and their feature coverage                |
-| Encounters   | Initiative, difficult terrain, Extra Attack, spell targeting, conditions, reactions, damage defenses, temporary HP, recovery, death saves and stabilization | Broader tactical choices, terrain cover and wider Dexterity save support               |
-| Adventures   | Authored objectives, gates, interactions, knowledge, handouts, escorts and endings                                                                          | Traditions remains a separate demonstration adventure.                                 |
-| Sessions     | WebSocket host, snapshots, journal recovery, reconnect, per-player projections and command replay                                                           | Player-facing checkpoint management and full multiplayer                               |
-| Speech       | Recorded opening, browser speech, dictation where available, subtitles, mute and replay                                                                     | Broader voice and spatial audio work                                                   |
-| VR           | Historical seated emulator path                                                                                                                             | Deferred. No headset performance claims.                                               |
+| Area         | Available now                                                                                                                                               | Remaining work                                                                          |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Desktop play | Tavern, portal, individual board controls, miniature inspection and dragging, facing, free walking, grid combat, stairs and map travel                      | Broader device and sustained performance checks                                         |
+| Visibility   | Region discovery, party maps, weapon reach and visible creatures providing Half Cover on ranged shots                                                       | General lighting, sight, terrain cover and three-quarters cover                         |
+| Rolls        | Instant roll, manual entry, covered cup drag on glass, click to throw on glass or clear floor, visible result history                                       | Picking up a visible die from the felt remains in the lab. Shared playback is separate. |
+| Characters   | Character choice, sheets, inventory, wearing or stowing armor and shields, ammunition spending and recovery, resources, prepared spells and rests           | Six more level-five demonstration characters and their feature coverage                 |
+| Encounters   | Initiative, difficult terrain, Extra Attack, spell targeting, conditions, reactions, damage defenses, temporary HP, recovery, death saves and stabilization | Broader tactical choices, terrain cover and wider Dexterity save support                |
+| Adventures   | Authored objectives, gates, interactions, knowledge, handouts, escorts and endings                                                                          | Traditions remains a separate demonstration adventure.                                  |
+| Sessions     | WebSocket host, snapshots, journal recovery, reconnect, per-player projections and command replay                                                           | Player-facing checkpoint management and full multiplayer                                |
+| Speech       | Recorded opening, browser speech, dictation where available, subtitles, mute and replay                                                                     | Broader voice and spatial audio work                                                    |
+| VR           | Historical seated emulator path                                                                                                                             | Deferred. No headset performance claims.                                                |
 
 ## Content in this milestone
 

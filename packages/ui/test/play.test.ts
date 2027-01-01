@@ -87,14 +87,19 @@ describe('the play view-model', () => {
     });
     const normal: CommandInput[] = [],
       glass: CommandInput[] = [];
+    const received: unknown[] = [];
+    let floor = true;
     const play = createPlayModel({
       ui,
       hostNow: () => 0,
       submit: (command) => normal.push(command),
       glass: {
-        onFloor: () => true,
+        onFloor: () => floor,
         available: (slots) => slots.length === 2,
-        submit: (command) => glass.push(command),
+        submit: (command, motion) => {
+          received.push(motion);
+          glass.push(command);
+        },
       },
     });
     expect(play.rollOnFloor.value).toBe(true);
@@ -106,10 +111,34 @@ describe('the play view-model', () => {
     expect(glass).toEqual([
       { type: 'RollCheck', payload: { adjudicationId: 7, input: { method: 'virtual' } } },
     ]);
+    const gesture = [
+      { t: 0, x: 0, z: 0 },
+      { t: 0.04, x: 0.07, z: 0 },
+    ];
+    floor = false;
+    press(gesture);
+    expect(glass).toHaveLength(1);
+    const current = ui.view.value;
+    if (!current.adjudication) throw Error('Expected the original roll');
+    ui.view.value = {
+      ...current,
+      adjudication: {
+        ...current.adjudication,
+        adjudicationId: 9,
+      },
+    };
+    const release = play.rollOnGlass.value!;
+    release(gesture);
+    expect(received).toEqual([undefined, gesture]);
+    expect(glass[1]).toEqual({
+      type: 'RollCheck',
+      payload: { adjudicationId: 9, input: { method: 'virtual' } },
+    });
     ui.view.value = view();
+    release(gesture);
     press();
     expect(play.rollOnGlass.value).toBeNull();
-    expect(glass).toHaveLength(1);
+    expect(glass).toHaveLength(2);
   });
   it('requests the visible door through the session without losing a draft', () => {
     const { model, sent } = setup(

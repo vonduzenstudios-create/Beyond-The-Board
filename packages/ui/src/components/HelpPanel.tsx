@@ -92,9 +92,10 @@ export function HelpPanel({
         </dd>
         <dt>Throw dice</dt>
         <dd>
-          Throw on glass at the table or face a clear stretch of floor while walking. Press Escape
-          or switch views to skip the animation. The result stays in the log. You can also roll
-          instantly or enter your own dice.
+          Click Throw on glass or drag the cup from the button. Pause and release for a gentle drop,
+          or flick to throw. Escape cancels before release. While walking, face a clear stretch of
+          floor to throw there. After rolling, Escape skips the animation and keeps the result.
+          Instant rolls and manual entry are always available.
         </dd>
         <dt>Click a miniature</dt>
         <dd>
