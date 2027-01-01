@@ -273,6 +273,12 @@ confirming. Even the caster can be hit within the 20 ft radius. The tabletop
 shows the entire known blast, up to 49 squares in an open room. The marks
 turn red if the preview includes allies.
 
+**Preview foes only** highlights the listed area that includes the most
+known enemies and no party members. Ties use the first area in the list.
+Select it again to clear the preview. You can still choose any listed
+direction or center. A typed area spell also names allies at risk,
+including the caster, before you confirm the cast.
+
 The [combat tests](../packages/session/test/combat.test.ts) cover costs,
 pending rolls and restored saves. The [controls tests](../packages/ui/test/combat-controls.test.ts)
 cover selections and commands. The [walking tests](../apps/client/test/walk-mode.test.ts)

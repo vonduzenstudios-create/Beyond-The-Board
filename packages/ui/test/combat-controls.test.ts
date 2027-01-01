@@ -2131,6 +2131,70 @@ it('labels Shatter separately from Fireball and confirms the same upcast from th
   expect(sent[0]).toEqual(sent[1]);
   expect(sent[0]).toMatchObject({ payload: { spellId: 'shatter', detail: 'at -3, 2', level: 3 } });
 });
+it('previews the most foes without a party target and respects ties and cancellation (#589)', async () => {
+  const sent = await mountFight((f) => {
+    f.spells!.push({
+      ...f.spells![0]!,
+      id: 'burning-hands',
+      name: 'Burning Hands',
+      kind: 'cone',
+      level: 1,
+      slots: [1],
+      areas: [
+        { direction: 'north', targets: ['c0', 'c1', 'c2'] },
+        { direction: 'east', targets: ['c1'] },
+        { direction: 'south', targets: ['c1', 'c2'], halfCoverTargets: ['c1'] },
+        { direction: 'west', targets: ['c2', 'c1'] },
+      ],
+    });
+  });
+  await act(() => button('Spellbook').click());
+  await act(() => button('Burning Hands').click());
+  const shortcut = () => button('Preview foes only · 2 foes · south');
+  await act(() => shortcut().click());
+  expect(shortcut().getAttribute('aria-pressed')).toBe('true');
+  expect(root.textContent).toContain('Half Cover (+2 Dex save)');
+  expect(root.textContent).toContain('Cast Burning Hands south');
+  await act(() => shortcut().click());
+  expect(root.textContent).not.toContain('Cast Burning Hands south');
+  expect(sent).toEqual([]);
+  await act(() => shortcut().click());
+  await act(() => button('Cast Burning Hands south').click());
+  await draft('I cast Burning Hands south.');
+  expect(root.textContent).not.toContain('Allies in blast');
+  await act(() => button('Cast').click());
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).toEqual(sent[1]);
+});
+
+it('flags the other party member on a typed blast without preventing the cast (#589)', async () => {
+  const sent = await mountFight((f) => {
+    f.combatants[1]!.side = 'party';
+    f.spells!.push({
+      ...f.spells![0]!,
+      id: 'thunderwave',
+      name: 'Thunderwave',
+      kind: 'cube',
+      level: 1,
+      slots: [1],
+      areas: [
+        { direction: 'east', targets: ['c1', 'c2'] },
+        { direction: 'west', targets: [] },
+      ],
+    });
+  });
+  await act(() => button('Spellbook').click());
+  await act(() => button('Thunderwave').click());
+  expect(root.textContent).not.toContain('Preview foes only');
+  await act(() => button('Spellbook').click());
+  await draft('I cast Thunderwave east.');
+  expect(root.textContent).toContain('Allies in blast · Wolf');
+  expect(root.textContent).not.toContain('(caster)');
+  expect(sent).toEqual([]);
+  await act(() => button('Cast').click());
+  expect(sent).toMatchObject([{ payload: { spellId: 'thunderwave', detail: 'east' } }]);
+});
+
 it('shows the party at risk and confirms a Fireball center by button or typed command (#396)', async () => {
   const sent = await mountFight((f) => {
     f.spells!.push({
@@ -2164,6 +2228,8 @@ it('shows the party at risk and confirms a Fireball center by button or typed co
   expect(sent).toEqual([]);
   await act(() => button('Cast Fireball at -3, 2').click());
   await draft('I cast Fireball at -3, 2 at level 3.');
+  expect(root.textContent).toContain('Allies in blast · Hero (caster)');
+  expect(root.textContent).toContain('Half Cover (+2 Dex save)');
   await act(() => button('Cast').click());
   expect(sent[0]).toEqual(sent[1]);
   expect(sent[0]).toMatchObject({ payload: { spellId: 'fireball', detail: 'at -3, 2', level: 3 } });

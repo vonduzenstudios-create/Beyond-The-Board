@@ -8,6 +8,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { signed, type CharacterSheet } from '../view-models/character';
 import {
+  foesOnlyArea,
   spellSide,
   reachHint,
   weaponBlocked,
@@ -718,6 +719,7 @@ function SpellRow({
   const problem = spellProblem(spell, turn, level);
   const preview = combat.areaPreview.value;
   const area = preview?.spell === spell ? preview : undefined;
+  const shortcut = open && !problem ? foesOnlyArea(spell, combat.encounter.value!) : undefined;
   const landing = area?.landing;
   useEffect(
     () => () => {
@@ -860,6 +862,22 @@ function SpellRow({
       </small>
       {open && !problem && (
         <div class="play__chips" role="group" aria-label={spell.name + ' targets'}>
+          {shortcut && (
+            <button
+              type="button"
+              class="chip"
+              aria-pressed={area?.direction === shortcut.direction}
+              onClick={() =>
+                combat.previewArea(
+                  spell,
+                  area?.direction === shortcut.direction ? undefined : shortcut.direction,
+                )
+              }
+            >
+              Preview foes only · {shortcut.targets.length}{' '}
+              {shortcut.targets.length === 1 ? 'foe' : 'foes'} · {shortcut.direction}
+            </button>
+          )}
           {spell.areas?.map((a) => (
             <button
               type="button"

@@ -229,6 +229,32 @@ export function concentrationText(turn: Turn) {
         ' left'
     : turn.concentration;
 }
+function blastAllies(fight: EncounterView, targets: readonly string[]) {
+  return targets.filter((id) =>
+    fight.combatants.some((c) => c.side === 'party' && c.creatureId === id),
+  );
+}
+
+/** Preview only. Preserve listed order on ties and require every target
+ * to be a known foe. Do not infer anything from other map squares. */
+export function foesOnlyArea(spell: CombatSpell, fight: EncounterView) {
+  if (!spell.areas?.length) return;
+  const foes = new Set(
+    fight.combatants
+      .filter((c) => c.side === 'foes' && c.status !== 'fled')
+      .map((c) => c.creatureId),
+  );
+  let best: (typeof spell.areas)[number] | undefined;
+  for (const area of spell.areas) {
+    if (
+      area.targets.length > (best?.targets.length ?? 0) &&
+      area.targets.every((id) => foes.has(id))
+    )
+      best = area;
+  }
+  return best;
+}
+
 export function spellProblem(spell: CombatSpell, turn: Turn, level: number) {
   if (spell.unavailable) return spell.unavailable;
   if (spell.kind === 'shield') return;
@@ -495,14 +521,17 @@ function specialOrder(
             ? 'Choose a listed ' + spell.name + ' center.'
             : 'No visible target in that direction.',
         );
-      const names = targets.map(
-        (id) =>
-          (view.creatures.find((c) => c.entityId === id)?.name ?? 'Creature') +
-          coverText(choice, id, true),
-      );
+      const name = (id: string) =>
+        view.creatures.find((c) => c.entityId === id)?.name ?? 'Creature';
+      const names = targets.map((id) => name(id) + coverText(choice, id, true));
+      const allies = blastAllies(fight, targets);
+      const warning = allies.length
+        ? ' · Allies in blast · ' +
+          allies.map((id) => name(id) + (id === turn?.creatureId ? ' (caster)' : '')).join(', ')
+        : '';
       return {
         ...send('cast', { spellId: spell.id, source: spell.source, level, detail: direction }),
-        label: spell.name + ' ' + direction + ' → ' + names.join(', '),
+        label: spell.name + ' ' + direction + ' → ' + names.join(', ') + warning,
       };
     }
     const destination = spell.destinations?.find(
@@ -1300,9 +1329,7 @@ export function createCombatModel(deps: {
     }
     const area = spell.areas?.find((a) => a.direction === choice);
     if (!area) return undefined;
-    const allies = area.targets.filter((id) =>
-      fight.combatants.some((c) => c.side === 'party' && c.creatureId === id),
-    );
+    const allies = blastAllies(fight, area.targets);
     return {
       spell: chosen.spell,
       direction: choice,
