@@ -162,7 +162,7 @@ export const combatAttack: CommandDefinition<'CombatAttack'> = {
           ? 'Loading allows one shot per action. Choose another weapon or strike unarmed.'
           : 'You have used your action this turn.',
       );
-    const attack = findAttack(world, attacker, attackId);
+    const attack = findAttack(world, attacker, attackId, state);
     if (!attack) return reject('unknown-target', 'Your character has no such attack.');
     if (command.payload.savageAttacker && !canUseSavageAttacker(world, state, attacker, attack))
       return reject(

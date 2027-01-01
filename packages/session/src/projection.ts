@@ -664,9 +664,9 @@ export function encounterView(
       : {}),
     attacks:
       turnCreature && attackMap
-        ? attackOptions(world, turnCreature, !!turn?.extraAttacks?.length).map((option) => {
+        ? attackOptions(world, state, turnCreature, !!turn?.extraAttacks?.length).map((option) => {
             const targetIssues: { targetId: string; reason: 'distance' | 'blocked' }[] = [];
-            const weapon = findAttack(world, turnCreature, option.attackId)!;
+            const weapon = findAttack(world, turnCreature, option.attackId, state)!;
             // Prefer a full attack over a reduced-damage Light attack with the same weapon.
             const extraAttack = extraAttackIndex(world, turn?.extraAttacks, weapon.id) >= 0;
             const offhand = !extraAttack && lightAttack(world, state, turnCreature, weapon);
