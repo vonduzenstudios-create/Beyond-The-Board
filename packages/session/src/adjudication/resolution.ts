@@ -22,7 +22,8 @@ import {
   type RollEdge,
   type RollModifier,
 } from '@btb/rules';
-import { createSeededRng } from '@btb/core';
+import { createSeededRng, randomInt } from '@btb/core';
+import { resourceLimitsOf, expendedOf, limitOf } from '../resources';
 import { effectOn } from '../combat-tools';
 import { isConscious } from '../vitality';
 import type { PendingEvent } from '../handlers/types';
@@ -251,6 +252,31 @@ export function shownDc(
   return undefined;
 }
 
+/** SRD 5.2.1 p. 48. Avoid signalling failure on information gathering
+ * checks where even the result label stays hidden (ADR 0023). */
+export function canUseTacticalMind(
+  world: SessionWorld,
+  state: SessionState,
+  record: AdjudicationRecord,
+) {
+  const actor = state.creatures[record.actorId],
+    check = record.check;
+  if (
+    !actor ||
+    record.status !== 'awaiting-roll' ||
+    !check ||
+    check.purpose === 'search' ||
+    check.purpose === 'question' ||
+    !templateBuild(requireTemplate(world, actor.templateId), world.content)?.combatFeatures.has(
+      'tactical-mind',
+    )
+  )
+    return false;
+  const limits = resourceLimitsOf(world, actor);
+  const wind = { kind: 'uses', resourceId: 'second-wind' } as const;
+  return !!limits && expendedOf(actor.expended, wind) < (limitOf(limits, wind) ?? 0);
+}
+
 export type RollProblem = { problem: string };
 
 /**
@@ -266,26 +292,48 @@ export function rollEvents(
   initiatedBy: 'player' | 'system',
   systemReason: 'timeout' | 'disconnect' | 'cancelled' | undefined,
   at: number,
+  tacticalMind?: 'virtual' | number,
 ): PendingEvent[] | RollProblem {
+  if (
+    tacticalMind !== undefined &&
+    (initiatedBy !== 'player' ||
+      !canUseTacticalMind(world, state, record) ||
+      (input.method === 'virtual') !== (tacticalMind === 'virtual'))
+  )
+    return {
+      problem:
+        'Tactical Mind requires an eligible check, a Second Wind use and a matching die method.',
+    };
   const request = record.request!;
   const check = record.check!;
   const events: PendingEvent[] = [];
+  const rng = createSeededRng(state.rng);
   let rawDice;
   if (input.method === 'manual') {
     const problem = manualDiceProblem(request, input.dice);
     if (problem) return { problem };
     rawDice = input.dice.map((die) => ({ ...die }));
   } else {
-    const rng = createSeededRng(state.rng);
     rawDice = rollVirtualDice(request, rng);
+  }
+  const resolved = resolveRoll(request, rawDice);
+  // Roll the d10 only after a failure. Keep it separate from d20 selection
+  // so it cannot be discarded or replace a d20 on an Advantage roll.
+  const die =
+    tacticalMind !== undefined && resolved.total < check.dc
+      ? tacticalMind === 'virtual'
+        ? randomInt(rng, 1, 10)
+        : tacticalMind
+      : 0;
+  const total = resolved.total + die;
+  if (input.method === 'virtual') {
     events.push({
       type: 'RngAdvanced',
       payload: { state: rng.getState() },
       audience: { kind: 'server' },
     });
   }
-  const resolved = resolveRoll(request, rawDice);
-  const success = resolved.total >= check.dc;
+  const success = total >= check.dc;
   const dc = record.shownDc ?? undefined;
   events.push({
     type: 'CheckRolled',
@@ -297,8 +345,9 @@ export function rollEvents(
       ...(systemReason ? { systemReason } : {}),
       rawDice,
       kept: resolved.terms.flatMap((term) => [...term.kept]),
-      modifierTotal: resolved.modifierTotal,
-      total: resolved.total,
+      ...(die ? { tacticalMindDie: die } : {}),
+      modifierTotal: resolved.modifierTotal + die,
+      total,
       ...(dc !== undefined ? { dc } : {}),
       success,
       deadlineAt: Math.min(at + state.timing.startMs, record.capAt),

@@ -135,6 +135,16 @@ the distance. Signed coordinates work in text too, for example “I cast
 Misty Step to -2, 1” when that square is available. The host checks the
 destination when you cast.
 
+## Tactical Mind
+
+From level 2, a Fighter can check **Tactical Mind** on an ability check
+prompt before rolling. On failure the session adds a d10. If the new
+total succeeds, the Fighter spends one use of Second Wind without healing
+or moving. Enter a separate d10 with physical dice. A virtual roll draws
+the bonus die only when needed. The history shows the bonus and whether a
+use was spent. This option skips automatic rolls, open-ended searches and
+questions, and combat actions that resolve their own checks.
+
 ## Spell supplies
 
 The sheet and Gear show remaining Holy Water, including the flask in

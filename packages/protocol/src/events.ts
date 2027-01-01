@@ -238,6 +238,7 @@ export const CheckRolledEventSchema = event(
     /** Who made the roll happen: the player, or the system on timeout, disconnect or cancel. */
     initiatedBy: z.enum(['player', 'system']),
     systemReason: z.enum(['timeout', 'disconnect', 'cancelled']).optional(),
+    tacticalMindDie: z.number().int().min(1).max(10).optional(),
     rawDice: z.array(RawDieSchema),
     kept: z.array(z.number().int()),
     modifierTotal: z.number().int(),

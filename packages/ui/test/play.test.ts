@@ -76,6 +76,56 @@ describe('the play view-model', () => {
       suggestIntent('Old Tobin, which spells could help?', current, 'warden').targetIds,
     ).toContain('warden');
   });
+  it('ties Tactical Mind to one prompt and a valid manual d10 or a virtual throw (#468)', () => {
+    const ready = (id: number) =>
+      view({
+        adjudication: {
+          adjudicationId: id,
+          actorId: 'hero',
+          status: 'awaiting-roll',
+          roll: {
+            ability: 'charisma',
+            request: ADVANTAGE,
+            deadlineAt: 120_000,
+            yours: true,
+            tacticalMind: true,
+          },
+        } as PlayerView['adjudication'],
+      });
+    const { ui, model, sent } = setup(ready(7));
+    expect(model.useTacticalMind.value).toBe(false);
+    model.setTacticalMind(true);
+    model.rollVirtual();
+    expect(sent.pop()).toMatchObject({
+      type: 'RollCheck',
+      payload: { adjudicationId: 7, tacticalMind: 'virtual' },
+    });
+    model.rollMethod.value = 'manual';
+    model.manualValues.value = ['1', '4'];
+    for (const face of ['', '11', '-2', '3.5']) {
+      model.tacticalDie.value = face;
+      expect(model.manualProblem.value).toContain('d10');
+      model.submitManual();
+    }
+    expect(sent).toEqual([]);
+    model.tacticalDie.value = '10';
+    model.submitManual();
+    expect(sent.pop()).toMatchObject({
+      type: 'RollCheck',
+      payload: {
+        tacticalMind: 10,
+        input: { method: 'manual', dice: [{ value: 1 }, { value: 4 }] },
+      },
+    });
+    ui.view.value = ready(8);
+    expect(model.useTacticalMind.value).toBe(false);
+    model.rollVirtual();
+    expect(sent.pop()).toEqual({
+      type: 'RollCheck',
+      payload: { adjudicationId: 8, input: { method: 'virtual' } },
+    });
+  });
+
   it('offers the same virtual command on glass and ignores a stale throw button', () => {
     const ui = createUiState();
     ui.view.value = view({
@@ -1793,6 +1843,12 @@ describe('the play view-model', () => {
       total: 16,
       success: true,
     };
+    expect(rollText({ ...roll, tacticalMindDie: 4 }, 'Wren Ashford')).toContain(
+      'Tactical Mind d10 +4 · Second Wind spent',
+    );
+    expect(rollText({ ...roll, tacticalMindDie: 4, success: false }, 'Wren Ashford')).toContain(
+      'Second Wind kept',
+    );
     expect(rollText(roll, 'Wren Ashford')).toBe(
       'Wren Ashford · Persuasion · 12 + 4 = 16 · Success',
     );

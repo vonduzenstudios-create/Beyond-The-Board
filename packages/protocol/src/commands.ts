@@ -158,7 +158,12 @@ export type RollInput = z.infer<typeof RollInputSchema>;
 
 export const RollCheckCommandSchema = command(
   'RollCheck',
-  z.object({ adjudicationId: AdjudicationIdSchema, input: RollInputSchema }),
+  z.object({
+    adjudicationId: AdjudicationIdSchema,
+    input: RollInputSchema,
+    /** Conditional bonus. Real dice must include the face, virtual dice never can. */
+    tacticalMind: z.union([z.literal('virtual'), z.number().int().min(1).max(10)]).optional(),
+  }),
 );
 
 /** Help or join in before a check is committed (participation window). */

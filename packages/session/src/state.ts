@@ -203,6 +203,7 @@ export type QueueEntry = z.infer<typeof QueueEntrySchema>;
 export const RollRecordSchema = z.object({
   method: RollMethodSchema,
   initiatedBy: z.enum(['player', 'system']),
+  tacticalMindDie: z.number().int().min(1).max(10).optional(),
   rawDice: z.array(RawDieSchema),
   kept: z.array(z.number().int()),
   modifierTotal: z.number().int(),

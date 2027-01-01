@@ -527,6 +527,20 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
     case 'CheckRolled': {
       const p = event.payload;
       const rolled = state.adjudications[String(p.adjudicationId)];
+      // This use is bookkeeping like ADR 0032. Never invalidate an in-flight
+      // check by changing the actor revision or spend on a remaining failure.
+      if (p.tacticalMindDie && p.success) {
+        const actor = next.creatures[p.actorId]!;
+        const wind = { kind: 'uses', resourceId: 'second-wind' } as const;
+        next.creatures = {
+          ...next.creatures,
+          [p.actorId]: {
+            ...actor,
+            expended: withExpended(actor.expended, wind, expendedOf(actor.expended, wind) + 1),
+          },
+        };
+      }
+      const bonus = p.tacticalMindDie ? { tacticalMindDie: p.tacticalMindDie } : {};
       const logged =
         rolled?.check && rolled.request
           ? withTranscript(next, {
@@ -543,7 +557,13 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
                 initiatedBy: p.initiatedBy,
                 rawDice: p.rawDice.map((die) => ({ ...die })),
                 kept: [...p.kept],
-                modifiers: rolled.request.modifiers.map(({ label, value }) => ({ label, value })),
+                ...bonus,
+                modifiers: [
+                  ...rolled.request.modifiers.map(({ label, value }) => ({ label, value })),
+                  ...(p.tacticalMindDie
+                    ? [{ label: 'Tactical Mind (d10)', value: p.tacticalMindDie }]
+                    : []),
+                ],
                 modifierTotal: p.modifierTotal,
                 total: p.total,
                 ...(p.dc !== undefined ? { dc: p.dc } : {}),
@@ -565,6 +585,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           initiatedBy: p.initiatedBy,
           rawDice: [...p.rawDice],
           kept: [...p.kept],
+          ...bonus,
           modifierTotal: p.modifierTotal,
           total: p.total,
           success: p.success,

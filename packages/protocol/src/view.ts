@@ -147,12 +147,14 @@ export const AdjudicationViewSchema = z.object({
       deadlineAt: z.number().nullable(),
       /** True for the player who must roll. */
       yours: z.boolean(),
+      tacticalMind: z.literal(true).optional(),
     })
     .optional(),
   result: z
     .object({
       method: RollMethodSchema,
       initiatedBy: z.enum(['player', 'system']),
+      tacticalMindDie: z.number().int().min(1).max(10).optional(),
       rawDice: z.array(RawDieSchema),
       kept: z.array(z.number().int()),
       modifierTotal: z.number().int(),
@@ -184,6 +186,7 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
     tool: ToolSchema.optional(),
     method: RollMethodSchema,
     initiatedBy: z.enum(['player', 'system']),
+    tacticalMindDie: z.number().int().min(1).max(10).optional(),
     rawDice: z.array(RawDieSchema),
     kept: z.array(z.number().int()),
     modifiers: z.array(z.object({ label: z.string(), value: z.number().int() })),

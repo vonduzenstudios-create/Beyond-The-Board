@@ -23,7 +23,16 @@ export const rollCheck: CommandDefinition<'RollCheck'> = {
     ) {
       return reject('not-authorized', "Only the acting character's player rolls.");
     }
-    const events = rollEvents(world, state, record, command.payload.input, 'player', undefined, at);
+    const events = rollEvents(
+      world,
+      state,
+      record,
+      command.payload.input,
+      'player',
+      undefined,
+      at,
+      command.payload.tacticalMind,
+    );
     if ('problem' in events) return reject('invalid-dice-entry', events.problem);
     return accept(...events);
   },

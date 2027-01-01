@@ -290,7 +290,7 @@ describe('Fighter and Champion (C3d)', () => {
       'Second Wind@1:applied',
       'Weapon Mastery@1:applied',
       'Action Surge@2:applied',
-      'Tactical Mind@2:unavailable',
+      'Tactical Mind@2:applied',
       'Fighter Subclass@3:applied',
       'Improved Critical@3:applied',
       'Remarkable Athlete@3:applied',
@@ -301,6 +301,7 @@ describe('Fighter and Champion (C3d)', () => {
       'Extra Attack@5:applied',
       'Tactical Shift@5:applied',
     ]);
+    expect(build.combatFeatures.has('tactical-mind')).toBe(true);
     expect(build.combatFeatures.has('tactical-shift')).toBe(true);
     expect(build.combatFeatures.has('remarkable-athlete')).toBe(true);
     expectLevelOrder(build.features, 'Champion (Fighter)', 4);
@@ -549,6 +550,7 @@ describe('class resources (C3f)', () => {
     for (const level of [1, 2, 3, 4, 5]) {
       const bundle = bundleOf(fighterAt(level));
       const build = characterBuild(bundle.creatures.get('champion')!, bundle)!;
+      expect(build.combatFeatures.has('tactical-mind')).toBe(level >= 2);
       expect(
         build.resources.map((r) => [r.resource.id, r.uses]),
         `level ${level}`,
