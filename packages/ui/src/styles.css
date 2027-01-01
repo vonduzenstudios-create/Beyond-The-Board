@@ -425,6 +425,8 @@ summary:focus-visible {
 
 .help {
   position: absolute;
+  display: flex;
+  flex-direction: column;
   max-height: calc(100% - 4rem);
   overflow-y: auto;
   right: 0.8rem;
@@ -436,9 +438,37 @@ summary:focus-visible {
   border: 1px solid var(--panel-edge);
   font-size: 0.88rem;
 }
+.help__top,
+.help__links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+.help__links {
+  justify-content: flex-start;
+}
 .help h2 {
-  margin: 0 0 0.5rem;
+  margin: 0;
   font-size: 1.05rem;
+}
+.help__body {
+  min-height: 4rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 0.45rem 0.15rem 0.15rem;
+  border-top: 1px solid var(--panel-edge);
+}
+.help__body h3 {
+  margin: 0 0 0.6rem;
+  padding-top: 0.75rem;
+  color: var(--accent);
+  font-size: 1rem;
+}
+.help__body h3:focus-visible {
+  outline-offset: -2px;
 }
 .help__pace {
   display: flex;

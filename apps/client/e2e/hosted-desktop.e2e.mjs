@@ -166,6 +166,27 @@ async function exercise(browser, base) {
   await page
     .getByText('Click Throw on glass or drag the cup', { exact: false })
     .waitFor({ state: 'visible' });
+  const controls = page.getByRole('complementary', { name: 'Controls', exact: true });
+  const jumps = controls.getByRole('navigation', { name: 'Jump to controls' });
+  const closeHelp = controls.getByRole('button', { name: 'Close', exact: true });
+  const topOfHelp = await closeHelp.boundingBox();
+  assert.ok(topOfHelp);
+  for (const label of ['Shortcuts', 'Walking', 'Dice', 'Display']) {
+    const button = jumps.getByRole('button', { name: label, exact: true });
+    await button.focus();
+    await page.keyboard.press('Enter');
+    const heading = controls.getByRole('heading', { name: label, exact: true });
+    assert.ok(await heading.evaluate((el) => el === el.ownerDocument.activeElement));
+    const box = await heading.boundingBox();
+    assert.ok(
+      box &&
+        box.y > topOfHelp.y + topOfHelp.height &&
+        box.y + box.height < page.viewportSize().height,
+    );
+    assert.equal((await closeHelp.boundingBox()).y, topOfHelp.y);
+  }
+  await page.keyboard.press('Tab');
+  assert.equal(await page.locator(':focus').getAttribute('aria-label'), 'Desktop frame limit');
   const watch = page.getByRole('checkbox', { name: 'Watch public dice on glass' });
   assert.equal(await watch.isChecked(), false);
   await watch.check();
@@ -212,7 +233,9 @@ async function exercise(browser, base) {
   await sensitivity.selectOption('75');
   await invert.check();
   await pace.selectOption('50');
-  await help.click();
+  await jumps.getByRole('button', { name: 'Shortcuts' }).click();
+  await closeHelp.click();
+  assert.ok(await help.evaluate((el) => el === el.ownerDocument.activeElement));
   await pace.waitFor({ state: 'hidden' });
   await help.click();
   assert.equal(await pace.inputValue(), '50');
@@ -373,7 +396,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation',
   );
 }
 
