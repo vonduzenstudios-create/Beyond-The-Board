@@ -10,11 +10,13 @@ export function HelpPanel({
   bindings,
   walkPercent,
   snapTurn,
+  watchRolls,
   onClose,
 }: {
   readonly bindings: readonly KeyBinding[];
   readonly walkPercent: UiState['walkPercent'];
   readonly snapTurn: UiState['snapTurn'];
+  readonly watchRolls: UiState['watchRolls'];
   readonly onClose: () => void;
 }) {
   return (
@@ -58,6 +60,21 @@ export function HelpPanel({
       </label>
       <p id="walk-pace-info">
         Adjust walking and hurrying in this browser. Combat movement costs stay the same.
+      </p>
+      <label class="help__pace">
+        <input
+          type="checkbox"
+          checked={watchRolls.value}
+          onChange={(e) => {
+            watchRolls.value = e.currentTarget.checked;
+          }}
+          aria-describedby="watch-rolls-info"
+        />
+        Watch public dice on glass
+      </label>
+      <p id="watch-rolls-info">
+        Show another player’s virtual rolls at this table while you’re here. Escape skips the throw.
+        Your own rolls take priority.
       </p>
       <dl>
         <dt>F · Walk or return to the table</dt>

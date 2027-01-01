@@ -375,8 +375,18 @@ export async function bootstrap({
     });
   });
   client.onUpdate((update) => {
-    if (update.focusChanged) glass.skip();
-    else glass.receive(update);
+    if (update.focusChanged) glass.receive({ ...update, snapshot: true });
+    else
+      glass.receive(
+        update,
+        ui.watchRolls.peek() &&
+          !walk.active &&
+          glassAvailable.peek() &&
+          !document.hidden &&
+          !play.rollPrompt.peek() &&
+          !ui.helpOpen.peek() &&
+          !ui.arriving.peek(),
+      );
   });
   // Aiming with the player's regular camera while the throw camera is in
   // use would target something other than what is under the cursor.

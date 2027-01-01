@@ -56,6 +56,8 @@ const event = <T extends string, P extends z.ZodType>(type: T, payload: P) =>
      * it on events caused by their own commands.
      */
     causedBy: RuntimeIdSchema.optional(),
+    /** Projection only. The recipient may watch this other player's public virtual roll. */
+    watchableRoll: z.literal(true).optional(),
   });
 
 export const GameMasterSelectedEventSchema = event(

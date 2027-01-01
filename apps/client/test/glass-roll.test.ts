@@ -1,7 +1,7 @@
 import { METERS_PER_CELL as CELL } from '@btb/core';
 import { MINIATURE_SCALE } from '../src/dice/floor';
 import { cosmeticRandom, initPhysics, resultFace, visualOrientation } from '@btb/dice';
-import type { CombatDice, GameEvent } from '@btb/protocol';
+import type { CombatDice, GameEvent, PlayerView } from '@btb/protocol';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { GlassRoll, fitsGlass, physicalDice } from '../src/app/glass-roll';
 import { planThrow, cupRelease } from '../src/dice/throw';
@@ -123,6 +123,72 @@ describe('the desktop glass watches only one committed command', () => {
   });
 });
 
+describe('optional shared playback at the table', () => {
+  const view = {
+    seq: 12,
+    you: { playerId: 'me' },
+    creatures: [
+      { entityId: 'hero', controlledBy: 'friend' },
+      { entityId: 'mine', controlledBy: 'me' },
+      { entityId: 'rat', controlledBy: null },
+    ],
+  } as unknown as PlayerView;
+  function publicRoll(seq: number, actor = 'hero', dice = roll) {
+    return {
+      type: 'InitiativeRolled',
+      watchableRoll: true,
+      seq,
+      payload: { ...dice, creatureId: actor, encounterId: 'fight' },
+    } as GameEvent;
+  }
+  const live = (...events: GameEvent[]) => ({ ...update(...events), view });
+  it('offers a fresh public result once and forgets skipped or busy ones', async () => {
+    const prepare = vi.fn().mockResolvedValue(animation());
+    const glass = new GlassRoll(prepare);
+    glass.receive({ ...sync, view }, true);
+    glass.receive(live(publicRoll(12)), true);
+    glass.receive(live(publicRoll(13)));
+    glass.receive(live(publicRoll(13)), true);
+    expect(prepare).not.toHaveBeenCalled();
+    const first = publicRoll(14);
+    glass.receive(live(first, publicRoll(15)), true);
+    glass.receive(live(publicRoll(16)), true);
+    await Promise.resolve();
+    expect(glass.active).toBe(true);
+    glass.receive(live(publicRoll(17)), true);
+    glass.skip();
+    glass.receive(live(first, publicRoll(15), publicRoll(16), publicRoll(17)), true);
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(first.payload);
+  });
+  it('ignores private, off-board, own, automated, manual and oversized rolls', () => {
+    const prepare = vi.fn().mockResolvedValue(animation());
+    const glass = new GlassRoll(prepare);
+    glass.receive(
+      live(
+        { ...publicRoll(1), watchableRoll: undefined },
+        publicRoll(2, 'away'),
+        publicRoll(3, 'mine'),
+        publicRoll(4, 'rat'),
+        publicRoll(5, 'hero', { ...roll, initiatedBy: 'system' }),
+        publicRoll(6, 'hero', { ...roll, method: 'manual' }),
+        publicRoll(7, 'hero', {
+          ...roll,
+          rawDice: Array.from({ length: 5 }, () => roll.rawDice[0]!),
+        }),
+        { ...publicRoll(8), causedBy: 'mine' },
+      ),
+      true,
+    );
+    expect(prepare).not.toHaveBeenCalled();
+  });
+  it('keeps a local command ahead of a public roll in the same update', () => {
+    const prepare = vi.fn().mockResolvedValue(animation());
+    const glass = new GlassRoll(prepare);
+    glass.expect('ours');
+    glass.receive(live(publicRoll(10), event('CheckRolled')), true);
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(roll);
+  });
+});
 describe('the visible tabletop faces', () => {
   beforeAll(async () => initPhysics());
   it('fits a maximum of four physical dice and never truncates a percentile pair', () => {
