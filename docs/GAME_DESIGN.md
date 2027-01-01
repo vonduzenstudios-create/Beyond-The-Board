@@ -185,6 +185,7 @@ prevents Withdraw.
 With a **Poisoner’s Kit**, choose **Poison** to spend the die on a
 Constitution save after damage. On failure the target is Poisoned for up
 to ten rounds. The target can recover at the end of each of its turns.
+Dwarves have Advantage on both the initial save and each recovery save.
 Finn starts without that kit. Cunning Strike applies to direct attacks
 only. Unarmed Trip remains a different action.
 

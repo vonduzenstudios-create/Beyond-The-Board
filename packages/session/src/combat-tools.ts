@@ -221,11 +221,19 @@ export function savingThrowRequest(
   target: CreatureRecord,
   ability: Ability,
   cover: CoverBonus = 0,
-  spellId?: string,
+  source?: string,
 ): DiceRequest | string {
   const edges: RollEdge[] = [];
+  // SRD 5.2.1 p. 84. Only saves to avoid or end Poisoned qualify.
   if (
-    spellId === 'shatter' &&
+    source === 'cunning-poison' &&
+    characterBuild(equippedTemplate(world, target), world.content)?.combatFeatures.has(
+      'dwarven-resilience',
+    )
+  )
+    edges.push({ effect: 'advantage', label: 'Dwarven Resilience', provenance: 'srd-5.2.1' });
+  if (
+    source === 'shatter' &&
     ability === 'constitution' &&
     requireTemplate(world, target.templateId).creatureType === 'construct'
   )
@@ -274,9 +282,9 @@ export function save(
   dc: number,
   events: PendingEvent[],
   cover: CoverBonus = 0,
-  spellId?: string,
+  source?: string,
 ) {
-  const request = savingThrowRequest(world, state, target, ability, cover, spellId);
+  const request = savingThrowRequest(world, state, target, ability, cover, source);
   if (typeof request === 'string') return { total: request, success: false };
   const total = resolveRoll(request, virtualDice(state, request, events)).total;
   return { total, success: total >= dc };

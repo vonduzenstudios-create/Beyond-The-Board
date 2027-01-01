@@ -220,6 +220,11 @@ dose from the same attacker refreshes that source. A successful end of
 turn save clears that dose and leaves other sources intact. Apply the
 existing Poisoned penalty once. The current roster carries no such kit.
 
+Dwarven Resilience (#557, SRD 5.2.1 p. 84) grants Advantage through
+the Dwarf's combat feature on both saves from this source. The source
+does not change the ability modifier. Effects that impose Poisoned
+without a save still work the same. Damage resistance stays separate.
+
 ## Lay On Hands (#415)
 
 Protocol 49 adds a combat action for the neutral Paladin build. Offer the
