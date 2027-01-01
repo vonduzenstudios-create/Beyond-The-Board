@@ -391,6 +391,14 @@ about real hardware, comfort or frame rate.
 
 ## Hosted test build (GitHub Pages)
 
+The single-page desktop check in GitHub Actions uses the candidate build
+on a pull request and the deployed client on main. It opens the cellar
+hatch and descends through the travel controls. After checking the
+difficult terrain count, it switches to first person, reads the stair
+hint and turns toward the stairs. It holds W until the upper map returns,
+releases the key and checks Travel again. These checks cover movement
+and projected information only. They make no assessment of Aldric.
+
 `.github/workflows/pages.yml` runs `pnpm check` and publishes `apps/client/dist` to GitHub Pages on
 every push to `main` (or by hand from the Actions tab). The build is static: the mock GM, no
 server, no API keys. It lives at https://vonduzenstudios-create.github.io/Beyond-The-Board/.

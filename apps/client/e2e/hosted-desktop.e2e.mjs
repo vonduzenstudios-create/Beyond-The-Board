@@ -182,21 +182,22 @@ async function exercise(browser, base) {
   await walking.waitFor({ state: 'visible' });
   assert.match(await walking.innerText(), /WASD to walk/);
   await page.locator('.walk-sight').waitFor({ state: 'visible' });
+  const directions = [
+    'north',
+    'northeast',
+    'east',
+    'southeast',
+    'south',
+    'southwest',
+    'west',
+    'northwest',
+  ];
   const bearing = (await walking.innerText()).match(/^Facing ([a-z]+) · /);
   assert.ok(bearing, 'Expected a map bearing in first person');
   await page.keyboard.down('ArrowRight');
   try {
     await walking.filter({ hasNotText: bearing[0] }).waitFor({ state: 'visible', timeout: 60000 });
-    const directions = [
-      'north',
-      'northeast',
-      'east',
-      'southeast',
-      'south',
-      'southwest',
-      'west',
-      'northwest',
-    ];
+
     const start = directions.indexOf(bearing[1]);
     assert.ok(start >= 0);
     assert.ok(
@@ -233,8 +234,27 @@ async function exercise(browser, base) {
     '2 difficult squares · +5 ft each in combat',
   );
   await travel.click();
-  await doors.getByRole('button', { name: /^Climb back up$/i }).click();
-  await doors.getByRole('button', { name: /^Descend stairs$/i }).waitFor({ timeout: 90000 });
+  // Return by stepping on the tread. Use only the bearing shown on screen
+  // and the snap-turn setting selected earlier. No session or camera hooks.
+  await page.keyboard.press('f');
+  const approach = walking.filter({ hasText: 'Stairs · step south' });
+  await approach.waitFor({ state: 'visible' });
+  const facing = (await approach.innerText()).match(/^Facing ([a-z]+) · /);
+  assert.ok(facing, 'Expected a bearing at the cellar landing');
+  const from = directions.indexOf(facing[1]);
+  assert.ok(from >= 0);
+  const turns = (directions.indexOf('south') - from + directions.length) % directions.length;
+  for (let i = 0; i < turns; i++) await page.keyboard.press('ArrowRight');
+  await approach.filter({ hasText: /^Facing south · / }).waitFor({ state: 'visible' });
+  await page.keyboard.down('w');
+  try {
+    await doors.getByRole('button', { name: /^Descend stairs$/i }).waitFor({ timeout: 90000 });
+  } finally {
+    await page.keyboard.up('w');
+  }
+  await walking.filter({ hasNotText: 'Stairs · step south' }).waitFor({ state: 'visible' });
+  await page.keyboard.press('f');
+  await walking.waitFor({ state: 'hidden' });
   assert.equal((await location.innerText()).trim(), upstairs);
   await travel.click();
   await page.getByRole('heading', { name: 'Known places' }).waitFor();
@@ -256,7 +276,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb',
   );
 }
 
