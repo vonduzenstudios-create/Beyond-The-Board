@@ -157,6 +157,10 @@ to a different map during a fight, the compass and tabletop hover explain
 the restriction. You can move away or fight on the landing. The crossing
 costs no movement while blocked.
 
+Use **H · Face stairs** while standing still to line up with the stair
+or hatch shown on your compass. This turns the camera once. You stay
+on your side until you move. The shortcut is unavailable during combat.
+
 While exploring, follow the stair direction, face the adjacent tread
 and release WASD. **G · Take stairs** uses the same open stair or hatch
 as walking onto it. Press once. The host checks the far landing. Normal
