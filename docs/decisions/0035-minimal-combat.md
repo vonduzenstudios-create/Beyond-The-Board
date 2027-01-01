@@ -206,6 +206,14 @@ Keep both reasons on the request and roll a single d20 when they cancel.
 This adds no targets, reveals no creature and leaves the separate clear
 path and sight requirements on spells intact.
 
+## Reaction sight (#418)
+
+Check the enemy's sight immediately before each step leaving its reach.
+A route that starts out of sight may enter view and then provoke normally.
+A readied approach responds to movement from outside visible reach to
+inside it. The distinct trigger for being attacked still uses that attack.
+No new knowledge, events or costs for a missed trigger (SRD 5.2.1 pp. 185–187).
+
 ## Weapon reach feedback (#266)
 
 For the active controller, each weapon can carry optional reach problems against

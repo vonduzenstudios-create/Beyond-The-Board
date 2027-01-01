@@ -55,6 +55,7 @@ import { playerIssuer } from '../src';
 import {
   attackEdges,
   opportunityAttacks,
+  readiedAttacks,
   findAttack,
   continueCombat,
   reachProblem,
@@ -4452,6 +4453,90 @@ describe('automated approach (review round 1)', () => {
   function armedRat(speedFeet: number, attacks: Record<string, unknown>[]) {
     return { ...RAT, speedFeet, combat: { armorClass: 12, hitPoints: 7, initiative: 2, attacks } };
   }
+
+  function reactionArena(behindStairs: boolean) {
+    const adventure = stairArena();
+    const cells = adventure.placements as { cell: number[] }[];
+    cells[0]!.cell = [9, 1];
+    cells[1]!.cell = [behindStairs ? 6 : 5, 2];
+    cells[2]!.cell = [behindStairs ? 8 : 3, 2];
+    cells[3]!.cell = [1, 3];
+    const t = table(1, content({ adventure, rat: armedRat(10, [{ ...jab, reachFeet: 10 }]) }));
+    startFight(t, { 'hero-1': 1, 'hero-2': 20 });
+    return t;
+  }
+  it.each([true, false])(
+    'checks sight before leaving a ten-foot reach, stairs=%s (#418)',
+    (stairs) => {
+      const t = reactionArena(stairs);
+      const actor = t.state.creatures['hero-2']!;
+      const leave = opportunityAttacks(t.session.world, t.state, actor, [
+        { col: stairs ? 5 : 6, row: 2 },
+      ]);
+      expect(leave.steps).toBe(1);
+      expect(
+        leave.events.some((e) => e.type === 'AttackRolled' && e.payload.attackerId === 'rat-1'),
+      ).toBe(!stairs);
+      expect(
+        leave.events.some((e) => e.type === 'CombatActionTaken' && e.payload.cost === 'reaction'),
+      ).toBe(!stairs);
+    },
+  );
+  it('spots a mover during a longer route before it leaves reach (#418)', () => {
+    const t = reactionArena(false);
+    const state = SessionStateSchema.parse(t.state);
+    const actor = state.creatures['hero-2']!;
+    state.encounter!.effects = [
+      { kind: 'hidden', creatureId: actor.entityId, targetId: actor.entityId, round: 1 },
+    ];
+    const leave = opportunityAttacks(t.session.world, state, actor, [
+      { col: 4, row: 2 },
+      { col: 5, row: 2 },
+      { col: 6, row: 2 },
+    ]);
+    expect(
+      leave.events.filter((e) => e.type === 'AttackRolled' && e.payload.attackerId === 'rat-1'),
+    ).toHaveLength(1);
+    expect(state.encounter!.effects[0]?.kind).toBe('hidden');
+  });
+  it('keeps a readied shot through a hidden approach and fires once it enters visible reach (#418)', () => {
+    const t = reactionArena(true);
+    const world = t.session.world,
+      id = 'hero-2';
+    t.ok(
+      t.player('guest', {
+        type: 'CombatAction',
+        payload: {
+          characterId: id,
+          turnId: t.state.encounter!.turn!.turnId,
+          action: 'ready',
+          detail: 'shortbow',
+        },
+      }),
+    );
+    const state = SessionStateSchema.parse(t.state);
+    const foe = state.creatures['rat-1']!;
+    const at = (col: number) => ({ ...foe, position: { ...foe.position, x: (col + 0.5) * 600 } });
+    const ammo = (s: SessionState) => ammunitionFor(world, s.creatures[id]!, 'shortbow')!.left;
+    expect(readiedAttacks(world, state, foe, 0, { approachFrom: at(9) })).toEqual([]);
+    expect(ammo(state)).toBe(20);
+    const step = at(7);
+    const seen = applyPending(state, [
+      {
+        type: 'RegionsRevealed',
+        payload: { locationId: 'pit', regionIds: ['stairs'], holder: { kind: 'party' } },
+        audience: { kind: 'party' },
+      },
+    ]);
+    seen.creatures['rat-1'] = step;
+    const triggered = readiedAttacks(world, seen, step, 0, { approachFrom: foe });
+    expect(triggered.filter((e) => e.type === 'AttackRolled' && e.payload.reaction)).toHaveLength(
+      1,
+    );
+    const next = applyPending(seen, triggered);
+    expect(ammo(next)).toBe(19);
+    expect(readiedAttacks(world, next, step, 0, { approachFrom: foe })).toEqual([]);
+  });
 
   function firstAttack(options: {
     speedFeet: number;
