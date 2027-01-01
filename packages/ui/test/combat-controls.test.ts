@@ -1916,6 +1916,28 @@ it('keeps a missing material or unavailable cure out of both submit paths', asyn
   expect(button('Lesser Restoration').disabled).toBe(true);
   expect(sent).toEqual([]);
 });
+it.each([true, false])(
+  'gates both Ready buttons and declarations when a Reaction has been spent (%s) (#514)',
+  async (spent) => {
+    const sent = await mountFight((f) => {
+      if (spent) f.combatants[0]!.reactionSpent = true;
+    });
+    const marker = 'Reaction spent until your next turn';
+    expect(root.querySelector('.combat__row--active')?.textContent?.includes(marker)).toBe(spent);
+    expect(root.querySelector('.combat__row--foes')?.textContent).not.toContain(marker);
+    for (const ending of ['after I’m attacked', 'for a visible approach']) {
+      const option = button('Ready Dagger ' + ending);
+      expect(option.disabled).toBe(spent);
+      if (spent) await act(() => option.click());
+    }
+    for (const text of ['I ready my dagger', 'I ready my dagger when a foe attacks me']) {
+      await draft(text);
+      expect(button('Act').disabled).toBe(spent);
+      if (spent) expect(root.textContent).toContain('Ready is unavailable until your next turn.');
+    }
+    expect(sent).toEqual([]);
+  },
+);
 it('submits turn bound utility, tactical actions, an escape and counter by name, leaving questions alone', async () => {
   const sent = await mountFight((fight) => {
     fight.spells!.push({

@@ -479,6 +479,8 @@ export function CombatPanel({
   }
   const yourTurn = combat.yourTurn.value;
   const turn = encounter.turn;
+  const reactionSpent =
+    yourTurn && combat.rows.value.some((row) => row.active && row.yours && row.reactionSpent);
   const outOfTouch = (r: { feet: number | undefined; creatureId: string }) =>
     (r.feet ?? 0) > 5 || !!turn?.blockedAdjacentTargets?.includes(r.creatureId);
   const route = play.route.value;
@@ -769,6 +771,9 @@ export function CombatPanel({
                     {survivalText(survival)}
                   </strong>
                 )}
+                {row.yours && row.reactionSpent && (
+                  <span class="combat__conditions">Reaction spent until your next turn</span>
+                )}
                 {!!row.conditions?.length && (
                   <span class="combat__conditions">{row.conditions.join(' · ')}</span>
                 )}
@@ -991,7 +996,8 @@ export function CombatPanel({
                         <button
                           type="button"
                           class="chip"
-                          disabled={weapon.ammunition?.left === 0}
+                          title={reactionSpent ? 'Your Reaction is spent.' : undefined}
+                          disabled={reactionSpent || weapon.ammunition?.left === 0}
                           onClick={() => tactic('ready-counter', false, undefined, weapon.attackId)}
                         >
                           Ready {weapon.name} after I’m attacked
@@ -1001,7 +1007,8 @@ export function CombatPanel({
                         <button
                           type="button"
                           class="chip"
-                          disabled={weapon.ammunition?.left === 0}
+                          title={reactionSpent ? 'Your Reaction is spent.' : undefined}
+                          disabled={reactionSpent || weapon.ammunition?.left === 0}
                           onClick={() => tactic('ready', false, undefined, weapon.attackId)}
                         >
                           Ready {weapon.name} for a visible approach

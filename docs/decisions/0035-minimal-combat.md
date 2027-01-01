@@ -281,6 +281,14 @@ The browser checks its chosen path in order. Ignore unaffordable routes
 and protected moves. A later reveal or an actual reaction may change
 the result. No preview consumes a reaction or advances the dice.
 
+## Reaction use in initiative (#514)
+
+Project a spent marker only for a controlled, fighting party character.
+Read the reaction effect by its source. A readied attack targets the
+opponent, while Shield and Uncanny Dodge target the reactor. Consume no
+resources in the preview. Leave timing to the existing initiative expiry
+and validation to the host. Familiars keep their separate status.
+
 ## Weapon reach feedback (#266)
 
 For the active controller, each weapon can carry optional reach problems against
