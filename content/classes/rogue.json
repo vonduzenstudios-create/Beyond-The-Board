@@ -156,7 +156,7 @@
     },
     {
       "name": "Cunning Strike",
-      "summary": "Trade 1d6 from a direct Sneak Attack for Trip, Withdraw or Poison. Trip can knock a Large or smaller target Prone. Withdraw lets you move up to half your Speed after damage. Poison requires a Poisoner’s Kit and can poison the target for up to a minute.",
+      "summary": "Spend 1d6 of Sneak Attack to Trip a Large or smaller foe, Withdraw up to half your Speed or try to Poison the foe for up to a minute with a Poisoner’s Kit.",
       "automation": { "status": "applied" },
       "grants": [
         { "kind": "combat-feature", "feature": "cunning-trip" },
