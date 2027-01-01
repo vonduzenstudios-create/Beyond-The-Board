@@ -358,9 +358,13 @@ describe('Walking on the visible hatch and stairs', () => {
     [24, 'g', 22, 18],
     [18, 'g', 21, 23],
     [19, 'g', 21, 23],
+    [18, 'g-away', 17, 17],
+    [19, 'g-away', 18, 18],
   ] as const)(
-    'walks from row %i with %s and stops on the other floor without bouncing',
-    (start, key, entry, landing) => {
+    'walks from row %i with %s and stops at the intended landing without bouncing',
+    (start, route, entry, landing) => {
+      const away = route === 'g-away';
+      const key = away ? 'g' : route;
       const { ui, session, issuer } = setup(start);
       ui.snapTurn.value = true;
       const events = new EventTarget();
@@ -425,11 +429,10 @@ describe('Walking on the visible hatch and stairs', () => {
         };
         if (start < 23) {
           expect(hint.textContent).not.toContain('G · Take stairs');
-          hold(false);
-          expect(sent).not.toHaveBeenCalled();
-          for (let i = 0; i < 4; i++) turn();
+          expect(hint.textContent).toContain('G · Step north');
+          if (!away) for (let i = 0; i < 4; i++) turn();
         }
-        expect(hint.textContent).toContain('G · Take stairs');
+        expect(hint.textContent).toContain(away ? 'G · Step north' : 'G · Take stairs');
         hold(true);
         const first = ui.view.value!;
         ui.view.value = { ...first };
@@ -444,6 +447,9 @@ describe('Walking on the visible hatch and stairs', () => {
         immediateOnly: true,
       });
       expect(standing()).toEqual(tile(landing));
+      expect(session.getState().creatures.hero!.locationId).toBe(
+        landing >= 23 ? 'copper-hen' : 'copper-hen-below',
+      );
       hold(true);
       for (let i = 0; i < 60; i++) walk.update(0.05);
       expect(sent).toHaveBeenCalledTimes(1);
