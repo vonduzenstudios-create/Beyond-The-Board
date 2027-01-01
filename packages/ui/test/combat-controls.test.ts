@@ -2444,6 +2444,47 @@ it('names the whole healing group in one pending roll (#547)', async () => {
   expect(root.textContent).toContain('Mass Healing Word healing for Hero, Wolf');
 });
 
+it('checks typed groups at the selected slot before confirmation (#600)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.spells!.push(
+      { ...f.spells![1]!, id: 'command', name: 'Command', kind: 'command', limit: 1 },
+      { ...f.spells![1]!, id: 'scorching-ray', name: 'Scorching Ray', level: 2, slots: [2, 3] },
+    );
+  }, ui);
+  const order = (text: string) => combatOrder('I cast ' + text, ui.view.value!);
+  const blocked = (text: string, reason: string) => {
+    expect(order(text)?.command).toBeUndefined();
+    expect(order(text)?.label).toContain(reason);
+  };
+  blocked('Command Halt on slot 2 and slot 3', 'up to 1 target');
+  blocked('Command Halt on slot 2 and slot 2 at level 2', 'each target only once');
+  expect(order('Command Halt on slot 2 and slot 3 at level 2')?.command).toMatchObject({
+    payload: { spellId: 'command', detail: 'halt', targets: ['c1', 'c2'], level: 2 },
+  });
+  blocked('Magic Missile on slot 2 and slot 3', 'assign all 3 darts');
+  blocked('Magic Missile on slot 2, slot 3, slot 2 and slot 2', 'assign all 3 darts');
+  blocked('Scorching Ray on slot 2 and slot 3 at level 3', 'assign all 4 rays');
+  blocked('Magic Missile on slot 2 at level 2 and slot 3', 'one spell and slot level');
+  blocked('Magic Missile on wolf and slot 3', 'Name each target');
+  expect(order('Magic Missile on slot 2')?.command).toMatchObject({ payload: { targetId: 'c1' } });
+  expect(order('Magic Missile on slot 2, slot 3, and slot 2')?.command).toMatchObject({
+    payload: { targets: ['c1', 'c2', 'c1'] },
+  });
+  expect(
+    order('Scorching Ray on slot 2, slot 3, slot 2 and slot 3 at level 3')?.command,
+  ).toMatchObject({ payload: { level: 3, targets: ['c1', 'c2', 'c1', 'c2'] } });
+  expect(
+    combatOrder('Could I cast Magic Missile on slot 2 and slot 3?', ui.view.value!)?.command,
+  ).toBeUndefined();
+  const view = ui.view.value!;
+  view.encounter!.spells![1]!.targets = ['c1'];
+  blocked('Magic Missile on slot 2, slot 2 and slot 3', 'Out of range or blocked');
+  await draft('I cast Magic Missile on slot 2 and slot 2.');
+  expect(root.textContent).toContain('assign all 3 darts');
+  expect(sent).toEqual([]);
+});
+
 it('can split darts and only commits the completed assignment', async () => {
   const sent = await mountFight();
   await act(() => button('Spellbook').click());

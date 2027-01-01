@@ -16,6 +16,8 @@ import { campOrder, extendedOrder } from './extended';
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import { TERMS, UNITS_PER_CELL } from '@btb/core';
 import {
+  combatSpellRule,
+  spellGroupProblem,
   aidBonus,
   SkillSchema,
   ENERGY_TYPES,
@@ -575,7 +577,7 @@ function specialOrder(
     );
   if (group && turn?.yours && !fight.roll) {
     const orders = group[2]!
-      .split(/, | and /)
+      .split(/, (?:and )?| and /)
       .map((noun) =>
         actionOrder(
           'cast ' + group[1] + ' on ' + noun + (group[3] ? ' at level ' + group[3] : ''),
@@ -583,10 +585,8 @@ function specialOrder(
           fight,
         ),
       );
-    if (group[1] === 'aid') {
-      const unavailable = orders.find((o) => o && !o.command && !o.choices);
-      if (unavailable) return unavailable;
-    }
+    const unavailable = orders.find((o) => o && !o.command && !o.choices);
+    if (unavailable) return unavailable;
     const first = orders[0]?.command;
     const ids = orders.flatMap((o) =>
       o?.command?.type === 'CombatAction' && o.command.payload.targetId
@@ -595,6 +595,22 @@ function specialOrder(
     );
     if (first?.type !== 'CombatAction' || ids.length !== orders.length)
       return wait('Name each target by initiative slot or choose them in the Spellbook.');
+    const { spellId, level } = first.payload;
+    if (
+      !spellId ||
+      level === undefined ||
+      orders.some(
+        (o) =>
+          o?.command?.type !== 'CombatAction' ||
+          o.command.payload.level !== level ||
+          o.command.payload.spellId !== spellId,
+      )
+    )
+      return wait('Choose one spell and slot level for the whole group.');
+    const rule = combatSpellRule(spellId, level, 1);
+    if (!rule) return wait('Choose targets in the Spellbook.');
+    const groupProblem = spellGroupProblem(rule, ids);
+    if (groupProblem) return wait(groupProblem);
     const order = send('cast', { ...first.payload, targets: ids });
     return group[1] === 'aid'
       ? { ...order, label: orders.map((o) => o!.label).join(' · ') }

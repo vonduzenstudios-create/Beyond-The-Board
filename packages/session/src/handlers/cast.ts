@@ -4,6 +4,7 @@ import { applyPending } from '../adjudication/consequences';
 import type { CommandOf, CombatEffect } from '@btb/protocol';
 import {
   aidBonus,
+  spellGroupProblem,
   combatSpellRule,
   damageRequest,
   ENERGY_TYPES,
@@ -114,14 +115,8 @@ export function cast(
     );
   if (!spirit && option.directTargets && ids.some((id) => !option.directTargets!.includes(id)))
     return invalid('Out of reach. Choose delivery through your familiar.');
-  const split = rule.rays ?? rule.extra;
-  if (
-    !area &&
-    (split
-      ? ids.length !== 1 && ids.length !== split
-      : ids.length > (rule.limit ?? 1) || new Set(ids).size !== ids.length)
-  )
-    return invalid('Check the number of targets for this slot.');
+  const groupProblem = !area && spellGroupProblem(rule, ids);
+  if (groupProblem) return invalid(groupProblem);
   if (id === 'protection-from-poison') {
     return accept(
       ...events,

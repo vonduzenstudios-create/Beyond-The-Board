@@ -9665,7 +9665,10 @@ describe('SRD combat actions', () => {
         },
       });
     t.rejected(fire(['rat-1', 'hero-2', 'rat-1']), 'unknown-target');
+    const before = t.state;
     t.rejected(fire(['rat-1', 'rat-2']), 'not-now');
+    t.rejected(fire(['rat-1', 'rat-2', 'rat-2', 'rat-1']), 'not-now');
+    expect(t.state).toBe(before);
     t.ok(fire(['rat-1', 'rat-2', 'rat-1']));
     rollPending(t, manual(4, 3, 1));
     expect(t.state.creatures['rat-1']?.expended?.hitPointsLost).toBe(4);
