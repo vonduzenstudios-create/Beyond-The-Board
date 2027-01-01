@@ -14,6 +14,7 @@ import {
   reachHint,
   weaponBlocked,
   shotText,
+  weaponTargetHint,
   coverText,
   concentrationText,
   masteryHint,
@@ -1259,7 +1260,7 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
                       ? ' · Blocked'
                       : problem
                         ? ' · Out of reach'
-                        : shotText(weapon, row.creatureId);
+                        : weaponTargetHint(weapon, row);
                 const label =
                   row.name +
                   ' · ' +
