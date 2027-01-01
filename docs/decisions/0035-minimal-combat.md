@@ -267,7 +267,7 @@ behind a corner cannot supply normal range. Send only the visible target
 identifiers to the player acting. This optional hint is a source of
 Disadvantage (SRD 5.2.1 p. 15). The roll resolves any cancellation.
 
-## Half Cover from intervening combatants (#302)
+## Half Cover from intervening combatants and marked terrain (#302, #470)
 
 The [SRD, p. 15](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=15) grants a single +2 to Armor Class
 for Half Cover. For ranged weapon and ranged spell attack rolls, apply that
@@ -283,7 +283,14 @@ avoids cover. Prefer normal range whenever available so a long shot cannot
 supply a clear line to a normal attack. A blocked or out-of-range line never
 counts. The preview uses the party map and the server resolves the current
 shot against the actual map. No intervening creature identifiers travel with
-the hint. Fixed terrain heights, melee reach and three-quarters cover remain separate.
+the hint. An author can mark a low obstacle with a floor coordinate in
+`halfCover`. Test intervening squares on that same line, excluding both
+endpoints. Reuse the single bonus when another combatant or more terrain
+covers the same shot. This also applies to the Dexterity saves already
+using creature cover. Only revealed marks reach the board or its previews.
+The markings have no effect on movement, discovery, line of sight or the
+walls. Automatic height inference, melee reach and three-quarters cover
+remain separate.
 
 ### Fireball (#396)
 

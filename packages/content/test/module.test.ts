@@ -319,7 +319,7 @@ describe('geometry-only floor plans', () => {
         name: 'Lower',
         surfaceKeys: 'A',
         surface: { regions: {}, patches: [{ col, row: 2, rows: ['A'] }] },
-        lower: { regions: {}, patches: [], difficultTerrain: [[8, 2]] },
+        lower: { regions: {}, patches: [], difficultTerrain: [[8, 2]], halfCover: [[8, 2]] },
       },
     });
     return { ...rawContent(), adventures: files };
@@ -330,6 +330,7 @@ describe('geometry-only floor plans', () => {
     const game = bundle(raw).adventures.get('test-dungeon')!;
     expect(game.locations.map((l) => l.map.layout[2]![8])).toEqual(['A', 'C']);
     expect(game.locations.map((l) => l.map.difficultTerrain)).toEqual([undefined, [[8, 2]]]);
+    expect(game.locations.map((l) => l.map.halfCover)).toEqual([undefined, [[8, 2]]]);
     expect(game.placements.map((p) => p.locationId)).toEqual(['cave', 'lower']);
     expect(game.objects.map((o) => o.locationId)).toEqual(['lower', 'lower']);
     expect(game.secrets.map((s) => s.locationId)).toEqual(['lower', 'cave']);

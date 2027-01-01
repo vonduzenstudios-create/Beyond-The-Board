@@ -47,6 +47,40 @@ const map = buildGridMap(
   }),
 );
 
+it('validates Half Cover and projects only known obstacles without changing movement (#470)', () => {
+  const layout = {
+    ...floor,
+    minCol: -1,
+    layout: ['AAB#'],
+    regions: { ...floor.regions, B: { id: 'east', name: 'East' } },
+  };
+  const project = (halfCover: number[][]) =>
+    projectMap(buildGridMap(MapDefinitionSchema.parse({ ...layout, halfCover })), new Set([0]));
+  expect(project([[1, 0]])).toEqual(project([]));
+  const view = MapViewSchema.parse(
+    project([
+      [1, 0],
+      [-1, 0],
+    ]),
+  );
+  expect(view.halfCover).toEqual([[-1, 0]]);
+  const grid = gridMapFromView(view);
+  expect(grid.halfCover).toEqual(new Set(['-1,0']));
+  expect(findPath(grid, cell(0), cell(-1), { combatCostFactor: 1 })?.costFeet).toBe(5);
+  const bad = MapDefinitionSchema.parse({
+    ...layout,
+    halfCover: [
+      [2, 0],
+      [-2, 0],
+      [0, 0],
+      [0, 0],
+    ],
+  });
+  expect(validateMapDefinition(bad)).toHaveLength(3);
+  expect(() => buildGridMap(bad)).toThrow(/half cover/);
+  expect(MapDefinitionSchema.safeParse({ ...layout, halfCover: [[1.5, 0]] }).success).toBe(false);
+});
+
 describe('difficult terrain', () => {
   it('chooses a longer, cheaper route, bounded by the actual cost, only in combat', () => {
     const grid = buildGridMap(

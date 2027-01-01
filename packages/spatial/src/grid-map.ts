@@ -27,6 +27,7 @@ export interface GridMap {
   /** Edges that are secret doors; they are also in `walls` until discovered. */
   readonly secretDoors: ReadonlySet<EdgeKey>;
   readonly difficultTerrain?: ReadonlySet<CellKey>;
+  readonly halfCover?: ReadonlySet<CellKey>;
 }
 
 export function edgeKey(a: GridCell, b: GridCell): EdgeKey {
@@ -102,13 +103,18 @@ export function validateMapDefinition(definition: MapDefinition): string[] {
   }
   const charAt = (col: number, row: number): string | undefined =>
     definition.layout[row]?.[col - (definition.minCol ?? 0)];
-  const terrain = new Set<CellKey>();
-  for (const [col, row] of definition.difficultTerrain ?? []) {
-    const id = cellKey({ col, row });
-    const key = charAt(col, row);
-    if (key === undefined || key === ROCK_CHAR || terrain.has(id))
-      problems.push(`invalid or duplicate difficult terrain at ${id}`);
-    terrain.add(id);
+  for (const [label, cells] of [
+    ['difficult terrain', definition.difficultTerrain],
+    ['half cover', definition.halfCover],
+  ] as const) {
+    const terrain = new Set<CellKey>();
+    for (const [col, row] of cells ?? []) {
+      const id = cellKey({ col, row }),
+        key = charAt(col, row);
+      if (key === undefined || key === ROCK_CHAR || terrain.has(id))
+        problems.push(`invalid or duplicate ${label} at ${id}`);
+      terrain.add(id);
+    }
   }
   const retired = new Set<string>();
   for (const [key, cells] of Object.entries(definition.formerFloor ?? {})) {
@@ -197,6 +203,7 @@ export function buildGridMap(definition: MapDefinition): GridMap {
       }
     }
   }
+  const halfCover = new Set(definition.halfCover?.map(([col, row]) => cellKey({ col, row })));
   const difficultTerrain = new Set(
     definition.difficultTerrain?.map(([col, row]) => cellKey({ col, row })),
   );
@@ -209,6 +216,7 @@ export function buildGridMap(definition: MapDefinition): GridMap {
     walls,
     secretDoors,
     ...(difficultTerrain.size ? { difficultTerrain } : {}),
+    ...(halfCover.size ? { halfCover } : {}),
   };
 }
 

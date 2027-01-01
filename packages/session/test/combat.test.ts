@@ -1808,10 +1808,13 @@ describe('turns, movement and attacks', () => {
 });
 
 describe('Half Cover from a visible combatant (#302)', () => {
-  function shot(two = false, large = false) {
+  function shot(two = false, large = false, terrain?: number[][], clear = false) {
     const adventure = arena();
     const placements = adventure['placements'] as { cell: number[] }[];
     placements[0]!.cell = [2, 1];
+    if (terrain)
+      (adventure.locations as { map: Record<string, unknown> }[])[0]!.map.halfCover = terrain;
+    if (clear) placements[0]!.cell = [1, 2];
     if (two) placements[3]!.cell = [3, 1];
     if (large) {
       placements[0]!.cell = [3, 1];
@@ -1853,6 +1856,32 @@ describe('Half Cover from a visible combatant (#302)', () => {
       .eventsFor('guest', 0)
       .find((e) => e.type === 'AttackRolled' && e.payload.attackerId === 'hero-2')!;
   }
+  it('uses intervening terrain for the shot, never its endpoints or an extra +2 (#470)', () => {
+    const t = shot(false, false, [[2, 1]], true);
+    expect(bow(t).halfCoverTargets).toContain('rat-1');
+    expect(fire(t, 8).payload).toMatchObject({ hit: false, halfCover: true });
+    const endpoints = shot(
+      false,
+      false,
+      [
+        [1, 1],
+        [4, 1],
+      ],
+      true,
+    );
+    expect(bow(endpoints).halfCoverTargets ?? []).not.toContain('rat-1');
+    expect(fire(endpoints, 8).payload).toMatchObject({ hit: true });
+    expect(
+      fire(
+        shot(false, false, [
+          [2, 1],
+          [3, 1],
+        ]),
+        10,
+      ).payload,
+    ).toMatchObject({ hit: true, halfCover: true });
+    expect(bow(shot(false, true, [[3, 1]])).halfCoverTargets ?? []).not.toContain('rat-1');
+  });
   it('allows a covered shot, moves the AC threshold, and never reveals the enemy AC', () => {
     const t = shot();
     expect(bow(t).halfCoverTargets).toContain('rat-1');
@@ -7354,10 +7383,11 @@ describe('SRD combat actions', () => {
       expect(t.state.creatures[id]!.position).toEqual(before.creatures[id]!.position);
     }
   });
-  function fireCone(blocked = false, cover = false) {
+  function fireCone(blocked = false, cover = false, terrain = false) {
     const adventure = arena();
     const [room] = adventure.locations as { map: { layout: string[] } }[];
     if (blocked) room!.map.layout[2] = '#A#AAAABB#';
+    if (terrain) Object.assign(room!.map, { halfCover: [[2, 2]] });
     if (cover) (adventure.placements as { cell: number[] }[])[1]!.cell = [2, 2];
     const choices = wizard.character.choices;
     const prepared = {
@@ -7415,6 +7445,30 @@ describe('SRD combat actions', () => {
     t.ok(castCone('east'));
     expect(t.state.encounter!.roll!.request.terms).toEqual([{ sides: 6, count: 3 }]);
   });
+  it.each([true, false])(
+    'locks terrain Half Cover before area damage, overlapping creature %s (#470)',
+    (overlap) => {
+      const { t, east, castCone, bundle } = fireCone(false, overlap, true);
+      expect([...east.halfCoverTargets!].sort()).toEqual(['rat-1', 'rat-2']);
+      t.ok(castCone('east'));
+      const snapshot = restoreSession(
+        JSON.parse(JSON.stringify(createSaveFile(t.session))),
+        bundle,
+      );
+      if (!snapshot.ok) throw Error(snapshot.problems.join(', '));
+      const result = rollPending(t, manual(6, 3, 1));
+      for (const batch of result.batches) snapshot.session.replay(batch);
+      expect(snapshot.session.getState()).toEqual(t.state);
+      expect(
+        t.session
+          .getEventLog()
+          .filter(
+            ({ event: e }) =>
+              e.type === 'CombatActionTaken' && e.payload.label.includes('Half Cover (+2)'),
+          ),
+      ).toHaveLength(2);
+    },
+  );
   it('locks Half Cover and every affected creature before resolving simultaneous fire damage (#372)', () => {
     const { t, bundle, east, castCone } = fireCone(false, true);
     expect([...east.targets].sort()).toEqual(['hero-2', 'rat-1', 'rat-2']);
