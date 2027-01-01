@@ -5788,6 +5788,152 @@ describe('a companion at 0 Hit Points (review round 3, Codex)', () => {
   });
 });
 
+describe('Lay On Hands (#415)', () => {
+  const id = 'hero-1',
+    ally = 'hero-2';
+  function fight(spent = 0, distant = false) {
+    const adventure = arena();
+    if (distant) (adventure['placements'] as { cell: number[] }[])[1]!.cell = [3, 1];
+    const bundle = content({ creatures: [paladinData()], adventure });
+    const t = table(1, bundle);
+    for (const [characterId, expended] of [
+      [id, 6],
+      [ally, 12],
+    ] as const)
+      t.ok(
+        t.player(PLAYER_OF[characterId]!, {
+          type: 'CorrectCharacterResource',
+          payload: { characterId, resource: { kind: 'hit-points' }, expended },
+        }),
+      );
+    if (spent)
+      t.ok(
+        t.player('host', {
+          type: 'CorrectCharacterResource',
+          payload: {
+            characterId: id,
+            resource: { kind: 'uses', resourceId: 'lay-on-hands' },
+            expended: spent,
+          },
+        }),
+      );
+    startFight(t);
+    const turnId = t.state.encounter!.turn!.turnId;
+    const view = (who = 'host') =>
+      PlayerViewSchema.parse(t.session.projectFor(who)).encounter!.turn?.layOnHands;
+    const use = (targetId: string, heal: number, cure = false, who = 'host') =>
+      t.player(who, {
+        type: 'CombatAction',
+        payload: {
+          characterId: id,
+          turnId,
+          action: 'lay-on-hands',
+          targetId,
+          hands: { heal, ...(cure ? { curePoison: true as const } : {}) },
+        },
+      });
+    return { t, bundle, view, use, turnId };
+  }
+  it('lets only the controller spend a Bonus Action, returns a dying ally to play and restores exactly', () => {
+    const { t, bundle, view, use } = fight(20);
+    expect(view('guest')).toBeUndefined();
+    expect(view()?.pool).toBe(5);
+    expect(view()?.targets).toContainEqual({ targetId: ally, limit: 5, poisoned: false });
+    expect(view()?.targets).toContainEqual({ targetId: id, limit: 5, poisoned: false });
+    const before = t.state;
+    t.rejected(use(ally, 3, false, 'guest'), 'not-authorized');
+    t.rejected(use(ally, 0), 'out-of-bounds');
+    t.rejected(use(ally, 6), 'out-of-bounds');
+    t.rejected(use('rat-1', 1), 'out-of-bounds');
+    t.rejected(use(ally, 0, true), 'out-of-bounds');
+    expect(t.state).toEqual(before);
+    const back = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!back.ok) throw Error(back.problems.join(', '));
+    const result = t.ok(use(ally, 5));
+    for (const batch of result.batches) back.session.replay(batch);
+    expect(back.session.getState()).toEqual(t.state);
+    expect(t.state.creatures[ally]?.survival).toBeUndefined();
+    expect(t.state.creatures[ally]?.expended?.hitPointsLost).toBe(7);
+    expect(t.state.creatures[id]?.expended?.uses).toEqual({ 'lay-on-hands': 25 });
+    expect(t.state.encounter?.turn).toMatchObject({ bonusUsed: true, actionUsed: false });
+    expect(t.state.encounter?.turn?.slotUsed).toBeFalsy();
+    expect(view()?.pool).toBe(0);
+    t.rejected(use(id, 1), 'not-now');
+  });
+  it('requires a clear touch and never spends more than the missing HP', () => {
+    const { t, use, view } = fight(0, true);
+    expect(view()?.targets.map((e) => e.targetId)).toEqual([id]);
+    t.rejected(use(ally, 1), 'out-of-bounds');
+    t.rejected(use(id, 7), 'out-of-bounds');
+    t.ok(use(id, 4));
+    expect(t.state.creatures[id]?.expended).toMatchObject({
+      hitPointsLost: 2,
+      uses: { 'lay-on-hands': 4 },
+    });
+    t.rejected(use(id, 2), 'not-now');
+    const other = table();
+    startFight(other);
+    other.rejected(
+      other.player('host', {
+        type: 'CombatAction',
+        payload: {
+          characterId: id,
+          turnId: other.state.encounter!.turn!.turnId,
+          action: 'lay-on-hands',
+          targetId: id,
+          hands: { heal: 1 },
+        },
+      }),
+      'not-now',
+    );
+  });
+  it.each([0, 2])('spends five points to cure Poisoned in addition to %i healing', (heal) => {
+    const { t, turnId } = fight(18);
+    if (!heal)
+      t.ok(
+        t.player('host', {
+          type: 'CorrectCharacterResource',
+          payload: { characterId: id, resource: { kind: 'hit-points' }, expended: 0 },
+        }),
+      );
+    const state = SessionStateSchema.parse({
+      ...t.state,
+      encounter: {
+        ...t.state.encounter,
+        effects: ['prone', 'poisoned'].map((kind) => ({
+          kind,
+          targetId: id,
+          creatureId: 'rat-1',
+          round: 1,
+          duration: 10,
+        })),
+      },
+    });
+    const use = (hp: number) =>
+      combatAction.handle(
+        { state, world: t.session.world, issuer: playerIssuer('host'), at: t.now },
+        {
+          id: 'test',
+          type: 'CombatAction',
+          payload: {
+            characterId: id,
+            turnId,
+            action: 'lay-on-hands',
+            targetId: id,
+            hands: { heal: hp, curePoison: true },
+          },
+        },
+      );
+    expect(use(3).ok).toBe(false);
+    const result = use(heal);
+    if (!result.ok) throw Error(result.rejection.message);
+    const next = applyPending(state, result.events);
+    expect(next.encounter?.effects?.map((e) => e.kind)).toEqual(['prone']);
+    expect(next.creatures[id]?.expended?.hitPointsLost ?? 0).toBe(heal ? 6 - heal : 0);
+    expect(next.creatures[id]?.expended?.uses?.['lay-on-hands']).toBe(23 + heal);
+  });
+});
+
 describe('Preserve Life (#330)', () => {
   function life(symbol = true, spent = 0) {
     const hero = {
@@ -9274,6 +9420,7 @@ describe('casting between fights', () => {
     }
     expect(combatLoadout(t.session.world, actor()).divineSpark).toBeUndefined();
     expect(combatLoadout(t.session.world, actor()).preserveLife).toBeUndefined();
+    expect(combatLoadout(t.session.world, actor()).handsPool).toBe(0);
     for (const action of ['begin', 'finish', 'done'] as const)
       t.ok(
         t.player('host', {
@@ -9289,6 +9436,7 @@ describe('casting between fights', () => {
     for (const batch of result.batches) saved.session.replay(batch);
     expect(saved.session.getState()).toEqual(t.state);
     expect(actor().expended?.uses ?? {}).toEqual({});
+    expect(combatLoadout(t.session.world, actor()).handsPool).toBe(25);
   });
   it('keeps Sorcerous Restoration optional and clears each Sorcerer pool after a Long Rest (#376)', () => {
     const bundle = content({ creatures: [sorcererData()] });

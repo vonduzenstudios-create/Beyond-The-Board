@@ -741,6 +741,54 @@ it('arms Tactical Shift for this view only and accepts an explicit destination',
     },
   ]);
 });
+it('limits Lay On Hands to the available pool and clears the first recipient’s inputs', async () => {
+  const sent = await mountFight((f) => {
+    f.turn!.layOnHands = {
+      pool: 7,
+      targets: [
+        { targetId: 'c0', limit: 3, poisoned: false },
+        { targetId: 'c1', limit: 5, poisoned: true },
+      ],
+    };
+    f.combatants[1]!.side = 'party';
+  });
+  const input = root.querySelector<HTMLInputElement>('[aria-label="Lay On Hands HP"]')!;
+  const amount = async (n: number) =>
+    act(() => {
+      input.value = String(n);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  await amount(4);
+  expect(button('Spend 4 points · Lay On Hands').disabled).toBe(true);
+  const recipient = root.querySelector<HTMLSelectElement>('[aria-label="Lay On Hands recipient"]')!;
+  await act(() => {
+    recipient.value = 'c1';
+    recipient.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(input.value).toBe('');
+  const cure = root.querySelector<HTMLInputElement>('.combat__preserve input[type=checkbox]')!;
+  await act(() => cure.click());
+  expect(input.max).toBe('2');
+  expect(button('Spend 5 points · Lay On Hands').disabled).toBe(false);
+  await amount(3);
+  expect(button('Spend 8 points · Lay On Hands').disabled).toBe(true);
+  expect(sent).toEqual([]);
+  await amount(2);
+  await act(() => button('Spend 7 points · Lay On Hands').click());
+  expect(sent).toEqual([
+    {
+      type: 'CombatAction',
+      payload: {
+        turnId: 45,
+        characterId: 'c0',
+        action: 'lay-on-hands',
+        targetId: 'c1',
+        hands: { heal: 2, curePoison: true },
+      },
+    },
+  ]);
+});
+
 it('keeps Preserve Life allocations local until a valid split is committed', async () => {
   const sent = await mountFight((f) => {
     f.turn!.preserveLife = {

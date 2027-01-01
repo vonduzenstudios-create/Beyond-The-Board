@@ -216,6 +216,7 @@ describe('Paladin and Oath of Devotion (#374, SRD 5.2.1 pp. 53–56)', () => {
       expect([...build.weaponMasteries.keys()].sort()).toEqual(['dagger', 'longsword']);
       expect(build.combatFeatures.has('extra-attack')).toBe(level === 5);
       expect(build.combatFeatures.has('divine-spark')).toBe(false);
+      expect(build.combatFeatures.has('lay-on-hands')).toBe(true);
       const source = build.spellcasting.find((s) => s.key === 'paladin')!;
       expect(source).toMatchObject({
         slots,

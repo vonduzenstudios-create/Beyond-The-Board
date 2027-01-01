@@ -740,6 +740,14 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
           expended: withExpended(c.expended, resource, expendedOf(c.expended, resource) + 1),
         }));
       }
+      if (p.handsSpent) {
+        const resource = { kind: 'uses' as const, resourceId: 'lay-on-hands' };
+        const points = p.handsSpent;
+        paid = updateCreature(paid, p.creatureId, (c) => ({
+          ...c,
+          expended: withExpended(c.expended, resource, expendedOf(c.expended, resource) + points),
+        }));
+      }
       if (p.initiateSource)
         paid = updateCreature(paid, p.creatureId, (c) => ({
           ...c,

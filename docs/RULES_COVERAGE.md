@@ -326,8 +326,11 @@ Track each Lay On Hands point. A Short Rest returns one spent Paladin
 Channel Divinity use and a Long Rest resets all four pools.
 
 [SRD 5.2.1 pp. 53–56, 125, 130](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=53).
-The playable roster is unchanged. Applying Lay On Hands, Divine Smite,
-Find Steed, Blessed Warrior and oath powers remain separate.
+The neutral Paladin can spend Lay On Hands points as a Bonus Action in
+combat to heal self or a visible ally within touch. Each point restores
+one missing HP. Five more points can end Poisoned, even at full HP.
+The playable roster is unchanged. Out-of-combat use, Divine Smite, Find
+Steed, Blessed Warrior and oath powers remain separate.
 
 ## Sorcerer and Draconic Sorcery build checks (#376)
 

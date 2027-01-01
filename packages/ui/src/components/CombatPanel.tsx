@@ -113,6 +113,100 @@ export function WeaponChoices({
     </>
   );
 }
+function LayOnHands({ combat }: { combat: CombatModel }) {
+  const turn = combat.encounter.value!.turn!;
+  const choice = turn.layOnHands!;
+  const [id, setId] = useState(choice.targets[0]?.targetId ?? '');
+  const [amount, setAmount] = useState('');
+  const [cure, setCure] = useState(false);
+  const target = choice.targets.find((t) => t.targetId === id);
+  const heal = Number(amount);
+  const total = heal + (cure ? 5 : 0);
+  const max = target ? Math.min(target.limit, choice.pool - (cure ? 5 : 0)) : 0;
+  const valid =
+    !!target &&
+    Number.isInteger(heal) &&
+    heal >= 0 &&
+    heal <= max &&
+    total > 0 &&
+    total <= choice.pool &&
+    (!cure || target.poisoned);
+  return (
+    <details class="combat__preserve">
+      <summary>Lay On Hands · {choice.pool} points</summary>
+      {choice.unavailable ? (
+        <p class="play__small">{choice.unavailable}</p>
+      ) : (
+        <>
+          <p class="play__small">Bonus Action · Touch · Long Rest refills the pool.</p>
+          <label>
+            Recipient
+            <select
+              aria-label="Lay On Hands recipient"
+              value={id}
+              onChange={(e) => {
+                setId(e.currentTarget.value);
+                setAmount('');
+                setCure(false);
+              }}
+            >
+              {choice.targets.map((t) => (
+                <option key={t.targetId} value={t.targetId}>
+                  {combat.rows.value.find((r) => r.creatureId === t.targetId)?.name ?? 'Ally'}
+                </option>
+              ))}
+            </select>
+          </label>
+          {target?.poisoned && (
+            <label>
+              <input
+                type="checkbox"
+                checked={cure}
+                disabled={choice.pool < 5}
+                onChange={(e) => setCure(e.currentTarget.checked)}
+              />
+              Remove Poisoned · 5 points
+            </label>
+          )}
+          <label>
+            Restore up to {max} HP
+            <input
+              type="number"
+              aria-label="Lay On Hands HP"
+              min="0"
+              max={max}
+              step="1"
+              placeholder="0"
+              value={amount}
+              onInput={(e) => setAmount(e.currentTarget.value)}
+            />
+          </label>
+          <button
+            type="button"
+            class="chip"
+            disabled={!valid}
+            onClick={() => {
+              if (!valid) return;
+              combat.act({
+                type: 'CombatAction',
+                payload: {
+                  turnId: turn.turnId,
+                  characterId: turn.creatureId,
+                  action: 'lay-on-hands',
+                  targetId: id,
+                  hands: { heal, ...(cure ? { curePoison: true as const } : {}) },
+                },
+              });
+            }}
+          >
+            Spend {total} points · Lay On Hands
+          </button>
+        </>
+      )}
+    </details>
+  );
+}
+
 function PreserveLife({ combat }: { combat: CombatModel }) {
   const [input, setInput] = useState<Record<string, string>>({});
   const turn = combat.encounter.value!.turn!;
@@ -682,6 +776,9 @@ export function CombatPanel({
           )}
           {turn && (
             <div class="play__chips" role="group" aria-label="Combat actions">
+              {turn.layOnHands && (
+                <LayOnHands key={'hands-' + turn.turnId + '-' + view?.seq} combat={combat} />
+              )}
               {turn.preserveLife && (
                 <PreserveLife key={turn.turnId + '-' + view?.seq} combat={combat} />
               )}
