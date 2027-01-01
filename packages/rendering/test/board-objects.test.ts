@@ -237,14 +237,14 @@ describe('doors on the board', () => {
     if (!(lines instanceof LineSegments) || !(lines.geometry instanceof BufferGeometry))
       throw Error('Expected cover marks');
     // Each outline has six segments. The overlapping cell gets two, not three.
-    expect(lines.geometry.getAttribute('position').count).toBe(12 * 5);
+    expect(lines.geometry.getAttribute('position')).toMatchObject({ count: 12 * 5 });
     view.setGridVisible(false);
     expect(lines.visible).toBe(false);
     view.setMap({ ...mapView(), threeQuartersCover: [[1, 0]] });
     const remaining = view.root.getObjectByName('half-cover-ground');
     if (!(remaining instanceof LineSegments) || !(remaining.geometry instanceof BufferGeometry))
       throw Error('Expected strong cover alone');
-    expect(remaining.geometry.getAttribute('position').count).toBe(24);
+    expect(remaining.geometry.getAttribute('position')).toMatchObject({ count: 24 });
     view.dispose();
   });
 
