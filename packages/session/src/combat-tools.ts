@@ -252,6 +252,8 @@ export function savingThrowRequest(
     )
   )
     edges.push({ effect: 'advantage', label: 'Dwarven Resilience', provenance: 'srd-5.2.1' });
+  if (source === 'cunning-poison' && effectOn(state, target.entityId, 'protection-from-poison'))
+    edges.push({ effect: 'advantage', label: 'Protection from Poison', provenance: 'srd-5.2.1' });
   if (
     source === 'shatter' &&
     ability === 'constitution' &&

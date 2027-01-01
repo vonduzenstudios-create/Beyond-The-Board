@@ -2219,6 +2219,35 @@ it('offers only the five Protection from Energy types in Spellbook and typed act
   });
 });
 
+it('allows protective casting on an ally without an existing poison through either control (#571)', async () => {
+  const sent = await mountFight((fight) => {
+    fight.spells!.push({
+      ...fight.spells![0]!,
+      id: 'protection-from-poison',
+      name: 'Protection from Poison',
+      level: 2,
+      slots: [2],
+      bonus: false,
+      healing: false,
+      kind: 'party',
+      rangeFeet: 5,
+      concentration: false,
+      targets: ['c0'],
+    });
+  });
+  await draft('I cast Protection from Poison on myself.');
+  await act(() => button('Cast').click());
+  await act(() => button('Spellbook').click());
+  await act(() => button('Protection from Poison').click());
+  await act(() => button('Cast Protection from Poison on Hero · 1').click());
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).toEqual(sent[1]);
+  expect(sent[0]).toMatchObject({
+    type: 'CombatAction',
+    payload: { action: 'cast', targetId: 'c0', spellId: 'protection-from-poison', level: 2 },
+  });
+});
+
 it('casts Guidance on the same ally with the same skill by name or Spellbook', async () => {
   const sent = await mountFight((fight) => {
     fight.spells!.push({
