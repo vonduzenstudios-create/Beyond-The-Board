@@ -113,7 +113,12 @@ guards can still block the route. The camera waits for confirmation.
 
 For one precise step in combat, release WASD and face an open square.
 **G · Step** shows the direction and price. Press G once and wait for your
-character to move. Each step needs a fresh press. Use WASD for stairs.
+character to move. Each step needs a fresh press.
+
+Finish combat before changing maps. If you approach an open staircase
+to a different map during a fight, the compass and tabletop hover explain
+the restriction. You can move away or fight on the landing. The crossing
+costs no movement while blocked.
 
 While exploring, follow the stair direction, face the adjacent tread
 and release WASD. **G · Take stairs** uses the same open stair or hatch
