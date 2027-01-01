@@ -7692,7 +7692,13 @@ describe('SRD combat actions', () => {
     (close) => {
       const adventure = arena();
       if (close) (adventure.placements as { cell: number[] }[])[3]!.cell = [2, 3];
-      const { t, cast } = magic(cleric, false, 1, false, RAT, adventure);
+      // Keep both rats behind the caster in initiative so neither can
+      // approach before we compare the two starting positions.
+      const rat = {
+        ...RAT,
+        combat: { ...(RAT['combat'] as Record<string, unknown>), initiative: -10 },
+      };
+      const { t, cast } = magic(cleric, false, 1, false, rat, adventure);
       const options = PlayerViewSchema.parse(t.session.projectFor('host')).encounter!.spells!;
       const bolt = options.find((s) => s.id === 'guiding-bolt')!;
       expect(bolt.targets).toContain('rat-1');
@@ -7705,7 +7711,7 @@ describe('SRD combat actions', () => {
           (e) => e.label === 'Ranged attack with an enemy within 5 ft',
         ) ?? false,
       ).toBe(close);
-      const w = magic(wizard, false, 1, false, RAT, adventure);
+      const w = magic(wizard, false, 1, false, rat, adventure);
       const book = w.t.session.projectFor('host').encounter!.spells!;
       expect(book.find((s) => s.id === 'magic-missile')!.enemyClose).toBeUndefined();
     },
