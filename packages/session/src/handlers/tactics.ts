@@ -36,6 +36,7 @@ export function tactics(
   p: CommandOf<'CombatAction'>['payload'],
   features: {
     rages: number | undefined;
+    innateSorcery: number;
     handsPool: number | undefined;
     preserveLife: { level: number; uses: number } | undefined;
     divineSpark: { uses: number; dc: number; modifier: number; count: number } | undefined;
@@ -63,6 +64,16 @@ export function tactics(
       return invalid('Primal Knowledge requires Rage and a matching skill.');
   }
   switch (action) {
+    case 'innate-sorcery':
+      if (!features.innateSorcery || turn.bonusUsed || on('innate-sorcery'))
+        return invalid('Innate Sorcery needs a Bonus Action and an available use while inactive.');
+      return accept(
+        activity(state, id, 'activates Innate Sorcery · Bonus Action', {
+          cost: 'bonus',
+          use: action,
+          effect: { ...self, kind: action, duration: 10 },
+        }),
+      );
     case 'rage':
     case 'extend-rage': {
       const offer = rageAction(world, state, actor, features.rages);

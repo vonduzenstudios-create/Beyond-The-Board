@@ -355,6 +355,7 @@ export const EncounterViewSchema = z.object({
       primalKnowledge: z.literal(true).optional(),
       canAim: z.boolean().optional(),
       canReckless: z.literal(true).optional(),
+      innateSorcery: z.number().int().positive().optional(),
       rage: z
         .strictObject({
           action: z.enum(['rage', 'extend-rage']),

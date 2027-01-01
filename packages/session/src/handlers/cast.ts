@@ -4,7 +4,7 @@ import { applyPending } from '../adjudication/consequences';
 import type { CommandOf, CombatEffect } from '@btb/protocol';
 import { combatSpellRule, damageRequest, ENERGY_TYPES, SkillSchema, skillName } from '@btb/rules';
 import { creatureFootprint } from '../knowledge';
-import { activity, save } from '../combat-tools';
+import { activity, save, innateSorcery } from '../combat-tools';
 import { attackRollRequest, moveEvent, rollDeadline } from '../combat';
 import { spellChoices, weaponPosition } from '../combat-choices';
 import { spellAttack, healingModifiers, type Prepared } from '../combat-magic';
@@ -72,7 +72,7 @@ export function cast(
         },
       }),
     );
-  const dc = numbers.saveDc.total;
+  const dc = numbers.saveDc.total + (innateSorcery(state, creatureId, source) ? 1 : 0);
   if (option.kind === 'teleport') {
     const to = option.destinations?.find(
       (c) => c.col === p.destination?.col && c.row === p.destination.row,
@@ -334,7 +334,7 @@ export function cast(
   const attack = option.healing ? undefined : spellAttack(prepared, rule);
   const request =
     rule.mode === 'attack'
-      ? attackRollRequest(world, applyPending(state, events), actor, target, attack!)
+      ? attackRollRequest(world, applyPending(state, events), actor, target, attack!, source)
       : damageRequest(
           rule.dice,
           option.healing

@@ -15,6 +15,7 @@ import {
   hasNimbleness,
   statsOf,
   effectOn,
+  innateSorcery,
   energyWard,
   unarmed,
   virtualDice,
@@ -1446,12 +1447,12 @@ export function attackRollRequest(
   attacker: CreatureRecord,
   target: CreatureRecord,
   attack: CombatAttack,
+  spellSource?: string,
 ): DiceRequest {
-  return blessRoll(
-    state,
-    attacker.entityId,
-    attackRequest(attack.attackBonus.parts, attackEdges(world, state, attacker, target, attack)),
-  );
+  const edges = attackEdges(world, state, attacker, target, attack);
+  if (innateSorcery(state, attacker.entityId, spellSource))
+    edges.push({ effect: 'advantage', label: 'Innate Sorcery', provenance: 'srd-5.2.1' });
+  return blessRoll(state, attacker.entityId, attackRequest(attack.attackBonus.parts, edges));
 }
 
 // Resolving rolls.
@@ -1574,7 +1575,9 @@ export function resolveCombatRoll(
         const prepared = combatLoadout(world, actor).spells.find(
           (s) => s.option.id === roll.attackId && s.option.source === roll.spell!.source,
         )!;
-        const dc = prepared.numbers.saveDc.total;
+        const dc =
+          prepared.numbers.saveDc.total +
+          (innateSorcery(now, actor.entityId, prepared.option.source) ? 1 : 0);
         const distance = (id: string) =>
           distanceFeet(cellsOf(world, actor), cellsOf(world, now.creatures[id]!));
         // Resolve farthest first so a row of creatures can be pushed together.
@@ -1788,7 +1791,7 @@ export function resolveCombatRoll(
           attackId: attack.id,
           attackName: attack.name,
           spell: { ...roll.spell, rays: remaining.length, targets: remaining },
-          request: attackRollRequest(world, now, actor, target, attack),
+          request: attackRollRequest(world, now, actor, target, attack, roll.spell.source),
           deadlineAt: rollDeadline(world, now, at),
         },
         audience: { kind: 'party' },

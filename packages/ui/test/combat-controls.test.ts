@@ -1299,6 +1299,27 @@ it('keeps ordinary Hide when Primal Knowledge is absent (#545)', async () => {
   expect(root.textContent).not.toContain('Primal Knowledge');
   expect(button('Hide behind cover')).toBeDefined();
 });
+it.each(['button', 'typed'])(
+  'uses Innate Sorcery by %s and lets the host spend one use (#570)',
+  async (route) => {
+    const sent = await mountFight((f) => {
+      f.turn!.innateSorcery = 2;
+    });
+    const control = button('Innate Sorcery · 2 left · Bonus Action');
+    expect(control.title).toContain('Sorcerer spell attacks');
+    if (route === 'typed') {
+      await draft('I activate Innate Sorcery.');
+      await act(() => button('Act').click());
+    } else await act(() => control.click());
+    expect(sent).toEqual([
+      {
+        type: 'CombatAction',
+        payload: { characterId: 'c0', turnId: 45, action: 'innate-sorcery' },
+      },
+    ]);
+  },
+);
+
 it.each(['rage', 'extend-rage'] as const)(
   'submits only the offered %s action and its turn (#531)',
   async (action) => {

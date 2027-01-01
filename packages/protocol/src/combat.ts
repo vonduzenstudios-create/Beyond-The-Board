@@ -118,6 +118,7 @@ export const CombatEffectSchema = z.object({
     'aim',
     'reckless',
     'rage',
+    'innate-sorcery',
     'vex',
     'sap',
     'slow',

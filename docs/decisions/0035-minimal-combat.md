@@ -436,6 +436,15 @@ reductions. The most recent overlapping ward applies. Keep each caster's
 concentration record so an earlier ward can resume. The duration ends
 after 600 rounds, on losing concentration or at encounter end.
 
+### Innate Sorcery (#570)
+
+Protocol 77. The trusted class grant and use counter gate activation.
+Spend one Bonus Action for ten rounds. Keep concentration and Sorcery
+Points independent. Only spells cast from the Sorcerer source receive
+the attack edge and DC bonus. Pass the same source into later rays,
+single saves and area saves. Keep the base spellcasting numbers intact.
+This is exercised with the neutral Sorcerer definition.
+
 ### Mass Healing Word (#547)
 
 Protocol 73 uses the existing spell group picker, distinct-target

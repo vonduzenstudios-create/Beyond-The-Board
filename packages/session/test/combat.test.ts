@@ -8247,6 +8247,138 @@ describe('Preserve Life (#330)', () => {
     expect(t.state.encounter?.turn?.actionUsed).toBeFalsy();
   });
 });
+describe('Innate Sorcery (#570)', () => {
+  const actor = 'hero-1',
+    action = 'innate-sorcery';
+  function setup(level = 5, expended = 0) {
+    const hero = sorcererData(
+      level,
+      level < 5
+        ? {}
+        : {
+            'sorcerer.prepared': [
+              'detect-magic',
+              'burning-hands',
+              'thunderwave',
+              'shield',
+              'invisibility',
+              'scorching-ray',
+              'suggestion',
+              'fireball',
+              'dispel-magic',
+            ],
+          },
+      [{ item: 'club' }],
+    );
+    const bundle = content({ creatures: [hero] });
+    const t = table(1, bundle);
+    if (expended)
+      t.ok(
+        t.player('host', {
+          type: 'CorrectCharacterResource',
+          payload: { characterId: actor, resource: { kind: 'uses', resourceId: action }, expended },
+        }),
+      );
+    startFight(t);
+    const turnId = t.state.encounter!.turn!.turnId;
+    const view = () => PlayerViewSchema.parse(t.session.projectFor('host')).encounter!;
+    const enable = () =>
+      t.player('host', {
+        type: 'CombatAction',
+        payload: { characterId: actor, turnId, action: 'innate-sorcery' },
+      });
+    const cast = (id: string, detail?: string) => {
+      const spell = view().spells!.find((s) => s.id === id)!;
+      return t.player('host', {
+        type: 'CombatAction',
+        payload: {
+          characterId: actor,
+          turnId,
+          action: 'cast',
+          spellId: id,
+          source: spell.source,
+          level: spell.level,
+          ...(spell.areas ? {} : { targetId: 'rat-1' }),
+          ...(detail ? { detail } : {}),
+        },
+      });
+    };
+    return { t, view, enable, cast, bundle };
+  }
+  it('charges one Bonus Action and use, saves the effect and expires at ten rounds', () => {
+    const { t, view, enable, bundle } = setup(1);
+    expect(view().turn?.innateSorcery).toBe(2);
+    expect(t.session.projectFor('guest').encounter!.turn?.innateSorcery).toBeUndefined();
+    const copy = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!copy.ok) throw Error(copy.problems.join(', '));
+    const used = t.ok(enable());
+    expect(view().turn).toMatchObject({ actionUsed: false, bonusUsed: true });
+    expect(view().turn?.innateSorcery).toBeUndefined();
+    expect(t.state.creatures[actor]!.expended!.uses).toEqual({ [action]: 1 });
+    t.rejected(enable(), 'not-now');
+    const fight = t.state.encounter!;
+    const effect = fight.effects!.find((e) => e.kind === action)!;
+    expect(effect).toMatchObject({ targetId: actor, duration: 10 });
+    expect(effectsAtTurn(fight, actor, effect.round + 9)).toContainEqual(effect);
+    expect(effectsAtTurn(fight, actor, effect.round + 10)).not.toContainEqual(effect);
+    for (const batch of used.batches) copy.session.replay(batch);
+    expect(copy.session.getState()).toEqual(t.state);
+    const exhausted = setup(5, 2);
+    expect(exhausted.view().turn?.innateSorcery).toBeUndefined();
+    exhausted.t.rejected(exhausted.enable(), 'not-now');
+  });
+  it('applies Advantage to each ray but never to a weapon or another spell source', () => {
+    const { t, enable, cast, view } = setup();
+    t.ok(enable());
+    const world = t.session.world,
+      state = t.state,
+      hero = state.creatures[actor]!,
+      foe = state.creatures['rat-1']!;
+    const club = findAttack(world, hero, 'club', state)!;
+    for (const source of [undefined, 'magic-initiate', 'wizard']) {
+      expect(
+        attackRollRequest(world, state, hero, foe, club, source).edges?.some(
+          (e) => e.label === 'Innate Sorcery',
+        ),
+      ).toBeFalsy();
+    }
+    t.ok(cast('scorching-ray'));
+    for (let i = 0; i < 3; i++) {
+      expect(view().roll?.request).toMatchObject({
+        edges: [{ effect: 'advantage', label: 'Innate Sorcery', provenance: 'srd-5.2.1' }],
+        terms: [{ count: 2, sides: 20, keep: { which: 'highest' } }],
+      });
+      rollPending(t, {
+        method: 'manual',
+        dice: [
+          { value: 1, sides: 20 },
+          { value: 1, sides: 20 },
+        ],
+      });
+    }
+    expect(view().roll).toBeNull();
+    expect(t.state.creatures[actor]!.expended!.uses).toEqual({ [action]: 1 });
+  });
+  it.each(['command', 'burning-hands'])('raises the Sorcerer save DC once for %s', (id) => {
+    const { t, enable, cast } = setup();
+    t.ok(enable());
+    const base = combatLoadout(t.session.world, t.state.creatures[actor]!).spells.find(
+      (s) => s.option.id === id,
+    )!.numbers.saveDc.total;
+    const result = t.ok(cast(id, id === 'command' ? 'halt' : 'east'));
+    const events = id === 'command' ? result : rollPending(t);
+    const saves = events.batches
+      .flatMap((b) => b.events.map((e) => e.event))
+      .flatMap((e) =>
+        e.type === 'CombatActionTaken' && e.payload.label.includes(' vs DC ')
+          ? [e.payload.label]
+          : [],
+      );
+    expect(saves.length).toBeGreaterThan(0);
+    expect(saves.every((label) => label.includes(' vs DC ' + (base + 1) + ' '))).toBe(true);
+  });
+});
+
 describe('SRD combat actions', () => {
   function magic(
     which: typeof wizard | typeof wizardFive | typeof cleric | typeof clericFive = wizard,

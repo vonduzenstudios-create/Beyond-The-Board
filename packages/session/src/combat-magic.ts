@@ -126,7 +126,13 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
     }
   }
   const useCount = (
-    resourceId: 'second-wind' | 'action-surge' | 'channel-divinity' | 'lay-on-hands' | 'rage',
+    resourceId:
+      | 'second-wind'
+      | 'action-surge'
+      | 'channel-divinity'
+      | 'lay-on-hands'
+      | 'rage'
+      | 'innate-sorcery',
   ) => {
     if (!build?.combatFeatures.has(resourceId)) return 0;
     const max = resourceLimitsOf(world, actor)?.uses.find((r) => r.id === resourceId)?.uses ?? 0;
@@ -134,6 +140,7 @@ export function combatLoadout(world: SessionWorld, actor: CreatureRecord) {
   };
   return {
     rages: build?.combatFeatures.has('rage') ? useCount('rage') : undefined,
+    innateSorcery: useCount('innate-sorcery'),
     handsPool: build?.combatFeatures.has('lay-on-hands') ? useCount('lay-on-hands') : undefined,
     preserveLife: build?.combatFeatures.has('preserve-life')
       ? {

@@ -359,6 +359,8 @@ function specialOrder(
     }
     return send(tactic?.[1] === 'search' ? 'search' : 'study', { detail });
   }
+  if (turn?.innateSorcery && !turn.bonusUsed && /^(?:(?:activate|use) )?innate sorcery$/.test(line))
+    return send('innate-sorcery');
   if (turn?.rage?.action === 'rage' && (line === 'rage' || line === 'enter rage'))
     return send('rage');
   if (turn?.rage?.action === 'extend-rage' && line === 'extend rage') return send('extend-rage');

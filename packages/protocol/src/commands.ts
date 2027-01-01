@@ -385,6 +385,7 @@ export const CombatActionCommandSchema = command(
       'aim',
       'rage',
       'extend-rage',
+      'innate-sorcery',
       'second-wind',
       'remarkable-athlete',
       'withdraw',

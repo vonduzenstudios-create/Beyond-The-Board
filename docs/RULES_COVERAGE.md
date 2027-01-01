@@ -366,8 +366,11 @@ Sorcery, Sorcery Points and Sorcerous Restoration have separate limits.
 The level-five neutral Sorcerer can restore up to two spent Sorcery Points
 when completing a Short Rest (#422, p. 66). It takes an explicit choice,
 once per Long Rest. A player can finish recovery without spending it.
-The playable roster stays unchanged. Slot conversion, Innate Sorcery and
-active Metamagic remain separate.
+The neutral Sorcerer can activate Innate Sorcery as a Bonus Action
+(#570, pp. 65–66). For ten rounds the Sorcerer’s spell attacks have
+Advantage and their Sorcerer spells use +1 save DC. Each Long Rest
+restores two uses. Weapons and spells from other sources are unaffected.
+The roster stays unchanged. Slot conversion and Metamagic remain separate.
 
 ## Barbarian build mechanics (#283)
 
