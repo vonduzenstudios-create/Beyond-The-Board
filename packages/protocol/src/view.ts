@@ -356,6 +356,14 @@ export const EncounterViewSchema = z.object({
       hasAttackAlly: z.boolean().optional(),
       blockedAdjacentTargets: z.array(ContentIdSchema).optional(),
       canEscape: z.boolean().optional(),
+      /** The acting controller's available escape rolls. These requests contain no DC or results. */
+      escapeChecks: z
+        .object({
+          athletics: DiceRequestSchema,
+          acrobatics: DiceRequestSchema,
+          primalAcrobatics: DiceRequestSchema.optional(),
+        })
+        .optional(),
       primalKnowledge: z.literal(true).optional(),
       canAim: z.boolean().optional(),
       canReckless: z.literal(true).optional(),

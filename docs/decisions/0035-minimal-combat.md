@@ -433,6 +433,15 @@ current Speed rather than remaining movement. The usual activity event
 adds Prone to the actor, so crawling, standing and attack modifiers
 are shared with a failed Trip defense. A drop never moves the miniature.
 
+### Escape check previews (#587)
+
+Protocol 81 adds the Athletics and Acrobatics dice requests to the
+acting controller's turn while an escape action is available. Include
+Strength (Acrobatics) when Primal Knowledge permits it. Each preview
+uses the same combat check builder as resolution, without a roll,
+a DC, or an action commitment. The session rebuilds the check when
+it validates the submitted action.
+
 ### Concentration time (#574)
 
 Protocol 79 adds a display name and remaining rounds for the current

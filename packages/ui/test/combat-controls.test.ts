@@ -1336,6 +1336,78 @@ it('arms Tactical Shift for this view only and accepts an explicit destination',
     },
   ]);
 });
+it('compares current escape rolls without committing to the first one (#587)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    const turn = f.turn!;
+    turn.canEscape = true;
+    turn.primalKnowledge = true;
+    const provenance = 'srd-5.2.1' as const;
+    turn.escapeChecks = {
+      athletics: {
+        purpose: 'ability-check',
+        terms: [{ count: 2, sides: 20, keep: { which: 'highest', count: 1 } }],
+        modifiers: [{ label: 'Strength', value: 3, provenance }],
+        edges: [{ effect: 'advantage', label: 'Rage', provenance }],
+      },
+      acrobatics: {
+        purpose: 'ability-check',
+        terms: [
+          { count: 2, sides: 20, keep: { which: 'lowest', count: 1 } },
+          { count: 1, sides: 4 },
+        ],
+        modifiers: [{ label: 'Dexterity', value: -1, provenance }],
+        edges: [{ effect: 'disadvantage', label: 'Poisoned', provenance }],
+      },
+      primalAcrobatics: {
+        purpose: 'ability-check',
+        terms: [
+          { count: 1, sides: 20 },
+          { count: 1, sides: 4 },
+        ],
+        modifiers: [
+          { label: 'Strength', value: 3, provenance },
+          { label: 'Proficiency', value: 3, provenance },
+        ],
+        edges: [
+          { effect: 'advantage', label: 'Rage', provenance },
+          { effect: 'disadvantage', label: 'Poisoned', provenance },
+        ],
+      },
+    };
+  }, ui);
+  expect(root.textContent).toContain('Escape the grapple · Choose one check for your action.');
+  expect(button('Escape · athletics · 2d20 (keep highest 1) +3 · Advantage (Rage)')).toBeDefined();
+  expect(
+    button(
+      'Escape · Strength (Acrobatics) · 1d20 + 1d4 +6 · Advantage and Disadvantage cancel (Rage, Poisoned)',
+    ),
+  ).toBeDefined();
+  const name = 'Escape · acrobatics · 2d20 (keep lowest 1) + 1d4 −1 · Disadvantage (Poisoned)';
+  expect(sent).toEqual([]);
+  await act(() => button(name).click());
+  expect(sent).toMatchObject([
+    { type: 'CombatAction', payload: { action: 'escape', detail: 'acrobatics', turnId: 45 } },
+  ]);
+  await act(() => {
+    const v = ui.view.value!;
+    ui.view.value = {
+      ...v,
+      encounter: {
+        ...v.encounter!,
+        turn: {
+          ...v.encounter!.turn!,
+          actionUsed: true,
+          canEscape: false,
+          escapeChecks: undefined,
+        },
+      },
+    };
+  });
+  expect(root.textContent).not.toContain('Escape the grapple');
+  expect(root.textContent).not.toContain('Rage, Poisoned');
+});
+
 it.each(['hide', 'escape'] as const)(
   'allows a separate Strength choice for %s during Rage (#545)',
   async (action) => {
