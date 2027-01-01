@@ -42,7 +42,7 @@ export function WeaponChoices({
             class="hud__select"
             aria-label={(book ? 'Push with ' : 'Next attack · Push with ') + weapon.name}
             disabled={!weapon.pushTargets.length}
-            value={combat.pushDistance(weapon.attackId)}
+            value={String(combat.pushDistance(weapon.attackId))}
             onChange={(e) =>
               combat.choosePush(
                 weapon.attackId,
@@ -50,9 +50,9 @@ export function WeaponChoices({
               )
             }
           >
-            <option value={0}>No Push</option>
-            <option value={5}>Push 5 ft</option>
-            <option value={10}>Push 10 ft</option>
+            <option value="0">No Push</option>
+            <option value="5">Push 5 ft</option>
+            <option value="10">Push 10 ft</option>
           </select>
           <span>
             {weapon.pushTargets.length
