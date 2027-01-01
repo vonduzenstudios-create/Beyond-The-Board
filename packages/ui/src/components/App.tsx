@@ -128,6 +128,7 @@ export function App({
           bindings={keyBindings}
           renderPercent={ui.renderPercent}
           frameLimit={ui.frameLimit}
+          limitBackground={ui.limitBackground}
           readingPercent={ui.readingPercent}
           walkPercent={ui.walkPercent}
           snapTurn={ui.snapTurn}

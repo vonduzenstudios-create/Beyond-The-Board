@@ -51,6 +51,12 @@ the same clock at every setting. Visible dice throws still follow the
 display. This setting stays in this browser and is independent of
 resolution.
 
+In **Help → Display**, turn on **Limit background drawing to 15 FPS**
+to draw fewer frames when another window has focus. The desktop frame
+limit returns when you come back. The session keeps running and visible
+dice throws still use the display rate. This option starts off and is
+saved in this browser.
+
 **Help → Desktop 3D resolution** adjusts the tabletop and first-person view.
 Choose 75% or 50% to draw fewer pixels. Fine details may look softer. The
 menus stay sharp and the view covers the same area. Choose 100% to restore

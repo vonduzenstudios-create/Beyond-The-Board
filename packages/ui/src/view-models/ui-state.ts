@@ -69,6 +69,7 @@ export interface UiState {
   readonly watchRolls: Signal<boolean>;
   /** Desktop rendering only. Zero follows the display. */
   readonly frameLimit: Signal<0 | 30 | 60>;
+  readonly limitBackground: Signal<boolean>;
   readonly readingPercent: Signal<100 | 125 | 150>;
   readonly renderPercent: Signal<50 | 75 | 100>;
   /** Personal camera travel speed. Never changes a character's Speed. */
@@ -114,6 +115,7 @@ export function createUiState(): UiState {
     watchRolls: signal(false),
     renderPercent: signal<50 | 75 | 100>(100),
     frameLimit: signal<0 | 30 | 60>(0),
+    limitBackground: signal(false),
     readingPercent: signal<100 | 125 | 150>(100),
     walkPercent: signal<50 | 75 | 100>(100),
     arriving: signal(false),

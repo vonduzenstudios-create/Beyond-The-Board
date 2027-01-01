@@ -11,6 +11,7 @@ export function HelpPanel({
   bindings,
   renderPercent,
   frameLimit,
+  limitBackground,
   readingPercent,
   walkPercent,
   snapTurn,
@@ -25,6 +26,7 @@ export function HelpPanel({
   readonly bindings: readonly KeyBinding[];
   readonly renderPercent: UiState['renderPercent'];
   readonly frameLimit: UiState['frameLimit'];
+  readonly limitBackground: UiState['limitBackground'];
   readonly readingPercent: UiState['readingPercent'];
   readonly walkPercent: UiState['walkPercent'];
   readonly snapTurn: UiState['snapTurn'];
@@ -100,6 +102,21 @@ export function HelpPanel({
         <p id="frame-limit-info">
           Draw fewer frames to reduce graphics work. Movement keeps its pace. Visible dice throws
           use the display rate.
+        </p>
+        <label class="help__pace">
+          <input
+            type="checkbox"
+            checked={limitBackground.value}
+            aria-describedby="background-limit-info"
+            onChange={(e) => {
+              limitBackground.value = e.currentTarget.checked;
+            }}
+          />
+          Limit background drawing to 15 FPS
+        </label>
+        <p id="background-limit-info">
+          Draw fewer frames while you work in another window. Returning here restores your desktop
+          frame limit. Dice throws keep their usual speed.
         </p>
         <label class="help__pace">
           Desktop 3D resolution

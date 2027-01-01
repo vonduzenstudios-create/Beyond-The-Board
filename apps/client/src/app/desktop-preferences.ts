@@ -40,6 +40,13 @@ export function rememberReadingSize(
   return rememberControl(percent, storage, 'btb.readingPercent', [100, 125, 150]);
 }
 
+export function rememberBackgroundLimit(
+  enabled: UiState['limitBackground'],
+  storage: PreferenceStore = () => localStorage,
+) {
+  return rememberControl(enabled, storage, 'btb.limitBackground', [false, true]);
+}
+
 export function rememberFrameLimit(
   limit: UiState['frameLimit'],
   storage: PreferenceStore = () => localStorage,
@@ -58,7 +65,8 @@ export class DesktopFrameLimit {
   reset() {
     this.rate = 0;
   }
-  shouldDraw(now: number, limit: 0 | 30 | 60, bypass: boolean): boolean {
+  shouldDraw(now: number, preferred: 0 | 30 | 60, bypass: boolean, background = false): boolean {
+    const limit = background ? 15 : preferred;
     if (bypass || limit === 0 || !Number.isFinite(now)) {
       this.reset();
       return true;
