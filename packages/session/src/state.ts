@@ -411,7 +411,7 @@ export function effectsAtTurn(encounter: EncounterRecord, id: string, round: num
       ['shield-auto', 'uncanny-auto', 'grapple', 'prone', 'hidden'].includes(effect.kind) ||
       (effect.source !== 'ray-of-sickness' &&
         !effect.duration &&
-        ['blinded', 'deafened', 'paralyzed', 'poisoned'].includes(effect.kind))
+        ['blinded', 'deafened', 'paralyzed', 'poisoned', 'restrained'].includes(effect.kind))
     )
       return true;
     // Rage remains active through the end of the next turn. Its first

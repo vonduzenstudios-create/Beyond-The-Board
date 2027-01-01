@@ -1033,6 +1033,10 @@ export function attackEdges(
     edges.push({ effect: 'advantage', label: 'Reckless Attack', provenance: 'srd-5.2.1' });
   if (effectOn(state, target.entityId, 'reckless'))
     edges.push({ effect: 'advantage', label: 'Reckless target', provenance: 'srd-5.2.1' });
+  if (effectOn(state, attacker.entityId, 'restrained'))
+    edges.push({ effect: 'disadvantage', label: 'Restrained', provenance: 'srd-5.2.1' });
+  if (effectOn(state, target.entityId, 'restrained'))
+    edges.push({ effect: 'advantage', label: 'Restrained target', provenance: 'srd-5.2.1' });
   for (const kind of ['blinded', 'poisoned'] as const)
     if (effectOn(state, attacker.entityId, kind))
       edges.push({
@@ -3221,7 +3225,7 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     current = applyPending(current, more);
   };
 
-  let budget = turn.movementLeftFeet;
+  let budget = effectOn(state, mover.entityId, 'restrained') ? 0 : turn.movementLeftFeet;
   const command = effectOn(state, mover.entityId, 'command');
   const self = { creatureId: mover.entityId, targetId: mover.entityId, round: encounter.round };
   if (command) {

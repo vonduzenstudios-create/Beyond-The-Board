@@ -665,6 +665,25 @@ async function exercise(browser, base) {
   assert.equal(await questRows.count(), partyObjectives);
   assert.equal((await allowance.innerText()).trim(), startFeet - 15 + ' ft left');
   await journal.click();
+  // Correct a restraint after spending 15 ft. Removing it must not
+  // refund those squares, end the turn, or consume an action.
+  const rules = page.locator('.combat--active .combat__footer');
+  const rulesToggle = rules.locator(':scope > summary');
+  await rulesToggle.click();
+  await rules.getByText('Correct a condition', { exact: true }).click();
+  const conditionTarget = rules.getByRole('combobox', { name: 'Condition target' });
+  const nora = await conditionTarget
+    .getByRole('option', { name: /^Nora/ })
+    .first()
+    .getAttribute('value');
+  assert.ok(nora);
+  await conditionTarget.selectOption(nora);
+  await rules.getByRole('button', { name: 'Apply restrained', exact: true }).click();
+  await allowance.filter({ hasText: /^0 ft left$/ }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Dash', exact: true }).isDisabled(), true);
+  await rules.getByRole('button', { name: 'Remove restrained', exact: true }).click();
+  await allowance.filter({ hasText: new RegExp('^' + left + ' ft left$') }).waitFor();
+  await rulesToggle.click();
   // Nora can drop after moving and stand for half Speed, independent
   // of the 5 ft and 10 ft step charges already checked on this turn.
   const dropProne = page.getByRole('button', { name: 'Drop Prone', exact: true });
@@ -755,7 +774,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction',
   );
 }
 

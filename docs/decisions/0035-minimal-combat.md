@@ -462,6 +462,15 @@ the entire slot, and restore at most the missing points. Leave the
 Short Rest feature and spellcasting allowance alone. No client command
 sets the gain. Share the result text and keep balances controller-only.
 
+### Restrained (#621)
+
+Protocol 87 extends host corrections to Restrained (SRD 5.2.1 p. 187).
+Keep the unspent walking balance during a mid-turn correction and
+project zero until removal. When the turn began with zero, re-evaluate
+Speed after removal with other restrictions intact. Handle attack
+edges and Dexterity saves normally. No effect on consciousness or
+concentration. Use only for a table ruling within an encounter.
+
 ### Concentration time (#574)
 
 Protocol 79 adds a display name and remaining rounds for the current

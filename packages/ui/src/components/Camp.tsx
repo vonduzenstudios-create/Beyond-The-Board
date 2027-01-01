@@ -343,6 +343,11 @@ export function CompanionPanel({
   view: PlayerView;
   combat: CombatModel;
 }) {
+  const restrained =
+    c.turn &&
+    view.encounter?.combatants?.some(
+      (member) => member.creatureId === c.entityId && member.conditions?.includes('restrained'),
+    );
   const send = (
     action: CommandOf<'FamiliarOrder'>['payload']['action'],
     direction?: NonNullable<CommandOf<'FamiliarOrder'>['payload']['direction']>,
@@ -458,11 +463,13 @@ export function CompanionPanel({
               {(c.feet ?? 0) <= 100 &&
                 !view.encounter?.turn?.actionUsed &&
                 !view.encounter?.turn?.paralyzed &&
-                (['dash', 'dodge', 'disengage'] as const).map((a) => (
-                  <button class="chip" type="button" key={a} onClick={() => send(a)}>
-                    {a[0]!.toUpperCase() + a.slice(1)}
-                  </button>
-                ))}
+                (['dash', 'dodge', 'disengage'] as const)
+                  .filter((a) => a === 'disengage' || !restrained)
+                  .map((a) => (
+                    <button class="chip" type="button" key={a} onClick={() => send(a)}>
+                      {a[0]!.toUpperCase() + a.slice(1)}
+                    </button>
+                  ))}
               {combat.rows.value.map((row, index) =>
                 c.helpTargets?.includes(row.creatureId) ? (
                   <button

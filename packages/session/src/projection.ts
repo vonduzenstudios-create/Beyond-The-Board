@@ -517,6 +517,7 @@ export function encounterView(
   const rounds = focus?.duration ? focus.round + focus.duration - encounter.round : 0;
   const turnCreature = turn ? state.creatures[turn.creatureId] : undefined;
   const paralyzed = !!turn && !!effectOn(state, turn.creatureId, 'paralyzed');
+  const restrained = !!turn && !!effectOn(state, turn.creatureId, 'restrained');
   const attackMap =
     turnCreature && !paralyzed && controls(turnCreature.entityId)
       ? partyKnownMap(world, state, turnCreature.locationId)
@@ -600,7 +601,7 @@ export function encounterView(
       );
     });
   const risk =
-    turnCreature && attackMap && !encounter.roll && !state.attention
+    turnCreature && attackMap && !restrained && !encounter.roll && !state.attention
       ? departureRisks(world, state, turnCreature, attackMap)
       : {};
   const blockedAdjacentTargets = attackMap
@@ -733,7 +734,7 @@ export function encounterView(
         ? {
             turnId: turn.turnId,
             creatureId: turn.creatureId,
-            movementLeftFeet: paralyzed ? 0 : turn.movementLeftFeet,
+            movementLeftFeet: paralyzed || restrained ? 0 : turn.movementLeftFeet,
             ...(controls(turn.creatureId)
               ? { movementCostFactor: movementCostFactor(world, state, turn.creatureId) }
               : {}),

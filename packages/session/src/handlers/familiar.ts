@@ -243,7 +243,8 @@ export function companionFor(
   if (!spirit) return { characterId: owner.entityId, familiar, turn: false, steps: [] };
   const turn = state.encounter?.turn;
   const active = turn?.creatureId === spirit.entityId;
-  const speed = active ? turn.movementLeftFeet : combatSpeed(world, state, spirit);
+  const restrained = !!effectOn(state, spirit.entityId, 'restrained');
+  const speed = restrained ? 0 : active ? turn.movementLeftFeet : combatSpeed(world, state, spirit);
   const feet = distanceFeet(creatureFootprint(world, owner), creatureFootprint(world, spirit));
   const enabled =
     (!state.encounter || active) &&
@@ -254,6 +255,7 @@ export function companionFor(
     isConscious(world, spirit) &&
     (active || speed >= 5) &&
     feet <= 100 &&
+    !restrained &&
     !effectOn(state, spirit.entityId, 'paralyzed');
   const steps: string[] = [];
   const stepCosts: NonNullable<Companion['stepCosts']> = [];
@@ -406,6 +408,8 @@ export const familiarOrder: CommandDefinition<'FamiliarOrder'> = {
     }
     if (effectOn(state, spirit.entityId, 'paralyzed'))
       return deny('Paralyzed. End the familiar’s turn.');
+    if ((action === 'dash' || action === 'dodge') && effectOn(state, spirit.entityId, 'restrained'))
+      return deny('Restrained. Your familiar has Speed zero.');
     const view = companionFor(world, state, owner)!;
     if ((view.feet ?? 0) > 100) return deny('Move within 100 ft for telepathic orders.');
     if (

@@ -125,6 +125,8 @@ function combatMoveProblem(
   if (encounter.roll) return reject('not-now', 'A roll is waiting first.');
   if (effectOn(state, mover.entityId, 'paralyzed'))
     return reject('not-now', 'Paralyzed. Your Speed is zero.');
+  if (effectOn(state, mover.entityId, 'restrained'))
+    return reject('not-now', 'Restrained. Your Speed is zero.');
   if (shift)
     return costFeet !== undefined && costFeet > shift.feet
       ? reject(

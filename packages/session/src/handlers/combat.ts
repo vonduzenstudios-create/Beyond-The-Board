@@ -513,7 +513,7 @@ export const setCombatCondition: CommandDefinition<'SetCombatCondition'> = {
               targetId: id,
               cure: p.condition,
               // Preserve any movement already spent, including Steady Aim.
-              ...(p.condition === 'paralyzed' &&
+              ...((p.condition === 'paralyzed' || p.condition === 'restrained') &&
               encounter.turn.creatureId === id &&
               !encounter.turn.moved &&
               !encounter.turn.aimed &&
@@ -524,7 +524,7 @@ export const setCombatCondition: CommandDefinition<'SetCombatCondition'> = {
                       state,
                       target,
                       encounter.effects?.filter(
-                        (e) => !(e.kind === 'paralyzed' && e.targetId === id),
+                        (e) => !(e.kind === p.condition && e.targetId === id),
                       ),
                     ),
                   }

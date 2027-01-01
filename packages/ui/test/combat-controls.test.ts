@@ -3202,6 +3202,46 @@ it('does not charge a second price for a trained drag while crawling (#583)', as
   expect(status).not.toContain('dragging');
 });
 
+it('limits restraint corrections to host controls and preserves the selected combatant (#621)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight(undefined, ui);
+  expect(root.querySelector('[aria-label="Condition target"]')).toBeNull();
+  const base = ui.view.value!;
+  const host = { ...base, you: { ...base.you, isHost: true } };
+  await act(() => {
+    ui.view.value = host;
+  });
+  const select = root.querySelector<HTMLSelectElement>('[aria-label="Condition target"]')!;
+  await act(() => {
+    select.value = 'c1';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await act(() => button('Apply restrained').click());
+  await act(() => {
+    ui.view.value = {
+      ...host,
+      encounter: {
+        ...host.encounter!,
+        combatants: host.encounter!.combatants.map((c) =>
+          c.creatureId === 'c1' ? { ...c, conditions: ['restrained'] } : c,
+        ),
+      },
+    };
+  });
+  await act(() => button('Remove restrained').click());
+  expect(sent).toEqual(
+    [true, false].map((active) => ({
+      type: 'SetCombatCondition',
+      payload: {
+        condition: 'restrained',
+        targetId: 'c1',
+        active,
+        turnId: 45,
+      },
+    })),
+  );
+});
+
 it('does not offer Dash or walking when Speed is zero after an attack', async () => {
   await mountFight((fight) => {
     Object.assign(fight.turn!, { speedFeet: 0, actionUsed: true, aimed: true, bonusUsed: true });
