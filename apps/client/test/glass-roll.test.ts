@@ -3,7 +3,7 @@ import { MINIATURE_SCALE } from '../src/dice/floor';
 import { cosmeticRandom, initPhysics, resultFace, visualOrientation } from '@btb/dice';
 import type { CombatDice, GameEvent, PlayerView } from '@btb/protocol';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { GlassRoll, fitsGlass, physicalDice } from '../src/app/glass-roll';
+import { GlassRoll, fitsGlass, physicalDice, type DisplayDice } from '../src/app/glass-roll';
 import {
   planThrow,
   cupRelease,
@@ -265,7 +265,7 @@ describe('optional shared playback at the table', () => {
     glass.expect('ours');
     glass.receive(update(event('CheckRolled', check)));
     expect(prepare).toHaveBeenCalledTimes(1);
-    const shown = prepare.mock.calls[0]![0] as import('../src/app/glass-roll').DisplayDice;
+    const shown = prepare.mock.calls[0]![0] as DisplayDice;
     expect(shown).toMatchObject({ kept: [7, 7], modifierTotal: 5, total: 19, mindIndex: 2 });
     for (const floor of [undefined, { x: 0, z: 0, side: 4 * CELL }]) {
       const plan = planThrow(shown, cosmeticRandom(138), floor);
