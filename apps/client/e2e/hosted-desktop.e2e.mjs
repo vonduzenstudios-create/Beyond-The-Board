@@ -56,26 +56,26 @@ async function exercise(browser, base) {
       : route.abort();
   });
   await page.routeWebSocket('**/*', (socket) => socket.close());
-  const main = page.waitForResponse(new URL(expected, base).href);
-  const response = await page.goto(base, { waitUntil: 'domcontentloaded' });
-  assert.ok(response?.ok(), 'Game index unavailable');
-  const js = await main;
-  assert.ok(
-    js.ok() && (await js.body()).equals(await readFile(new URL(expected, dist))),
-    'The browser loaded a different client',
-  );
   const button = (name) => page.getByRole('button', { name }).first();
-  await button(/Enter the hall/i).click({ timeout: 90_000 });
-  await page.keyboard.press('Escape');
-  await page
-    .getByRole('option', { name: /Nora Flintmantle/ })
-    .first()
-    .click({ timeout: 90_000 });
-  await button(/^Play as Nora/i).click({ timeout: 90_000 });
-  await button(/^Play with Aldric/i).click();
-  await page.locator('.play').waitFor({ timeout: 100_000 });
-  const skip = page.locator('.subtitles__close');
-  if (await skip.isVisible()) await skip.click();
+  async function startAs(name, play) {
+    const main = page.waitForResponse(new URL(expected, base).href);
+    const response = await page.goto(base, { waitUntil: 'domcontentloaded' });
+    assert.ok(response?.ok(), 'Game index unavailable');
+    const js = await main;
+    assert.ok(
+      js.ok() && (await js.body()).equals(await readFile(new URL(expected, dist))),
+      'The browser loaded a different client',
+    );
+    await button(/Enter the hall/i).click({ timeout: 90_000 });
+    await page.keyboard.press('Escape');
+    await page.getByRole('option', { name: name }).first().click({ timeout: 90_000 });
+    await button(play).click({ timeout: 90_000 });
+    await button(/^Play with Aldric/i).click();
+    await page.locator('.play').waitFor({ timeout: 100_000 });
+    const skip = page.locator('.subtitles__close');
+    if (await skip.isVisible()) await skip.click();
+  }
+  await startAs(/Nora Flintmantle/, /^Play as Nora/i);
   const summary = page
     .locator('.play__drawer > summary')
     .filter({ hasText: 'Character sheet' })
@@ -573,15 +573,18 @@ async function exercise(browser, base) {
     await page.mouse.up();
   }
   await throwButton.waitFor({ state: 'visible' });
-  await roll.getByRole('radio', { name: 'Enter my own dice' }).click();
-  const d20s = roll.locator('input[type="number"][max="20"]');
-  await d20s.first().waitFor();
-  const count = await d20s.count();
-  assert.ok(count === 1 || count === 2);
-  for (let i = 0; i < count; i++) await d20s.nth(i).fill('20');
-  await roll.getByRole('button', { name: 'Confirm dice' }).click();
+  async function startTurn() {
+    await roll.getByRole('radio', { name: 'Enter my own dice' }).click();
+    const d20s = roll.locator('input[type="number"][max="20"]');
+    await d20s.first().waitFor();
+    const count = await d20s.count();
+    assert.ok(count === 1 || count === 2);
+    for (let i = 0; i < count; i++) await d20s.nth(i).fill('20');
+    await roll.getByRole('button', { name: 'Confirm dice' }).click();
+    await allowance.waitFor();
+  }
   const allowance = page.locator('.combat--active .combat__status strong').first();
-  await allowance.waitFor();
+  await startTurn();
   const initial = (await allowance.innerText()).match(/^(\d+) ft left$/);
   assert.ok(initial, 'Expected movement on the player turn');
   const startFeet = Number(initial[1]);
@@ -634,12 +637,66 @@ async function exercise(browser, base) {
   assert.equal(await questRows.count(), partyObjectives);
   assert.equal((await allowance.innerText()).trim(), startFeet - 15 + ' ft left');
   await journal.click();
+  // Reuse the same hosted page. Navigation starts a fresh static game, so
+  // only visible controls are needed to verify the Cleric's spell choices.
+  await startAs(/Ava Marsh/, /^Play as Ava/i);
+
+  await restToggle.click();
+  await begin.click();
+  await rest.locator('summary').filter({ hasText: 'Prepare spells' }).click();
+  const prepare = async (number, id) => {
+    const select = rest.getByRole('combobox', { name: 'Prepared spell ' + number, exact: true });
+    await select.selectOption(id);
+    assert.equal(await select.inputValue(), id);
+  };
+  await prepare(1, 'shield-of-faith');
+  await prepare(2, 'protection-from-poison');
+  await rest.getByRole('button', { name: 'Finish Long Rest' }).click();
+  await begin.waitFor();
+  await restToggle.click();
+  await doors.getByRole('button', { name: /^Open cellar hatch$/i }).click();
+  await doors.getByRole('button', { name: /^Descend stairs$/i }).click();
+  await doors.getByRole('button', { name: /^Climb back up$/i }).waitFor({ timeout: 90000 });
+  await page.getByRole('button', { name: /^Start a fight/ }).click();
+  await startTurn();
+  const baseAC = (await activeHealth.innerText()).match(/AC (\d+)/);
+  assert.ok(baseAC, 'Ava should have visible Armor Class on her turn');
+  const armor = Number(baseAC[1]);
+  await page.getByRole('button', { name: 'Spellbook', exact: true }).first().click();
+  const spells = page.getByRole('region', { name: 'Combat spells' });
+  await spells.getByRole('button', { name: 'Protection from Poison', exact: true }).waitFor();
+  await spells.getByRole('button', { name: 'Shield of Faith', exact: true }).click();
+  await spells.getByRole('button', { name: /^Cast Shield of Faith on Ava/ }).click();
+  const statusLine = page.locator('.combat--active .combat__status');
+  const concentrating = statusLine.filter({
+    hasText: 'Concentrating on Shield of Faith · up to 100 rounds left',
+  });
+  await concentrating.waitFor();
+  assert.match(await statusLine.innerText(), /Bonus spent/);
+  assert.match(await statusLine.innerText(), /Action ready/);
+  const checkArmor = async (expectedAC) => {
+    assert.ok((await activeHealth.innerText()).includes('AC ' + expectedAC));
+    await partyToggle.click();
+    const ava = page
+      .getByRole('region', { name: 'Party on this map' })
+      .getByRole('listitem')
+      .filter({ hasText: 'Ava Marsh' })
+      .first();
+    await ava.waitFor({ state: 'visible' });
+    assert.ok((await ava.innerText()).includes('Armor Class ' + expectedAC));
+    assert.equal((await ava.innerText()).includes('Shield of Faith · +2 AC'), expectedAC !== armor);
+    await partyToggle.click();
+  };
+  await checkArmor(armor + 2);
+  await page.getByRole('button', { name: 'End Concentration', exact: true }).click();
+  await concentrating.waitFor({ state: 'hidden' });
+  await checkArmor(armor);
   assert.deepEqual(errors, []);
   console.info(
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin',
+    '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration',
   );
 }
 
