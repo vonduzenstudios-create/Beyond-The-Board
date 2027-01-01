@@ -1070,7 +1070,7 @@ export function spellBearing(
     if (octant < 0) return;
   } else return spellBearingToCell(localCell(me.position), facing, choice);
   const relative = relativeHeading(octant, facing);
-  if (relative) return { heading: compass[octant]!, relative };
+  return relative ? { heading: compass[octant]!, relative } : undefined;
 }
 
 function spellBearingToCell(origin: LocalPoint, facing: string, point: LocalPoint) {
@@ -1080,7 +1080,7 @@ function spellBearingToCell(origin: LocalPoint, facing: string, point: LocalPoin
   if (!x && !y) return;
   const octant = compassIndex(x, y);
   const relative = relativeHeading(octant, facing);
-  if (relative) return { heading: compass[octant]!, relative };
+  return relative ? { heading: compass[octant]!, relative } : undefined;
 }
 
 /** A reference to a known square, independent of tactical movement.
