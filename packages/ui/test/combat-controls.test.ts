@@ -572,6 +572,24 @@ it('warns about an adjacent enemy on all ranged choices, including shots at anot
     },
   ]);
 });
+it('keeps weapon warnings when the player names one target (#440)', async () => {
+  const sent = await mountFight((f) => {
+    f.attacks[1]!.enemyClose = true;
+    f.attacks[1]!.halfCoverTargets = ['c2'];
+  });
+  await draft('I shoot wolf 3.');
+  expect(root.textContent).toContain(
+    'Wolf · 3 · Enemy within 5 ft (Disadvantage) · Half Cover (+2 AC)',
+  );
+  expect(sent).toEqual([]);
+  await act(() => button('Attack').click());
+  expect(sent).toEqual([
+    {
+      type: 'CombatAttack',
+      payload: { turnId: 45, characterId: 'c0', attackId: 'bow', targetId: 'c2' },
+    },
+  ]);
+});
 it('warns about long range alongside cover without blocking a legal shot', async () => {
   const sent = await mountFight((f) => {
     f.attacks[1]!.range = { normal: 5, long: 20 };
@@ -700,6 +718,30 @@ const bolt = {
     targetId: 'c2',
   },
 };
+it('keeps ranged spell warnings on the target list and the final typed choice (#440)', async () => {
+  const sent = await mountFight((f) => {
+    const spell = f.spells!.find((s) => s.id === 'fire-bolt')!;
+    spell.enemyClose = true;
+    spell.halfCoverTargets = ['c2'];
+  });
+  const hint = ' · Enemy within 5 ft (Disadvantage)';
+  const both = hint + ' · Half Cover (+2 AC)';
+  await act(() => button('Spellbook').click());
+  await act(() => button('Fire Bolt').click());
+  expect(button('Cast Fire Bolt on Wolf · 3 · 10 ft' + both).disabled).toBe(false);
+  await act(() => button('Spellbook').click());
+  await draft('I cast Fire Bolt at the wolf.');
+  const targets = root.querySelectorAll<HTMLButtonElement>(
+    '[aria-label="Choose action target"] button',
+  );
+  expect(targets[0]!.textContent).toContain(hint);
+  expect(targets[1]!.textContent).toContain(both);
+  await draft('I cast Fire Bolt on wolf 3!');
+  expect(root.textContent).toContain('Wolf · 3' + both);
+  expect(sent).toEqual([]);
+  await act(() => button('Cast').click());
+  expect(sent).toEqual([bolt]);
+});
 it('clicks a spell and a numbered foe without spending anything on the first click', async () => {
   const sent = await mountFight();
   await act(() => button('Spellbook').click());

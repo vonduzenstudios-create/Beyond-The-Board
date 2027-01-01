@@ -688,10 +688,15 @@ export function encounterView(
             const rule = combatSpellRule(choice.id, choice.level, prepared.characterLevel);
             if (!rule || rule.mode !== 'attack' || rule.kind === 'weapon') return choice;
             const attack = spellAttack(prepared, rule);
+            if (attack.type !== 'ranged') return choice;
             const halfCoverTargets = choice.targets.filter((id) =>
               cover(state.creatures[id]!, attack),
             );
-            return halfCoverTargets.length ? { ...choice, halfCoverTargets } : choice;
+            return {
+              ...choice,
+              ...(enemyClose ? { enemyClose: true as const } : {}),
+              ...(halfCoverTargets.length ? { halfCoverTargets } : {}),
+            };
           }),
         }
       : {}),
