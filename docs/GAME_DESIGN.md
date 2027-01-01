@@ -480,6 +480,11 @@ the 5 ft and 10 ft prices with the actual movement spent and verifies that
 the table agrees with first person. In combat, it opens Journal → Quests,
 compares the number of objectives to the exploration drawer, searches,
 clears the filters and verifies the movement budget stays the same.
+The same page reloads for Ava. She prepares Shield of Faith and
+Protection from Poison at a Long Rest, descends and starts combat.
+The browser checks both spells in her Spellbook, casts Shield of Faith
+and compares Armor Class in initiative and Party before and after
+ending concentration.
 The browser uses a fresh context
 with no connection to a game server. This checks software behavior only.
 Aldric's responses require independent live Haiku evidence. Runner graphics timings
