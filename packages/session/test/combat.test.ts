@@ -1004,7 +1004,10 @@ it('refuses a break during initiative and preserves a turn during an idle break 
     waiting.player('host', { type: 'StartEncounter', payload: { characterId: 'hero-1' } }),
   );
   const pause = (t: Table, paused: boolean) =>
-    t.player('host', { type: 'SetSessionPaused', payload: { seq: t.state.lastSeq, paused } });
+    t.player('host', {
+      type: 'SetSessionPaused',
+      payload: { revision: t.state.pauseRevision ?? 0, paused },
+    });
   const pending = waiting.state.encounter!.roll;
   expect(pending).toBeTruthy();
   expect(pause(waiting, true)).toMatchObject({

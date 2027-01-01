@@ -5,9 +5,11 @@ import { accept, reject, type CommandDefinition } from './types';
 export const setSessionPaused: CommandDefinition<'SetSessionPaused'> = {
   issuers: { player: 'host' },
   notPermitted: 'Only the host can pause or resume the game.',
-  handle: ({ state }, { payload: { seq, paused } }) => {
-    if (seq !== state.lastSeq)
-      return reject('not-now', 'The game has changed. Check the table before pausing or resuming.');
+  handle: ({ state }, { payload: { revision, paused } }) => {
+    // A private delivery can advance lastSeq without notifying the host.
+    // Bind this toggle to the current break, and recheck live work below.
+    if (revision !== (state.pauseRevision ?? 0))
+      return reject('not-now', 'The host has already changed the pause setting.');
     if (!!state.pausedByHost === paused)
       return reject('no-change', 'The game is already in that state.');
     if (

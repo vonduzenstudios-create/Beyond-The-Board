@@ -411,6 +411,7 @@ export function projectForPlayer(
       .map(summarize),
     gameMasterId: state.gameMasterId,
     ...(state.pausedByHost ? { pausedByHost: true as const } : {}),
+    ...(state.pauseRevision ? { pauseRevision: state.pauseRevision } : {}),
     characterChoices: characterChoicesOf(world, state, player.characterIds),
     campaignSettings: { effective: settings, overrides: { ...state.campaignOverrides } },
     // GM-only objectives and state values never reach a client (ADR 0024).

@@ -460,6 +460,8 @@ export const SessionStateSchema = z.object({
   gameMasterId: ContentIdSchema.nullable(),
   /** No GM work or timed roll can start while the host has paused. */
   pausedByHost: z.literal(true).optional(),
+  /** Last publicly recorded pause or resume, independent of private deliveries. */
+  pauseRevision: z.number().int().positive().optional(),
   campaignOverrides: CampaignSettingOverridesSchema,
   players: z.record(RuntimeIdSchema, PlayerRecordSchema),
   creatures: z.record(ContentIdSchema, CreatureRecordSchema),

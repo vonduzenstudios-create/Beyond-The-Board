@@ -46,7 +46,7 @@ export const ChooseCharacterCommandSchema = command(
 
 export const SetSessionPausedCommandSchema = command(
   'SetSessionPaused',
-  z.strictObject({ paused: z.boolean(), seq: z.number().int().nonnegative() }),
+  z.strictObject({ paused: z.boolean(), revision: z.number().int().nonnegative() }),
 );
 
 export const ChangeCampaignSettingsCommandSchema = command(

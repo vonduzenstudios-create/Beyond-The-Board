@@ -148,7 +148,7 @@ describe('two clients, one authoritative session', () => {
     const command = (id: string, paused: boolean): Command => ({
       id,
       type: 'SetSessionPaused',
-      payload: { seq: alice.view!.seq, paused },
+      payload: { revision: alice.view!.pauseRevision ?? 0, paused },
     });
     send(bobConnection, command('guest-pause', true));
     expect(bob.last()).toMatchObject({

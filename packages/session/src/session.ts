@@ -265,7 +265,13 @@ function run(
 
   // Check duplicates and issuer authority first. Never enqueue something
   // attempted during a break or retry it as a new action on resume.
-  if (work.state.pausedByHost && command.type !== 'SetSessionPaused')
+  // A skipped or expired presentation can still be streaming. Its final
+  // text belongs to a settled outcome and cannot start gameplay (ADR 0016 §7).
+  if (
+    work.state.pausedByHost &&
+    command.type !== 'SetSessionPaused' &&
+    command.type !== 'DeliverNarration'
+  )
     return refuse(rejection('not-now', 'The host has paused the game.'));
 
   // While another adjudication holds the GM's attention, consequential commands wait their turn.

@@ -149,6 +149,8 @@ during a combat turn. Everyone returns to the table view. No moves or
 actions will queue during the break. The turn, resources and any typed
 draft stay in place. Reconnecting or loading a paused save keeps the
 break in effect until the host chooses **Resume game**.
+Final text from a skipped narration can still arrive in the intended
+player’s history during a break.
 
 The host can adjust check difficulty, DC visibility and automatic roll timing before
 choosing Aldric or by reopening **Change** between fights. The controls use the existing

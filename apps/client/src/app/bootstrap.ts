@@ -869,7 +869,10 @@ export async function bootstrap({
         setPaused: (paused) => {
           const view = ui.view.value;
           if (view?.you.isHost && ui.connection.value === 'connected')
-            client.submit({ type: 'SetSessionPaused', payload: { paused, seq: view.seq } });
+            client.submit({
+              type: 'SetSessionPaused',
+              payload: { paused, revision: view.pauseRevision ?? 0 },
+            });
         },
         toggleGrid,
         focusCharacter: (id) => client.focusCharacter(id),

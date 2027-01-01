@@ -360,6 +360,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
         return { ...rest, templateId: event.payload.templateId };
       });
     case 'SessionPauseChanged':
+      next.pauseRevision = event.seq;
       if (event.payload.paused) next.pausedByHost = true;
       else delete next.pausedByHost;
       return next;
