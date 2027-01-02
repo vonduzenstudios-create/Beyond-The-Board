@@ -652,7 +652,7 @@ progress. Between fights the **Objectives & progress** drawer remains
 available for a quick check.
 
 Every player can open **Journal → Dice history** to find recent public
-checks, initiative, attacks, damage, healing and death saves. Filter
+checks, initiative, attacks, damage, healing, saving throws and death saves. Filter
 by roll type or search for a name, number, Manual, Virtual or Automatic. One roll can
 have several damage entries when it affects multiple targets. Private rolls
 stay out of the list. Reconnecting replaces the list with results retained
@@ -664,6 +664,13 @@ modifier by name. On checks, the listed modifiers already count toward
 the total, including a Tactical Mind d10. Combat entries show the
 recorded modifier total. Bane subtracts its kept d4. A **2→3** marks
 a physical 2 counted as 3 for Great Weapon Fighting.
+
+Choose **Saving throw** for new public combat saves. Each creature
+in an area gets its own entry if it rolled. Look for **Automatic** and
+compare the kept dice and modifier total with the result against the DC.
+An automatic failure without a roll stays in the combat log. For death
+saves, choose **Death save** instead. Choose **Check** to find
+Stealth when hiding and Athletics or Acrobatics to escape a grapple.
 
 Choose **Healing** to review a newly spent Hit Die. Check the face
 and Constitution modifier under **Roll details**. A roll of 7 plus
@@ -917,13 +924,15 @@ checks the name and slot of a Bane recipient and undoes the selection.
 It changes the Bane slot and checks that Ava must select the target again.
 It casts Shield of Faith and compares Armor Class in initiative and Party before and after
 ending concentration. It then casts Bless and checks Guiding Bolt's
-attack preview before and after ending Bless.
+attack preview before and after ending Bless. It casts Bane and compares
+the Charisma save with the d20, modifier and total in Dice history.
 A third game prepares Burning Hands for Eli.
 The browser applies paralysis to visible foes and compares the warning
 on Burning Hands with the Constitution save on Thunderwave. It also
 assigns three rays to one foe, then undoes the third assignment.
 It switches automatic Shield on and off and compares a punch with
-the matching targets in initiative.
+the matching targets in initiative. With the foes blinded, Eli tries to
+hide. The browser compares his Stealth result with Dice history.
 The browser uses a fresh context
 with no connection to a game server. This checks software behavior only.
 Aldric's responses require independent live Haiku evidence. Runner graphics timings

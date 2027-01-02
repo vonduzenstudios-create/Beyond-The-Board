@@ -102,7 +102,7 @@ export interface LogEntry {
   readonly key: string;
   /** A record with actual dice attached. Do not interpret prose as a roll. */
   readonly dice?: {
-    kind: 'Check' | 'Initiative' | 'Attack' | 'Damage' | 'Healing' | 'Death save';
+    kind: 'Check' | 'Initiative' | 'Attack' | 'Damage' | 'Healing' | 'Saving throw' | 'Death save';
     method: 'Manual' | 'Virtual' | 'Automatic';
     rawDice: readonly RawDie[];
     kept: readonly number[];
@@ -131,8 +131,9 @@ function recordedRollKind(item: TranscriptItem): NonNullable<LogEntry['dice']>['
     case 'damage':
       return 'Damage';
     case 'combat-action':
+      if (item.rollKind === 'save') return 'Saving throw';
       if (item.rollKind === 'death-save') return 'Death save';
-      if (item.rollKind === 'medicine') return 'Check';
+      if (item.rollKind === 'medicine' || item.rollKind === 'check') return 'Check';
       return 'Healing';
     default:
       return 'Check';

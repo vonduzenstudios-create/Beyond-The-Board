@@ -18,7 +18,15 @@ const combatLabels = {
   'combat-action': 'Action',
   fled: 'Retreat',
 } satisfies Record<NonNullable<LogEntry['combat']>['kind'], string>;
-const kinds = ['Check', 'Initiative', 'Attack', 'Damage', 'Healing', 'Death save'] as const;
+const kinds = [
+  'Check',
+  'Initiative',
+  'Attack',
+  'Damage',
+  'Healing',
+  'Saving throw',
+  'Death save',
+] as const;
 const panels = {
   events: {
     name: 'Recent shared events',

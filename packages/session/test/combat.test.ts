@@ -2682,6 +2682,16 @@ describe('Barbarian Rage (#531)', () => {
               ),
           ),
       ).toBe(true);
+      const rolls = game
+        .getState()
+        .transcript.flatMap(({ item }) =>
+          item.kind === 'combat-action' && item.rollKind === 'check' ? [item.dice!] : [],
+        );
+      expect(rolls).toHaveLength(1);
+      const rolled = rolls[0]!;
+      expect(rolled.rawDice.map((d) => d.sides)).toEqual([20, 4]);
+      expect(rolled.modifierTotal).toBe(6);
+      expect(rolled.total).toBe(rolled.kept[0]! + rolled.kept[1]! + 6);
       expect(game.getState().encounter?.turn?.actionUsed).toBe(true);
       expect(game.projectFor('host').encounter?.turn?.primalKnowledge).toBeUndefined();
       expect(previews()).toBeUndefined();
@@ -4532,6 +4542,7 @@ describe('Topple mastery (#494)', () => {
         );
         expect(checks).toHaveLength(1);
         expect(checks[0]!.label).toContain('vs DC 13');
+        expect(checks[0]!.roll?.dice.rawDice.map((die) => die.sides)).toEqual([20]);
         expect(events.filter((e) => e.type === 'RngAdvanced')).toHaveLength(1);
         const failed = checks[0]!.label.includes('fails');
         outcomes.add(failed);
@@ -7582,6 +7593,50 @@ describe('a retreat out of sight (review round 2)', () => {
     },
   );
 
+  it('records the repeat save on the server while the foe remains out of sight (#756)', () => {
+    const t = table(1, bundle);
+    startFight(t);
+    untilTurnOf(t, 'hero-1');
+    const state = SessionStateSchema.parse(t.state);
+    const fight = state.encounter!;
+    const source = { creatureId: 'hero-1', targetId: 'rat-1', round: fight.round };
+    state.creatures['rat-1']!.position = positionForAnchor({ col: 8, row: 2 }, 1);
+    fight.order = ['hero-1', 'rat-1', 'hero-2', 'rat-2'];
+    fight.effects = [
+      { ...source, kind: 'command', detail: 'halt' },
+      { ...source, kind: 'deafened', dc: 14, source: 'blindness-deafness', duration: 10 },
+    ];
+    const session = createGameSession(t.session.world, state);
+    const result = t.ok(
+      session.submit(
+        playerIssuer('host'),
+        {
+          id: 'private-repeat',
+          type: 'EndTurn',
+          payload: { characterId: 'hero-1', turnId: fight.turn!.turnId },
+        },
+        t.now,
+      ),
+    );
+    const record = result.batches
+      .flatMap((b) => b.events)
+      .find(
+        ({ event: e }) =>
+          e.type === 'CombatActionTaken' && e.payload.label.startsWith('end of turn'),
+      );
+    if (record?.event.type !== 'CombatActionTaken') throw Error('Expected end-of-turn save');
+    expect(record.audience.kind).toBe('server');
+    expect(record.event.payload.roll?.dice.rawDice.map((d) => d.sides)).toEqual([20]);
+    for (const seat of ['host', 'guest']) {
+      expect(session.eventsFor(seat, state.lastSeq).some((e) => e.seq === record.event.seq)).toBe(
+        false,
+      );
+      expect(session.projectFor(seat).transcript.some((e) => e.seq === record.event.seq)).toBe(
+        false,
+      );
+    }
+  });
+
   it('checks unseen targets, save sources and effect participants independently (#754)', () => {
     const t = table(1, bundle);
     startFight(t);
@@ -9554,9 +9609,29 @@ describe('SRD combat actions', () => {
         const hide = () =>
           t.player('host', { type: 'CombatAction', payload: { ...turn, action: 'hide' } });
         t.ok(condition(t, 'rat-1', 'blinded'));
+        const before = t.state;
         t.rejected(hide(), 'not-now');
+        expect(t.state).toBe(before);
         t.ok(condition(t, 'rat-2', 'blinded'));
-        t.ok(hide());
+        const attempt = t.ok(hide());
+        const events = attempt.batches.flatMap((b) => b.events);
+        expect(events.filter((r) => r.event.type === 'RngAdvanced')).toHaveLength(1);
+        const action = events.find(
+          (r) =>
+            r.event.type === 'CombatActionTaken' && r.event.payload.label.includes('tries to Hide'),
+        )?.event;
+        if (action?.type !== 'CombatActionTaken') throw Error('Missing Hide check');
+        expect(action.payload.roll).toMatchObject({
+          kind: 'check',
+          dice: { method: 'virtual', initiatedBy: 'system' },
+        });
+        expect(action.payload.label).toContain(
+          'Stealth ' + action.payload.roll!.dice.total + ' vs DC 15',
+        );
+        for (const seat of ['host', 'guest']) {
+          const row = t.session.projectFor(seat).transcript.find((e) => e.seq === action.seq);
+          expect(row?.item).toMatchObject({ rollKind: 'check', dice: action.payload.roll!.dice });
+        }
         if (
           t.state.encounter?.effects?.some((e) => e.kind === 'hidden' && e.targetId === 'hero-1')
         ) {
@@ -10592,6 +10667,14 @@ describe('SRD combat actions', () => {
     t.ok(wave('east'));
     rollPending(t, manual(8, 2, 2));
     expect(t.state.encounter?.roll).toBeNull();
+    const saves = t.state.transcript.flatMap(({ item }) =>
+      item.kind === 'combat-action' && item.rollKind === 'save' ? [item] : [],
+    );
+    expect(saves.map((s) => s.creatureId).sort()).toEqual(['rat-1', 'rat-2']);
+    for (const s of saves) {
+      expect(s.dice?.rawDice.map((d) => d.sides)).toEqual([20]);
+      expect(s.label).toContain(' · ' + s.dice!.total + ' vs DC ');
+    }
     for (const id of ['rat-1', 'rat-2'])
       expect([2, 4]).toContain(t.state.creatures[id]?.expended?.hitPointsLost);
     expect(
@@ -10874,6 +10957,35 @@ describe('SRD combat actions', () => {
       encounterView(t.session.world, snapshot, 'host').turn?.concentrationDetail,
     ).toBeUndefined();
   });
+  it.each([false, true])(
+    'records Sacred Flame dice only if a save was rolled, paralyzed %s (#756)',
+    (automatic) => {
+      const { t, cast } = magic(cleric);
+      if (automatic) t.ok(condition(t, 'rat-1', 'paralyzed'));
+      const before = t.state;
+      const result = t.ok(cast('sacred-flame'));
+      const events = result.batches.flatMap((b) =>
+        b.events.map(({ event }) => GameEventSchema.parse(event)),
+      );
+      const spell = events.find(
+        (e) => e.type === 'CombatActionTaken' && e.payload.label.includes('Dex save'),
+      );
+      if (spell?.type !== 'CombatActionTaken') throw Error('Missing Sacred Flame');
+      const row = t.state.transcript.find((x) => x.seq === spell.seq)!.item;
+      expect(events.filter((e) => e.type === 'RngAdvanced')).toHaveLength(automatic ? 0 : 1);
+      expect(events.reduce(applyEvent, before)).toEqual(t.state);
+      if (automatic) {
+        expect(spell.payload.label).toContain('automatic failure (Paralyzed)');
+        expect(spell.payload.roll).toBeUndefined();
+        expect(row).not.toHaveProperty('dice');
+        expect(row).not.toHaveProperty('rollKind');
+      } else {
+        expect(spell.payload.roll?.dice.rawDice.map((die) => die.sides)).toEqual([20]);
+        expect(row).toMatchObject({ rollKind: 'save', dice: spell.payload.roll?.dice });
+      }
+    },
+  );
+
   it('Spiritual Weapon uses the bonus, attacks in melee and allows an action cantrip', () => {
     const { t, cast } = magic(cleric);
     t.ok(cast('spiritual-weapon'));
@@ -11381,6 +11493,21 @@ describe('SRD combat actions', () => {
             : [],
         );
         expect(saves.map((s) => s.creatureId)).toEqual(['rat-1', 'rat-2']);
+        for (const [index, entry] of saves.entries()) {
+          const dice = entry.roll!.dice;
+          expect(dice).toMatchObject({ method: 'virtual', initiatedBy: 'system' });
+          expect(dice.rawDice.map((d) => d.sides)).toEqual([20]);
+          expect(dice.kept).toEqual([dice.rawDice[0]!.value]);
+          expect(dice.total).toBe(dice.kept[0]! + dice.modifierTotal);
+          expect(entry.label).toContain('Charisma save ' + dice.total + ' vs DC ');
+          for (const seat of ['host', 'guest']) {
+            const rows = PlayerViewSchema.parse(t.session.projectFor(seat)).transcript.filter(
+              ({ item }) => item.kind === 'combat-action' && item.rollKind === 'save',
+            );
+            expect(rows).toHaveLength(2);
+            expect(rows[index]!.item).toMatchObject({ creatureId: entry.creatureId, dice });
+          }
+        }
         expect(view().turn).toMatchObject({ actionUsed: true, slotUsed: true });
         expect(t.state.creatures['hero-1']!.expended?.spellSlots).toEqual({ '2': 1 });
         const fight = t.state.encounter!;
@@ -11674,6 +11801,27 @@ describe('SRD combat actions', () => {
       t.ok(submit(valid));
     },
   );
+  it('keeps the Wisdom die used by a visible attacker testing Sanctuary (#756)', () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const { t, cast, turn } = magic(cleric, false, seed);
+      t.ok(cast('sanctuary', 'hero-1'));
+      t.ok(
+        t.player('host', {
+          type: 'EndTurn',
+          payload: { characterId: 'hero-1', turnId: turn.turnId },
+        }),
+      );
+      for (const { item } of t.state.transcript) {
+        if (item.kind !== 'combat-action' || !item.label.startsWith('tests Sanctuary')) continue;
+        expect(item.rollKind).toBe('save');
+        expect(item.dice?.rawDice.map((d) => d.sides)).toEqual([20]);
+        expect(item.label).toContain('Wisdom ' + item.dice!.total + ' vs DC ');
+        return;
+      }
+    }
+    throw Error('Expected an attack against the warded caster');
+  });
+
   it('validates Command before paying and ends Sanctuary when casting', () => {
     const { t, cast, turn } = magic(cleric);
     t.rejected(cast('command'), 'not-now');
@@ -11985,6 +12133,8 @@ describe('SRD combat actions', () => {
         if (event.type !== 'CombatActionTaken' || !event.payload.label.includes('Concentration'))
           continue;
         saves++;
+        expect(event.payload.roll?.dice.rawDice.map((d) => d.sides)).toEqual([20, 4]);
+        expect(event.payload.label).toContain('Con ' + event.payload.roll!.dice.total + ' vs DC ');
         if (event.payload.breakConcentration) {
           losses++;
           expect(t.state.encounter?.effects?.some((e) => e.kind === 'bless')).toBe(false);
@@ -12032,6 +12182,14 @@ describe('SRD combat actions', () => {
           },
         }),
       );
+      expect(
+        t.state.transcript.filter(
+          ({ item }) =>
+            item.kind === 'combat-action' &&
+            item.rollKind === 'save' &&
+            item.label.startsWith('commands '),
+        ),
+      ).toHaveLength(2);
       const commanded = t.state
         .encounter!.effects!.filter((e) => e.kind === 'command')
         .map((e) => e.targetId);
@@ -12689,6 +12847,14 @@ describe('SRD combat actions', () => {
               e.type === 'CombatActionTaken' && e.payload.label.includes('succeeds, half damage'),
           );
           const amount = Math.floor((saved ? 3 : 7) / (type === 'necrotic' ? 2 : 1));
+          expect(
+            events.some(
+              (e) =>
+                e.type === 'CombatActionTaken' &&
+                e.payload.label.startsWith('Divine Spark · Constitution') &&
+                e.payload.roll?.dice.rawDice[0]?.sides === 20,
+            ),
+          ).toBe(true);
           totals.add(amount);
           expect(events.find((e) => e.type === 'DamageDealt')?.payload).toMatchObject({
             amount,
@@ -13801,6 +13967,14 @@ describe('SRD rogue combat and actions', () => {
             : [],
         );
         expect(labels).toHaveLength(1);
+        expect(
+          events.some(
+            (e) =>
+              e.type === 'CombatActionTaken' &&
+              e.payload.label === labels[0] &&
+              e.payload.roll?.dice.rawDice[0]?.sides === 20,
+          ),
+        ).toBe(true);
         const failed = labels[0]!.includes('vs DC 15 fails');
         expect(
           !!t.state.encounter!.effects?.some((e) => e.kind === 'prone' && e.targetId === 'rat-1'),
@@ -14073,6 +14247,14 @@ describe('SRD rogue combat and actions', () => {
       t.rejected(act(), 'unreachable');
       close();
       t.ok(act());
+      expect(
+        t.state.transcript.some(
+          ({ item }) =>
+            item.kind === 'combat-action' &&
+            item.rollKind === 'save' &&
+            item.dice?.rawDice[0]?.sides === 20,
+        ),
+      ).toBe(true);
       expect(t.state.encounter?.turn?.actionUsed).toBe(true);
       expect(
         t.session
@@ -14248,6 +14430,11 @@ describe('turn-bound rulings and grapples (#148)', () => {
       const next = applyPending(state, result.events);
       expect(next.encounter?.turn?.actionUsed).toBe(true);
       expect(next.encounter?.turn?.movementLeftFeet).toBe(dc === 1 ? 30 : 0);
+      const check = next.transcript.at(-1)!.item;
+      if (check.kind !== 'combat-action') throw Error('Expected escape');
+      expect(check.rollKind).toBe('check');
+      expect(check.dice?.rawDice.map((d) => d.sides)).toEqual([20]);
+      expect(check.label).toContain('Acrobatics ' + check.dice!.total + ' vs DC ' + dc);
       expect(next.encounter?.effects?.length).toBe(dc === 1 ? 0 : 1);
     },
   );
@@ -14268,7 +14455,13 @@ describe('turn-bound rulings and grapples (#148)', () => {
     });
     const events = continueCombat(t.session.world, state, t.now);
     expect(
-      events.some((e) => e.type === 'CombatActionTaken' && e.payload.label.includes('escaped')),
+      events.some(
+        (e) =>
+          e.type === 'CombatActionTaken' &&
+          e.payload.label.includes('escaped') &&
+          e.payload.roll?.kind === 'check' &&
+          e.payload.roll.dice.initiatedBy === 'system',
+      ),
     ).toBe(true);
     expect(events.map((e) => e.type)).not.toContain('CombatantFled');
     expect(events.map((e) => e.type)).not.toContain('AttackRolled');
@@ -16866,6 +17059,15 @@ describe('casting between fights', () => {
             : [],
         );
         expect(labels).toHaveLength(1);
+        expect(
+          t.state.transcript.some(
+            ({ item }) =>
+              item.kind === 'combat-action' &&
+              item.label === labels[0] &&
+              item.rollKind === 'save' &&
+              item.dice?.rawDice[0]?.sides === 20,
+          ),
+        ).toBe(true);
         expect(!!t.state.encounter?.effects?.some((e) => e.kind === kind)).toBe(
           labels[0]!.includes('still '),
         );
@@ -16942,6 +17144,17 @@ describe('casting between fights', () => {
             : [],
         );
         expect(saves).toHaveLength(1);
+        const record = after.transcript.flatMap(({ item }) =>
+          item.kind === 'combat-action' && item.label === saves[0] && item.rollKind === 'save'
+            ? [item.dice!]
+            : [],
+        );
+        expect(record).toHaveLength(1);
+        const dice = record[0]!;
+        const penalty = after.encounter!.effects?.some((e) => e.kind === 'bane');
+        expect(dice.rawDice.map((d) => d.sides)).toEqual(penalty ? [20, 4] : [20]);
+        expect(!!dice.bane).toBe(!!penalty);
+        expect(dice.total).toBe(dice.kept[0]! - (dice.kept[1] ?? 0) + dice.modifierTotal);
         return {
           roll: { rng: after.rng, saves },
           sources:

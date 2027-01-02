@@ -922,6 +922,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
             creatureId: p.creatureId,
             label: p.label,
             ...(p.saveSource ? { saveSource: p.saveSource } : {}),
+            ...(p.roll ? { rollKind: p.roll.kind, dice: p.roll.dice } : {}),
             targetId: p.targetId,
           },
         },

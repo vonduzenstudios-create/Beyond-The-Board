@@ -143,6 +143,7 @@ export function cast(
             dc +
             (check.success ? ' · resists Bane' : ' · Bane · −1d4 on attacks and saves'),
           {
+            ...check.record,
             saveSource: creatureId,
             ...(!check.success
               ? {
@@ -308,11 +309,12 @@ export function cast(
               dc +
               (check.success ? ' · resists ' : ' · ') +
               kind,
-            check.success
-              ? { saveSource: creatureId }
-              : {
-                  saveSource: creatureId,
-                  effect: {
+            {
+              ...check.record,
+              saveSource: creatureId,
+              effect: check.success
+                ? undefined
+                : {
                     ...base,
                     targetId: tid,
                     kind,
@@ -321,7 +323,7 @@ export function cast(
                     duration: 10,
                     ...(held ? { concentration: true } : {}),
                   },
-                },
+            },
           ),
         );
         continue;
@@ -342,6 +344,7 @@ export function cast(
               dc +
               (check.success ? ' succeeds' : ' fails'),
             {
+              ...check.record,
               targetId: tid,
               ...(!check.success
                 ? { effect: { ...base, targetId: tid, kind: 'command', detail: p.detail } }
@@ -377,10 +380,12 @@ export function cast(
   }
   let saved = false,
     description = label;
+  let saveRecord: ReturnType<typeof save>['record'];
   const halfOnSave = prepared.potent || rule.halfOnSave;
   if (rule.mode === 'dexterity' || rule.mode === 'constitution') {
     const result = save(world, state, target, rule.mode, dc, events);
     saved = result.success;
+    saveRecord = result.record;
     description +=
       (rule.mode === 'constitution' ? ' · Constitution save ' : ' · Dex save ') +
       result.total +
@@ -410,6 +415,7 @@ export function cast(
   events.push(
     activity(state, creatureId, description + (area ? ' ' + area.direction : ''), {
       ...spend,
+      ...saveRecord,
       ...(area ? {} : { targetId }),
       effect,
     }),

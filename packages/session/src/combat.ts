@@ -10,6 +10,7 @@ import {
   halfSpeedFeet,
   armorClassOf,
   attackOrSaveModifiers,
+  combatActionDice,
   combatSkillCheck,
   movementCostFactor,
   hasNimbleness,
@@ -59,7 +60,6 @@ import {
   coverLabel,
   initiativeRequest,
   manualDiceProblem,
-  resolveRoll,
   type CombatAttack,
   type DiceRequest,
   type RawDie,
@@ -561,9 +561,11 @@ export function nextTurnEvents(world: SessionWorld, state: SessionState): Pendin
             e.dc +
             (check.success ? ' · ends ' : ' · still ') +
             kind,
-          check.success
-            ? { targetId: e.targetId, cure: kind, saveSource: e.creatureId }
-            : { saveSource: e.creatureId },
+          {
+            ...check.record,
+            saveSource: e.creatureId,
+            ...(check.success ? { targetId: e.targetId, cure: kind } : {}),
+          },
         ),
       );
     }
@@ -1545,6 +1547,7 @@ export function resolveCombatRoll(
               ' vs DC ' +
               dc +
               (check.success ? ' succeeds, half damage' : ' fails'),
+            check.record,
           ),
         );
         const amount = check.success ? Math.floor(dice.total / 2) : dice.total;
@@ -1607,6 +1610,7 @@ export function resolveCombatRoll(
                 ' vs DC ' +
                 dc +
                 (check.success ? ' succeeds, half damage' : ' fails'),
+              check.record,
             ),
           );
           events.push(
@@ -1711,8 +1715,9 @@ export function resolveCombatRoll(
                 cunningSave +
                 (check.success ? ' succeeds' : poison ? ' fails · Poisoned' : ' fails · Prone'),
               check.success || (!poison && effectOn(hit, target.entityId, 'prone'))
-                ? {}
+                ? check.record
                 : {
+                    ...check.record,
                     effect: {
                       creatureId: actor.entityId,
                       targetId: target.entityId,
@@ -2125,8 +2130,9 @@ function attackResultEvents(
           roll.toppleDc +
           (check.success ? ' succeeds' : ' fails · Prone'),
         check.success || effectOn(current, target.entityId, 'prone')
-          ? {}
+          ? check.record
           : {
+              ...check.record,
               effect: {
                 kind: 'prone',
                 creatureId: attacker.entityId,
@@ -2440,7 +2446,7 @@ function pendingDamage(
             check.total +
             ' vs DC ' +
             dc,
-          { breakConcentration: !check.success },
+          { ...check.record, breakConcentration: !check.success },
         ),
       );
     }
@@ -2565,6 +2571,7 @@ function wardStops(
       ' vs DC ' +
       ward.dc +
       (result.success ? ' succeeds' : ' fails, attack lost'),
+    result.record,
   );
   event.audience = combatAudience(world, state, attacker.entityId, target.entityId).audience;
   events.push(event);
@@ -3059,7 +3066,7 @@ export function escapeGrapple(
     turn = encounter.turn!;
   const events: PendingEvent[] = [];
   const request = combatSkillCheck(world, state, actor, detail, 'escape-grapple', primalKnowledge);
-  const result = resolveRoll(request, virtualDice(state, request, events));
+  const result = combatActionDice(state, request, events);
   const escaped = result.total >= dc;
   const speed = turn.aimed
     ? 0
@@ -3086,7 +3093,11 @@ export function escapeGrapple(
         ' vs DC ' +
         dc +
         (escaped ? ' · escaped' : ' · held'),
-      { cost: 'action', ...(escaped ? { escaped: true, movementFeet: speed } : {}) },
+      {
+        cost: 'action',
+        roll: { kind: 'check', dice: result },
+        ...(escaped ? { escaped: true, movementFeet: speed } : {}),
+      },
     ),
   ];
 }

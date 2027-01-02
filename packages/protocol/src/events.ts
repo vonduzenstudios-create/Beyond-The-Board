@@ -751,6 +751,8 @@ export const CombatActionTakenEventSchema = event(
     initiateSource: z.string().optional(),
     escaped: z.boolean().optional(),
     saveSource: ContentIdSchema.optional(),
+    /** Immediate combat saves and checks only when dice were rolled. */
+    roll: z.object({ kind: z.enum(['save', 'check']), dice: CombatDiceSchema }).optional(),
     cure: z.enum(['blinded', 'deafened', 'paralyzed', 'poisoned', 'restrained']).optional(),
     slot: z.number().int().positive().optional(),
     movementFeet: z.number().int().optional(),

@@ -142,6 +142,9 @@ the six additional class builds used in tests remain separate.
 - **Nearby** (#748). Check first-person directions before pinning a landmark.
 - **Party** (#750). Review your characters’ concentration and spent
   Reactions between turns.
+- **Dice history** (#756). Review each public combat saving throw
+  under **Saving throw**, including concentration and repeat saves.
+  Find Hide and grapple escape rolls under **Check**.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish
