@@ -100,6 +100,13 @@ export interface LogEntry {
   readonly dice?: {
     kind: 'Check' | 'Initiative' | 'Attack' | 'Damage' | 'Healing';
     method: 'Manual' | 'Virtual' | 'Automatic';
+    rawDice: readonly RawDie[];
+    kept: readonly number[];
+    modifiers: readonly { label: string; value: number }[];
+    modifierTotal: number;
+    total: number;
+    bane: boolean;
+    greatWeaponFighting: boolean;
   };
   /** `roll`, `room` and `notice` are written by the engine itself, never by the GM's prose. */
   readonly kind: 'action' | 'roll' | 'room' | 'notice' | 'narration' | 'streaming';
@@ -1486,6 +1493,14 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         ...(dice && !isPrivate
           ? {
               dice: {
+                // The existing summary owns difficulty and outcome visibility.
+                rawDice: dice.rawDice,
+                kept: dice.kept,
+                modifiers: item.kind === 'roll' ? (item.modifiers ?? []) : [],
+                modifierTotal: dice.modifierTotal,
+                total: dice.total,
+                bane: 'bane' in dice && !!dice.bane,
+                greatWeaponFighting: 'greatWeaponFighting' in dice && !!dice.greatWeaponFighting,
                 kind:
                   item.kind === 'roll'
                     ? 'Check'

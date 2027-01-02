@@ -954,6 +954,25 @@ summary:focus-visible {
 .event-review__entries p {
   white-space: pre-wrap;
 }
+.roll-details summary {
+  color: var(--accent);
+  cursor: pointer;
+  width: fit-content;
+  padding-block: 0.3rem;
+}
+.roll-details dl {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 0.25em 0.75em;
+  margin: 0.25em 0;
+  font-variant-numeric: tabular-nums;
+}
+.roll-details dt {
+  color: var(--ink-dim);
+}
+.roll-details dd {
+  margin: 0;
+}
 .play__journal {
   margin: 0.4rem 0 0;
   padding-left: 1rem;
