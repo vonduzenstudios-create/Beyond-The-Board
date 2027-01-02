@@ -3921,12 +3921,12 @@ it('separates Command words from Resistance damage choices before casting (#712)
   const order = (line: string) => combatOrder('I cast ' + line, ui.view.value!);
   expect(order('Command fire on slot 2')).toEqual({
     kind: 'combat',
-    label: expect.stringContaining('Choose Halt'),
+    label: 'Choose Halt, Grovel, Flee, Approach or Drop. Try “I cast Command Halt on slot 2”.',
   });
   for (const word of ['flee', 'halt', 'psychic', 'force']) {
     expect(order('Resistance ' + word + ' on myself')).toEqual({
       kind: 'combat',
-      label: expect.stringContaining('Choose a damage type'),
+      label: 'Choose a damage type. Try “I cast Resistance piercing on myself”.',
     });
   }
   const choose = order('Command Flee on the wolf');
