@@ -1354,6 +1354,96 @@ it('previews save dice per selected foe after ending concentration and on a chan
   expect(sent).toHaveLength(0);
 });
 
+it('clears one-attack effects even when Steady Aim still prevents movement (#815)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((fight) => {
+    fight.turn!.aimed = true;
+    fight.combatants[0]!.conditions = ['aim', 'Sap · next attack at Disadvantage', 'bless'];
+    fight.combatants[1]!.conditions = ['guiding bolt'];
+    fight.combatants[2]!.conditions = ['guiding bolt', 'hidden'];
+  }, ui);
+  const actor =
+    ' · Bless (+1d4 to attack) · Steady Aim (Advantage on your next attack) · Sap (Disadvantage on your next attack)';
+  const marked = ' · Guiding Bolt (Advantage on the next attack against this target)';
+  expect(root.querySelector('.combat__status')?.textContent).toContain('Dagger' + actor);
+  expect(root.querySelector('.combat__row--foes')?.textContent).toContain(marked);
+  await act(() => button('Spellbook').click());
+  expect(button('Shortbow attack against Wolf · 2 · 5 ft' + marked + actor).disabled).toBe(false);
+  await act(() => button('Fire Bolt').click());
+  expect(button('Cast Fire Bolt on Wolf · 3 · 10 ft' + actor).disabled).toBe(false);
+  await act(() => button('Spellbook').click());
+  await draft('I shoot wolf 2.');
+  expect(root.textContent).toContain('Shortbow → Wolf · 2' + marked + actor);
+  await draft('I cast Fire Bolt on wolf 2.');
+  const summary = () => root.querySelector('.play__intent summary')?.textContent ?? '';
+  expect(summary()).toContain('Fire Bolt → Wolf · 2' + marked + actor);
+  await act(() => {
+    const v = ui.view.value!,
+      fight = v.encounter!;
+    ui.view.value = {
+      ...v,
+      encounter: {
+        ...fight,
+        combatants: fight.combatants.map((c) => ({
+          ...c,
+          conditions: c.creatureId === 'c0' ? ['bless'] : [],
+        })),
+      },
+    };
+  });
+  expect(summary()).toContain('Fire Bolt → Wolf · 2 · Bless (+1d4 to attack)');
+  expect(summary()).not.toMatch(/Steady Aim|Sap|Guiding Bolt/);
+  expect(sent).toEqual([]);
+});
+
+it('reserves next-attack effects once in the ray order and restores them on undo (#815)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((fight) => {
+    fight.combatants[0]!.conditions = ['Sap · next attack at Disadvantage'];
+    fight.combatants[1]!.conditions = ['guiding bolt', 'restrained'];
+    fight.combatants[2]!.conditions = ['guiding bolt'];
+    fight.spells!.push(
+      { ...fight.spells![1]!, id: 'scorching-ray', name: 'Scorching Ray', level: 2, slots: [2] },
+      { ...fight.spells![0]!, id: 'sacred-flame', name: 'Sacred Flame' },
+    );
+  }, ui);
+  const sap = ' · Sap (Disadvantage on your next attack)';
+  const marked = ' · Guiding Bolt (Advantage on the next attack against this target)';
+  const lasting = ' · Restrained target (Advantage)';
+  const picks = ' on slot 2, slot 3 and slot 2';
+  const order = (spell: string) => combatOrder('I cast ' + spell, ui.view.value!)!;
+  const rays = order('Scorching Ray' + picks);
+  expect(rays.label).toBe(
+    'Scorching Ray · Level 2' +
+      sap +
+      ' · Ray 1 → Wolf · 2' +
+      lasting +
+      marked +
+      ', Ray 2 → Wolf · 3' +
+      marked +
+      ', Ray 3 → Wolf · 2' +
+      lasting,
+  );
+  for (const spell of ['Magic Missile' + picks, 'Sacred Flame on slot 2']) {
+    expect(order(spell).label).not.toMatch(/Sap|Guiding Bolt/);
+  }
+  await act(() => button('Spellbook').click());
+  await act(() => button('Scorching Ray').click());
+  await act(() => button('Split rays').click());
+  const first = 'Select Scorching Ray on Wolf · 2 · 5 ft' + lasting;
+  const second = 'Select Scorching Ray on Wolf · 3 · 10 ft';
+  await act(() => button(first + marked + sap).click());
+  expect(button(first).disabled).toBe(false);
+  await act(() => button('Undo').click());
+  await act(() => button(first + marked + sap).click());
+  await act(() => button(second + marked).click());
+  await act(() => button(first).click());
+  expect(root.textContent).toContain(rays.label);
+  expect(sent).toEqual([]);
+  await act(() => button('Cast Scorching Ray').click());
+  expect(sent).toEqual([rays.command]);
+});
+
 it('shows an attacker warning once per split cast and only for attack rolls (#662)', async () => {
   const ui = createUiState();
   const sent = await mountFight((fight) => {

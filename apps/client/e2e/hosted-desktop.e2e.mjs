@@ -355,6 +355,7 @@ async function exercise(browser, base) {
     .waitFor({ state: 'visible' });
   const controls = page.getByRole('complementary', { name: 'Controls', exact: true });
   assert.equal(await controls.getAttribute('data-scroll-panel'), '');
+  await controls.getByText('A miss still spends these effects.', { exact: false }).waitFor();
   await controls
     .getByText('The board previews only the first 12 squares.', { exact: false })
     .waitFor();
@@ -1963,6 +1964,7 @@ async function exercise(browser, base) {
     'Dice preference persists across openings and changes only the next request,',
     'Dash and End turn fit the 780 px desktop,',
     'Dash and Stand button and typed balances, actual movement after standing,',
+    'Help explains when Steady Aim, Sap and Guiding Bolt are spent,',
     'Help explains limited Opportunity Attack previews on long routes,',
     'First-person Dash option after spending the last movement to stand,',
     'Mouse floor click matched the over-budget tooltip and left Dodge available,',

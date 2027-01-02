@@ -226,7 +226,7 @@ function targetedSaveDice(
 
 /** The session combines these sources with Advantage when rolling. Only
  * describe conditions on the acting player's own projected row. */
-export function attackerHint(fight: EncounterView, spell?: CombatSpell) {
+export function attackerHint(fight: EncounterView, spell?: CombatSpell, firstAttack = true) {
   const turn = fight.turn;
   if (!turn?.yours || turn.paralyzed) return '';
   const actor = fight.combatants.find((c) => c.creatureId === turn.creatureId);
@@ -237,9 +237,17 @@ export function attackerHint(fight: EncounterView, spell?: CombatSpell) {
   );
   const last = penalties.pop();
   const dice = effectDice(conditions, 'attack', endingEffect(fight, spell, actor));
-  if (!last) return dice;
+  // Rolling spends these even on a miss. turn.aimed also stays true after
+  // the roll to hold Speed at zero, so it cannot establish Advantage.
+  const next = firstAttack
+    ? (conditions.includes('aim') ? ' · Steady Aim (Advantage on your next attack)' : '') +
+      (conditions.some((c) => c.startsWith('Sap · '))
+        ? ' · Sap (Disadvantage on your next attack)'
+        : '')
+    : '';
+  if (!last) return dice + next;
   const list = penalties.length ? penalties.join(', ') + ' and ' + last : last;
-  return ' · You are ' + list + ' (Disadvantage)' + dice;
+  return ' · You are ' + list + ' (Disadvantage)' + dice + next;
 }
 
 export function spellTargetHint(
@@ -247,18 +255,24 @@ export function spellTargetHint(
   spell: CombatSpell,
   level: number,
   target: AttackTarget & Pick<CombatantRow, 'status' | 'retainedRollEffect'>,
+  earlierRays: readonly string[] = [],
 ) {
   // SRD 5.2.1 p. 159. Sacred Flame ignores cover, even when a save is rolled.
   if (spell.id === 'sacred-flame') return dexSaveHint(target, 'spell');
   // Character level affects cantrip damage dice, not which spells roll to hit.
   return combatSpellRule(spell.id, level, 1)?.mode === 'attack'
-    ? attackTargetHint(spell, target) + attackerHint(fight, spell)
+    ? attackTargetHint(spell, target, !earlierRays.includes(target.creatureId)) +
+        attackerHint(fight, spell, earlierRays.length === 0)
     : shotText(spell, target.creatureId) + targetedSaveDice(fight, spell, target);
 }
 
 /** Known target conditions only. Other sources can cancel these at roll time.
  * Use the nearest occupied square just like the session attack and hit checks. */
-export function attackTargetHint(weapon: AttackOption | CombatSpell, target: AttackTarget) {
+export function attackTargetHint(
+  weapon: AttackOption | CombatSpell,
+  target: AttackTarget,
+  firstAgainstTarget = true,
+) {
   const { creatureId, feet, conditions } = target;
   let hint = shotText(weapon, creatureId);
   if (!conditions?.length || conditions.includes('hidden')) return hint;
@@ -271,6 +285,8 @@ export function attackTargetHint(weapon: AttackOption | CombatSpell, target: Att
     hint += ' · Paralyzed target (Advantage)';
     if (close) hint += ' · Hit becomes critical';
   }
+  if (firstAgainstTarget && conditions.includes('guiding bolt'))
+    hint += ' · Guiding Bolt (Advantage on the next attack against this target)';
   return hint;
 }
 
@@ -622,7 +638,11 @@ export function groupCastPreview(
       if (aid?.problem) available = false;
       const hint =
         kind === 'Ray'
-          ? attackTargetHint(spell, { creatureId: id, conditions: row.conditions, feet })
+          ? attackTargetHint(
+              spell,
+              { creatureId: id, conditions: row.conditions, feet },
+              ids.indexOf(id) === i,
+            )
           : (aid?.label ?? healingHint(view, spell, id) ?? targetedSaveDice(fight, spell, row));
       return prefix + name + hint;
     })

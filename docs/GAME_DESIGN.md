@@ -342,6 +342,13 @@ own attacks. Prone, Restrained, Blinded and Poisoned each give you
 Disadvantage. The Spellbook and typed attack previews show these too.
 For split rays, check the caster once and the targets separately.
 
+**Steady Aim** gives Advantage and **Sap** gives Disadvantage on
+your next attack roll. **Guiding Bolt** gives Advantage on the next
+attack against the marked target. A miss still spends the effect.
+On a split cast, check your first ray and the first ray assigned to
+each marked target. Undoing an assignment updates the preview.
+Steady Aim keeps Speed at zero even after its Advantage is spent.
+
 Weapon and spell attacks also show when a visible target’s condition
 affects the attack. A Prone target gives you Advantage within 5 ft and
 Disadvantage farther away. Blinded, Restrained and Paralyzed targets
