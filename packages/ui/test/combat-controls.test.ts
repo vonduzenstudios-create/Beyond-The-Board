@@ -3486,6 +3486,7 @@ it.each([true, false])(
     const pick = () => act(() => button('Select ' + name + ' on Wolf · 2 · 5 ft').click());
     await act(() => button('Spellbook').click());
     await act(() => button(name).click());
+    expect(level()?.value).toBe('2');
     if (split) await act(() => button('Split darts').click());
     for (let i = 0; i < (split ? 4 : 1); i++) await pick();
     expect(cast().disabled).toBe(false);

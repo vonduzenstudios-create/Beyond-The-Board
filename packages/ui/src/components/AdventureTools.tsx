@@ -892,7 +892,7 @@ function SpellRow({
         ) : levels.length ? (
           <select
             aria-label={spell.name + ' slot'}
-            value={needsLevel ? '' : level}
+            value={needsLevel ? '' : String(level)}
             onChange={(e) => {
               setSelected(Number(e.currentTarget.value));
               setPicks([]);
@@ -904,7 +904,7 @@ function SpellRow({
               </option>
             )}
             {levels.map((n) => (
-              <option key={n} value={n}>
+              <option key={n} value={String(n)}>
                 Level {n}
               </option>
             ))}
