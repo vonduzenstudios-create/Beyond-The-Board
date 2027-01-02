@@ -1,5 +1,11 @@
 import type { UiState } from '../view-models/ui-state';
 
+function fileSize(bytes: number): string {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KiB';
+  return (bytes / (1024 * 1024)).toFixed(2) + ' MiB';
+}
+
 /** Desktop statistics. The draw limit is separate from the measured frame rate. */
 export function PerfOverlay({ ui }: { readonly ui: UiState }) {
   const stats = ui.perf.value;
@@ -35,6 +41,14 @@ export function PerfOverlay({ ui }: { readonly ui: UiState }) {
           </dd>
           <dt title="Enabled for this camera before culling, masks and occlusion">Scene objects</dt>
           <dd>{stats.sceneObjects}</dd>
+          <dt title="Model files loaded for this world and their combined file size before parsing">
+            World models
+          </dt>
+          <dd>
+            {stats.modelFiles
+              ? stats.modelFiles.count + ' · ' + fileSize(stats.modelFiles.bytes)
+              : '0'}
+          </dd>
           <dt>Draw calls</dt>
           <dd>{stats.drawCalls}</dd>
           <dt>Triangles</dt>

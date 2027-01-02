@@ -11,13 +11,19 @@ it('distinguishes the active cap from measured FPS and shows desktop intervals n
   const root = document.createElement('div');
   await act(() => render(h(PerfOverlay, { ui }), root));
   expect(root.textContent).toContain('Measuring');
-  for (const drawLimit of [30, 60, 15, 0] as const) {
+  for (const [drawLimit, modelFiles, models] of [
+    [30, { count: 3, bytes: 120 }, '3 · 120 B'],
+    [60, { count: 5, bytes: 1536 }, '5 · 1.5 KiB'],
+    [15, { count: 2, bytes: 5242880 }, '2 · 5.00 MiB'],
+    [0, undefined, '0'],
+  ] as const) {
     await act(() => {
       ui.perf.value = {
         drawLimit,
         bufferWidth: 960,
         bufferHeight: 540,
         sceneObjects: 37,
+        modelFiles,
         fps: 29.2,
         frameMs: 34.25,
         worstFrameMs: 34.5,
@@ -42,6 +48,7 @@ it('distinguishes the active cap from measured FPS and shows desktop intervals n
       'Draw limit': drawLimit ? drawLimit + ' FPS' : 'Display rate',
       '3D pixels': '960 × 540',
       'Scene objects': '37',
+      'World models': models,
       'Draw calls': '8',
       Worst: '34.5 ms',
       CPU: '2.75 ms',

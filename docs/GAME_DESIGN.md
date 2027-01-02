@@ -97,6 +97,11 @@ table. One object may also require several draw calls.
 **Draw calls** and **Triangles** include the separate dice pass during
 playback. **Scene objects** counts the main scene only.
 
+**World models** counts the GLB files loaded for the current world and
+shows their combined file size before parsing. This includes scenery
+that’s currently off screen. The plain board shows **0**. The size
+excludes the manifest and measures neither network traffic nor GPU memory.
+
 Open Perf before throwing. **Dice bodies** shows how many dice the
 physics engine is moving and the peak count for that throw. A percentile
 pair counts as two. During playback the active count drops to zero

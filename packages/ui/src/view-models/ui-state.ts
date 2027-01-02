@@ -11,6 +11,7 @@ export interface PerfStats {
   readonly bufferWidth: number;
   readonly bufferHeight: number;
   readonly sceneObjects: number;
+  readonly modelFiles: { readonly count: number; readonly bytes: number } | undefined;
   readonly fps: number;
   readonly frameMs: number;
   readonly worstFrameMs: number;

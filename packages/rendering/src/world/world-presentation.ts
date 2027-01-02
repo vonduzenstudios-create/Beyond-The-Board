@@ -27,6 +27,8 @@ import type { BoardView } from '../board/board-view';
 
 /** A pack's manifest and its loaded scenes, one root per file. */
 export interface LoadedWorldPack {
+  /** Successfully parsed model inputs. Absent on hand-built groups. */
+  readonly modelFiles?: { readonly count: number; readonly bytes: number };
   readonly manifest: WorldPackManifest;
   readonly hall: Group;
   readonly scenes: ReadonlyMap<string, Group>;
@@ -211,6 +213,10 @@ export class WorldPresentation {
 
   get manifest(): WorldPackManifest {
     return this.pack.manifest;
+  }
+
+  get modelFiles() {
+    return this.pack.modelFiles;
   }
 
   /** Aldric welcomes the party before selection. A saved choice still takes precedence. */

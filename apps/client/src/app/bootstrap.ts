@@ -520,6 +520,7 @@ export async function bootstrap({
   const installWorld = (pack: LoadedWorldPack, reset = true): void => {
     const world = new WorldPresentation(pack, scene.board);
     scene.useWorld(world);
+    ui.perf.value = undefined;
     const latest = ui.view.peek();
     if (latest) world.sync(latest);
     // Only the plain board uses the orbit camera. At the octagon the
@@ -608,6 +609,7 @@ export async function bootstrap({
       if (!preserve && scene.worldPresentation) {
         portal.detach();
         scene.clearWorld();
+        ui.perf.value = undefined;
         orbit.setDistanceLimits(0.5, 6);
         orbit.setView(DESKTOP_VIEW.position, DESKTOP_VIEW.target);
         orbit.setEnabled(!renderer.xr.isPresenting);
@@ -972,6 +974,7 @@ export async function bootstrap({
         bufferWidth: canvas.width,
         bufferHeight: canvas.height,
         sceneObjects: enabledSceneObjects(scene.scene, drawnLayers),
+        modelFiles: scene.worldPresentation?.modelFiles,
       };
     }
     if (scene.perfPanel.mesh.visible) scene.perfPanel.draw(snapshot);
