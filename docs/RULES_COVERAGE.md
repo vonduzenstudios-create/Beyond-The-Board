@@ -662,6 +662,11 @@ and saving throws. Up to ten rounds of concentration. This implementation
 uses the combat spell system's visible hostile targets. Upcasting raises
 the group limit. Bless and Bane each supply one separate die.
 
+**Replacing concentration** (#701, [SRD 5.2.1 p. 179](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=179)).
+Hold Person ends the caster's previous concentration before the initial
+Wisdom save. A different caster's Bane can still affect it. Casting
+Blindness/Deafness preserves concentration.
+
 **Spare the Dying (#637).** [SRD 5.2.1 p. 163](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=163).
 In combat, use a Magic action to make a dying party character Stable.
 The range starts at 15 ft and doubles at levels 5, 11 and 17.

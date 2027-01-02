@@ -16411,6 +16411,83 @@ describe('casting between fights', () => {
       expect([applied, resisted]).toEqual([true, true]);
     },
   );
+  it.each(['hold-person', 'blindness-deafness'])(
+    'uses the concentration still in force at the initial %s save (#701)',
+    (spellId) => {
+      const { t, bundle } = setup('cleric', false, 1, true, true);
+      prepare(t, spellId);
+      const spell = t.session.projectFor('host').encounter!.spells!.find((s) => s.id === spellId)!;
+      const resolve = (...casters: string[]) => {
+        const before = SessionStateSchema.parse(t.state);
+        before.encounter!.effects = casters.map((creatureId) => ({
+          kind: 'bane' as const,
+          creatureId,
+          targetId: 'rat-1',
+          duration: 10,
+          round: before.encounter!.round,
+          concentration: true,
+        }));
+        const session = createGameSession(t.session.world, before);
+        const cast = (level: number) =>
+          session.submit(
+            playerIssuer('host'),
+            {
+              id: 'condition-' + level,
+              type: 'CombatAction',
+              payload: {
+                characterId: id,
+                turnId: before.encounter!.turn!.turnId,
+                action: 'cast',
+                spellId,
+                targetId: 'rat-1',
+                source: spell.source,
+                level,
+                ...(spellId === 'blindness-deafness' ? { detail: 'blinded' } : {}),
+              },
+            },
+            t.now,
+          );
+        t.rejected(cast(1), 'not-now');
+        expect(session.getState()).toEqual(before);
+        const result = t.ok(cast(2));
+        const after = session.getState();
+        const events = result.batches.flatMap((b) => b.events.map((r) => r.event));
+        expect(events.reduce(applyEvent, before)).toEqual(after);
+        expect(after.creatures[id]?.expended?.spellSlots['2']).toBe(1);
+        expect(after.encounter!.turn).toMatchObject({ actionUsed: true, slotUsed: true });
+        const restored = restoreSession(
+          JSON.parse(JSON.stringify(createSaveFile(session))),
+          bundle,
+        );
+        expect(restored.ok && restored.session.getState()).toEqual(after);
+        const saves = events.flatMap((e) =>
+          e.type === 'CombatActionTaken' &&
+          e.payload.label.startsWith(
+            spellId === 'hold-person' ? 'Wisdom save ' : 'Constitution save ',
+          )
+            ? [e.payload.label]
+            : [],
+        );
+        expect(saves).toHaveLength(1);
+        return {
+          roll: { rng: after.rng, saves },
+          sources:
+            after.encounter!.effects?.filter((e) => e.kind === 'bane').map((e) => e.creatureId) ??
+            [],
+        };
+      };
+      const clear = resolve(),
+        own = resolve(id),
+        other = resolve('hero-2'),
+        both = resolve(id, 'hero-2');
+      expect(other.roll.rng).not.toEqual(clear.roll.rng);
+      expect(own.roll).toEqual(spellId === 'hold-person' ? clear.roll : other.roll);
+      expect(own.sources).toEqual(spellId === 'hold-person' ? [] : [id]);
+      expect(both.roll).toEqual(other.roll);
+      expect(both.sources).toEqual(spellId === 'hold-person' ? ['hero-2'] : [id, 'hero-2']);
+    },
+  );
+
   it('restricts Hold Person to Humanoids and marks a failed save as concentration', () => {
     const wrong = setup();
     wrong.t.rejected(prepare(wrong.t, 'hold-person')(), 'not-now');

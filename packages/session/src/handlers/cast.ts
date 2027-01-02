@@ -226,6 +226,10 @@ export function cast(
   }
   if (rule.mode === 'effect') {
     events.push(activity(state, creatureId, label, spend));
+    // SRD 5.2.1 p. 179. Like Bane, Hold Person ends the caster's
+    // previous concentration before any target rolls a save.
+    const casting =
+      option.kind === 'condition' && spend.breakConcentration ? applyPending(state, events) : state;
     for (const tid of ids) {
       const current = state.creatures[tid]!;
       if (id === 'aid') {
@@ -284,7 +288,14 @@ export function cast(
         const kind = held ? 'paralyzed' : p.detail;
         if (kind !== 'blinded' && kind !== 'deafened' && !(held && kind === 'paralyzed'))
           return invalid('Choose Blinded or Deafened.');
-        const check = save(world, state, current, held ? 'wisdom' : 'constitution', dc, events);
+        const check = save(
+          world,
+          casting,
+          casting.creatures[tid]!,
+          held ? 'wisdom' : 'constitution',
+          dc,
+          events,
+        );
         events.push(
           activity(
             state,

@@ -344,6 +344,11 @@ means the foe subtracts a d4 on attacks and saving throws for up to ten
 rounds while Ava concentrates. Look for the minus sign in the combat
 log. The last d4 is the penalty die, even if Bless adds another d4.
 
+Starting another concentration spell ends your Bane first. If you cast
+**Hold Person**, your Bane no longer affects its Wisdom save. Another
+caster's Bane still applies. **Blindness/Deafness** lets you keep Bane
+and its penalty on the target's Constitution save.
+
 Ava’s **Aid** raises current and maximum HP for up to three allies,
 including herself. Choose a slot to see the gain for each target.
 A level 3 cast gives 10 HP to an ally without Aid, or another 5 HP to
