@@ -386,9 +386,10 @@ export function HelpPanel({
           <dd>Check keys and adventure items with B, or review gear and ammunition with K.</dd>
           <dt>M · Travel / J · Journal</dt>
           <dd>
-            Open known places or review your journal. Press the same key to close. These shortcuts
-            also work from Inventory, Equipment and Nearby. Each panel shortcut stops walking and
-            frees the mouse. Click the scene to resume continuous mouse look.
+            Open known places or review your journal. Panel shortcuts stop walking, free the mouse
+            and focus the panel. Press Tab to reach its controls. Use the arrow keys or Page Down to
+            scroll. Press the shortcut again to return to the panel button. Click the scene to
+            resume continuous mouse look.
           </dd>
           <dt>I · Inspect surroundings</dt>
           <dd>

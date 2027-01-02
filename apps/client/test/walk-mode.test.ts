@@ -2239,6 +2239,34 @@ it('commits a short stop before returning to the table and restores the accepted
   t.walk.exit();
 });
 
+it.each([true, false])(
+  'keeps focus navigation separate from arrow look, snap %s (#709)',
+  (snap) => {
+    const t = table(false, undefined, false);
+    t.ui.snapTurn.value = snap;
+    let inside = true;
+    Object.assign(t.target, {
+      closest: (selector: string) => (inside && selector === '[data-adventure-panel]' ? {} : null),
+    });
+    const start = t.scene.camera.quaternion.clone();
+    const press = () => {
+      const event = Object.assign(new Event('keydown', { cancelable: true }), {
+        key: 'ArrowRight',
+      });
+      t.target.dispatchEvent(event);
+      t.frames(4);
+      return event.defaultPrevented;
+    };
+    expect(press()).toBe(false);
+    expect(t.scene.camera.quaternion.equals(start)).toBe(true);
+    inside = false;
+    expect(press()).toBe(true);
+    expect(t.scene.camera.quaternion.equals(start)).toBe(false);
+    expect(t.sent).toEqual([]);
+    t.walk.exit();
+  },
+);
+
 it('leaves O available outside combat without releasing the cursor (#706)', () => {
   const t = table(false, undefined, false);
   const exit = vi.fn();

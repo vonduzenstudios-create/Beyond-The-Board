@@ -428,8 +428,31 @@ async function exercise(browser, base) {
   await page.keyboard.press('j');
   await reviews.waitFor({ state: 'visible' });
   await places.waitFor({ state: 'hidden' });
+  const journalPanel = page.getByRole('group', { name: 'Journal panel', exact: true });
+  assert.equal(await journalPanel.evaluate((el) => el === el.ownerDocument.activeElement), true);
+  const panelBearing = (await walking.innerText()).split(' · ')[0];
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Tab');
+  assert.equal(
+    await reviews
+      .getByRole('button', { name: 'Discoveries', exact: true })
+      .evaluate((el) => el === el.ownerDocument.activeElement),
+    true,
+  );
+  await page.keyboard.press('ArrowRight');
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+  assert.equal((await walking.innerText()).split(' · ')[0], panelBearing);
   await page.keyboard.press('j');
   await reviews.waitFor({ state: 'hidden' });
+  assert.equal(
+    await page
+      .locator('.adventure-nav [aria-keyshortcuts="J"]')
+      .evaluate((el) => el === el.ownerDocument.activeElement),
+    true,
+  );
   await walking.waitFor({ state: 'visible' });
   const nearby = page.getByRole('region', { name: 'Known surroundings' });
   await page.keyboard.press('i');
@@ -1074,6 +1097,7 @@ async function exercise(browser, base) {
     'Desktop GPU sample ' + [...gpuStates].join('/') + ', scene calls and triangles,',
     'Prayer of Healing recipients and level,',
     'Table height after reentry,',
+    'Journal keyboard focus and return,',
     'Party and combat Spellbook keyboard shortcuts,',
     'Active turn in Party,',
     'Manual initiative dice and kept face,',

@@ -23,6 +23,7 @@ import {
 import { adventureShortcut, doorAction, heldKeys, movementStatus, type UiState } from '@btb/ui';
 import { rememberControl, type PreferenceStore as WalkStorage } from '../app/desktop-preferences';
 import { Color, Euler, Quaternion, Vector3 } from 'three';
+import { panelNavigationKey } from '../interaction/panel-navigation';
 import type { GameClient } from '../net/game-client';
 import { samePosition, walkPosition } from './walk-position';
 import { Walker, passageClear } from './walker';
@@ -1114,7 +1115,14 @@ export class WalkMode {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (
+      typing(event.target) ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      panelNavigationKey(event)
+    )
+      return;
     const key = event.key.toLowerCase();
     if (key === 'f' && !event.repeat) {
       if (this.walking || this.available()) {

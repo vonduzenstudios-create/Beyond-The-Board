@@ -48,6 +48,7 @@ body {
   pointer-events: auto;
 }
 
+.adventure-page:focus-visible,
 button:focus-visible,
 select:focus-visible,
 input:focus-visible,
