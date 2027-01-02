@@ -384,6 +384,13 @@ export const EncounterViewSchema = z.object({
       hasAttackAlly: z.boolean().optional(),
       blockedAdjacentTargets: z.array(ContentIdSchema).optional(),
       canEscape: z.boolean().optional(),
+      /** Controller only. A preview never asserts that foes can or cannot see you. */
+      hideChecks: z
+        .object({
+          stealth: DiceRequestSchema,
+          primalStealth: DiceRequestSchema.optional(),
+        })
+        .optional(),
       /** The acting controller's available escape rolls. These requests contain no DC or results. */
       escapeChecks: z
         .object({

@@ -583,6 +583,31 @@ export function encounterView(
     loadout &&
     canUsePrimalKnowledge(world, state, turnCreature)
   );
+  // Only inspect the acting character. Revealing whether an enemy
+  // sees them could give away observers outside the party's view.
+  const hideChecks =
+    turn &&
+    turnCreature &&
+    loadout &&
+    !encounter.roll &&
+    !state.attention &&
+    (!turn.actionUsed || (loadout.cunningAction && !turn.bonusUsed))
+      ? {
+          stealth: combatSkillCheck(world, state, turnCreature, 'stealth'),
+          ...(primalKnowledge
+            ? {
+                primalStealth: combatSkillCheck(
+                  world,
+                  state,
+                  turnCreature,
+                  'stealth',
+                  undefined,
+                  true,
+                ),
+              }
+            : {}),
+        }
+      : undefined;
   const escapeChecks =
     turn && turnCreature && canEscape && !turn.actionUsed && !encounter.roll && !state.attention
       ? {
@@ -817,6 +842,7 @@ export function encounterView(
                   hasAttackAlly: hasAttackAlly(world, state, turn.creatureId),
                   ...(blockedAdjacentTargets.length ? { blockedAdjacentTargets } : {}),
                   canEscape,
+                  ...(hideChecks ? { hideChecks } : {}),
                   ...(escapeChecks ? { escapeChecks } : {}),
                   ...(primalKnowledge ? { primalKnowledge: true as const } : {}),
                 }

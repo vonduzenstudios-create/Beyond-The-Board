@@ -2134,6 +2134,70 @@ it.each(['hide', 'escape'] as const)(
     ]);
   },
 );
+it('compares Dexterity and Strength for Hide without spending either action (#758)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((fight) => {
+    const turn = fight.turn!;
+    turn.cunningAction = true;
+    turn.primalKnowledge = true;
+    const provenance = 'srd-5.2.1' as const;
+    turn.hideChecks = {
+      stealth: {
+        purpose: 'ability-check',
+        terms: [
+          { count: 2, sides: 20, keep: { which: 'lowest', count: 1 } },
+          { count: 1, sides: 4 },
+        ],
+        edges: [{ effect: 'disadvantage', label: 'Poisoned', provenance }],
+        modifiers: [{ label: 'Dexterity', value: -1, provenance }],
+      },
+      primalStealth: {
+        purpose: 'ability-check',
+        terms: [
+          { count: 1, sides: 20 },
+          { count: 1, sides: 4 },
+        ],
+        edges: [
+          { effect: 'advantage', label: 'Rage', provenance },
+          { effect: 'disadvantage', label: 'Poisoned', provenance },
+        ],
+        modifiers: [{ label: 'Strength', value: 3, provenance }],
+      },
+    };
+  }, ui);
+  const ordinary =
+    ' · Stealth DC 15 · 2d20 (keep lowest 1) + 1d4 −1 · Guidance d4 · Disadvantage (Poisoned) · Stay out of enemy sight';
+  expect(button('Hide behind cover' + ordinary)).toBeDefined();
+  expect(
+    button(
+      'Hide · Strength (Stealth) · DC 15 · 1d20 + 1d4 +3 · Guidance d4 · Advantage and Disadvantage cancel (Rage, Poisoned) · Stay out of enemy sight',
+    ),
+  ).toBeDefined();
+  await act(() => {
+    const v = ui.view.value!;
+    const turn = v.encounter!.turn!;
+    ui.view.value = {
+      ...v,
+      encounter: {
+        ...v.encounter!,
+        turn: {
+          ...turn,
+          actionUsed: true,
+          primalKnowledge: undefined,
+          hideChecks: { stealth: turn.hideChecks!.stealth },
+        },
+      },
+    };
+  });
+  expect(root.textContent).not.toContain('Hide behind cover');
+  expect(root.textContent).not.toContain('Strength (Stealth)');
+  expect(sent).toEqual([]);
+  await act(() => button('Bonus Hide' + ordinary).click());
+  expect(sent).toMatchObject([
+    { type: 'CombatAction', payload: { action: 'hide', bonus: true, turnId: 45 } },
+  ]);
+});
+
 it('keeps ordinary Hide when Primal Knowledge is absent (#545)', async () => {
   await mountFight(() => {});
   expect(root.textContent).not.toContain('Primal Knowledge');
