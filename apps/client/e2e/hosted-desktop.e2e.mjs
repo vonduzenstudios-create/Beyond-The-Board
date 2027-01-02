@@ -318,7 +318,28 @@ async function exercise(browser, base) {
   assert.equal(await perf.locator('dt:text-is("Dice bodies") + dd').innerText(), '0');
   assert.equal(await perf.locator('dt:text-is("Dice prep") + dd').innerText(), 'Idle');
   const gpuStates = new Set();
+  // Compare the installed pack to same-page decoded GLB response
+  // sizes. No extra request, paths or scene-specific information.
+  const models = await page.evaluate(() => {
+    const entries = globalThis.performance
+      .getEntriesByType('resource')
+      .filter((entry) => new globalThis.URL(entry.name).pathname.endsWith('.glb'));
+    return {
+      count: entries.length,
+      bytes: entries.reduce((sum, entry) => sum + entry.decodedBodySize, 0),
+    };
+  });
+  assert.equal(models.count, 3);
+  assert.ok(models.bytes > 0);
+  const modelSize =
+    models.bytes >= 1048576
+      ? (models.bytes / 1048576).toFixed(2) + ' MiB'
+      : models.bytes >= 1024
+        ? (models.bytes / 1024).toFixed(1) + ' KiB'
+        : models.bytes + ' B';
+  const modelReading = models.count + ' · ' + modelSize;
   async function checkDraw() {
+    assert.equal(await perf.locator('dt:text-is("World models") + dd').innerText(), modelReading);
     const reading = await gpuSample.innerText();
     assert.match(reading, /^(Unavailable|Pending|\d+\.\d{2} ms)$/);
     gpuStates.add(reading.endsWith(' ms') ? 'available' : reading);
@@ -1673,6 +1694,7 @@ async function exercise(browser, base) {
     'Seated table height choices and default restoration,',
     'Combat step costs on ordinary and difficult ground,',
     'Scene objects and actual 3D pixels,',
+    'Loaded world models match Chrome resources ' + modelReading + ',',
     'Perf display rate and desktop caps,',
     'Prone attacker warning and removal,',
     'Guidance Perception draft before and after ending concentration,',

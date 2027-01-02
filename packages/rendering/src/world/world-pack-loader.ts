@@ -33,13 +33,21 @@ export async function loadWorldAssets(
 ): Promise<LoadedWorldPack> {
   const manifest = WorldPackManifestSchema.parse(data);
   const loader = new GLTFLoader();
+  // Count parsed inputs for this pack alone. No second read, resource
+  // timing dependency or retention of individual asset names or buffers.
+  const modelFiles = { count: 0, bytes: 0 };
   const load = async (file: string): Promise<Group> => {
     const asset = await fetcher(urlFor(file), {
       headers,
       ...(headers.Authorization ? { cache: 'no-store' } : {}),
     });
     if (!asset.ok) throw new Error('World asset unavailable');
-    return (await loader.parseAsync(await asset.arrayBuffer(), '')).scene;
+    const buffer = await asset.arrayBuffer();
+    const bytes = buffer.byteLength;
+    const { scene } = await loader.parseAsync(buffer, '');
+    modelFiles.count++;
+    modelFiles.bytes += bytes;
+    return scene;
   };
   const [hall, ...scenes] = await Promise.all([
     load(manifest.hall.file),
@@ -51,7 +59,8 @@ export async function loadWorldAssets(
   ]);
   return {
     manifest,
-    hall: hall,
+    modelFiles,
+    hall,
     scenes: new Map(manifest.scenes.map((scene, index) => [scene.id, scenes[index]!])),
   };
 }

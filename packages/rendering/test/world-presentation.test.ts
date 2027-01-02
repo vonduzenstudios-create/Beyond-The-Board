@@ -415,6 +415,57 @@ describe('world pack presentation (ADR 0034)', () => {
   });
 });
 
+describe('loaded world models (#766)', () => {
+  it('counts each parsed input in this pack only, including additional scene parts', async () => {
+    const { loadWorldAssets } = await import('../src/world/world-pack-loader');
+    // Minimal self-contained glTF. Exercise the actual parser without
+    // reading the published pack or fetching external buffers.
+    const model = JSON.stringify({
+      asset: { version: '2.0' },
+      scene: 0,
+      scenes: [{ nodes: [0] }],
+      nodes: [{}],
+    });
+    const sizes: number[] = [];
+    const fetcher: typeof fetch = () => {
+      const body = model + ' '.repeat(sizes.length);
+      sizes.push(body.length);
+      return Promise.resolve(new Response(body));
+    };
+    const load = (extra: string[]) =>
+      loadWorldAssets(
+        {
+          ...manifest,
+          scenes: manifest.scenes.map((s, i) => (i ? s : { ...s, additionalFiles: extra })),
+        },
+        (name) => name,
+        fetcher,
+      );
+    const first = await load(['left.glb', 'right.glb']);
+    expect(sizes).toHaveLength(5);
+    expect(first.modelFiles).toEqual({ count: 5, bytes: sizes.reduce((sum, n) => sum + n, 0) });
+    const board = new BoardView(createSharedMaterials());
+    const world = new WorldPresentation(first, board);
+    expect(world.modelFiles).toBe(first.modelFiles);
+    world.dispose();
+    board.dispose();
+    const next = await load([]);
+    expect(sizes).toHaveLength(8);
+    expect(next.modelFiles).toEqual({
+      count: 3,
+      bytes: sizes.slice(5).reduce((sum, n) => sum + n, 0),
+    });
+    expect(first.modelFiles?.count).toBe(5);
+    await expect(
+      loadWorldAssets(
+        manifest,
+        (name) => name,
+        () => Promise.resolve(new Response(null, { status: 404 })),
+      ),
+    ).rejects.toThrow('World asset unavailable');
+  });
+});
+
 describe('world pack address', () => {
   it('is served by the game host the client plays on', async () => {
     const { worldPackBase } = await import('../src/world/world-pack-loader');

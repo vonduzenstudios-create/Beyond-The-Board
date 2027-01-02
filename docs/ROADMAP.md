@@ -145,6 +145,8 @@ the six additional class builds used in tests remain separate.
 - **Dice history** (#756). Review each public combat saving throw
   under **Saving throw**, including concentration and repeat saves.
   Find Hide and grapple escape rolls under **Check**.
+- **Desktop Perf** (#766). Check the loaded world model count and
+  combined file size alongside the active scene and renderer readings.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish
