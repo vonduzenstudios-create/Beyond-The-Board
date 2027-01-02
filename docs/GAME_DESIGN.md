@@ -83,6 +83,8 @@ Closing Perf stops the timer.
 **Scene objects** counts objects enabled for the current camera, once
 per object. Some may be behind you, behind a wall or masked by the
 table. One object may also require several draw calls.
+**Draw calls** and **Triangles** include the separate dice pass during
+playback. **Scene objects** counts the main scene only.
 
 **Help → Desktop 3D resolution** adjusts the tabletop and first-person view.
 Choose 75% or 50% to draw fewer pixels. Fine details may look softer. The

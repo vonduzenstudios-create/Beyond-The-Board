@@ -141,13 +141,19 @@ die is never seen to turn. Not measured on a GPU browser or Quest.
   update and render submission time on drawn frames only. The first frame has a CPU
   duration before there is an interval. Subsequent windows include the interval from the
   last draw in the previous window. These measurements omit GPU time and skipped ticks'
-  CPU work. Draw calls, triangles, geometries, textures and programs use the last draw.
+  CPU work. The GPU sample is separate.
+- **Draw calls** and **Triangles** use the last draw. During dice playback
+  they include both the main scene and the separate overlay (#691). The
+  following scene starts a fresh count. Geometry, texture and program
+  counts describe renderer resources at the sample, including resources
+  that may be idle.
 - **3D pixels** reports the canvas drawing buffer in pixels. **Scene objects** counts
   meshes, lines, points and sprites enabled by the visibility hierarchy, the camera's
   layer mask and the materials in the active draw range. Each object counts once,
   including instanced and multi-material meshes. Empty batches are excluded. This
   count precedes frustum culling, portal masking and occlusion. Only the open desktop
-  panel samples the scene, at the monitor's existing refresh interval.
+  panel samples the main scene, at the monitor's existing refresh interval.
+  The separate dice overlay stays out of **Scene objects**.
 - The separate VR panel retains its existing display.
 - Record each new baseline here with the date, device, browser version and scene.
 
