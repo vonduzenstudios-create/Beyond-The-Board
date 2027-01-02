@@ -54,13 +54,45 @@ export function routePrice(
   ].join(' · ');
 }
 
+// Matches the projected departure area in session/combat.ts. Later steps still resolve.
+const RISK_STEPS = 12;
+
+export function disengageOptions(turn: Turn) {
+  if (!turn.yours || turn.disengaged || turn.paralyzed) return '';
+  const regular = !turn.actionUsed,
+    bonus = turn.cunningAction && !turn.bonusUsed;
+  if (!regular && !bonus) return '';
+  return (
+    ' · Avoid with ' +
+    (regular ? (bonus ? 'Disengage or Bonus Disengage' : 'Disengage') : 'Bonus Disengage')
+  );
+}
+
+/** Only for affordable, ordinary routes. A lack of warnings says nothing about later steps. */
+export function boardRiskHint(turn: Turn, cells: readonly GridCell[]) {
+  if (!turn.yours || turn.disengaged || turn.paralyzed) return '';
+  const step = firstRiskStep(turn, cells);
+  const warning = step
+    ? ' · ' +
+      (step === 1 ? 'First step' : 'Step ' + step) +
+      ' may provoke an Opportunity Attack' +
+      disengageOptions(turn)
+    : '';
+  return (
+    warning +
+    (cells.length > RISK_STEPS
+      ? ' · Opportunity Attack preview covers only the first ' + RISK_STEPS + ' squares'
+      : '')
+  );
+}
+
 /** 1-based step number for known exits from reach. A zero is no
  * advisory, not a guarantee. Actual reactions use the host board. */
 export function firstRiskStep(turn: Turn, cells: readonly GridCell[]) {
   if (!turn.yours || turn.disengaged || !cells.length) return 0;
   if (turn.departureRisks?.some((c) => cellsEqual(c, cells[0]!))) return 1;
   if (turn.routeRisks)
-    for (let i = 1; i < Math.min(cells.length, 12); i++) {
+    for (let i = 1; i < Math.min(cells.length, RISK_STEPS); i++) {
       if (
         turn.routeRisks.some(
           (e) => cellsEqual(e.from, cells[i - 1]!) && e.to.some((c) => cellsEqual(c, cells[i]!)),

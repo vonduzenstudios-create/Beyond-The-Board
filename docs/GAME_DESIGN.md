@@ -263,6 +263,11 @@ ground. Hidden opponents and changes along the way can still surprise you.
 Disengage protects ordinary movement for the turn. Tactical Shift, Withdraw
 and Remarkable Athlete protect their own moves.
 
+The board flags longer routes because later steps can still provoke an
+attack. Beside a warning, check whether **Disengage** or **Bonus
+Disengage** is available. Choose it before you move. A warning on its
+own spends nothing.
+
 Hover over **Dodge** or **Disengage**, or type either order to compare
 the effects. **Dodge** costs an action. Until your next turn, it gives
 attackers you can see Disadvantage and gives you Advantage on Dexterity
