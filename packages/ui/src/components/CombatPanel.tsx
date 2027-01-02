@@ -1131,7 +1131,9 @@ export function CombatPanel({
               )}
               {turn.grappling && (
                 <small>
-                  Move to drag your target. Release the grapple to free a hand for weapons.
+                  Move to drag your target. Release the grapple to free a hand for weapons without
+                  spending an action.
+                  {turn.canEscape && ' You are still held if you release your grapple.'}
                 </small>
               )}
               {turn.grappling && (
@@ -1178,7 +1180,12 @@ export function CombatPanel({
                 </>
               )}
               {turn.concentration && (
-                <button type="button" class="chip" onClick={() => tactic('drop-concentration')}>
+                <button
+                  type="button"
+                  class="chip"
+                  title={'End ' + concentrationText(turn) + ' · No action cost'}
+                  onClick={() => tactic('drop-concentration')}
+                >
                   End Concentration
                 </button>
               )}
