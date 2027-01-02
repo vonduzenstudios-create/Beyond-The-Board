@@ -62,13 +62,13 @@ import {
   coverGroups,
   interferesWithRangedAttacks,
   departureRisks,
-  adjacentOpen,
   attackOptions,
   damageText,
   hitPointsOf,
   involvesUnseenFoe,
   isDown,
 } from './combat';
+import { adjacentOpen } from './combat-paths';
 import { effectiveSettings } from './adjudication/common';
 import { disguiseHolds, disguiseOf, shownName } from './disguise';
 import { keyHoldersOf } from './adjudication/consequences';
