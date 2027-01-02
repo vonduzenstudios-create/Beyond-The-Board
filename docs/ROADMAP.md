@@ -72,6 +72,8 @@ the six additional class builds used in tests remain separate.
   and difficult ground in the cellar.
 - **Table height** (#679). Help offers a lower or higher table relative
   to the seated desktop player. The default preserves the original seat.
+  Entering the hall and opening the glass use the same seat, including
+  on Skip (#695).
 - **Roll details** (#682). Expand a shared roll in Dice history to see
   the original faces, kept dice and recorded modifiers. Search by die
   size or check modifier.

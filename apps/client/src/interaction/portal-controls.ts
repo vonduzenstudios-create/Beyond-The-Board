@@ -101,6 +101,15 @@ export class PortalControls {
     return height - this.tableHeight * clamp((height - portal.center[1]) * 0.15, 0, 0.12);
   }
 
+  /** Arrival, the glass reveal and the interactive portal share one local seat. */
+  seatPose(world: WorldPresentation) {
+    const { seat } = world.manifest.hall;
+    return {
+      eye: [seat.eye[0], this.seatedEyeY(world), seat.eye[2]] as const,
+      target: seat.target,
+    };
+  }
+
   private seatTilt(world: WorldPresentation, delta = 0): number {
     // Home at the default height always uses the pack's original framing.
     if (this.tableHeight === 0 && this.seatPitch === 0 && delta === 0) return 0;
@@ -168,7 +177,7 @@ export class PortalControls {
 
   private frame(world: WorldPresentation): void {
     const { camera } = this.scene;
-    const { seat, portal } = world.manifest.hall;
+    const { portal } = world.manifest.hall;
     const [x, y, z] = portal.center;
     this.aspect = camera.aspect;
     Object.assign(camera, this.defaultLens);
@@ -188,7 +197,8 @@ export class PortalControls {
       camera.projectionMatrix.elements[9] = 1 - view.height;
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     } else {
-      camera.position.set(seat.eye[0], this.seatedEyeY(world), seat.eye[2]);
+      const seat = this.seatPose(world);
+      camera.position.set(...seat.eye);
       camera.lookAt(...seat.target);
       camera.fov = clamp((2 * Math.atan(0.78 / camera.aspect)) / DEG, 53, 92);
       camera.updateProjectionMatrix();
