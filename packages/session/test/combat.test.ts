@@ -6745,9 +6745,8 @@ describe('automated approach (review round 1)', () => {
   ])('compares visible ranged approaches · $name (#674)', (scenario) => {
     const adventure = scenario.stairs ? stairArena() : arena();
     const places = adventure.placements as { cell: number[] }[];
-    const col = scenario.stairs ? 9 : 1;
-    places[0]!.cell = [scenario.farther ? 2 : col, 1];
-    places[1]!.cell = [col, 3];
+    places[0]!.cell = scenario.stairs ? [3, 2] : [scenario.farther ? 2 : 1, 1];
+    places[1]!.cell = scenario.stairs ? [9, 2] : [1, 3];
     places[2]!.cell = [scenario.stairs ? 6 : scenario.farther ? 5 : 4, 2];
     places.pop();
     (adventure.encounters as { foes: string[] }[])[0]!.foes = ['rat-1'];
@@ -6782,6 +6781,20 @@ describe('automated approach (review round 1)', () => {
     if (scenario.both) apply(characterId, 'restrained');
     if (scenario.blind) apply('rat-1', 'blinded');
     if (scenario.poisoned) apply('rat-1', 'poisoned');
+    if (scenario.stairs) {
+      // Each firing square is one step away, but the stair blocks the
+      // archer's initial sight of the restrained target.
+      const rat = t.state.creatures['rat-1']!;
+      for (const [id, col] of [
+        ['hero-1', 5],
+        ['hero-2', 7],
+      ] as const) {
+        const target = t.state.creatures[id]!;
+        expect(clearPath(t.session.world, t.state, rat, target, 'sight')).toBe(id === 'hero-1');
+        const from = { ...rat, position: positionForAnchor({ col, row: 2 }, 1) };
+        expect(clearPath(t.session.world, t.state, from, target, 'sight', 10)).toBe(true);
+      }
+    }
     const copy = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
     if (!copy.ok) throw Error(copy.problems.join(', '));
     const result = t.ok(t.player('host', { type: 'EndTurn', payload: { characterId, turnId } }));
@@ -6795,7 +6808,7 @@ describe('automated approach (review round 1)', () => {
           entityId: 'rat-1',
           distanceFeet: 5,
           path: [
-            { col: scenario.stairs ? 7 : scenario.farther ? 4 : 3, row: scenario.cover ? 1 : 2 },
+            { col: scenario.stairs ? 5 : scenario.farther ? 4 : 3, row: scenario.cover ? 1 : 2 },
           ],
         },
       },
