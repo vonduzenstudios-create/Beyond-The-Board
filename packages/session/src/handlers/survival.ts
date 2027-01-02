@@ -1,10 +1,10 @@
-import { healerKitUses, resolveRoll } from '@btb/rules';
+import { healerKitUses } from '@btb/rules';
 import { characterBuild } from '@btb/content';
 import { equippedTemplate, gearOf, gearBusy } from '../gear';
 import { expendedOf, resourceLimitsOf } from '../resources';
 import { clearPath } from '../combat';
 import { combatLoadout } from '../combat-magic';
-import { activity, effectOn, combatSkillCheck, virtualDice } from '../combat-tools';
+import { activity, effectOn, combatSkillCheck, diceOf, virtualDice } from '../combat-tools';
 import { isCreatureVisibleToParty } from '../knowledge';
 import { recoveryHours, rollDeathSave, survivalEvent, survivalOf } from '../survival';
 import { isConscious, hitPointsOf } from '../vitality';
@@ -198,7 +198,12 @@ export const survivalAction: CommandDefinition<'SurvivalAction'> = {
         return accept(...events);
       }
       const request = combatSkillCheck(world, state, actor, 'medicine');
-      const total = resolveRoll(request, virtualDice(state, request, events)).total;
+      const { natural: _face, ...dice } = diceOf(
+        request,
+        virtualDice(state, request, events),
+        'virtual',
+        'player',
+      );
       if (state.encounter)
         events.push(
           activity(state, actor.entityId, 'uses Help to stabilize', {
@@ -210,8 +215,9 @@ export const survivalAction: CommandDefinition<'SurvivalAction'> = {
       events.push(
         survivalEvent(
           target,
-          total >= 10 ? { status: 'stable', hours: recoveryHours(state, events) } : track,
-          'First aid · Medicine ' + total + ' vs DC 10',
+          dice.total >= 10 ? { status: 'stable', hours: recoveryHours(state, events) } : track,
+          'First aid · Medicine ' + dice.total + ' vs DC 10',
+          { kind: 'medicine', rescuerId: actor.entityId, dice },
         ),
       );
       return accept(...events);
@@ -220,7 +226,7 @@ export const survivalAction: CommandDefinition<'SurvivalAction'> = {
       return reject('not-now', 'Death saves happen automatically on your turn.');
     const track = survivalOf(world, actor);
     if (track?.status === 'dying' && p.action === 'death-save') {
-      rollDeathSave(state, actor, track, events);
+      rollDeathSave(state, actor, track, 'player', events);
       return accept(...events);
     }
     if (track?.status === 'stable' && p.action === 'wake')

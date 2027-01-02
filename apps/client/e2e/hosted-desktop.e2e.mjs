@@ -1500,6 +1500,35 @@ async function exercise(browser, base) {
   await localOnly.uncheck();
   await firstVoice.locator('option[value="online"]').waitFor({ state: 'attached' });
   await voice.locator('summary').click();
+  // Use a fresh character after the combat journeys so this roll cannot
+  // affect their initiative. Accept any face, including a natural 20.
+  await startAs(/Nora Flintmantle/, /^Play as Nora/i);
+  await summary.click();
+  assert.equal((await hp.innerText()).trim(), original);
+  await amount.fill(String(current));
+  await tracker.getByRole('button', { name: 'Damage', exact: true }).click();
+  const firstAid = page.getByRole('region', { name: 'First aid' });
+  await firstAid.getByRole('button', { name: 'Roll next death save' }).click();
+  await journal.click();
+  await page.getByRole('button', { name: 'Dice history', exact: true }).click();
+  await types.selectOption('Death save');
+  const death = sharedDice
+    .locator('.event-review__entries > li')
+    .filter({ hasText: 'Death save · Virtual' });
+  const deathLine = (await death.locator('p').innerText()).match(
+    /Death save · d20 (\d+) · (\d+) vs DC 10/,
+  );
+  assert.ok(deathLine);
+  const face = Number(deathLine[1]);
+  assert.ok(face >= 1 && face <= 20);
+  assert.equal(deathLine[1], deathLine[2]);
+  await death.getByText('Roll details', { exact: true }).click();
+  assert.deepEqual(await death.locator('dd').allInnerTexts(), [
+    'd20 · ' + face,
+    String(face),
+    '0',
+    String(face),
+  ]);
   assert.deepEqual(errors, []);
   console.info(
     'Desktop controls verified',
@@ -1534,6 +1563,7 @@ async function exercise(browser, base) {
     'Opening subtitles with a separate Dismiss control and keyboard scrolling,',
     'Short Rest invalid entries, capped manual healing and remaining Hit Dice,',
     'Dice history shows a manual Hit Die of 7, Constitution +2, roll total 9 and 2 HP restored,',
+    'First aid death save matches its d20 and total in Dice history,',
     'Long Rest conflict, typed training warning, expiring temporary HP and recovered die,',
     'Cleric and Wizard spell save DC in Spellbook, group and typed area previews,',
     'Ava replacing Bless with a Bane draft without carrying her bonus onto a foe,',

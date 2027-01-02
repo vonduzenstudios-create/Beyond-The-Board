@@ -1559,6 +1559,10 @@ export function combatLogText(item: CombatItem, nameOf: (id: string) => string):
       return `${nameOf(item.attackerId)} attacks ${nameOf(item.targetId)} with ${item.attackName}${edge}: ${diceText(item.dice)}${ac}${cover}, ${result}`;
     }
     case 'combat-action':
+      if (item.rollKind === 'medicine' && item.targetId)
+        return (
+          nameOf(item.creatureId) + ' helps ' + nameOf(item.targetId) + ' · ' + item.label + '.'
+        );
       return (
         nameOf(item.creatureId) +
         ' ' +

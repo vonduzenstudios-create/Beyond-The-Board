@@ -652,8 +652,8 @@ progress. Between fights the **Objectives & progress** drawer remains
 available for a quick check.
 
 Every player can open **Journal → Dice history** to find recent public
-checks, initiative, attacks, damage and healing results. Filter by roll type
-or search for a name, number, Manual, Virtual or Automatic. One roll can
+checks, initiative, attacks, damage, healing and death saves. Filter
+by roll type or search for a name, number, Manual, Virtual or Automatic. One roll can
 have several damage entries when it affects multiple targets. Private rolls
 stay out of the list. Reconnecting replaces the list with results retained
 in your current view.
@@ -716,6 +716,13 @@ A dying character’s initiative row shows successful and failed death saves.
 The session rolls at the start of that character’s turn. Three successes
 mean the character is stable. Three failures mean death. If the fight ends
 first, the controlling player can roll each remaining save in **First aid**.
+
+Open **Journal → Dice history → Death save** to find each new
+**Automatic** save in initiative or **Virtual** save you requested.
+Compare the d20 with the total under **Roll details**. A natural 20
+restores 1 HP. A natural 1 counts as two failures. For first aid,
+choose **Check** and search for **Medicine** to see who helped whom.
+Kit uses, stabilization spells and recovery time have no check to list.
 
 Nora starts with a Healer’s Kit. When an ally is dying within reach, open
 **First aid**. Spend a kit use for guaranteed stabilization or try a DC 10

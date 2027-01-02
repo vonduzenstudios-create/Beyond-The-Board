@@ -605,6 +605,83 @@ it('shows recorded weapon sets, adjustments and extras without guessing from the
   }
 });
 
+it('separates automatic death saves from the rescuer’s Medicine check (#744)', async () => {
+  const ui = createUiState();
+  const play = createPlayModel({ ui, submit: () => {}, hostNow: () => 0 });
+  const host = document.createElement('div');
+  const dice = {
+    initiatedBy: 'player',
+    method: 'virtual',
+    rawDice: [{ sides: 20, value: 11 }],
+    kept: [11],
+    modifierTotal: 2,
+    total: 13,
+  };
+  const patient = {
+    kind: 'combat-action',
+    creatureId: 'a',
+    label: 'Death save · d20 11 · 9 vs DC 10',
+  };
+  const medicine = {
+    kind: 'combat-action',
+    creatureId: 'b',
+    targetId: 'a',
+    rollKind: 'medicine',
+    dice,
+    label: 'First aid · Medicine 13 vs DC 10 · Stable · 1 HP after 3 h',
+  };
+  ui.view.value = {
+    seq: 4,
+    you: { playerId: 'p', characterIds: ['a'] },
+    creatures: [
+      { entityId: 'a', name: 'Scout' },
+      { entityId: 'b', name: 'Medic' },
+    ],
+    objects: [],
+    queue: [],
+    chronicle: [],
+    transcript: [
+      { seq: 1, item: patient },
+      {
+        seq: 2,
+        item: {
+          ...patient,
+          rollKind: 'death-save',
+          dice: { ...dice, initiatedBy: 'system', modifierTotal: -2, total: 9 },
+        },
+      },
+      { seq: 3, item: medicine },
+      { seq: 4, private: true, item: medicine },
+    ],
+  } as unknown as PlayerView;
+  try {
+    await act(() => render(h(EventReview, { log: play.log.value, mode: 'dice' }), host));
+    expect([...host.querySelectorAll('li strong')].map((e) => e.textContent)).toEqual([
+      'Check · Virtual',
+      'Death save · Automatic',
+    ]);
+    expect(host.querySelector('p')?.textContent).toBe(
+      'Medic helps Scout · ' + medicine.label + '.',
+    );
+    expect(host.textContent).not.toContain('healing roll');
+    const filter = host.querySelector<HTMLSelectElement>('select')!;
+    await act(() => {
+      filter.value = 'Death save';
+      filter.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(host.querySelectorAll('li')).toHaveLength(1);
+    expect(host.querySelector('p')?.textContent).toBe('Scout ' + patient.label + '.');
+    expect([...host.querySelectorAll('dd')].map((e) => e.textContent)).toEqual([
+      'd20 · 11',
+      '11',
+      '−2',
+      '9',
+    ]);
+  } finally {
+    render(null, host);
+  }
+});
+
 it('keeps the Hit Die total apart from minimum healing and skips private or legacy entries (#742)', async () => {
   const ui = createUiState();
   const play = createPlayModel({ ui, submit: () => {}, hostNow: () => 0 });
