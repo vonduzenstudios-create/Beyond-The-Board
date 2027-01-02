@@ -1,4 +1,11 @@
-import { combatSpellRule, ENERGY_TYPES, SkillSchema, skillName } from '@btb/rules';
+import {
+  combatSpellRule,
+  COMMAND_WORDS,
+  ENERGY_TYPES,
+  RESISTANCE_TYPES,
+  SkillSchema,
+  skillName,
+} from '@btb/rules';
 import type { PlayerView, CombatSpell } from '@btb/protocol';
 import { landingLabels } from '../view-models/compass';
 import { RestPanel, CompanionPanel } from './Camp';
@@ -823,23 +830,11 @@ function SpellRow({
       : spell.id === 'guidance'
         ? SkillSchema.options
         : spell.kind === 'command'
-          ? ['halt', 'grovel', 'flee', 'approach', 'drop']
+          ? COMMAND_WORDS
           : spell.id === 'protection-from-energy'
             ? ENERGY_TYPES
             : spell.kind === 'resistance'
-              ? [
-                  'piercing',
-                  'bludgeoning',
-                  'slashing',
-                  'acid',
-                  'cold',
-                  'fire',
-                  'lightning',
-                  'necrotic',
-                  'poison',
-                  'radiant',
-                  'thunder',
-                ]
+              ? RESISTANCE_TYPES
               : [];
   const rule = combatSpellRule(spell.id, level, 1);
   const count = rule?.rays ?? rule?.extra;

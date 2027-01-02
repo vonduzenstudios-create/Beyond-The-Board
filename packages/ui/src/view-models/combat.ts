@@ -22,7 +22,9 @@ import {
   spellGroupProblem,
   aidBonus,
   SkillSchema,
+  COMMAND_WORDS,
   ENERGY_TYPES,
+  RESISTANCE_TYPES,
   skillName,
   canManeuverAgainst,
   footprintCells,
@@ -365,6 +367,10 @@ export function foesOnlyArea(spell: CombatSpell, fight: EncounterView) {
   return best;
 }
 
+function spellEffect(detail?: string) {
+  return detail ? ' · ' + detail.charAt(0).toUpperCase() + detail.slice(1) : '';
+}
+
 /** Resolve the selected IDs again on each view. A slot can change or vanish
  * while the Spellbook stays open. Preserve repeated ray and dart assignments. */
 export function groupCastPreview(
@@ -411,11 +417,10 @@ export function groupCastPreview(
       return prefix + name + hint;
     })
     .join(', ');
-  const effect = detail ? ' · ' + detail.charAt(0).toUpperCase() + detail.slice(1) : '';
   // Show the caster's conditions once, then list each ray's target effects.
   const attacker = kind === 'Ray' ? attackerHint(fight) : '';
   return {
-    label: spell.name + effect + ' · Level ' + level + attacker + ' · ' + targets,
+    label: spell.name + spellEffect(detail) + ' · Level ' + level + attacker + ' · ' + targets,
     available,
   };
 }
@@ -853,7 +858,7 @@ function actionOrder(
     (sense === 'blindness' ? 'blinded' : sense ? 'deafened' : undefined) ||
     skill ||
     cure ||
-    /^(?:cast|use) (?:command|resistance|protection from energy) (halt|grovel|approach|flee|drop|acid|bludgeoning|cold|fire|lightning|necrotic|piercing|poison|radiant|slashing|thunder) (?:on|at) /.exec(
+    /^(?:cast|use) (?:command|resistance|protection from energy) ([a-z]+) (?:on|at) /.exec(
       line,
     )?.[1];
   if (detail && !cure && !skill && !sense) line = line.replace(' ' + detail + ' ', ' ');
@@ -938,7 +943,7 @@ function actionOrder(
     return wait('Choose north, south, east or west for ' + spell.name + '.');
   if (spell?.kind === 'teleport')
     return wait('Choose a destination in the Spellbook or say Misty Step to column, row.');
-  if (spell?.kind === 'command' && !detail)
+  if (spell?.kind === 'command' && !COMMAND_WORDS.some((word) => word === detail))
     return wait(
       'Choose Halt, Grovel, Flee, Approach or Drop. Try “I cast Command Halt on slot 2”.',
     );
@@ -946,7 +951,7 @@ function actionOrder(
     return wait(
       'Choose Acid, Cold, Fire, Lightning or Thunder. Try “I cast Protection from Energy fire on myself”.',
     );
-  if (spell?.kind === 'resistance' && !detail)
+  if (spell?.id === 'resistance' && !RESISTANCE_TYPES.some((type) => type === detail))
     return wait('Choose a damage type. Try “I cast Resistance piercing on myself”.');
   const level = spell?.repeat ? spell.slots[0]! : cast?.[4] ? Number(cast[4]) : (spell?.level ?? 0);
   const problem = spell
@@ -963,7 +968,11 @@ function actionOrder(
   const actor = view.creatures.find((c) => c.entityId === turn.creatureId);
   const range = spell?.repeat ? Infinity : (spell?.rangeFeet ?? 5);
   const party = spellSide(spell) === 'party';
-  const label = spell ? spell.name + (level ? ' · Level ' + level : '') : (strike?.[1] ?? 'Help');
+  const label = spell
+    ? spell.name +
+      spellEffect(skill ? skillName(skill) : detail) +
+      (level ? ' · Level ' + level : '')
+    : (strike?.[1] ?? 'Help');
   let choices = fight.combatants.flatMap((c, i): TargetChoice[] => {
     if (c.side !== spellSide(spell) || c.status === 'fled' || (!party && c.status !== 'fighting'))
       return [];
@@ -985,6 +994,9 @@ function actionOrder(
     const maneuverProblem = strike ? sizeProblem(actor, target) : undefined;
     if (spell?.id === 'spare-the-dying' && !spell.targets?.includes(target.entityId)) return [];
     const aid = aidHint(view, spell, target.entityId, level);
+    // With no explicit cure, the host accepts only a single eligible condition.
+    const cures = spell?.cures?.[target.entityId];
+    const impliedCure = !cure && cures?.length === 1 ? cures[0] : undefined;
     return [
       {
         name: target.name,
@@ -998,6 +1010,7 @@ function actionOrder(
         ...(spell
           ? {
               cover:
+                (impliedCure ? ' · Ends ' + impliedCure : undefined) ??
                 aid?.label ??
                 healingHint(view, spell, target.entityId) ??
                 spellTargetHint(fight, spell, level, {
@@ -1023,10 +1036,7 @@ function actionOrder(
                   ? spell.cures
                     ? 'No condition to cure on that target.'
                     : 'Out of range or blocked.'
-                  : spell?.cures &&
-                      (cure
-                        ? !spell.cures[target.entityId]?.includes(cure)
-                        : spell.cures[target.entityId]?.length !== 1)
+                  : spell?.cures && (cure ? !cures?.includes(cure) : !impliedCure)
                     ? 'Choose one condition to cure in the Spellbook.'
                     : undefined),
         command: spell

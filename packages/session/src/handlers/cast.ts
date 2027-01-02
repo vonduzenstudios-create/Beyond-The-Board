@@ -8,7 +8,9 @@ import {
   spellGroupProblem,
   combatSpellRule,
   damageRequest,
+  COMMAND_WORDS,
   ENERGY_TYPES,
+  RESISTANCE_TYPES,
   SkillSchema,
   skillName,
 } from '@btb/rules';
@@ -326,7 +328,7 @@ export function cast(
         continue;
       }
       if (id === 'command') {
-        if (!p.detail || !['halt', 'grovel', 'approach', 'flee', 'drop'].includes(p.detail))
+        if (!p.detail || !COMMAND_WORDS.some((word) => word === p.detail))
           return invalid('Choose a command.');
         const check = save(world, state, current, 'wisdom', dc, events);
         events.push(
@@ -352,23 +354,7 @@ export function cast(
       }
       if (id !== 'resistance' && id !== 'sanctuary' && id !== 'bless' && id !== 'shield-of-faith')
         return invalid('No automatic resolution for this spell.');
-      if (
-        id === 'resistance' &&
-        (!p.detail ||
-          ![
-            'acid',
-            'bludgeoning',
-            'cold',
-            'fire',
-            'lightning',
-            'necrotic',
-            'piercing',
-            'poison',
-            'radiant',
-            'slashing',
-            'thunder',
-          ].includes(p.detail))
-      )
+      if (id === 'resistance' && !RESISTANCE_TYPES.some((type) => type === p.detail))
         return invalid('Choose a damage type.');
       const effect: CombatEffect = {
         ...base,
