@@ -183,6 +183,12 @@ weapon and least cost within this turn's budget, compare the two planned
 firing positions before falling back to target identifier order. Leave the
 selection of more expensive or out-of-budget routes unchanged.
 
+For otherwise tied shots after moving (#674), use the immediate attack
+modifier comparison from each planned firing square. Both targets must be
+visible to the mover before moving and from their respective firing squares.
+The choice of route to each target still uses only cost, sight and cover.
+No movement, reaction, roll or resource use is simulated to break this tie.
+
 A weapon must have a clear path within reach or range from the same pair of
 footprint cells. The host checks this on planned approaches, when authorizing
 an attack and after readied reactions. Checking several possible firing squares

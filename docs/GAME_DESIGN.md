@@ -199,6 +199,10 @@ When two visible targets are equally close and equally protected by
 cover, a foe that can attack either one with the same weapon favors
 a better roll. Dropping Prone can discourage a distant archer, while
 a restrained character may draw an attack from a nearby foe.
+An archer moving into normal range also favors the better roll when
+both shots cost the same movement this turn and face the same cover.
+The archer must see both targets before moving and have each in sight
+from its planned firing square.
 
 **Enemy within 5 ft** warns of Disadvantage on a ranged weapon or spell attack.
 A nearby foe who can see you can interfere even if you aim at someone

@@ -6715,6 +6715,104 @@ describe('automated approach (review round 1)', () => {
       expect(!!hit.payload.halfCover).toBe(!second);
     },
   );
+  it.each([
+    { name: 'prefers Advantage', held: true, second: true, edge: 'advantage' },
+    { name: 'avoids Disadvantage', prone: true, second: true, edge: 'none' },
+    {
+      name: 'evaluates the shot after leaving long range',
+      prone: true,
+      both: true,
+      held: true,
+      second: true,
+      edge: 'advantage',
+    },
+    {
+      name: 'keeps target order after cancellation',
+      both: true,
+      held: true,
+      poisoned: true,
+      edge: 'none',
+    },
+    {
+      name: 'keeps sight ahead of conditions when blind',
+      blind: true,
+      held: true,
+      edge: 'disadvantage',
+    },
+    { name: 'cannot anticipate conditions beyond stairs', stairs: true, held: true, edge: 'none' },
+    { name: 'keeps cover ahead of conditions', cover: true, held: true, edge: 'none' },
+    { name: 'never spends more movement for Advantage', farther: true, held: true, edge: 'none' },
+  ])('compares visible ranged approaches · $name (#674)', (scenario) => {
+    const adventure = scenario.stairs ? stairArena() : arena();
+    const places = adventure.placements as { cell: number[] }[];
+    const col = scenario.stairs ? 9 : 1;
+    places[0]!.cell = [scenario.farther ? 2 : col, 1];
+    places[1]!.cell = [col, 3];
+    places[2]!.cell = [scenario.stairs ? 6 : scenario.farther ? 5 : 4, 2];
+    places.pop();
+    (adventure.encounters as { foes: string[] }[])[0]!.foes = ['rat-1'];
+    if (scenario.cover)
+      (adventure.locations as { map: Record<string, unknown> }[])[0]!.map.halfCover = [
+        [2, 2],
+        [2, 3],
+      ];
+    const bundle = content({
+      adventure,
+      rat: armedRat(10, [{ ...dart, range: { normal: 10, long: 30 } }]),
+    });
+    const t = table(1, bundle);
+    startFight(t);
+    const characterId = 'hero-1',
+      turnId = t.state.encounter!.turn!.turnId;
+    const apply = (targetId: string, condition: 'restrained' | 'blinded' | 'poisoned') =>
+      t.ok(
+        t.player('host', {
+          type: 'SetCombatCondition',
+          payload: { targetId, turnId, condition, active: true },
+        }),
+      );
+    if (scenario.prone)
+      t.ok(
+        t.player('host', {
+          type: 'CombatAction',
+          payload: { characterId, turnId, action: 'drop-prone' },
+        }),
+      );
+    if (scenario.held) apply('hero-2', 'restrained');
+    if (scenario.both) apply(characterId, 'restrained');
+    if (scenario.blind) apply('rat-1', 'blinded');
+    if (scenario.poisoned) apply('rat-1', 'poisoned');
+    const copy = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+    if (!copy.ok) throw Error(copy.problems.join(', '));
+    const result = t.ok(t.player('host', { type: 'EndTurn', payload: { characterId, turnId } }));
+    const events = result.batches.flatMap((b) => b.events.map((e) => e.event));
+    expect(
+      events.filter((e) => e.type === 'CreatureMoved' || e.type === 'AttackRolled'),
+    ).toMatchObject([
+      {
+        type: 'CreatureMoved',
+        payload: {
+          entityId: 'rat-1',
+          distanceFeet: 5,
+          path: [
+            { col: scenario.stairs ? 7 : scenario.farther ? 4 : 3, row: scenario.cover ? 1 : 2 },
+          ],
+        },
+      },
+      {
+        type: 'AttackRolled',
+        payload: {
+          attackerId: 'rat-1',
+          attackId: 'dart',
+          targetId: scenario.second ? 'hero-2' : 'hero-1',
+          edge: scenario.edge,
+        },
+      },
+    ]);
+    for (const batch of result.batches) copy.session.replay(batch);
+    expect(copy.session.getState()).toEqual(t.state);
+  });
+
   it('takes a clear shot now and breaks equal-distance ties by target id', () => {
     const result = firstAttack({ speedFeet: 5, attacks: [jab, dart] });
     expect(result.move).toBeUndefined();
