@@ -63,6 +63,7 @@ import {
   rememberPointerLook,
 } from '../walk/walk-mode';
 import { Arrival } from './arrival';
+import { DesktopGpuTimer } from './desktop-gpu-timer';
 import {
   rememberResolution,
   rememberFrameLimit,
@@ -691,7 +692,6 @@ export async function bootstrap({
   };
   const togglePerf = (): void => {
     ui.perfVisible.value = !ui.perfVisible.value;
-    if (!ui.perfVisible.value) ui.perf.value = undefined;
   };
   new KeyboardShortcuts({
     board: (intent) => {
@@ -940,11 +940,21 @@ export async function bootstrap({
   effect(resize);
 
   const perf = new PerfMonitor();
+  const gpu = new DesktopGpuTimer(renderer.getContext());
+  const clearGpu = () => {
+    gpu.reset();
+    ui.perf.value = undefined;
+  };
+  canvas.addEventListener('webglcontextlost', clearGpu);
+  effect(() => {
+    if (!ui.perfVisible.value || !desktop()) clearGpu();
+  });
   let drawnLayers = scene.camera.layers.mask;
   perf.subscribe((snapshot) => {
     if (ui.perfVisible.value && desktop() && !snapshot.xrActive) {
       ui.perf.value = {
         ...snapshot,
+        gpuMs: gpu.sample(),
         drawLimit: drawLimit.activeLimit,
         bufferWidth: canvas.width,
         bufferHeight: canvas.height,
@@ -1013,8 +1023,13 @@ export async function bootstrap({
     // camera only once and keep just the layer mask for the sample.
     const camera = glass.camera ?? scene.camera;
     drawnLayers = camera.layers.mask;
-    renderer.render(scene.scene, camera);
-    glass.draw(dt);
+    if (ui.perfVisible.peek() && desktop() && !renderer.xr.isPresenting) gpu.begin();
+    try {
+      renderer.render(scene.scene, camera);
+      glass.draw(dt);
+    } finally {
+      gpu.end();
+    }
     if (gated && gate?.isConnected && enter?.disabled && enter.onclick && scene.worldPresentation) {
       gate.classList.add('hall-ready');
       const model = ui.server.value?.gm;

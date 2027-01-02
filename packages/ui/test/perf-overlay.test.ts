@@ -22,6 +22,7 @@ it('distinguishes the active cap from measured FPS and shows desktop intervals n
         frameMs: 34.25,
         worstFrameMs: 34.5,
         cpuMs: 2.75,
+        gpuMs: drawLimit === 30 ? 'pending' : drawLimit === 60 ? 'unavailable' : 1.875,
         drawCalls: 8,
         triangles: 120,
         geometries: 9,
@@ -43,6 +44,7 @@ it('distinguishes the active cap from measured FPS and shows desktop intervals n
       'Draw calls': '8',
       Worst: '34.5 ms',
       CPU: '2.75 ms',
+      'GPU sample': drawLimit === 30 ? 'Pending' : drawLimit === 60 ? 'Unavailable' : '1.88 ms',
     });
     expect(root.querySelector('.perf--warn')).toBeNull();
   }

@@ -15,6 +15,8 @@ export interface PerfStats {
   readonly frameMs: number;
   readonly worstFrameMs: number;
   readonly cpuMs: number;
+  /** One completed desktop draw, independently of the CPU averaging window. */
+  readonly gpuMs: number | 'pending' | 'unavailable';
   readonly drawCalls: number;
   readonly triangles: number;
   readonly geometries: number;

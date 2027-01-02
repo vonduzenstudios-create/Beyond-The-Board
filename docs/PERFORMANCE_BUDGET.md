@@ -23,6 +23,21 @@ canvas draws a quarter as many pixels. This leaves draw calls and geometry
 unchanged. Record the setting when comparing runs. The pixel count alone
 does not predict a frame rate. The default remains 100%.
 
+## Desktop GPU sample
+
+With desktop Perf open, the client uses the optional WebGL 2
+[elapsed time query](https://registry.khronos.org/webgl/extensions/EXT_disjoint_timer_query_webgl2/)
+for one scene draw and its dice overlay (#690). At most one query is
+outstanding. At each Perf refresh, check availability and discard results
+if the timer was disrupted. A later refresh can report the sample.
+Closing Perf, entering XR or losing the context clears the query.
+
+The result belongs to one sampled draw. CPU time averages updates and
+render submission over the window. Do not add these values or treat the
+GPU sample as frame latency, utilization or a headset measurement.
+Timer fixtures check the query lifecycle and units. The GitHub browser
+accepts pending and unavailable readings as well as measured samples.
+
 ## Movement and spell previews
 
 The board marker tests (#685) measure instance buffer version changes.

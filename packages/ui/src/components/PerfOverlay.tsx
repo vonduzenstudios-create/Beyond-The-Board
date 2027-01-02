@@ -17,6 +17,14 @@ export function PerfOverlay({ ui }: { readonly ui: UiState }) {
           <dd>{stats.worstFrameMs.toFixed(1)} ms</dd>
           <dt>CPU</dt>
           <dd>{stats.cpuMs.toFixed(2)} ms</dd>
+          <dt title="GPU time for one sampled draw, including visible dice">GPU sample</dt>
+          <dd>
+            {typeof stats.gpuMs === 'number'
+              ? stats.gpuMs.toFixed(2) + ' ms'
+              : stats.gpuMs === 'pending'
+                ? 'Pending'
+                : 'Unavailable'}
+          </dd>
           <dt>3D pixels</dt>
           <dd>
             {stats.bufferWidth} × {stats.bufferHeight}

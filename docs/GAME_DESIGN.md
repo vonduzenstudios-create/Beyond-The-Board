@@ -71,6 +71,12 @@ and **Worst** show the average and longest gaps between drawn frames.
 **CPU** averages the work on ticks that drew a frame. Press **F2**
 again to close the panel.
 
+**GPU sample** reports the GPU time for one sampled draw in milliseconds,
+including dice drawn over the scene. **Pending** means the browser has
+yet to return a usable result. **Unavailable** means timing is unsupported
+or could not start. Compare multiple samples at the same resolution.
+Closing Perf stops the timer.
+
 **3D pixels** shows the actual width and height of the drawing buffer.
 **Scene objects** counts objects enabled for the current camera, once
 per object. Some may be behind you, behind a wall or masked by the
