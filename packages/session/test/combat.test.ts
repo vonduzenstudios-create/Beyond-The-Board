@@ -14201,6 +14201,81 @@ describe('SRD rogue combat and actions', () => {
         ?.status,
     ).toBe('down');
   });
+  it('clears the readied weapon and trigger immediately on paralysis (#764)', () => {
+    const { t, payload } = scout();
+    t.ok(
+      t.player('host', {
+        type: 'CombatAction',
+        payload: { ...payload, action: 'ready', detail: 'shortbow' },
+      }),
+    );
+    t.ok(
+      t.player('host', {
+        type: 'SetCombatCondition',
+        payload: {
+          targetId: payload.characterId,
+          turnId: payload.turnId,
+          condition: 'paralyzed',
+          active: true,
+        },
+      }),
+    );
+    const fight = t.session.projectFor('host').encounter!;
+    expect(fight.turn?.ready).toBeFalsy();
+    const conditions = fight.combatants.find(
+      (c) => c.creatureId === payload.characterId,
+    )!.conditions!;
+    expect(conditions).toContain('paralyzed');
+    expect(conditions.some((label) => label.startsWith('Ready ·'))).toBe(false);
+  });
+
+  it.each(['ready', 'ready-counter'] as const)(
+    'keeps the committed %s trigger with the controller through replay and expiry (#764)',
+    (action) => {
+      const { t, payload } = scout();
+      const before = t.state;
+      const result = t.ok(
+        t.player('host', {
+          type: 'CombatAction',
+          payload: { ...payload, action, detail: 'shortbow' },
+        }),
+      );
+      const label =
+        'Ready · ' +
+        findAttack(t.session.world, before.creatures['hero-1']!, 'shortbow', before)!.name +
+        (action === 'ready' ? ' · when a foe enters visible reach' : ' · after a foe attacks you');
+      const conditions = (state: typeof before, seat = 'host') =>
+        encounterView(t.session.world, state, seat).combatants.find(
+          (c) => c.creatureId === 'hero-1',
+        )!.conditions;
+      expect(conditions(t.state)).toContain(label);
+      expect(conditions(t.state, 'guest')).toContain('ready');
+      expect(conditions(t.state, 'guest')).not.toContain(label);
+      const replay = createGameSession(t.session.world, before);
+      for (const batch of result.batches) replay.replay(batch);
+      expect(conditions(replay.getState())).toContain(label);
+      const other = SessionStateSchema.parse(t.state);
+      const encounter = other.encounter!;
+      encounter.turn!.creatureId = 'hero-2';
+      // A later grapple can temporarily occupy the weapon hand. It
+      // doesn’t rewrite the earlier declaration or guarantee a trigger.
+      encounter.effects!.push({
+        kind: 'grapple',
+        creatureId: 'hero-1',
+        targetId: 'rat-1',
+        round: encounter.round,
+      });
+      expect(conditions(other)).toContain(label);
+      encounter.effects = effectsAtTurn(encounter, 'hero-1', encounter.round + 1);
+      expect(conditions(other)).not.toContain(label);
+      t.ok(
+        t.player('host', { type: 'CombatAction', payload: { ...payload, action: 'cancel-ready' } }),
+      );
+      expect(conditions(t.state)).not.toContain(label);
+      expect(t.state.encounter?.turn?.actionUsed).toBe(true);
+    },
+  );
+
   it('spends ammunition when the readied shot fires, never when it is readied', () => {
     const { t, payload, close } = scout();
     close();
@@ -14220,6 +14295,11 @@ describe('SRD rogue combat and actions', () => {
       }),
     );
     expect(left()).toBe(19);
+    const reactor = t.session
+      .projectFor('host')
+      .encounter?.combatants.find((c) => c.creatureId === 'hero-1');
+    expect(reactor?.reactionSpent).toBe(true);
+    expect(reactor?.conditions?.some((c) => c.startsWith('Ready ·'))).toBeFalsy();
   });
   it('counters a provoking attack at the old square before moving, only once', () => {
     const { t, payload, close } = scout();

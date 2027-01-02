@@ -1535,6 +1535,20 @@ it('shows an empty quiver before the player tries to roll', async () => {
   await act(() => button('Spellbook').click());
   await draft('I am shooting the wolf.');
   expect(button('Attack Wolf in slot 2 with Shortbow · No ammo').disabled).toBe(true);
+  await draft('I ready my shortbow.');
+  expect(button('Act').disabled).toBe(true);
+  expect(root.querySelector('.play__intent summary')?.textContent).toContain(
+    'No matching ammunition left.',
+  );
+  await draft('');
+  const bow = Array.from(root.querySelectorAll<HTMLButtonElement>('button[role="radio"]')).find(
+    (b) => b.textContent?.includes('Shortbow'),
+  )!;
+  await act(() => bow.click());
+  expect(button('Ready Shortbow after I’m attacked').disabled).toBe(true);
+  expect(button('Ready Shortbow for a visible approach').title).toContain(
+    'No matching ammunition left.',
+  );
   expect(sent).toEqual([]);
 });
 
@@ -4921,10 +4935,53 @@ it.each([true, false])(
       await draft(text);
       expect(button('Act').disabled).toBe(spent);
       if (spent) expect(root.textContent).toContain('Ready is unavailable until your next turn.');
+      else {
+        const label = root.querySelector('.play__intent summary')?.textContent;
+        expect(label).toContain(
+          'Ready · Dagger · ' +
+            (text.includes('when') ? 'after a foe attacks you' : 'when a foe enters visible reach'),
+        );
+        expect(label).toContain('Action now · Reaction when triggered');
+      }
     }
     expect(sent).toEqual([]);
   },
 );
+it('keeps Ready on the committed weapon across selection changes and cancels without promising a refund (#764)', async () => {
+  const label = 'Ready · Dagger · after a foe attacks you';
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.turn!.ready = true;
+    f.turn!.surged = true;
+    f.combatants[0]!.conditions = [label];
+  }, ui);
+  const bow = Array.from(root.querySelectorAll<HTMLButtonElement>('button[role="radio"]')).find(
+    (b) => b.textContent?.includes('Shortbow'),
+  )!;
+  await act(() => bow.click());
+  expect(bow.getAttribute('aria-checked')).toBe('true');
+  expect(root.querySelector('.combat__row--active')?.textContent).toContain(label);
+  const base = ui.view.value!;
+  const fight = base.encounter!;
+  await act(() => {
+    ui.view.value = {
+      ...base,
+      seq: base.seq + 1,
+      encounter: { ...fight, turn: { ...fight.turn!, actionUsed: true } },
+    };
+  });
+  await draft('I ready my shortbow.');
+  expect(button('Act').disabled).toBe(true);
+  expect(root.querySelector('.play__intent summary')?.textContent).toContain('Action spent.');
+  expect(root.querySelector('.combat__row--active')?.textContent).toContain(label);
+  await draft('I cancel ready.');
+  expect(root.querySelector('.play__intent summary')?.textContent).toContain('No action refunded');
+  await act(() => button('Act').click());
+  expect(sent).toEqual([
+    { type: 'CombatAction', payload: { characterId: 'c0', turnId: 45, action: 'cancel-ready' } },
+  ]);
+});
+
 it('submits turn bound utility, tactical actions, an escape and counter by name, leaving questions alone', async () => {
   const sent = await mountFight((fight) => {
     fight.turn!.canEscape = true;

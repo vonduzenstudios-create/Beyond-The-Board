@@ -583,6 +583,19 @@ readied attack, Shield or Uncanny Dodge can use that Reaction. Once you
 spend it, both Ready actions are unavailable. Typing a Ready command
 also explains the restriction. Other actions keep their usual costs.
 
+Open **More actions** to ready the selected weapon. Choose a foe
+entering visible reach or a foe attacking you as the trigger. You can
+also type **I ready my dagger** or **I ready my dagger when a foe
+attacks me** if you have a dagger. You spend your action immediately.
+The first eligible attack fires automatically. The foe must be visible
+and in reach and you must still be able to use the weapon. Firing uses
+your Reaction and any required ammunition.
+
+Check initiative or **Party** for your readied weapon and trigger.
+Changing the weapon selection leaves the readied attack in place.
+**Cancel Ready** removes it without refunding the action. An unused
+readied attack expires at the start of your next turn.
+
 With **Shield** prepared, type “Enable Shield” or use **Shield · Off**
 in the Spellbook. The switch sets your preference for this encounter.
 It costs nothing to toggle. If +5 AC would prevent a hit, Shield can
@@ -942,6 +955,8 @@ It casts Shield of Faith and compares Armor Class in initiative and Party before
 ending concentration. It then casts Bless and checks Guiding Bolt's
 attack preview before and after ending Bless. It casts Bane and compares
 the Charisma save with the d20, modifier and total in Dice history.
+On Ava’s next turn the browser checks her readied counterattack in
+initiative and Party and confirms cancellation leaves her action spent.
 A third game prepares Burning Hands for Eli.
 The browser applies paralysis to visible foes and compares the warning
 on Burning Hands with the Constitution save on Thunderwave. It also
