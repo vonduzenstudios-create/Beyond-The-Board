@@ -283,7 +283,11 @@ export function PlayPanel({
         </button>
       )}
       {play.rollPrompt.value ? (
-        <RollPanel play={play} prompt={play.rollPrompt.value} />
+        <RollPanel
+          key={play.rollPrompt.value.entryKey}
+          play={play}
+          prompt={play.rollPrompt.value}
+        />
       ) : (
         <ActionEntry play={play} ui={ui} quiet={quiet} fighting={!!view.encounter} />
       )}
@@ -621,7 +625,10 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
   const now = useNow(play, prompt.deadlineAt !== null);
   const left = secondsLeft(prompt.deadlineAt, now);
   const manual = play.rollMethod.value === 'manual';
-  const values = play.manualValues.value;
+  const faces = play.manualValues;
+  const bonus = play.tacticalDie;
+  const values = faces.value;
+  const current = () => play.rollPrompt.peek()?.entryKey === prompt.entryKey;
   const problem = play.manualProblem.value;
   const first = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -683,7 +690,9 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
           <input
             type="checkbox"
             checked={play.useTacticalMind.value}
-            onChange={(e) => play.setTacticalMind(e.currentTarget.checked)}
+            onChange={(e) => {
+              if (current()) play.setTacticalMind(e.currentTarget.checked);
+            }}
           />
           Tactical Mind · Add 1d10 if I fail. Spend one Second Wind only if that turns failure into
           success.
@@ -694,7 +703,7 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
           class="roll__manual"
           onSubmit={(event) => {
             event.preventDefault();
-            play.submitManual();
+            if (current()) play.submitManual();
           }}
         >
           <p class="roll__help">
@@ -745,10 +754,10 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
                     value={value}
                     aria-label={`${group ? group + ', die' : 'Die'} ${number}, a d${sides}`}
                     onInput={(event) => {
-                      const next = [...values];
+                      const next = [...faces.value];
                       while (next.length < prompt.slots.length) next.push('');
                       next[index] = event.currentTarget.value;
-                      play.manualValues.value = next;
+                      faces.value = next;
                     }}
                   />
                 </label>
@@ -762,9 +771,9 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
                   inputMode="numeric"
                   min={1}
                   max={10}
-                  value={play.tacticalDie.value}
+                  value={bonus.value}
                   onInput={(e) => {
-                    play.tacticalDie.value = e.currentTarget.value;
+                    bonus.value = e.currentTarget.value;
                   }}
                 />
               </label>
@@ -779,7 +788,13 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
         </form>
       ) : (
         <div class="roll__methods">
-          <button type="button" class="button roll__button" onClick={play.rollVirtual}>
+          <button
+            type="button"
+            class="button roll__button"
+            onClick={() => {
+              if (current()) play.rollVirtual();
+            }}
+          >
             Roll {prompt.dice}
           </button>
           {play.rollOnGlass.value && (

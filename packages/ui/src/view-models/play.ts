@@ -158,6 +158,8 @@ export interface Target {
 }
 
 export interface RollPrompt {
+  /** Stable across unrelated view updates. Local to the pending roll form. */
+  readonly entryKey: string;
   /** Weapon dice per alternative. Any dice after both sets apply once. */
   readonly savageSetSize?: number;
   readonly greatWeaponFighting?: true;
@@ -1316,9 +1318,6 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
   const chosenTargets = signal<readonly string[] | null>(null);
   const defaultMethod = signal<RollMethod>(deps.preferences?.get() ?? 'virtual');
   const rollMethod = signal<RollMethod>(defaultMethod.value);
-  const manualValues = signal<readonly string[]>([]);
-  const mindFor = signal<string | null>(null),
-    tacticalDie = signal('');
   const chosenRoute = signal<Exclude<Route['kind'], 'combat'> | null>(null);
   const streaming = signal<{ adjudicationId: number; text: string } | null>(null);
   /** The creature this player last spoke to; a reply with no one named continues with them. */
@@ -1406,10 +1405,22 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
   let nameScope: string | undefined;
 
   const rollPrompt = computed<RollPrompt | null>(() => {
+    const current = view();
+    if (!current) return null;
+    const scope = [current.sessionId, current.adventureId, current.you.playerId];
     // A combat roll waiting for you comes first: the fight waits for it (ADR 0035).
-    const combatRoll = view()?.encounter?.roll;
+    const combatRoll = current.encounter?.roll;
     if (combatRoll?.yours) {
       return {
+        entryKey: JSON.stringify([
+          ...scope,
+          'combat',
+          current.encounter?.encounterId,
+          combatRoll.kind,
+          combatRoll.creatureId,
+          combatRoll.rollId,
+          combatRoll.request,
+        ]),
         adjudicationId: combatRoll.rollId,
         combat: { characterId: combatRoll.creatureId, rollId: combatRoll.rollId },
         label: combatRollLabel(combatRoll, view()),
@@ -1427,11 +1438,19 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         deadlineAt: combatRoll.deadlineAt,
       };
     }
-    const adjudication = view()?.adjudication;
+    const adjudication = current.adjudication;
     const roll = adjudication?.roll;
     if (!adjudication || !roll || adjudication.status !== 'awaiting-roll' || !roll.yours)
       return null;
     return {
+      entryKey: JSON.stringify([
+        ...scope,
+        'check',
+        adjudication.actorId,
+        adjudication.adjudicationId,
+        roll.request,
+        !!roll.tacticalMind,
+      ]),
       adjudicationId: adjudication.adjudicationId,
       label: rollLabel(roll),
       ...(roll.tacticalMind ? { tacticalMind: true as const } : {}),
@@ -1445,21 +1464,25 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     };
   });
 
-  const mindKey = () => {
-    const v = view(),
-      p = rollPrompt.value;
-    return v && p?.tacticalMind
-      ? JSON.stringify([v.sessionId, v.adventureId, v.you.playerId, p.adjudicationId])
-      : null;
-  };
-  const useTacticalMind = computed(() => mindFor.value !== null && mindFor.value === mindKey());
+  // A snapshot can replace a roll without a RollRequested event. Derive
+  // one set of fields per request, retaining it while just the view changes.
+  const entryKey = computed(() => rollPrompt.value?.entryKey);
+  const entry = computed(() => ({
+    key: entryKey.value,
+    faces: signal<readonly string[]>([]),
+    tacticalDie: signal(''),
+    mind: signal(false),
+  }));
+  const useTacticalMind = computed(
+    () => !!rollPrompt.value?.tacticalMind && entry.value.mind.value,
+  );
   const throwSlots = computed<readonly DieSides[] | undefined>(() => {
     const slots = rollPrompt.value?.slots;
     return slots && useTacticalMind.value ? [...slots, 10] : slots;
   });
   const setTacticalMind = (active: boolean) => {
-    mindFor.value = active ? mindKey() : null;
-    tacticalDie.value = '';
+    entry.value.mind.value = active && !!rollPrompt.value?.tacticalMind;
+    entry.value.tacticalDie.value = '';
   };
 
   function virtualRoll(submit: PlayDeps['submit']): void {
@@ -1487,7 +1510,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     if (!prompt) return undefined;
     return prompt.slots.map((sides, index) => ({
       sides,
-      value: Number((manualValues.value[index] ?? '').trim() || NaN),
+      value: Number((entry.value.faces.value[index] ?? '').trim() || NaN),
     }));
   };
 
@@ -1499,12 +1522,12 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     const dice = manualDice();
     if (!prompt || !request || !dice) return null;
     if (
-      manualValues.value.length < prompt.slots.length ||
-      manualValues.value.some((v) => v.trim() === '')
+      entry.value.faces.value.length !== prompt.slots.length ||
+      entry.value.faces.value.some((v) => v.trim() === '')
     ) {
       return 'Enter every die.';
     }
-    if (useTacticalMind.value && !/^(?:[1-9]|10)$/.test(tacticalDie.value.trim()))
+    if (useTacticalMind.value && !/^(?:[1-9]|10)$/.test(entry.value.tacticalDie.value.trim()))
       return 'Enter the Tactical Mind d10 (1–10).';
     return manualDiceProblem(request, dice) ?? null;
   });
@@ -1726,10 +1749,14 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     throwSlots,
     rollMethod,
     defaultMethod,
-    manualValues,
+    get manualValues() {
+      return entry.value.faces;
+    },
     useTacticalMind,
     setTacticalMind,
-    tacticalDie,
+    get tacticalDie() {
+      return entry.value.tacticalDie;
+    },
     manualProblem,
     log,
     canSkip,
@@ -1995,6 +2022,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     }),
     submitManual() {
       const prompt = rollPrompt.value;
+      const fields = entry.value;
       const dice = manualDice();
       if (!prompt || !dice || manualProblem.value) return;
       if (prompt.combat) {
@@ -2006,7 +2034,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
             input: { method: 'manual', dice },
           },
         });
-        manualValues.value = [];
+        fields.faces.value = [];
         return;
       }
       deps.submit({
@@ -2014,10 +2042,10 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         payload: {
           adjudicationId: prompt.adjudicationId,
           input: { method: 'manual', dice },
-          ...(useTacticalMind.value ? { tacticalMind: Number(tacticalDie.value) } : {}),
+          ...(useTacticalMind.value ? { tacticalMind: Number(fields.tacticalDie.value) } : {}),
         },
       });
-      manualValues.value = [];
+      fields.faces.value = [];
     },
     setDefaultMethod(method) {
       rollMethod.value = method;
@@ -2032,13 +2060,13 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       draft.value = '';
       partner.value = undefined;
       resetChoices();
-      manualValues.value = [];
+      entry.value.faces.value = [];
     },
     receive(events) {
       for (const event of events) {
         if (event.type === 'RollRequested' || event.type === 'CombatRollRequested') {
           setTacticalMind(false);
-          manualValues.value = [];
+          entry.value.faces.value = [];
           rollMethod.value = defaultMethod.value;
         }
       }

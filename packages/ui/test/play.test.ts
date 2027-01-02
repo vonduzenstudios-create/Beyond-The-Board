@@ -127,6 +127,83 @@ describe('the play view-model', () => {
     });
   });
 
+  it('binds manual faces and Tactical Mind to one projected request, even without roll events (#791)', () => {
+    const first = view({
+      sessionId: 'first',
+      adventureId: 'test',
+      gameMasterId: 'aldric',
+      adjudication: {
+        adjudicationId: 7,
+        actorId: 'hero',
+        status: 'awaiting-roll',
+        roll: {
+          ability: 'charisma',
+          request: ADVANTAGE,
+          deadlineAt: null,
+          yours: true,
+          tacticalMind: true,
+        },
+      } as PlayerView['adjudication'],
+    });
+    const check = first.adjudication!;
+    const roll = check.roll!;
+    const changes: Partial<PlayerView>[] = [
+      { sessionId: 'second' },
+      { adventureId: 'new' },
+      { you: { ...first.you, playerId: 'p2' } },
+      { adjudication: { ...check, adjudicationId: 8 } },
+      { adjudication: { ...check, actorId: 'warden' } },
+      {
+        adjudication: {
+          ...check,
+          roll: { ...roll, request: { ...ADVANTAGE, terms: [{ count: 2, sides: 6 }] } },
+        },
+      },
+      {
+        adjudication: null,
+        encounter: {
+          encounterId: 'enc',
+          combatants: [],
+          roll: {
+            kind: 'initiative',
+            creatureId: 'hero',
+            rollId: 7,
+            yours: true,
+            deadlineAt: null,
+            request: { purpose: 'initiative', terms: [{ count: 2, sides: 20 }], modifiers: [] },
+          },
+        } as unknown as PlayerView['encounter'],
+      },
+    ];
+    for (const change of changes) {
+      const { model, ui, sent } = setup(first);
+      model.rollMethod.value = 'manual';
+      model.setTacticalMind(true);
+      model.tacticalDie.value = '6';
+      const previous = model.manualValues;
+      previous.value = ['2', ''];
+      ui.view.value = {
+        ...first,
+        seq: 2,
+        adjudication: { ...check, roll: { ...roll, deadlineAt: 2500, request: { ...ADVANTAGE } } },
+      };
+      expect(model.manualValues.value).toEqual(['2', '']);
+      expect(model.tacticalDie.value).toBe('6');
+      expect(model.useTacticalMind.value).toBe(true);
+      previous.value = ['2', '5'];
+      expect(model.manualProblem.value).toBeNull();
+      ui.view.value = { ...first, ...change, seq: 3 };
+      expect(model.rollPrompt.value).not.toBeNull();
+      expect(model.manualValues.value).toEqual([]);
+      expect(model.useTacticalMind.value).toBe(false);
+      expect(model.tacticalDie.value).toBe('');
+      previous.value = ['4', '4'];
+      expect(model.manualProblem.value).toBe('Enter every die.');
+      model.submitManual();
+      expect(sent).toEqual([]);
+    }
+  });
+
   it('reserves space for Tactical Mind without changing the check and guards an old throw (#597)', () => {
     const ui = createUiState();
     ui.view.value = view({
