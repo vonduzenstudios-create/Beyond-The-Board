@@ -388,6 +388,52 @@ it('shows the same projected door that E selects and follows changes while stand
   expect(t.sent).toHaveLength(0);
   t.walk.exit();
 });
+it('cannot reverse or redirect a displayed door action between frames (#789)', () => {
+  const t = table(false, undefined, false);
+  const view = t.ui.view.value!;
+  const gate = {
+    id: 'one',
+    name: 'Gate',
+    kind: 'door' as const,
+    description: '',
+    cells: [
+      { col: 1, row: 1 },
+      { col: 1, row: 2 },
+    ],
+    state: 'closed' as const,
+  };
+  const press = () => t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'e' }));
+  t.ui.view.value = { ...view, objects: [gate] };
+  t.frames(1);
+  expect(t.hint.textContent).toContain('E · Open Gate');
+  t.ui.view.value = { ...view, objects: [{ ...gate, state: 'open' }] };
+  press();
+  expect(t.useDoor).not.toHaveBeenCalled();
+  t.frames(1);
+  expect(t.hint.textContent).toContain('E · Close Gate');
+  t.ui.view.value = { ...view, objects: [{ ...gate, id: 'two', state: 'open' }] };
+  press();
+  expect(t.useDoor).not.toHaveBeenCalled();
+  t.frames(1);
+  press();
+  expect(t.useDoor).toHaveBeenCalledExactlyOnceWith('two', 'hero-1');
+  const hero = view.creatures.find((c) => c.entityId === 'hero-1')!;
+  hero.keys = ['one'];
+  t.ui.view.value = { ...view, objects: [{ ...gate, state: 'locked' }] };
+  t.frames(1);
+  expect(t.hint.textContent).toContain('E · Draft unlock');
+  hero.keys = [];
+  press();
+  t.frames(1);
+  press();
+  t.ui.view.value = { ...view, objects: [{ ...gate, use: 'passage', state: 'open' }] };
+  t.frames(1);
+  press();
+  expect(t.useDoor).toHaveBeenCalledTimes(1);
+  expect(t.sent).toHaveLength(0);
+  t.walk.exit();
+});
+
 it('shows the closest eligible conversation partner and clears a departed target', () => {
   const t = table(false, undefined, false);
   const view = t.ui.view.value!;
@@ -404,11 +450,23 @@ it('shows the closest eligible conversation partner and clears a departed target
   t.frames(1);
   expect(t.hint.textContent).toContain('T · Talk to Sentry');
   t.canTalk.mockImplementation((id) => id === 'other');
+  // Eligibility changed even though the projected view is identical.
+  t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 't' }));
+  expect(t.talk).not.toHaveBeenCalled();
   t.frames(1);
   expect(t.hint.textContent).toContain('T · Talk to Trader');
   const press = () => t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 't' }));
   press();
   expect(t.talk).toHaveBeenCalledExactlyOnceWith('other');
+  t.canTalk.mockReturnValue(true);
+  t.ui.view.value = { ...view, creatures: [actor, person('another', 'Trader', 900)] };
+  press();
+  expect(t.talk).toHaveBeenCalledOnce();
+  t.ui.helpOpen.value = true;
+  t.frames(1);
+  t.ui.helpOpen.value = false;
+  press();
+  expect(t.talk).toHaveBeenCalledOnce();
   t.ui.view.value = { ...view, creatures: [actor] };
   t.frames(1);
   expect(t.hint.textContent).not.toContain('Trader');
@@ -474,6 +532,8 @@ it.each(['combat', 'ruling', 'familiar'] as const)(
     expect(t.hint.textContent).not.toContain('Oak gate');
     expect(t.hint.textContent).not.toContain('Talk to Guard');
     if (mode === 'familiar') expect(t.ui.walkFacing.value).toBeUndefined();
+    t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'e' }));
+    expect(t.useDoor).not.toHaveBeenCalled();
     t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 't' }));
     expect(t.talk).not.toHaveBeenCalled();
     t.walk.exit();

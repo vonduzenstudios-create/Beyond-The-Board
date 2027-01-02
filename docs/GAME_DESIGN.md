@@ -946,6 +946,9 @@ Use **E** to open or close it. Locked doors and walk-through passages have
 their own hints. **T** selects the named conversation partner and focuses
 the text box. It leaves the message for you to write and send. Turning or
 moving can change these targets. The play panel still offers other choices.
+If a door opens or someone else steps closer while you press a key,
+check the updated prompt and press again. The shortcut won’t switch
+to a new action or person before showing you the change.
 
 On your combat turn, initiative shows **Face** beside visible combatants
 in your current area. Stop walking and click once to turn toward the

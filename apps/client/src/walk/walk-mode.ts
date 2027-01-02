@@ -425,10 +425,21 @@ export class WalkMode {
     return text;
   }
 
+  // Match the last exploration prompt. A turn or a new projection
+  // can change the nearest choice between a frame and a keydown.
+  private nearbyView: PlayerView | undefined;
+  private shownDoor: string | undefined;
+  private shownAction: string | undefined;
+  private shownPerson: string | undefined;
+
   private nearbyHint(view: PlayerView, grid: GridMap, actor: CreatureView): string {
     if (view.encounter || view.attention || this.sharing || this.sight.hidden) return this.walkHint;
     const door = this.deps.doorsBlocked?.() ? undefined : facingDoor(view.objects, this.walker);
     const person = this.facingPerson(view);
+    this.nearbyView = view;
+    this.shownDoor = undefined;
+    this.shownAction = undefined;
+    this.shownPerson = person?.entityId;
     const cached = this.stairHint;
     if (cached?.view !== view || cached.grid !== grid || cached.id !== actor.entityId) {
       const approach = stairApproach(view, grid, actor);
@@ -453,7 +464,11 @@ export class WalkMode {
       if (door.use === 'passage') action = 'Walk through ' + door.name;
       else if (door.state === 'locked' && !heldKeys(view, this.characterId).includes(door.id))
         action = door.name + ' · Locked';
-      else action = 'E · ' + doorAction(view, this.characterId, door);
+      else {
+        this.shownDoor = door.id;
+        this.shownAction = doorAction(view, this.characterId, door);
+        action = 'E · ' + this.shownAction;
+      }
     }
     const talk = person ? 'T · Talk to ' + person.name : '';
     return [
@@ -609,6 +624,7 @@ export class WalkMode {
 
   update(dt: number): void {
     if (!this.walking) return;
+    this.nearbyView = undefined;
     const { scene, ui } = this.deps;
     const world = scene.worldPresentation;
     const view = ui.view.value;
@@ -990,6 +1006,7 @@ export class WalkMode {
   }
 
   private resetStep(): void {
+    this.nearbyView = undefined;
     this.departure = undefined;
     this.passage = undefined;
     this.cancelStep?.();
@@ -1239,34 +1256,45 @@ export class WalkMode {
       );
       return;
     }
-    if (this.sharing && (key === 'e' || key === 't')) {
+    if (key === 'e' || key === 't') {
+      if (event.isComposing || event.defaultPrevented) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      return;
-    }
-    if (key === 't' && this.deps.talk) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (event.repeat || this.deps.ui.helpOpen.value) return;
       const view = this.deps.ui.view.value;
-      const npc = view && this.facingPerson(view);
-      if (!npc) this.deps.ui.notify('Face someone nearby to talk.');
-      else {
-        this.clearInput();
-        this.releaseMouse();
-        this.deps.talk(npc.entityId);
+      if (
+        event.repeat ||
+        this.sharing ||
+        this.sight.hidden ||
+        this.deps.ui.helpOpen.value ||
+        this.deps.throwing?.() ||
+        !this.characterId ||
+        !view ||
+        view !== this.nearbyView ||
+        view.encounter ||
+        view.attention ||
+        view.pausedByHost
+      )
+        return;
+      if (key === 't') {
+        if (!this.deps.talk) return;
+        const npc = this.facingPerson(view);
+        if (!npc) this.deps.ui.notify('Face someone nearby to talk.');
+        else if (npc.entityId === this.shownPerson) {
+          this.clearInput();
+          this.releaseMouse();
+          this.deps.talk(npc.entityId);
+        }
+        return;
       }
-      return;
-    }
-    if (key === 'e') {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (event.repeat || !this.characterId || this.deps.ui.helpOpen.value) return;
-      const view = this.deps.ui.view.value;
-      const door = view && facingDoor(view.objects, this.walker);
+      if (this.deps.doorsBlocked?.()) return;
+      const door = facingDoor(view.objects, this.walker);
       if (!door) this.deps.ui.notify('Face a nearby door or choose one in the play panel.');
-      else {
-        if (door.state === 'locked' && view && heldKeys(view, this.characterId).includes(door.id)) {
+      else if (
+        door.id === this.shownDoor &&
+        door.use !== 'passage' &&
+        doorAction(view, this.characterId, door) === this.shownAction
+      ) {
+        if (door.state === 'locked') {
           this.clearInput();
           this.releaseMouse();
         }
