@@ -2543,6 +2543,88 @@ it.each(['hide', 'escape'] as const)(
     ]);
   },
 );
+it.each(['hide', 'escape'] as const)(
+  'matches the explicit Primal Knowledge %s choice and drops stale rolls (#813)',
+  async (action) => {
+    const ui = createUiState();
+    const sent = await mountFight((f) => {
+      const turn = f.turn!;
+      turn.primalKnowledge = true;
+      turn.canEscape = true;
+      const request = (value: number) => ({
+        purpose: 'ability-check' as const,
+        terms: [{ count: 1, sides: 20 as const }],
+        edges: [],
+        modifiers: [{ label: 'Ability', value, provenance: 'srd-5.2.1' as const }],
+      });
+      turn.hideChecks = { stealth: request(-1), primalStealth: request(4) };
+      turn.escapeChecks = {
+        athletics: request(3),
+        acrobatics: request(-1),
+        primalAcrobatics: request(6),
+      };
+    }, ui);
+    const summary = () => root.querySelector('.play__intent summary')?.textContent;
+    const line =
+      action === 'hide'
+        ? 'I hide with Primal Knowledge.'
+        : 'I escape the grapple with Primal Knowledge.';
+    const name =
+      action === 'hide'
+        ? 'Hide · Strength (Stealth) · DC 15 · 1d20 +4 · Stay out of enemy sight'
+        : 'Escape · Strength (Acrobatics) · 1d20 +6';
+    const original = ui.view.value!;
+    const update = async (
+      props: Partial<NonNullable<NonNullable<PlayerView['encounter']>['turn']>>,
+    ) =>
+      act(() => {
+        ui.view.value = {
+          ...original,
+          encounter: { ...original.encounter!, turn: { ...original.encounter!.turn!, ...props } },
+        };
+      });
+    for (const text of [
+      'Can I hide with Primal Knowledge?',
+      'I hide with Primal Knowledge if the door opens.',
+      'I escape the grapple using Primal Knowledge and attack.',
+    ]) {
+      expect(combatOrder(text, original)?.command).toBeUndefined();
+    }
+    await draft('Bonus Hide with Primal Knowledge');
+    expect(summary()).toContain('This Primal Knowledge shortcut uses an action.');
+    expect(button('Act').disabled).toBe(true);
+    await draft(action === 'hide' ? 'I hide.' : 'I escape the grapple with Acrobatics.');
+    expect(summary()).toContain('1d20 −1');
+    await draft(line);
+    expect(summary()).toBe('Action · ' + button(name).textContent);
+    expect(button('Act').disabled).toBe(false);
+    await update({ primalKnowledge: undefined });
+    expect(summary()).toContain('Primal Knowledge requires');
+    expect(button('Act').disabled).toBe(true);
+    await update({ actionUsed: true });
+    expect(summary()).toContain('Action spent.');
+    await update({ hideChecks: undefined, escapeChecks: undefined });
+    expect(summary()).toContain('check unavailable');
+    expect(button('Act').disabled).toBe(true);
+    await update({});
+    expect(summary()).toBe('Action · ' + name);
+    expect(sent).toEqual([]);
+    await act(() => button('Act').click());
+    expect(sent).toEqual([
+      {
+        type: 'CombatAction',
+        payload: {
+          turnId: 45,
+          characterId: 'c0',
+          action,
+          primalKnowledge: true,
+          ...(action === 'escape' ? { detail: 'acrobatics' } : {}),
+        },
+      },
+    ]);
+  },
+);
+
 it('compares Dexterity and Strength for Hide without spending either action (#758)', async () => {
   const ui = createUiState();
   const sent = await mountFight((fight) => {

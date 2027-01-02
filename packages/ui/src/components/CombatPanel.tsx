@@ -24,6 +24,7 @@ import {
   movementStatus,
   dashLabel,
   defensePreview,
+  primalCheckOrder,
   standPreview,
   masteryHint,
   masteryName,
@@ -631,18 +632,15 @@ export function CombatPanel({
         },
       });
   };
-  const primalCheck = (action: 'hide' | 'escape') => {
-    if (turn?.primalKnowledge)
-      combat.act({
-        type: 'CombatAction',
-        payload: {
-          characterId: turn.creatureId,
-          turnId: turn.turnId,
-          action,
-          primalKnowledge: true,
-          ...(action === 'escape' ? { detail: 'acrobatics' } : {}),
-        },
-      });
+  const primalButton = (action: 'hide' | 'escape') => {
+    if (!turn?.primalKnowledge) return null;
+    const { name, preview, command } = primalCheckOrder(turn, action);
+    return (
+      <button type="button" class="chip" onClick={() => combat.act(command)}>
+        {name}
+        <RollPreview {...preview} />
+      </button>
+    );
   };
   const unarmedOptions = turn && (!turn.actionUsed || !!turn.extraAttacks) && (
     <>
@@ -1225,16 +1223,8 @@ export function CombatPanel({
                     {turn.primalKnowledge && (
                       <fieldset class="play__chips">
                         <legend>Primal Knowledge · Use Strength during Rage</legend>
-                        <button type="button" class="chip" onClick={() => primalCheck('hide')}>
-                          Hide · Strength (Stealth)
-                          <RollPreview check={turn.hideChecks?.primalStealth} hide="primal" />
-                        </button>
-                        {turn.canEscape && (
-                          <button type="button" class="chip" onClick={() => primalCheck('escape')}>
-                            Escape · Strength (Acrobatics)
-                            <RollPreview check={turn.escapeChecks?.primalAcrobatics} />
-                          </button>
-                        )}
+                        {primalButton('hide')}
+                        {turn.canEscape && primalButton('escape')}
                       </fieldset>
                     )}
                     {turn.canEscape &&

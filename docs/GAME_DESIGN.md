@@ -314,6 +314,13 @@ Type **I hide** or **Bonus Hide** to check the same roll before
 pressing **Act**. A spent action leaves Bonus Hide available if you
 have Cunning Action and your Bonus Action is free.
 
+During Rage, a Barbarian with Primal Knowledge can type **I hide with
+Primal Knowledge** or **I escape the grapple with Primal Knowledge**.
+These use an action and the same Strength (Stealth) or Strength
+(Acrobatics) check as the buttons under **More actions**. Check the
+preview before pressing **Act**. Ordinary Hide and Acrobatics still use
+Dexterity during Rage.
+
 If grappled, open **More actions** to compare the Athletics and
 Acrobatics checks to escape. Each button shows the dice, the total
 modifier and any Advantage or Disadvantage. When the two cancel, the

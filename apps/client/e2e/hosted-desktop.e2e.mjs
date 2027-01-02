@@ -1877,6 +1877,12 @@ async function exercise(browser, base) {
   assert.match(await hide.textContent(), /Stay out of enemy sight/);
   const hideSummary = await hide.textContent();
   const actButton = page.locator('.play__send button[type="submit"]');
+  await declaration.fill('I hide with Primal Knowledge.');
+  assert.match(
+    await actionSummary.innerText(),
+    /Primal Knowledge requires the feature and an active Rage/,
+  );
+  assert.ok(await actButton.isDisabled());
   await declaration.fill('Bonus Hide');
   assert.match(await actionSummary.innerText(), /Bonus Hide requires Cunning Action/);
   assert.ok(await actButton.isDisabled());
@@ -1991,6 +1997,7 @@ async function exercise(browser, base) {
     'Bane Charisma save in Dice history matches d20, modifier and DC 13 summary,',
     'Ready weapon and counter trigger in initiative and Party. Cancelling leaves the action spent,',
     'Shield of Faith release preview and unavailable concentration and grapple shortcuts,',
+    'Eli cannot substitute Primal Knowledge for ordinary Hide,',
     'Typed Hide matches the button, recorded Stealth modifier and DC 15. Spent or unavailable choices stay disabled,',
     'Public dice playback starts off and explains shared recovery rolls,',
     'Death save DC, die, modifier and natural outcomes before rolling,',

@@ -809,6 +809,27 @@ export function readyProblem(weapon: AttackOption | undefined, reactionSpent: bo
   return;
 }
 
+/** Exact Strength choices shared by the controls and typed declarations. */
+export function primalCheckOrder(turn: Turn, action: 'hide' | 'escape') {
+  const hide = action === 'hide';
+  return {
+    name: hide ? 'Hide · Strength (Stealth)' : 'Escape · Strength (Acrobatics)',
+    preview: hide
+      ? { check: turn.hideChecks?.primalStealth, hide: 'primal' as const }
+      : { check: turn.escapeChecks?.primalAcrobatics },
+    command: {
+      type: 'CombatAction' as const,
+      payload: {
+        characterId: turn.creatureId,
+        turnId: turn.turnId,
+        action,
+        primalKnowledge: true as const,
+        ...(hide ? {} : { detail: 'acrobatics' }),
+      },
+    },
+  };
+}
+
 function specialOrder(
   line: string,
   view: PlayerView,
@@ -894,20 +915,34 @@ function specialOrder(
     return { ...send('second-wind'), label };
   }
   const escape =
-    /^(?:escape|break free (?:from|of)) (?:the )?grapple(?: (?:with|using) (athletics|acrobatics))?$/.exec(
+    /^(?:escape|break free (?:from|of)) (?:the )?grapple(?: (?:with|using) (athletics|acrobatics|primal knowledge))?$/.exec(
       line,
     );
-  const hide = /^(?:bonus (?:action )?)?hide$/.test(line);
+  const hide = /^(?:bonus (?:action )?)?hide(?: (?:with|using) primal knowledge)?$/.test(line);
   if (escape || hide) {
     if (!turn?.yours || fight.roll) return waitForTurn();
     if (turn.paralyzed) return wait('Paralyzed. You can only end your turn.');
     if (view.attention) return wait('Finish the pending ruling first.');
     const bonus = hide && line.startsWith('bonus');
+    const primal = line.endsWith(' primal knowledge');
+    if (primal && bonus)
+      return wait('This Primal Knowledge shortcut uses an action. Leave out “Bonus” to choose it.');
     if (bonus && !turn.cunningAction) return wait('Bonus Hide requires Cunning Action.');
     if (bonus ? turn.bonusUsed : turn.actionUsed)
       return wait(bonus ? 'Bonus Action spent.' : 'Action spent.');
+    if (escape && !turn.canEscape) return wait('No grapple to escape.');
+    if (primal) {
+      if (!turn.primalKnowledge)
+        return wait('Primal Knowledge requires the feature and an active Rage.');
+      const choice = primalCheckOrder(turn, escape ? 'escape' : 'hide');
+      if (!choice.preview.check) return wait('Primal Knowledge check unavailable.');
+      return {
+        kind: 'combat',
+        label: choice.name + rollPreviewText(choice.preview),
+        command: choice.command,
+      };
+    }
     if (escape) {
-      if (!turn.canEscape) return wait('No grapple to escape.');
       const skill = escape[1];
       if (skill !== 'athletics' && skill !== 'acrobatics')
         return wait('Choose Athletics or Acrobatics to escape.');
