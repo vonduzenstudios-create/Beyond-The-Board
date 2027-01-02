@@ -471,6 +471,59 @@ describe('loaded world models (#766)', () => {
 });
 
 describe('world model ownership (#767)', () => {
+  // A zero-filled position accessor with no external buffer.
+  const model = JSON.stringify({
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    accessors: [{ componentType: 5126, type: 'VEC3', count: 3, min: [0, 0, 0], max: [0, 0, 0] }],
+  });
+  it('releases model parts parsed before and after another file fails (#779)', async () => {
+    let fail!: (value: Response) => void;
+    let finish!: (value: Response) => void;
+    const unavailable = new Promise<Response>((resolve) => {
+      fail = resolve;
+    });
+    const late = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const add = WorldModelResources.prototype.add;
+    const released: string[] = [];
+    const added = vi.spyOn(WorldModelResources.prototype, 'add').mockImplementation(function (
+      this: WorldModelResources,
+      root: Group,
+    ) {
+      const part = root.getObjectByProperty('isMesh', true) as Mesh;
+      if (Array.isArray(part.material)) throw Error('Expected one material');
+      part.geometry.addEventListener('dispose', () => released.push('geometry'));
+      part.material.addEventListener('dispose', () => released.push('material'));
+      add.call(this, root);
+    });
+    try {
+      const result = loadWorldAssets(
+        manifest,
+        (name) => name,
+        (url) => {
+          if (url === 'up.glb') return unavailable;
+          if (url === 'down.glb') return late;
+          return Promise.resolve(new Response(model));
+        },
+      );
+      await vi.waitFor(() => expect(added).toHaveBeenCalledTimes(1));
+      expect(released).toEqual([]);
+      fail(new Response(null, { status: 404 }));
+      await expect(result).rejects.toThrow('World asset unavailable');
+      expect(released).toEqual(['geometry', 'material']);
+      finish(new Response(model));
+      await vi.waitFor(() => expect(added).toHaveBeenCalledTimes(2));
+      expect(released).toEqual(['geometry', 'material', 'geometry', 'material']);
+    } finally {
+      added.mockRestore();
+    }
+  });
+
   it('releases imported meshes on replacement and shutdown, keeping board and seat resources separate', async () => {
     // The dormant perf panel needs a canvas at construction only.
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({}) }) });
@@ -481,17 +534,6 @@ describe('world model ownership (#767)', () => {
       const piece = new Mesh(new BoxGeometry(), materials.lit);
       const pieceDisposed = vi.spyOn(piece.geometry, 'dispose');
       scene.board.mapFrame.add(piece);
-      // A zero-filled position accessor with no external buffer.
-      const model = JSON.stringify({
-        asset: { version: '2.0' },
-        scene: 0,
-        scenes: [{ nodes: [0] }],
-        nodes: [{ mesh: 0 }],
-        meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
-        accessors: [
-          { componentType: 5126, type: 'VEC3', count: 3, min: [0, 0, 0], max: [0, 0, 0] },
-        ],
-      });
       async function install() {
         const pack = await loadWorldAssets(
           manifest,

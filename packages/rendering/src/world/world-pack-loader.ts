@@ -65,6 +65,7 @@ export async function loadWorldAssets(
   const manifest = WorldPackManifestSchema.parse(data);
   const loader = new GLTFLoader();
   const resources = new WorldModelResources();
+  let abandoned = false;
   // Count parsed inputs for this pack alone. No second read, resource
   // timing dependency or retention of individual asset names or buffers.
   const modelFiles = { count: 0, bytes: 0 };
@@ -78,6 +79,8 @@ export async function loadWorldAssets(
     const bytes = buffer.byteLength;
     const { scene } = await loader.parseAsync(buffer, '');
     resources.add(scene);
+    // Promise.all rejects immediately, but another file may still finish parsing.
+    if (abandoned) resources.dispose();
     modelFiles.count++;
     modelFiles.bytes += bytes;
     return scene;
@@ -89,7 +92,11 @@ export async function loadWorldAssets(
         ...(await Promise.all([scene.file, ...(scene.additionalFiles ?? [])].map(load))),
       ),
     ),
-  ]);
+  ]).catch((error: unknown) => {
+    abandoned = true;
+    resources.dispose();
+    throw error;
+  });
   return {
     manifest,
     modelFiles,
