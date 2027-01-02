@@ -335,6 +335,23 @@ export function concentrationText(turn: Turn) {
     : turn.concentration;
 }
 
+/** The toggle sets a preference. The session checks the Reaction and
+ * selects the lowest remaining slot again when an attack would hit. */
+export function shieldHint(fight: EncounterView, spell: CombatSpell) {
+  const level = spell.slots[0];
+  if (!level) return 'No slots left.';
+  const turn = fight.turn;
+  const spent = fight.combatants.find((c) => c.creatureId === turn?.creatureId)?.reactionSpent;
+  return (
+    spell.summary +
+    ' this encounter. Lowest slot now · Level ' +
+    level +
+    '.' +
+    (spent ? ' Reaction spent until your next turn.' : '') +
+    (turn?.slotUsed ? ' A spell slot was already spent this turn.' : '')
+  );
+}
+
 /** Reusing a Spiritual Weapon continues the original concentration. */
 export function replacementHint(turn: Turn, spell: CombatSpell | undefined) {
   return spell?.concentration && !spell.repeat && turn.concentration
@@ -674,14 +691,17 @@ function specialOrder(
   }
   if (Object.hasOwn(simpleActions, line)) return send(simpleActions[line]!);
   if (/^(?:use |cast |enable |disable )shield$/.test(line)) {
-    if (!fight.spells?.some((s) => s.kind === 'shield')) return wait('Shield is not prepared.');
+    if (!turn?.yours || fight.roll) return waitForTurn();
+    const shield = fight.spells?.find((s) => s.kind === 'shield');
+    if (!shield) return wait('Shield is not prepared.');
     const enabling = !line.startsWith('disable');
-    if (!!turn?.shieldAuto === enabling)
+    if (!!turn.shieldAuto === enabling)
       return wait(enabling ? 'Automatic Shield is already enabled.' : 'Automatic Shield is off.');
+    if (enabling && !shield.slots.length) return wait(shieldHint(fight, shield));
     return {
       ...send('shield-auto'),
       label: enabling
-        ? 'Use Shield as a Reaction when it can block a hit'
+        ? 'Enable automatic Shield · ' + shieldHint(fight, shield)
         : 'Disable automatic Shield',
     };
   }

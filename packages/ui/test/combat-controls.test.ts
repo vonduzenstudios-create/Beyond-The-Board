@@ -4362,6 +4362,81 @@ it('keeps a missing material or unavailable cure out of both submit paths', asyn
   expect(button('Lesser Restoration').disabled).toBe(true);
   expect(sent).toEqual([]);
 });
+it('shows the current automatic Shield cost and leaves a spent Reaction available for later turns (#718)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.spells = [
+      {
+        ...f.spells![1]!,
+        id: 'shield',
+        kind: 'shield',
+        name: 'Shield',
+        slots: [2, 3],
+        summary: 'Automatically spend the lowest slot and Reaction when +5 AC blocks a hit',
+      },
+    ];
+    f.combatants[0]!.reactionSpent = true;
+    f.turn!.slotUsed = true;
+  }, ui);
+  await act(() => button('Spellbook').click());
+  const off = button('Shield · Off');
+  const info = off.closest('.combat__weapon')!.querySelector('small')!.textContent;
+  expect(info).toContain('Lowest slot now · Level 2');
+  expect(info).toContain('Reaction spent until your next turn');
+  expect(info).toContain('A spell slot was already spent this turn');
+  await draft('Enable Shield');
+  expect(root.querySelector('.play__intent summary')!.textContent).toContain(info);
+  const view = ui.view.value!;
+  const fight = view.encounter!;
+  const order = (line: string) => combatOrder(line, ui.view.value!);
+  const cmd = order('Cast Shield')?.command;
+  expect(cmd).toMatchObject({ payload: { action: 'shield-auto', turnId: 45 } });
+  expect(order('Disable Shield')).toEqual({ kind: 'combat', label: 'Automatic Shield is off.' });
+  await act(() => off.click());
+  expect(sent).toEqual([cmd]);
+  const empty = { ...fight, spells: [{ ...fight.spells![0]!, slots: [] }] };
+  await act(() => {
+    ui.view.value = { ...view, encounter: empty };
+    off.click();
+  });
+  expect(sent).toEqual([cmd]);
+  expect(button('Shield · Off').disabled).toBe(true);
+  expect(order('Enable Shield')).toEqual({ kind: 'combat', label: 'No slots left.' });
+  const active = { ...empty, turn: { ...fight.turn!, shieldAuto: true } };
+  await act(() => {
+    ui.view.value = { ...view, encounter: active };
+  });
+  expect(order('Enable Shield')).toEqual({
+    kind: 'combat',
+    label: 'Automatic Shield is already enabled.',
+  });
+  expect(order('Disable Shield')?.command).toEqual(cmd);
+  await act(() => button('Shield · Automatic').click());
+  expect(sent).toEqual([cmd, cmd]);
+  expect(
+    combatOrder('Enable Shield', {
+      ...view,
+      encounter: { ...fight, turn: { ...fight.turn!, yours: false } },
+    }),
+  ).toEqual({ kind: 'combat', label: 'Wait for your turn.' });
+  expect(
+    combatOrder('Enable Shield', {
+      ...view,
+      encounter: {
+        ...fight,
+        roll: {
+          kind: 'initiative',
+          creatureId: 'c0',
+          rollId: 124,
+          yours: true,
+          deadlineAt: null,
+          request: { purpose: 'initiative', terms: [{ sides: 20, count: 1 }], modifiers: [] },
+        },
+      },
+    }),
+  ).toEqual({ kind: 'combat', label: 'Finish the pending roll first.' });
+});
+
 it.each([true, false])(
   'gates both Ready buttons and declarations when a Reaction has been spent (%s) (#514)',
   async (spent) => {

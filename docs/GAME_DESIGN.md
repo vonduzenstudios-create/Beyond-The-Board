@@ -500,6 +500,14 @@ readied attack, Shield or Uncanny Dodge can use that Reaction. Once you
 spend it, both Ready actions are unavailable. Typing a Ready command
 also explains the restriction. Other actions keep their usual costs.
 
+With **Shield** prepared, type “Enable Shield” or use **Shield · Off**
+in the Spellbook. The switch sets your preference for this encounter.
+It costs nothing to toggle. If +5 AC would prevent a hit, Shield can
+spend your Reaction and the lowest available spell slot. Check the
+current level and any temporary limits in the Spellbook. The available
+slot can change before an attack arrives. “Disable Shield” turns the
+preference off, even after your last slot is gone.
+
 ## Tactical Mind
 
 From level 2, a Fighter can check **Tactical Mind** on an ability check

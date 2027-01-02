@@ -1170,6 +1170,24 @@ async function exercise(browser, base) {
   const cube = spells.getByRole('group', { name: 'Thunderwave targets' });
   await cube.waitFor();
   assert.doesNotMatch(await cube.innerText(), /Dex save/);
+  const shieldOff = spells.getByRole('button', { name: 'Shield · Off', exact: true });
+  await shieldOff.waitFor();
+  const shieldInfo = await shieldOff.locator('..').locator('small').innerText();
+  assert.match(shieldInfo, /lowest slot and Reaction when \+5 AC blocks a hit/);
+  assert.match(shieldInfo, /Lowest slot now · Level 1/);
+  await declaration.fill('Enable Shield');
+  assert.ok((await actionSummary.innerText()).includes(shieldInfo));
+  await declaration.fill('');
+  await shieldOff.click();
+  const automatic = spells.getByRole('button', { name: 'Shield · Automatic', exact: true });
+  await automatic.waitFor();
+  assert.equal(await automatic.getAttribute('aria-pressed'), 'true');
+  await declaration.fill('Disable Shield');
+  assert.match(await actionSummary.innerText(), /Disable automatic Shield/);
+  await page.locator('.play__send button[type="submit"]').click();
+  await shieldOff.waitFor();
+  assert.equal(await shieldOff.getAttribute('aria-pressed'), 'false');
+  assert.equal(await shieldOff.locator('..').locator('small').innerText(), shieldInfo);
   assert.deepEqual(errors, []);
   console.info(
     'Desktop controls verified',
@@ -1196,6 +1214,7 @@ async function exercise(browser, base) {
     'ordered split rays and undo,',
     'Sacred Flame restrained save preview,',
     'Burning Hands level 2 draft matches cone slots and save warnings, Thunderwave comparison,',
+    'Automatic Shield slot, toggle and typed disable,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',
   );
 }
