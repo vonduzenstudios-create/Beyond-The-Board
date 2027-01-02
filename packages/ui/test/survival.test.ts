@@ -93,6 +93,81 @@ it('offers a cantrip at a distance only to its controller outside initiative (#6
   render(null, root);
 });
 
+it('shows each available First aid roll and keeps the command tied to that seat (#747)', () => {
+  const root = document.createElement('div');
+  const survival = vi.fn();
+  const request = {
+    purpose: 'ability-check',
+    terms: [
+      { count: 2, sides: 20, keep: { count: 1, which: 'lowest' } },
+      { count: 1, sides: 4 },
+    ],
+    modifiers: [
+      { label: 'Wisdom', value: 3 },
+      { label: 'Exhaustion 1', value: -2 },
+    ],
+    edges: [{ label: 'Poisoned', effect: 'disadvantage' }],
+  };
+  const patient = {
+    entityId: 'down',
+    name: 'Scout',
+    controlledBy: 'guest',
+    survival: { status: 'dying', successes: 0, failures: 1 },
+  };
+  const draw = (playerId: string, options: object, inCombat = false) => {
+    const view = {
+      seq: 8,
+      you: { playerId },
+      encounter: inCombat ? {} : null,
+      creatures: [
+        { ...patient, ...options },
+        { entityId: 'a', name: 'Ally' },
+        { entityId: 'b', name: 'Medic' },
+      ],
+    } as unknown as PlayerView;
+    render(h(SurvivalPanel, { view, combat: { survival } }), root);
+  };
+  draw(
+    'host',
+    {
+      rescuers: ['a', 'b'],
+      medicineChecks: [
+        { rescuerId: 'b', request },
+        { rescuerId: 'a', request: { terms: [{ count: 1, sides: 20 }], modifiers: [] } },
+      ],
+    },
+    true,
+  );
+  const buttons = root.querySelectorAll('button');
+  expect(buttons[0]!.textContent).toContain('Ally · Stabilize · Medicine DC 10 · Action · 1d20 +0');
+  expect(buttons[0]!.textContent).not.toContain('Guidance');
+  expect(buttons[1]!.textContent).toContain(
+    '2d20 (keep lowest 1) + 1d4 +1 · Wisdom +3, Exhaustion 1 −2, Guidance d4 · Disadvantage (Poisoned)',
+  );
+  buttons[1]!.click();
+  expect(survival).toHaveBeenLastCalledWith({
+    seq: 8,
+    action: 'stabilize',
+    characterId: 'b',
+    targetId: 'down',
+  });
+  const options = {
+    canResolveSurvival: true,
+    deathSave: {
+      terms: [{ count: 1, sides: 20 }],
+      modifiers: [{ label: 'Exhaustion 1', value: -2 }],
+    },
+  };
+  draw('host', options);
+  expect(root.textContent).not.toContain('DC 10');
+  draw('guest', options);
+  expect(root.textContent).toContain('Roll next death save · DC 10 · 1d20 −2 · Exhaustion 1 −2');
+  expect(root.textContent).toContain('Natural 1 counts as two failures. Natural 20 restores 1 HP.');
+  root.querySelector('button')!.click();
+  expect(survival).toHaveBeenLastCalledWith({ seq: 8, characterId: 'down', action: 'death-save' });
+  render(null, root);
+});
+
 it('sends the projected rescuer and sequence and offers recovery only to the owner', () => {
   const root = document.createElement('div');
   const survival = vi.fn();

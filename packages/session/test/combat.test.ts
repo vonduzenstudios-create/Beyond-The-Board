@@ -666,6 +666,9 @@ describe('one clear path within range (#272)', () => {
       const patient = view.creatures.find((c) => c.entityId === 'hero-2')!;
       expect(patient.survival?.status).toBe('dying');
       expect(patient.rescuers).toEqual(blocked ? undefined : ['hero-1']);
+      expect(patient.medicineChecks?.map((m) => m.rescuerId)).toEqual(
+        blocked ? undefined : ['hero-1'],
+      );
       const before = JSON.parse(JSON.stringify(t.state)) as SessionState;
       const result = t.player('host', {
         type: 'SurvivalAction',
@@ -6098,6 +6101,85 @@ describe('a character at 0 Hit Points (review round 1)', () => {
             failures: face === 1 ? 2 : success ? 0 : 1,
           },
     );
+  });
+
+  it('previews only the legal rescuer’s Medicine request without rolling (#747)', () => {
+    const t = table();
+    startFight(t);
+    t.ok(zero(t));
+    const state = SessionStateSchema.parse(t.state);
+    const actor = state.creatures['hero-1']!;
+    actor.exhaustion = 1;
+    state.encounter!.effects = [
+      {
+        kind: 'guidance',
+        targetId: actor.entityId,
+        creatureId: 'hero-1',
+        round: 1,
+        detail: 'medicine',
+      },
+      { kind: 'poisoned', targetId: actor.entityId, creatureId: 'rat-1', round: 1 },
+    ];
+    const session = createGameSession(t.session.world, state);
+    const patient = (seat: string) =>
+      PlayerViewSchema.parse(session.projectFor(seat)).creatures.find(
+        (c) => c.entityId === 'hero-2',
+      )!;
+    const request = combatSkillCheck(t.session.world, state, actor, 'medicine');
+    expect(request.terms).toMatchObject([
+      { sides: 20, count: 2, keep: { which: 'lowest' } },
+      { sides: 4 },
+    ]);
+    expect(request.modifiers.at(-1)).toMatchObject({ label: 'Exhaustion 1', value: -2 });
+    expect(patient('host').medicineChecks).toEqual([{ rescuerId: 'hero-1', request }]);
+    expect(patient('guest').medicineChecks).toBeUndefined();
+    expect(patient('guest').deathSave).toBeUndefined();
+    expect(session.getState()).toEqual(state);
+    const result = t.ok(
+      session.submit(
+        playerIssuer('host'),
+        {
+          id: 'medicine-preview',
+          type: 'SurvivalAction',
+          payload: {
+            seq: state.lastSeq,
+            characterId: 'hero-1',
+            action: 'stabilize',
+            targetId: 'hero-2',
+          },
+        },
+        t.now,
+      ),
+    );
+    const rolled = result.batches
+      .flatMap((b) => b.events.map((e) => e.event))
+      .find((e) => e.type === 'SurvivalResolved')?.payload.roll;
+    expect(rolled?.dice.rawDice.map((d) => d.sides)).toEqual([20, 20, 4]);
+    expect(rolled?.dice.modifierTotal).toBe(request.modifiers.reduce((sum, m) => sum + m.value, 0));
+    expect(patient('host').medicineChecks).toBeUndefined();
+  });
+
+  it('shows the next death save only to its controller while dying between fights (#747)', () => {
+    const t = table();
+    t.ok(
+      t.player('host', {
+        type: 'SetExhaustion',
+        payload: { characterId: 'hero-2', level: 1, seq: t.state.lastSeq },
+      }),
+    );
+    t.ok(zero(t));
+    const request = (seat: string) =>
+      PlayerViewSchema.parse(t.session.projectFor(seat)).creatures.find(
+        (c) => c.entityId === 'hero-2',
+      )!.deathSave;
+    expect(request('host')).toBeUndefined();
+    expect(request('guest')).toMatchObject({
+      purpose: 'saving-throw',
+      terms: [{ sides: 20, count: 1 }],
+      modifiers: [{ label: 'Exhaustion 1', value: -2 }],
+    });
+    t.ok(zero(t, 0));
+    expect(request('guest')).toBeUndefined();
   });
 
   it('gives only an adjacent authorized rescuer the Help action and preserves its cost', () => {

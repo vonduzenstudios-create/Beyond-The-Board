@@ -1508,7 +1508,13 @@ async function exercise(browser, base) {
   await amount.fill(String(current));
   await tracker.getByRole('button', { name: 'Damage', exact: true }).click();
   const firstAid = page.getByRole('region', { name: 'First aid' });
-  await firstAid.getByRole('button', { name: 'Roll next death save' }).click();
+  const nextSave = firstAid.getByRole('button', { name: /Roll next death save/ });
+  assert.equal((await nextSave.innerText()).trim(), 'Roll next death save · DC 10 · 1d20 +0');
+  assert.match(
+    await firstAid.innerText(),
+    /Natural 1 counts as two failures\. Natural 20 restores 1 HP\./,
+  );
+  await nextSave.click();
   await journal.click();
   await page.getByRole('button', { name: 'Dice history', exact: true }).click();
   await types.selectOption('Death save');
@@ -1564,6 +1570,7 @@ async function exercise(browser, base) {
     'Short Rest invalid entries, capped manual healing and remaining Hit Dice,',
     'Dice history shows a manual Hit Die of 7, Constitution +2, roll total 9 and 2 HP restored,',
     'First aid death save matches its d20 and total in Dice history,',
+    'Death save DC, die, modifier and natural outcomes before rolling,',
     'Long Rest conflict, typed training warning, expiring temporary HP and recovered die,',
     'Cleric and Wizard spell save DC in Spellbook, group and typed area previews,',
     'Ava replacing Bless with a Bane draft without carrying her bonus onto a foe,',

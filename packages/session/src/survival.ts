@@ -50,6 +50,14 @@ export function survivalEvent(
   };
 }
 
+/** Previewing this request must not advance the random state. */
+export function deathSaveRequest(state: SessionState, targetId: string) {
+  return attackOrSaveModifiers(state, targetId, {
+    ...attackRequest([]),
+    purpose: 'saving-throw',
+  });
+}
+
 /** Roll once on passing this initiative slot. A natural 20 also restores the turn. */
 export function rollDeathSave(
   state: SessionState,
@@ -58,10 +66,7 @@ export function rollDeathSave(
   initiatedBy: 'player' | 'system',
   events: PendingEvent[],
 ) {
-  const request = attackOrSaveModifiers(state, target.entityId, {
-    ...attackRequest([]),
-    purpose: 'saving-throw',
-  });
+  const request = deathSaveRequest(state, target.entityId);
   const raw = virtualDice(state, request, events);
   const { natural: face, ...dice } = diceOf(request, raw, 'virtual', initiatedBy);
   const result = deathSave(track, face, dice.total, () => recoveryHours(state, events));

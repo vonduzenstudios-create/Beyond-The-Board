@@ -716,11 +716,12 @@ A dying character’s initiative row shows successful and failed death saves.
 The session rolls at the start of that character’s turn. Three successes
 mean the character is stable. Three failures mean death. If the fight ends
 first, the controlling player can roll each remaining save in **First aid**.
+Check the DC and your modifier before rolling. A natural 1 counts as
+two failures. A natural 20 restores 1 HP.
 
 Open **Journal → Dice history → Death save** to find each new
 **Automatic** save in initiative or **Virtual** save you requested.
-Compare the d20 with the total under **Roll details**. A natural 20
-restores 1 HP. A natural 1 counts as two failures. For first aid,
+Compare the d20 with the total under **Roll details**. For first aid,
 choose **Check** and search for **Medicine** to see who helped whom.
 Kit uses, stabilization spells and recovery time have no check to list.
 
@@ -728,6 +729,11 @@ Nora starts with a Healer’s Kit. When an ally is dying within reach, open
 **First aid**. Spend a kit use for guaranteed stabilization or try a DC 10
 Medicine check. In combat either choice takes an action. The ally stays at
 zero HP until healed or recovered. Equipment shows the remaining kit uses.
+
+Before choosing **Medicine**, compare your dice with the kit option.
+The number after the dice includes your skill bonus and any Exhaustion
+penalty. Guidance adds its own d4. With Disadvantage, keep the lower
+d20 before adding that d4.
 
 A Thief with a kit can also choose **Fast Hands** to spend a Bonus Action.
 This works even after taking a regular action. Medicine still uses the
