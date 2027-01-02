@@ -9,6 +9,8 @@ export interface Utterance {
   readonly text: string;
   readonly recording?: string;
   readonly voiceId: string | undefined;
+  /** Check the live voice list again, even after a delayed start. */
+  readonly localOnly?: boolean;
   readonly pitch: number;
   readonly rate: number;
   readonly volume: number;
@@ -56,10 +58,20 @@ export function browserEngine(
         pending = setTimeout(() => this.speak(utterance, done, failed), wait);
         return;
       }
-      const spoken = new SpeechSynthesisUtterance(utterance.text);
       const voice = synthesis
         .getVoices()
-        .find((candidate) => (candidate.voiceURI || candidate.name) === utterance.voiceId);
+        .find(
+          (candidate) =>
+            (candidate.voiceURI || candidate.name) === utterance.voiceId &&
+            (!utterance.localOnly || candidate.localService === true),
+        );
+      // Voice identifiers can disappear or be shared with an online
+      // voice. Never leave a stored-only request to the browser default.
+      if (utterance.localOnly && (!utterance.voiceId || !voice)) {
+        failed('unavailable');
+        return;
+      }
+      const spoken = new SpeechSynthesisUtterance(utterance.text);
       if (voice) {
         spoken.voice = voice;
         spoken.lang = voice.lang;

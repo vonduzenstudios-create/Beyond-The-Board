@@ -6,19 +6,17 @@ import type { VoiceModel } from '../view-models/voice';
  */
 export function VoicePanel({ voice }: { readonly voice: VoiceModel }) {
   const availability = voice.availability.value;
-  if (availability === 'checking') return null;
-  if (availability !== 'ready' && availability !== 'recorded') {
+  const settings = voice.settings.value;
+  if (availability === 'checking' && !settings.localOnly) return null;
+  if (availability === 'unsupported') {
     return (
       <aside class="voice voice--off" aria-label="Voice">
         <span class="voice__note">
-          {availability === 'unsupported'
-            ? 'Spoken narration is not supported in this browser. Text only.'
-            : 'No voices are installed on this device for spoken narration. Text only.'}
+          Spoken narration is not supported in this browser. Text only.
         </span>
       </aside>
     );
   }
-  const settings = voice.settings.value;
   const speaking = voice.speaking.value;
   return (
     <aside class="voice" aria-label="Voice">
@@ -59,6 +57,26 @@ export function VoicePanel({ voice }: { readonly voice: VoiceModel }) {
       </div>
       <details class="voice__drawer">
         <summary>Voice settings</summary>
+        <label class="voice__check">
+          <input
+            type="checkbox"
+            checked={settings.localOnly}
+            onChange={(event) => voice.update({ localOnly: event.currentTarget.checked })}
+          />
+          <span>Only voices stored on this device</span>
+        </label>
+        <p class="voice__note">
+          {settings.localOnly
+            ? 'Narration uses recorded lines and voices your browser identifies as local.'
+            : 'Your browser may send narration text to an online voice.'}{' '}
+          Dictate can send audio to a separate browser service.
+        </p>
+        {availability !== 'ready' && (
+          <p class="voice__note" role="status">
+            {availability === 'recorded' ? 'Recorded lines only.' : 'Text only.'} Preview needs an
+            available English voice{settings.localOnly ? ' stored on this device' : ''}.
+          </p>
+        )}
         <label class="voice__field">
           <span>Read additional GM narration</span>
           <input
@@ -67,17 +85,14 @@ export function VoicePanel({ voice }: { readonly voice: VoiceModel }) {
             onChange={(event) => voice.update({ extraNarration: event.currentTarget.checked })}
           />
         </label>
-        {availability === 'recorded' && (
-          <p class="voice__note">
-            Recorded lines only. Install a device voice for other narration.
-          </p>
-        )}
         {availability === 'ready' &&
           voice.speakers.value.map((speaker) => (
             <label key={speaker.key} class="voice__field">
               <span>{speaker.label}</span>
               <select
-                value={settings.voices[speaker.key] ?? ''}
+                value={
+                  voice.voices.value.find((v) => v.id === settings.voices[speaker.key])?.id ?? ''
+                }
                 onChange={(event) => voice.setVoice(speaker.key, event.currentTarget.value || null)}
               >
                 <option value="">
@@ -116,7 +131,12 @@ export function VoicePanel({ voice }: { readonly voice: VoiceModel }) {
           onInput={(volume) => voice.update({ volume })}
         />
         <div class="voice__actions">
-          <button type="button" class="button button--small" onClick={() => voice.preview()}>
+          <button
+            type="button"
+            class="button button--small"
+            disabled={availability !== 'ready'}
+            onClick={() => voice.preview()}
+          >
             Preview
           </button>
           <button
@@ -127,19 +147,6 @@ export function VoicePanel({ voice }: { readonly voice: VoiceModel }) {
             Reset
           </button>
         </div>
-        <label class="voice__check">
-          <input
-            type="checkbox"
-            checked={settings.localOnly}
-            onChange={(event) => voice.update({ localOnly: event.currentTarget.checked })}
-          />
-          <span>Only voices stored on this device</span>
-        </label>
-        <p class="voice__note">
-          The best voices (marked Natural, Neural or Online) are often served over the network by
-          your browser. Each Game Master and character keeps their own pitch and pace; speed and
-          pitch here scale all of them.
-        </p>
       </details>
     </aside>
   );

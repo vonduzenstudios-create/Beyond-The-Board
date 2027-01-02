@@ -1177,6 +1177,25 @@ async function exercise(browser, base) {
   assert.ok(!(await statusLine.innerText()).includes(blessDie));
   // Use only the public controls, including the host's condition editor.
   // Compare the same targets before spending an action or a spell slot.
+  // A controllable voice list in this disposable page. Never invoke
+  // a real device or a network voice, or inspect spoken content.
+  await page.addInitScript(() => {
+    const engine = new globalThis.EventTarget();
+    engine.list = [];
+    engine.used = [];
+    engine.getVoices = () => engine.list;
+    engine.cancel = () => {};
+    engine.resume = () => {};
+    engine.speak = (utterance) => {
+      engine.used.push(utterance.voice?.voiceURI);
+      globalThis.queueMicrotask(() => utterance.onend?.());
+    };
+    Object.defineProperty(globalThis, 'speechSynthesis', { value: engine, configurable: true });
+    Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+      value: class {},
+      configurable: true,
+    });
+  });
   await startAs(/Eli Vale/, /^Play as Eli/i);
   await restToggle.click();
   await begin.click();
@@ -1297,6 +1316,47 @@ async function exercise(browser, base) {
   }
   await declaration.fill('');
   assert.equal(await fists.count(), 0);
+  const voice = page.getByRole('complementary', { name: 'Voice', exact: true });
+  await voice.locator('summary').click();
+  const localOnly = voice.getByRole('checkbox', { name: 'Only voices stored on this device' });
+  const previewVoice = voice.getByRole('button', { name: 'Preview', exact: true });
+  const listVoices = (includeLocal) =>
+    page.evaluate((include) => {
+      const synth = globalThis.speechSynthesis;
+      synth.list = [
+        { name: 'Online test', voiceURI: 'online', lang: 'en-US', localService: false },
+      ];
+      if (include)
+        synth.list.push({
+          name: 'Stored test',
+          voiceURI: 'stored',
+          lang: 'en-US',
+          localService: true,
+        });
+      synth.dispatchEvent(new globalThis.Event('voiceschanged'));
+    }, includeLocal);
+  assert.equal(await previewVoice.isDisabled(), true);
+  await listVoices(false);
+  const firstVoice = voice.getByRole('combobox').first();
+  await firstVoice.waitFor();
+  assert.match(await firstVoice.textContent(), /Online test/);
+  await localOnly.check();
+  await firstVoice.waitFor({ state: 'hidden' });
+  assert.equal(await previewVoice.isDisabled(), true);
+  assert.match(
+    await voice.innerText(),
+    /Preview needs an available English voice stored on this device/,
+  );
+  await listVoices(true);
+  await firstVoice.waitFor();
+  assert.match(await firstVoice.textContent(), /Stored test/);
+  assert.doesNotMatch(await firstVoice.textContent(), /Online test/);
+  await previewVoice.click();
+  await page.waitForFunction(() => globalThis.speechSynthesis.used.at(-1) === 'stored');
+  assert.equal(await voice.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true);
+  await localOnly.uncheck();
+  await firstVoice.locator('option[value="online"]').waitFor({ state: 'attached' });
+  await voice.locator('summary').click();
   assert.deepEqual(errors, []);
   console.info(
     'Desktop controls verified',
@@ -1326,6 +1386,7 @@ async function exercise(browser, base) {
     'Automatic Shield slot, toggle and typed disable,',
     'Unarmed Strike reach and target matching in initiative,',
     'Dictation callback isolation on edit and host pause without microphone access,',
+    'Stored-only voice selection, unavailable preview and a changing synthetic voice list,',
     'Bless die in initiative, Spellbook and typed Guiding Bolt before and after ending concentration,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',
   );

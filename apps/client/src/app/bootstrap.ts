@@ -169,7 +169,7 @@ export async function bootstrap({
   rememberPointerLook(ui);
   const content = loadBundledContent(preview ? [preview.adventure] : []);
 
-  // Spoken narration (interim playtesting aid, ADR 0022): client-side only, never sent anywhere.
+  // ADR 0022. The browser can offer local or online speech services.
   const device = browserEngine();
   const speech = new SpeechDirector(
     {

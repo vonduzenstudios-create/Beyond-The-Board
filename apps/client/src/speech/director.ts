@@ -184,8 +184,9 @@ export class SpeechDirector implements VoiceModel {
     this.change({ ...before, ...patch });
     if (patch.localOnly !== undefined && patch.localOnly !== before.localOnly)
       this.assigned.clear();
-    // Turning speech off applies to what is being said now.
-    if (!this.settings.value.enabled) this.silence();
+    // Cancel pending starts and recording fallbacks carrying the old
+    // voice choice. Replay resolves each job with the new preference.
+    if (!this.settings.value.enabled || (patch.localOnly && !before.localOnly)) this.silence();
   }
 
   setVoice(speakerKey: string, voiceId: string | null): void {
@@ -203,6 +204,7 @@ export class SpeechDirector implements VoiceModel {
   }
 
   preview(speakerKey = 'gm'): void {
+    if (this.availability.value !== 'ready') return;
     const label =
       speakerKey === 'gm'
         ? this.narratorProfile().label
@@ -437,6 +439,7 @@ export class SpeechDirector implements VoiceModel {
   ): {
     recording?: string;
     voiceId: string | undefined;
+    localOnly: boolean;
     pitch: number;
     rate: number;
     volume: number;
@@ -455,6 +458,7 @@ export class SpeechDirector implements VoiceModel {
     return {
       ...(job.recording && !retry ? { recording: job.recording } : {}),
       voiceId: voice?.id,
+      localOnly: settings.localOnly || retry,
       pitch: Math.min(2, Math.max(0.1, profile.pitch * settings.pitch)),
       rate: Math.min(2, Math.max(0.5, (job.recording ? 1 : profile.rate) * settings.rate)),
       volume: settings.volume,

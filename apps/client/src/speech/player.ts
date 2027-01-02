@@ -134,7 +134,7 @@ export class SpeechPlayer {
       // more in a voice stored on the device, rather than losing it.
       this.retried.add(job);
       const again = this.deps.sound(job, true);
-      if (again.voiceId !== tried) {
+      if (again.voiceId && again.voiceId !== tried) {
         clearTimer(this.deps, this.watchdog);
         this.watch(job, again.rate);
         this.deps.engine.speak(

@@ -552,6 +552,16 @@ Action to move it up to 20 ft and strike without spending a second slot.
 The Spellbook and typed preview show the repeat. Leave the level out of
 the order or use the original level.
 
+## Voice settings
+
+Choose **Voice settings → Only voices stored on this device** to
+limit narration to recorded lines and voices your browser reports
+as local. Online voices may send narration text to the browser's
+speech service. Switching to stored voices stops current playback.
+**Replay** uses your new preference. If no English voice qualifies,
+you can still read the text and hear available recordings. **Preview**
+becomes available when an eligible voice appears.
+
 ## Dictating a draft
 
 Choose **Dictate** beside the action box. Your browser may send audio
@@ -807,7 +817,8 @@ the table agrees with first person. It checks the attack warning after
 Nora drops Prone and verifies it clears when she stands. In combat, it opens Journal → Quests,
 compares the number of objectives to the exploration drawer, searches,
 clears the filters and verifies the movement budget stays the same.
-The browser also delivers test phrases to Dictate and checks that
+The browser changes a synthetic voice list to check the stored-only
+setting and Preview. It also delivers test phrases to Dictate and checks that
 editing or pausing cancels pending input. It uses no microphone or
 speech service, so recognition accuracy remains unverified.
 
