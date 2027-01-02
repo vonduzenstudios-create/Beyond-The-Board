@@ -7521,9 +7521,11 @@ describe('a retreat out of sight (review round 2)', () => {
           t.now,
         ),
       );
-      const actions = result.events.filter(
-        ({ event }) => event.type === 'CombatActionTaken' && event.payload.creatureId === 'rat-1',
-      );
+      const actions = result.batches
+        .flatMap((batch) => batch.events)
+        .filter(
+          ({ event }) => event.type === 'CombatActionTaken' && event.payload.creatureId === 'rat-1',
+        );
       expect(actions).toHaveLength(2);
       for (const action of actions) {
         const event = GameEventSchema.parse(action.event);
