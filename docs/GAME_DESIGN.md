@@ -491,6 +491,22 @@ For the same preview in the action summary, type “I cast Misty Step
 to -2, 1” when that square is available. The host checks the destination
 when you cast.
 
+## Short Rest
+
+Choose **Rest → Begin Short Rest**. Confirm the hour at the table
+before finishing. If you are missing HP, you can spend one Hit Die
+at a time. Check the healing beside each die. It includes your
+Constitution modifier, restores at least 1 HP and stops at full HP.
+
+For a virtual roll, leave **Own roll** empty and check the possible
+healing before choosing **Spend**. To use your own die, enter just
+its face. Each die shows the exact healing or tells you which numbers
+it accepts. Clear the field to return to a virtual roll.
+
+Typing “I spend a d10 Hit Die” uses a virtual roll. Choose **Done
+with Hit Dice** when you want to save the rest for later. A Long
+Rest restores spent Hit Dice.
+
 ## Weapon practice
 
 Begin a **Long Rest** and open **Weapon Mastery**. Nora can change one
@@ -806,7 +822,9 @@ on a GitHub-hosted runner. Pull requests exercise the candidate build. After a
 merge to main, CI waits for the [official playtest](https://vonduzenstudios-create.github.io/Beyond-The-Board/)
 to serve the matching entry script. It opens the character sheet, checks the
 active class feature label, Nora’s 120 ft Darkvision, Savage Attacker and Greatsword mastery,
-sets five temporary HP, takes seven damage and heals the two HP lost. During
+sets five temporary HP, takes seven damage and heals the two HP lost.
+It takes two more damage and checks invalid Hit Die entries before
+using a manual 7 to restore the missing HP during a Short Rest. During
 a Long Rest the browser previews Greataxe training, checks the Cleave
 instructions and missing equipment warning, then restores Javelin.
 It changes Nora's Javelin training to Quarterstaff,

@@ -1,4 +1,5 @@
-import { FamiliarSchema, type ExtendedChoice, type PlayerView } from '@btb/protocol';
+import { FamiliarSchema, type Camp, type ExtendedChoice, type PlayerView } from '@btb/protocol';
+import { hitDieHealing } from '@btb/rules';
 import type { CommandOf } from '@btb/protocol';
 type CombatOrder = {
   kind: 'combat';
@@ -89,6 +90,24 @@ export function extendedOrder(line: string, view: PlayerView): CombatOrder | und
   return start({ spellId: 'find-familiar', ritual: !!f?.[1], familiar: familiar.data });
 }
 
+/** Only an empty field requests a virtual roll. Preserve unfinished input for correction. */
+export function hitDiePreview(
+  { constitution, missing }: Pick<NonNullable<Camp['recovery']>, 'constitution' | 'missing'>,
+  die: number,
+  entry = '',
+) {
+  const manual = entry === '' ? undefined : Number(entry);
+  if (manual !== undefined && (!/^\d+$/.test(entry) || manual < 1 || manual > die)) return;
+  const low = hitDieHealing(manual ?? 1, constitution, missing);
+  const high = hitDieHealing(manual ?? die, constitution, missing);
+  const label =
+    (manual === undefined ? 'Virtual roll' : 'Own roll ' + manual) +
+    ' · Restore ' +
+    (low === high ? low : low + '–' + high) +
+    ' HP';
+  return { manual, label };
+}
+
 /** No purchases, rest completion after a cooldown, or target guesses from ambiguous speech. */
 export function campOrder(line: string, view: PlayerView): CombatOrder | undefined {
   const characterId = view.companions?.find((c) => c.turn)?.characterId ?? view.you.characterIds[0];
@@ -115,7 +134,12 @@ export function campOrder(line: string, view: PlayerView): CombatOrder | undefin
         return wait('Pick an available Hit Die in Rest.');
       return {
         kind: 'combat',
-        label: 'Spend 1d' + die + ' to recover HP',
+        label:
+          'Spend 1d' +
+          die +
+          ' · ' +
+          hitDiePreview(info, die)!.label +
+          ' · To enter your own roll, use Rest.',
         command: { type: 'Recover', payload: { ...base, action: 'spend', die } },
       };
     }

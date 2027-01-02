@@ -119,6 +119,14 @@ the six additional class builds used in tests remain separate.
 - **Dictate** (#724). Editing or sending a draft, changing turns or
   pausing cancels pending speech input. The browser check uses test
   callbacks and never requests microphone access.
+- **Voice selection** (#726). Stored-only playback checks the browser's
+  local voice list again before speaking. The browser test simulates
+  changes to that list.
+- **Reading** (#729, #730). Read earlier log entries while new results
+  arrive, then jump to the latest. Scroll long opening captions without
+  losing Dismiss. Repeated playback errors respect dismissal.
+- **Short Rest** (#733). Check virtual healing ranges or enter a face
+  for exact healing. An unfinished entry blocks spending.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish
