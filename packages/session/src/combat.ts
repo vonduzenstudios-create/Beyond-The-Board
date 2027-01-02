@@ -931,6 +931,28 @@ export function involvesUnseenFoe(
   });
 }
 
+/** Resolve visibility at this action's position in the batch. An
+ * automated foe can stand or obey a command before coming into view.
+ * A visible actor can also have an unseen target or effect source. */
+export function combatActionVisibility(
+  world: SessionWorld,
+  state: SessionState,
+  action: Extract<PendingEvent, { type: 'CombatActionTaken' }>,
+): Extract<PendingEvent, { type: 'CombatActionTaken' }> {
+  const p = action.payload;
+  const ids = new Set([p.creatureId]);
+  if (p.targetId) ids.add(p.targetId);
+  if (p.saveSource) ids.add(p.saveSource);
+  for (const effect of [p.effect, ...(p.effects ?? [])]) {
+    if (!effect) continue;
+    ids.add(effect.creatureId);
+    ids.add(effect.targetId);
+  }
+  if (!p.unseen && action.audience.kind !== 'server' && !involvesUnseenFoe(world, state, ...ids))
+    return action;
+  return { type: action.type, payload: { ...p, unseen: true }, audience: { kind: 'server' } };
+}
+
 /** The audience and flag for a combat event about these creatures. */
 function combatAudience(
   world: SessionWorld,

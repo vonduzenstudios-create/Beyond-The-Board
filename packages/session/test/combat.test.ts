@@ -95,6 +95,7 @@ import { applyEvent } from '../src/reducers';
 import { applyPending } from '../src/adjudication/consequences';
 import {
   clearPath,
+  combatActionVisibility,
   pushAway,
   affordable,
   nextTurnEvents,
@@ -7475,6 +7476,138 @@ describe('a retreat out of sight (review round 2)', () => {
       foes: ['rat-1', 'rat-2'],
       retreat: { whenDownAtLeastPercent: 50, toRegion: 'den' },
     }),
+  });
+
+  it.each([true, false])(
+    'checks sight at Command and standing before a foe approaches, unseen %s (#754)',
+    (unseen) => {
+      const t = table(1, bundle);
+      startFight(t);
+      untilTurnOf(t, 'hero-1');
+      const state = SessionStateSchema.parse(t.state);
+      const fight = state.encounter!;
+      const foe = state.creatures['rat-1']!;
+      foe.position = positionForAnchor({ col: unseen ? 8 : 6, row: 2 }, 1, foe.position.y);
+      fight.order = ['hero-1', 'rat-1', 'hero-2', 'rat-2'];
+      fight.effects = [
+        { kind: 'prone', creatureId: 'hero-1', targetId: 'rat-1', round: fight.round },
+        {
+          kind: 'command',
+          creatureId: 'hero-1',
+          targetId: 'rat-1',
+          round: fight.round,
+          detail: 'approach',
+        },
+      ];
+      const make = () =>
+        createGameSession(
+          t.session.world,
+          state,
+          t.session.getEventLog(),
+          t.session.getCommandLedger(),
+        );
+      const session = make();
+      expect(session.projectFor('host').creatures.some((c) => c.entityId === 'rat-1')).toBe(
+        !unseen,
+      );
+      const result = t.ok(
+        session.submit(
+          playerIssuer('host'),
+          {
+            id: 'command-visibility',
+            type: 'EndTurn',
+            payload: { characterId: 'hero-1', turnId: fight.turn!.turnId },
+          },
+          t.now,
+        ),
+      );
+      const actions = result.batches
+        .flatMap((batch) => batch.events)
+        .filter(
+          ({ event }) => event.type === 'CombatActionTaken' && event.payload.creatureId === 'rat-1',
+        );
+      expect(actions).toHaveLength(2);
+      for (const action of actions) {
+        const event = GameEventSchema.parse(action.event);
+        if (event.type !== 'CombatActionTaken') throw Error('Expected a combat action');
+        expect(event.payload.unseen).toBe(unseen ? true : undefined);
+        expect(action.audience.kind).toBe(unseen ? 'server' : 'party');
+      }
+      const after = session.getState();
+      expect(
+        after.encounter?.effects?.some((e) => e.kind === 'command' || e.kind === 'prone'),
+      ).toBe(false);
+      expect(session.projectFor('host').creatures.some((c) => c.entityId === 'rat-1')).toBe(true);
+      const replay = make();
+      for (const batch of result.batches) replay.replay(batch);
+      expect(replay.getState()).toEqual(after);
+      const restored = restoreSession(createSaveFile(session), bundle);
+      if (!restored.ok) throw Error(restored.problems.join(', '));
+      const ids = new Set(actions.map(({ event }) => event.seq));
+      for (const seat of ['host', 'guest']) {
+        for (const copy of [session, replay, restored.session]) {
+          expect(copy.eventsFor(seat, state.lastSeq).filter((e) => ids.has(e.seq))).toHaveLength(
+            unseen ? 0 : 2,
+          );
+          expect(copy.projectFor(seat).transcript.filter((e) => ids.has(e.seq))).toHaveLength(
+            unseen ? 0 : 2,
+          );
+        }
+      }
+      if (!unseen) return;
+      // Prior saves and journals recorded only the server audience on a
+      // stand. Preserve that evidence even now that the actor is visible.
+      const saved = createSaveFile(session);
+      const stand = saved.events.find(({ event }) => event.seq === actions[1]!.event.seq)!.event;
+      if (stand.type !== 'CombatActionTaken') throw Error('Expected standing');
+      delete stand.payload.unseen;
+      saved.state.transcript.push({
+        seq: stand.seq,
+        holder: { kind: 'party' },
+        item: {
+          kind: 'combat-action',
+          creatureId: 'rat-1',
+          label: stand.payload.label,
+        },
+      });
+      const old = restoreSession(saved, bundle);
+      expect(old.ok && old.session.getState().transcript).toEqual(after.transcript);
+      const legacy = make();
+      for (const batch of result.batches)
+        legacy.replay({
+          ...batch,
+          events: batch.events.map((r) => (r.event.seq === stand.seq ? { ...r, event: stand } : r)),
+        });
+      expect(legacy.getState()).toEqual(after);
+    },
+  );
+
+  it('checks unseen targets, save sources and effect participants independently (#754)', () => {
+    const t = table(1, bundle);
+    startFight(t);
+    const state = SessionStateSchema.parse(t.state);
+    state.creatures['rat-1']!.position = positionForAnchor({ col: 8, row: 2 }, 1);
+    const effect = { kind: 'prone', creatureId: 'hero-1', targetId: 'rat-1', round: 1 } as const;
+    for (const extra of [
+      { targetId: 'rat-1' },
+      { saveSource: 'rat-1' },
+      { effect },
+      { effects: [{ ...effect, creatureId: 'rat-1', targetId: 'hero-1' }] },
+    ]) {
+      const pending = combatActionVisibility(t.session.world, state, {
+        type: 'CombatActionTaken',
+        audience: { kind: 'party' },
+        payload: {
+          encounterId: 'rats',
+          creatureId: 'hero-1',
+          label: 'effect',
+          cost: 'free',
+          ...extra,
+        },
+      });
+      expect(pending.audience.kind).toBe('server');
+      expect(pending.payload.unseen).toBe(true);
+    }
   });
 
   it('keeps unwitnessed flight out of an active roster and reconnect', () => {

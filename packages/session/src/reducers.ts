@@ -848,7 +848,8 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       const added = p.effects ?? (p.effect ? [p.effect] : []);
       // Incapacitation immediately ends concentration and grapples held by this creature.
       const disabled = new Set(added.filter((e) => e.kind === 'paralyzed').map((e) => e.targetId));
-      return withTranscript(
+      return withTranscriptUnless(
+        p.unseen,
         withEncounter(paid, (encounter) => ({
           ...encounter,
           effects: [

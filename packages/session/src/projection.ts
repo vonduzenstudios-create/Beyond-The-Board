@@ -1180,6 +1180,8 @@ export function projectEventFor(
         : undefined;
     case 'SurvivalResolved':
       return creatureVisible(event.payload.characterId) ? event : undefined;
+    case 'CombatActionTaken':
+      return event.payload.unseen ? undefined : event;
     case 'TemporaryEffectChanged':
       return creatureVisible(event.payload.entityId) ? event : undefined;
     case 'ObjectStateChanged': {

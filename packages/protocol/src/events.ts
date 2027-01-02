@@ -724,6 +724,8 @@ export const CombatActionTakenEventSchema = event(
   z.object({
     encounterId: ContentIdSchema,
     creatureId: ContentIdSchema,
+    /** Visibility at commit time, including for replay of the party log. */
+    unseen: UnseenSchema,
     targetId: ContentIdSchema.optional(),
     label: z.string(),
     cost: z.enum(['action', 'bonus', 'reaction', 'free']),
