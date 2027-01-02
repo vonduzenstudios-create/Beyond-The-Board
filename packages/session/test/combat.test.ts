@@ -6217,6 +6217,27 @@ describe('a character at 0 Hit Points (review round 1)', () => {
     const roll = medicine?.payload.roll;
     if (roll?.kind !== 'medicine') throw Error('Missing Medicine check');
     expect(roll.rescuerId).toBe('hero-1');
+    const activity = t.session.getEventLog().findLast((r) => r.event.type === 'SurvivalResolved')!;
+    const observer = projectEventFor(t.session.world, t.state, activity, 'guest');
+    expect(GameEventSchema.parse(observer).watchableRoll).toBe(true);
+    expect(observer?.causedBy).toBeUndefined();
+    expect(activity.event.watchableRoll).toBeUndefined();
+    expect(
+      projectEventFor(t.session.world, t.state, activity, 'host')?.watchableRoll,
+    ).toBeUndefined();
+    const away = SessionStateSchema.parse(t.state);
+    away.creatures['hero-1']!.locationId = 'elsewhere';
+    expect(
+      projectEventFor(t.session.world, away, activity, 'guest')?.watchableRoll,
+    ).toBeUndefined();
+    expect(
+      projectEventFor(
+        t.session.world,
+        t.state,
+        { ...activity, audience: { kind: 'players', playerIds: ['guest'] } },
+        'guest',
+      )?.watchableRoll,
+    ).toBeUndefined();
     expect(roll.dice).toMatchObject({
       method: 'virtual',
       initiatedBy: 'player',
@@ -6270,6 +6291,9 @@ describe('a character at 0 Hit Points (review round 1)', () => {
         ({ event }) => event.type === 'SurvivalResolved' && event.payload.characterId === 'hero-2',
       );
     expect(saves).toHaveLength(1);
+    expect(
+      t.session.eventsFor('guest', 0).some((e) => e.type === 'SurvivalResolved' && e.watchableRoll),
+    ).toBe(false);
     expect(saves[0]?.event.payload).toMatchObject({
       roll: { kind: 'death-save', dice: { method: 'virtual', initiatedBy: 'system' } },
     });
@@ -6296,6 +6320,13 @@ describe('a character at 0 Hit Points (review round 1)', () => {
     const payload = { characterId: 'hero-2', action: 'death-save', seq: view.seq } as const;
     const command = { id: 'survival-after-combat', type: 'SurvivalAction', payload } as const;
     t.ok(t.player('guest', command));
+    const offered = (seat: string) =>
+      t.session.eventsFor(seat, view.seq).filter((e) => e.watchableRoll);
+    expect(offered('guest')).toEqual([]);
+    expect(offered('host')).toMatchObject([
+      { type: 'SurvivalResolved', payload: { roll: { kind: 'death-save' } } },
+    ]);
+    expect(offered('host')[0]?.causedBy).toBeUndefined();
     const after = t.state;
     expect(t.player('guest', command).outcome).toBe('duplicate');
     const shared = PlayerViewSchema.parse(t.session.projectFor('host')).transcript.at(-1);
@@ -15704,6 +15735,9 @@ describe('casting between fights', () => {
     expect(t.state.rng).toEqual(before.rng);
     expect(manual.reduce(applyEvent, before)).toEqual(t.state);
     expect(history('guest')).toEqual(history('host'));
+    const shown = (seat: string) =>
+      t.session.eventsFor(seat, before.lastSeq).filter((e) => e.watchableRoll);
+    expect(shown('guest')).toEqual([]);
     expect(history('host')).toMatchObject([
       {
         private: false,
@@ -15747,6 +15781,11 @@ describe('casting between fights', () => {
     expect(events.reduce(applyEvent, prior)).toEqual(t.state);
     expect(info().missing).toBeLessThanOrEqual(7);
     const healed = 10 - info().missing;
+    expect(shown('host')).toEqual([]);
+    expect(shown('guest')).toMatchObject([
+      { type: 'RecoveryChanged', payload: { action: 'spend', dice: { total: healed } } },
+    ]);
+    expect(shown('guest')[0]?.causedBy).toBeUndefined();
     expect(history('guest').at(-1)?.item).toMatchObject({
       dice: {
         method: 'virtual',

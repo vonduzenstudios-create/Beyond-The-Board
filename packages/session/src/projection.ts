@@ -1,4 +1,5 @@
 import { adventureAt } from './world';
+import { recoveryRoll } from '@btb/protocol';
 import { canUseTacticalMind } from './adjudication/resolution';
 import { knownGate } from './handlers/arrival';
 import { deathSaveRequest, survivalOf } from './survival';
@@ -1108,12 +1109,6 @@ export function projectEventFor(
   if (!player) return undefined;
   const occupied = occupiedLocations(world, state, player);
   const own = recorded.issuer.kind === 'player' && recorded.issuer.playerId === playerId;
-  const event = own ? recorded.event : forObserver(recorded);
-  if ('encounterId' in event.payload) {
-    const id = event.payload.encounterId;
-    const encounter = world.adventure.encounters.find((e) => e.id === id);
-    if (encounter && !occupied.has(encounter.locationId)) return undefined;
-  }
   const creatureVisible = (id: string): boolean => {
     const creature = state.creatures[id];
     return (
@@ -1122,6 +1117,12 @@ export function projectEventFor(
       isCreatureVisibleToParty(world, state, creature)
     );
   };
+  const event = own ? recorded.event : forObserver(recorded, state, creatureVisible);
+  if ('encounterId' in event.payload) {
+    const id = event.payload.encounterId;
+    const encounter = world.adventure.encounters.find((e) => e.id === id);
+    if (encounter && !occupied.has(encounter.locationId)) return undefined;
+  }
   switch (event.type) {
     case 'NarrationDelivered': {
       const { adjudicationId, text, holder } = event.payload;
@@ -1271,7 +1272,11 @@ function movementSeenByParty(
 
 /** Do not infer a public roll from a missing command ID. Private audiences
  * and system rolls can also reach the player without one. */
-function forObserver(recorded: RecordedEvent): GameEvent {
+function forObserver(
+  recorded: RecordedEvent,
+  state: SessionState,
+  creatureVisible: (id: string) => boolean,
+): GameEvent {
   const { causedBy: _causedBy, watchableRoll: _prior, ...rest } = recorded.event;
   if (
     recorded.issuer.kind !== 'player' ||
@@ -1283,6 +1288,13 @@ function forObserver(recorded: RecordedEvent): GameEvent {
     case 'DamageDealt':
       if (rest.payload.unseen) return rest;
   }
+  const recovery = recoveryRoll(rest);
+  if (
+    recovery &&
+    (state.creatures[recovery.actorId]?.controlledBy !== recorded.issuer.playerId ||
+      !creatureVisible(recovery.actorId))
+  )
+    return rest;
   const dice =
     rest.type === 'DamageDealt'
       ? rest.payload.dice
@@ -1291,7 +1303,7 @@ function forObserver(recorded: RecordedEvent): GameEvent {
           rest.type === 'InitiativeRolled' ||
           rest.type === 'CombatHealing'
         ? rest.payload
-        : undefined;
+        : recovery?.dice;
   return dice?.method === 'virtual' && dice.initiatedBy === 'player'
     ? { ...rest, watchableRoll: true }
     : rest;

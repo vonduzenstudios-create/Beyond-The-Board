@@ -451,6 +451,89 @@ describe('optional shared playback at the table', () => {
     expect(prepare).toHaveBeenCalledExactlyOnceWith(roll, expect.any(AbortSignal), undefined);
   });
 
+  it('uses only opted-in fresh virtual recovery rolls and attributes Medicine to the rescuer (#752)', async () => {
+    const healing: CombatDice = {
+      ...roll,
+      rawDice: [{ sides: 10, value: 7 }],
+      kept: [7],
+      modifierTotal: 2,
+      total: 9,
+    };
+    const hit = (seq: number, actor = 'hero', dice = healing): GameEvent => ({
+      seq,
+      type: 'RecoveryChanged',
+      watchableRoll: true,
+      payload: { action: 'spend', characterId: actor, label: 'spends 1d10', dice },
+    });
+    const survival = (seq: number, patient: string, helper?: string, dice = roll): GameEvent => ({
+      seq,
+      type: 'SurvivalResolved',
+      watchableRoll: true,
+      payload: {
+        characterId: patient,
+        label: helper ? 'First aid · Medicine' : 'Death save',
+        result: { status: 'dying', successes: 1, failures: 0 },
+        roll: helper ? { kind: 'medicine', rescuerId: helper, dice } : { kind: 'death-save', dice },
+      },
+    });
+    const prepare = vi.fn().mockResolvedValue(animation());
+    const glass = new GlassRoll(prepare);
+    glass.receive({ ...sync, view }, true);
+    glass.receive(live(hit(12)), true);
+    glass.receive(live(hit(13)), false);
+    glass.receive(live(hit(13)), true);
+    glass.receive(
+      live(
+        hit(14, 'away'),
+        hit(15, 'mine'),
+        hit(16, 'hero', { ...healing, method: 'manual' }),
+        survival(17, 'hero', 'mine'),
+        survival(18, 'mine', 'away'),
+        survival(19, 'away', 'hero'),
+        survival(20, 'hero', undefined, { ...roll, initiatedBy: 'system' }),
+        { ...hit(21), watchableRoll: undefined },
+        { ...survival(22, 'hero'), causedBy: 'ours' },
+        {
+          seq: 23,
+          type: 'RecoveryChanged',
+          watchableRoll: true,
+          payload: { characterId: 'hero', action: 'finish', label: 'finishes a Short Rest' },
+        },
+        {
+          seq: 24,
+          type: 'SurvivalResolved',
+          watchableRoll: true,
+          payload: {
+            characterId: 'hero',
+            label: 'First aid · Healer’s Kit',
+            result: { status: 'stable', hours: 1 },
+          },
+        },
+      ),
+      true,
+    );
+    expect(prepare).not.toHaveBeenCalled();
+    glass.receive(live(hit(25), survival(26, 'hero')), true);
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(healing, expect.any(AbortSignal), undefined);
+    await Promise.resolve();
+    glass.receive(live(survival(27, 'mine', 'hero')), true);
+    glass.skip();
+    glass.receive(live(survival(27, 'mine', 'hero')), true);
+    expect(prepare).toHaveBeenCalledTimes(1);
+    glass.receive(live(survival(28, 'mine', 'hero')), true);
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(prepare).toHaveBeenLastCalledWith(roll, expect.any(AbortSignal), undefined);
+    glass.skip();
+    glass.receive(live(survival(29, 'hero')), true);
+    expect(prepare).toHaveBeenCalledTimes(3);
+    glass.skip();
+    glass.expect('ours');
+    glass.receive(live(hit(30), event('CheckRolled')), true);
+    expect(prepare).toHaveBeenCalledTimes(4);
+    expect(prepare).toHaveBeenLastCalledWith(roll, expect.any(AbortSignal), undefined);
+    glass.skip();
+  });
+
   it('offers a fresh public result once and forgets skipped or busy ones', async () => {
     const prepare = vi.fn().mockResolvedValue(animation());
     const glass = new GlassRoll(prepare);

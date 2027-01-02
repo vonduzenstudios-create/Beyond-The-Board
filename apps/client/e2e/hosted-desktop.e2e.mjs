@@ -359,7 +359,12 @@ async function exercise(browser, base) {
     .waitFor({ state: 'visible' });
   const watch = page.getByRole('checkbox', { name: 'Watch public dice on glass' });
   assert.equal(await watch.isChecked(), false);
+  assert.match(
+    await page.locator('#watch-rolls-info').innerText(),
+    /Hit Dice, Medicine and death saves they request/,
+  );
   await watch.check();
+  assert.ok(await watch.isChecked());
   await page.getByText('G · One combat step', { exact: true }).waitFor({ state: 'visible' });
   await page.getByText('G · Move past a creature', { exact: true }).waitFor({ state: 'visible' });
   await page.getByText(/G · Walk past appears/).waitFor({ state: 'visible' });
@@ -1585,6 +1590,7 @@ async function exercise(browser, base) {
     'Short Rest invalid entries, capped manual healing and remaining Hit Dice,',
     'Dice history shows a manual Hit Die of 7, Constitution +2, roll total 9 and 2 HP restored,',
     'First aid death save matches its d20 and total in Dice history,',
+    'Public dice playback starts off and explains shared recovery rolls,',
     'Death save DC, die, modifier and natural outcomes before rolling,',
     'Long Rest conflict, typed training warning, expiring temporary HP and recovered die,',
     'Cleric and Wizard spell save DC in Spellbook, group and typed area previews,',
