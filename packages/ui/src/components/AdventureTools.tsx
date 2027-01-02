@@ -6,7 +6,7 @@ import { ExhaustionPanel } from './Recovery';
 import { ExtendedSpells } from './ExtendedSpells';
 import { WeaponChoices } from './CombatPanel';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { signed, type CharacterSheet } from '../view-models/character';
 import {
   aidHint,
@@ -100,6 +100,24 @@ export function AdventureTools({
   facing,
 }: Props) {
   const [tab, setTab] = useState('');
+  const tools = useRef<HTMLElement>(null);
+  const shortcutFocus = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    const requested = shortcutFocus.current;
+    shortcutFocus.current = undefined;
+    if (!requested) return;
+    // Explicit shortcut toggles alone own focus. Closing for a roll,
+    // clicking a control or refreshing the view must not take it back.
+    if (tab === requested) {
+      tools.current?.querySelector<HTMLElement>('[data-adventure-panel]')?.focus();
+    } else if (!tab) {
+      tools.current
+        ?.querySelector<HTMLButtonElement>(
+          '[aria-keyshortcuts="' + shortcutForPanel(requested) + '"]',
+        )
+        ?.focus();
+    }
+  }, [tab]);
   const fighting = !!view.encounter;
   const roll = view.encounter?.roll?.rollId;
   // Finish closing the previous roll's panels before a new key can
@@ -123,6 +141,7 @@ export function AdventureTools({
       )
         return;
       event.preventDefault();
+      shortcutFocus.current = next;
       setTab((old) => (old === next ? '' : next));
     };
     window.addEventListener('keydown', keydown);
@@ -231,7 +250,7 @@ export function AdventureTools({
     'Travel',
   ];
   return (
-    <section class="adventure-tools" aria-label="Adventure tools">
+    <section class="adventure-tools" aria-label="Adventure tools" ref={tools}>
       <div class="adventure-nav">
         {tabs.map((name) => {
           const key = shortcutForPanel(name);
@@ -272,7 +291,14 @@ export function AdventureTools({
         </div>
       )}
       {tab && (
-        <div class="adventure-page" key={tab}>
+        <div
+          class="adventure-page"
+          key={tab}
+          role="group"
+          aria-label={tab + ' panel'}
+          tabIndex={-1}
+          data-adventure-panel=""
+        >
           {tab === 'Rest' && camp && combat && (
             <RestPanel
               key={camp.characterId + '-' + camp.pending?.restId}

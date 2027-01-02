@@ -197,13 +197,19 @@ it('inspects only the current known area, preserving the draft and targets (#447
     }
     await press(window, { key: 'b' });
     expect(root.textContent).toContain('In your possession');
+    const page = () => root.querySelector('[data-adventure-panel]');
+    expect(document.activeElement).toBe(page());
+    expect(page()?.getAttribute('aria-label')).toBe('Inventory panel');
     await press(window, { key: 'K' });
+    expect(document.activeElement).toBe(page());
+    expect(page()?.getAttribute('aria-label')).toBe('Equipment panel');
     expect(root.textContent).not.toContain('In your possession');
     expect(root.querySelector('[aria-keyshortcuts="K"]')?.getAttribute('aria-expanded')).toBe(
       'true',
     );
     await press(window, { key: 'k' });
     expect(root.querySelector('.adventure-page')).toBeNull();
+    expect(document.activeElement).toBe(root.querySelector('[aria-keyshortcuts="K"]'));
     await press(window, { key: 'M' });
     expect(root.textContent).toContain('Known places');
     await press(window, { key: 'j' });
@@ -211,6 +217,7 @@ it('inspects only the current known area, preserving the draft and targets (#447
     expect(root.querySelector('[aria-label="Journal view"]')).not.toBeNull();
     await press(window, { key: 'j' });
     expect(root.querySelector('.adventure-page')).toBeNull();
+    expect(document.activeElement).toBe(root.querySelector('[aria-keyshortcuts="J"]'));
     await press(window, { key: 'l' });
     expect(root.querySelector('[aria-label="Party on this map"]')).not.toBeNull();
     await press(window, { key: 'O' });

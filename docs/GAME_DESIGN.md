@@ -663,8 +663,11 @@ Use **B** for Inventory, **K** for Equipment, **L** for Party, **M** for
 Travel or **J** for Journal in either camera. In combat, press **O** for
 the Spellbook, including weapon attacks. Hover over a panel button to
 see its shortcut.
-These keys and **I** stop held walking input and free the cursor. Press the same
-key again to close that panel, or switch directly with a different key.
+These keys and **I** stop held walking input, free the cursor and focus
+the panel. Press **Tab** to reach its controls. With focus in the panel,
+arrows and page keys let you navigate without moving the camera. Press
+the same shortcut again to close and return to the panel button, or
+switch directly with a different shortcut.
 Click the scene to resume continuous mouse look.
 
 Choose **Nearby** or press **I** from either camera. Expand a name to read

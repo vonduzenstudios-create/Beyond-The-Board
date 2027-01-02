@@ -53,6 +53,7 @@ import { installXrEmulatorIfRequested } from '../dev/xr-emulator';
 import { startLocalGame } from '../local/local-game';
 import { GameClient } from '../net/game-client';
 import { PortalControls } from '../interaction/portal-controls';
+import { panelNavigationKey } from '../interaction/panel-navigation';
 import {
   WalkMode,
   rememberWalkingSpeed,
@@ -703,6 +704,7 @@ export async function bootstrap({
     ui.perfVisible.value = !ui.perfVisible.value;
   };
   new KeyboardShortcuts({
+    ignore: panelNavigationKey,
     board: (intent) => {
       if (!scene.worldPresentation) applyBoardIntent(scene.board, intent);
     },

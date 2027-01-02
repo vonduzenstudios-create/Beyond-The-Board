@@ -1,3 +1,4 @@
+import { panelNavigationKey } from './panel-navigation';
 import { DesktopPointer } from '@btb/input';
 import {
   DEFAULT_BOARD_TRANSFORM,
@@ -371,6 +372,7 @@ export class PortalControls {
     if (
       !this.active ||
       !KEYS.has(key) ||
+      panelNavigationKey(e) ||
       e.ctrlKey ||
       e.altKey ||
       e.metaKey ||
