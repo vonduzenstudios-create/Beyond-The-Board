@@ -68,6 +68,7 @@ import {
   rememberFrameLimit,
   rememberBackgroundLimit,
   rememberReadingSize,
+  rememberTableHeight,
   DesktopFrameLimit,
 } from './desktop-preferences';
 import { SpeechDirector } from '../speech/director';
@@ -157,6 +158,7 @@ export async function bootstrap({
   rememberFrameLimit(ui.frameLimit);
   rememberBackgroundLimit(ui.limitBackground);
   rememberReadingSize(ui.readingPercent);
+  rememberTableHeight(ui.tableHeight);
   rememberWalkingSpeed(ui.walkPercent);
   rememberSnapTurn(ui.snapTurn);
   rememberLookMode(ui.dragLookOnly);
@@ -358,6 +360,7 @@ export async function bootstrap({
       };
     },
   );
+  effect(() => portal.setTableHeight(ui.tableHeight.value));
   const glassAvailable = signal(false);
   const onFloor = signal(false);
   const clearThrowCount = signal(0);

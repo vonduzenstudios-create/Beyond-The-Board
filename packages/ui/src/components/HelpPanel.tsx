@@ -13,6 +13,7 @@ export function HelpPanel({
   frameLimit,
   limitBackground,
   readingPercent,
+  tableHeight,
   walkPercent,
   snapTurn,
   dragLookOnly,
@@ -28,6 +29,7 @@ export function HelpPanel({
   readonly frameLimit: UiState['frameLimit'];
   readonly limitBackground: UiState['limitBackground'];
   readonly readingPercent: UiState['readingPercent'];
+  readonly tableHeight: UiState['tableHeight'];
   readonly walkPercent: UiState['walkPercent'];
   readonly snapTurn: UiState['snapTurn'];
   readonly dragLookOnly: UiState['dragLookOnly'];
@@ -159,6 +161,27 @@ export function HelpPanel({
         </label>
         <p id="reading-size-info">
           Enlarge the play log, journal entries, party list and subtitles. Controls keep their size.
+        </p>
+        <label class="help__pace">
+          Table height
+          <select
+            class="hud__select"
+            aria-label="Table height"
+            aria-describedby="table-height-info"
+            value={String(tableHeight.value)}
+            onChange={(event) => {
+              const height = Number(event.currentTarget.value);
+              if (height === -1 || height === 0 || height === 1) tableHeight.value = height;
+            }}
+          >
+            <option value="-1">Lower</option>
+            <option value="0">Default</option>
+            <option value="1">Higher</option>
+          </select>
+        </label>
+        <p id="table-height-info">
+          Lower the table for a steeper view or raise it for a shallower view. Close Help to see the
+          change from your seat. Overhead and first person stay the same.
         </p>
         <h3 id="controls-walking" tabIndex={-1}>
           Walking

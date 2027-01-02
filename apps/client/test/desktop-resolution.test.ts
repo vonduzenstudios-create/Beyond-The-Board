@@ -6,8 +6,38 @@ import {
   rememberFrameLimit,
   rememberBackgroundLimit,
   rememberReadingSize,
+  rememberTableHeight,
   DesktopFrameLimit,
 } from '../src/app/desktop-preferences';
+
+it('saves only a supported local table height and can work without storage (#679)', () => {
+  const saved = new Map([['btb.tableHeight', '99']]);
+  const storage = () => ({
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      saved.set(key, value);
+    },
+  });
+  const ui = createUiState();
+  const stop = rememberTableHeight(ui.tableHeight, storage);
+  expect(ui.tableHeight.value).toBe(0);
+  for (const height of [1, -1, 0] as const) {
+    ui.tableHeight.value = height;
+    const fresh = createUiState();
+    const done = rememberTableHeight(fresh.tableHeight, storage);
+    expect(fresh.tableHeight.value).toBe(height);
+    expect(saved.get('btb.tableHeight')).toBe(String(height));
+    done();
+  }
+  stop();
+  const off = rememberTableHeight(ui.tableHeight, () => {
+    throw Error('Storage disabled');
+  });
+  ui.tableHeight.value = -1;
+  expect(ui.tableHeight.value).toBe(-1);
+  expect(saved.get('btb.tableHeight')).toBe('0');
+  off();
+});
 
 it.each([30, 60, 75, 90, 120, 144, 165])(
   'paces desktop draws on a %i Hz clock independent of simulation (#481)',

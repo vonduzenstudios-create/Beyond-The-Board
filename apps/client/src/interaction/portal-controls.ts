@@ -44,6 +44,7 @@ export class PortalControls {
   private throwing = false;
   private overheadPitch = 0;
   private seatPitch = 0;
+  private tableHeight: -1 | 0 | 1 = 0;
   private aspect = 0;
   private sceneId: string | undefined;
   private readonly defaultLens: { near: number; far: number; fov: number };
@@ -84,6 +85,34 @@ export class PortalControls {
 
   invalidate(): void {
     this.aspect = 0;
+  }
+
+  setTableHeight(height: -1 | 0 | 1): void {
+    if (this.tableHeight === height) return;
+    this.tableHeight = height;
+    this.invalidate();
+  }
+
+  /** Move only this viewer's eye. Cap the offset at 12 cm and keep
+   * at least 85% of the authored clearance over the glass. */
+  private seatedEyeY(world: WorldPresentation): number {
+    const { seat, portal } = world.manifest.hall;
+    const height = seat.eye[1];
+    return height - this.tableHeight * clamp((height - portal.center[1]) * 0.15, 0, 0.12);
+  }
+
+  private seatTilt(world: WorldPresentation, delta = 0): number {
+    // Home at the default height always uses the pack's original framing.
+    if (this.tableHeight === 0 && this.seatPitch === 0 && delta === 0) return 0;
+    const { seat, portal } = world.manifest.hall;
+    const [x, y, z] = portal.center;
+    const elevation = Math.atan2(
+      this.seatedEyeY(world) - y,
+      Math.hypot(seat.eye[0] - x, seat.eye[2] - z),
+    );
+    const min = 12.8 * DEG - elevation,
+      max = 64 * DEG - elevation;
+    return clamp(clamp(this.seatPitch, min, max) + delta, min, max);
   }
 
   /** Temporarily fit all eight edges without changing the player's camera preference. */
@@ -159,7 +188,7 @@ export class PortalControls {
       camera.projectionMatrix.elements[9] = 1 - view.height;
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     } else {
-      camera.position.set(...seat.eye);
+      camera.position.set(seat.eye[0], this.seatedEyeY(world), seat.eye[2]);
       camera.lookAt(...seat.target);
       camera.fov = clamp((2 * Math.atan(0.78 / camera.aspect)) / DEG, 53, 92);
       camera.updateProjectionMatrix();
@@ -173,7 +202,13 @@ export class PortalControls {
   private alignWell(world: WorldPresentation): void {
     const { camera, board } = this.scene;
     const { center, depth, apothem } = world.manifest.hall.portal;
-    const pitch = this.overhead ? this.overheadPitch : this.seatPitch;
+    // A height change may put an old tilt just past the limit. Keep
+    // the chosen tilt so returning to the original height restores it.
+    const pitch = this.overhead
+      ? this.overheadPitch
+      : this.throwing
+        ? this.seatPitch
+        : this.seatTilt(world);
     const scale = board.root.scale.x;
     const focus = 1.856 * scale;
     // Keep the raised edge clear of the overhead camera's ceiling cut.
@@ -272,13 +307,8 @@ export class PortalControls {
         ? 0
         : clamp(this.overheadPitch + degrees * DEG, -40 * DEG, 40 * DEG);
     } else {
-      const { seat, portal } = world.manifest.hall;
-      const eye = new Vector3(...seat.eye).sub(new Vector3(...portal.center));
-      const elevation = Math.atan2(eye.y, Math.hypot(eye.x, eye.z));
       // Keep the sightline above the ground even at the shallow end.
-      this.seatPitch = reset
-        ? 0
-        : clamp(this.seatPitch + degrees * DEG, 12.8 * DEG - elevation, 64 * DEG - elevation);
+      this.seatPitch = reset ? 0 : this.seatTilt(world, degrees * DEG);
     }
     this.alignWell(world);
   }

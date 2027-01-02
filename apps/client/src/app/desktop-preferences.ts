@@ -40,6 +40,13 @@ export function rememberReadingSize(
   return rememberControl(percent, storage, 'btb.readingPercent', [100, 125, 150]);
 }
 
+export function rememberTableHeight(
+  height: UiState['tableHeight'],
+  storage: PreferenceStore = () => localStorage,
+) {
+  return rememberControl(height, storage, 'btb.tableHeight', [-1, 0, 1]);
+}
+
 export function rememberBackgroundLimit(
   enabled: UiState['limitBackground'],
   storage: PreferenceStore = () => localStorage,

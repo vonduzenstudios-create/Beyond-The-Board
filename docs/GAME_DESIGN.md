@@ -39,6 +39,13 @@ Open **Help** to jump to Display, Walking, Dice or Shortcuts. Each button
 moves keyboard focus to its section. Press Tab to reach the next setting.
 The Close button stays above the scrolling reference.
 
+**Help → Display → Table height** changes your seated view at the
+portal. Choose **Lower** to see more of the tops of miniatures or
+**Higher** for a shallower angle across the table. Close Help to see
+the change. Choose **Default** to return to the original seat.
+Your browser remembers this preference when storage is available.
+It leaves the board controls, overhead view, throws and walking alone.
+
 **Help → Reading size** enlarges the play log, journal entries, party
 list and opening subtitles. Choose 125% or 150% for larger text or
 100% to restore the default. This browser remembers your choice.

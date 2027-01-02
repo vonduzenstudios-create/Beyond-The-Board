@@ -83,6 +83,8 @@ export interface UiState {
   readonly frameLimit: Signal<0 | 30 | 60>;
   readonly limitBackground: Signal<boolean>;
   readonly readingPercent: Signal<100 | 125 | 150>;
+  /** Lower, authored or higher table relative to the seated desktop player. */
+  readonly tableHeight: Signal<-1 | 0 | 1>;
   readonly renderPercent: Signal<50 | 75 | 100>;
   /** Personal camera travel speed. Never changes a character's Speed. */
   readonly walkPercent: Signal<50 | 75 | 100>;
@@ -129,6 +131,7 @@ export function createUiState(): UiState {
     frameLimit: signal<0 | 30 | 60>(0),
     limitBackground: signal(false),
     readingPercent: signal<100 | 125 | 150>(100),
+    tableHeight: signal<-1 | 0 | 1>(0),
     walkPercent: signal<50 | 75 | 100>(100),
     arriving: signal(false),
     subtitle: signal(null),

@@ -101,6 +101,13 @@ and grid map remain the public fallback and the regression baseline.
 
 ### Desktop integration (#120)
 
+The desktop table height control (#679, PROJECT_VISION.md §10) moves the
+seated viewer's eye vertically relative to the fixed glass. Cap the change
+at 12 cm or 15% of the authored clearance, whichever is smaller. Keep
+the original look target and use the adjusted elevation for tilt limits.
+This preference only affects the desktop seat. It changes no pack data,
+session state, shared geometry or first-person eye height.
+
 The portal and the first-person camera share a single projected scene. Walking uses the
 manifest eye height and the board's map frame. Only the local camera, ceiling cutaway,
 hall mask and the hidden point-of-view figure change on switching. A known door and the
