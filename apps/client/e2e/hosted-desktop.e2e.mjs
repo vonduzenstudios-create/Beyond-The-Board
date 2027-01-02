@@ -924,6 +924,15 @@ async function exercise(browser, base) {
   await banePicks.getByRole('button', { name: 'Undo', exact: true }).click();
   assert.ok(!(await selectedBane.innerText()).includes(recipient));
   assert.equal(await castBane.isDisabled(), true);
+  await foe.click();
+  const baneLevel = spells.getByRole('combobox', { name: 'Bane slot' });
+  await baneLevel.selectOption('2');
+  assert.equal(await castBane.isDisabled(), true);
+  assert.ok(!(await selectedBane.innerText()).includes(recipient));
+  await foe.click();
+  assert.ok((await selectedBane.innerText()).includes('Bane · Level 2 · ' + recipient));
+  await baneLevel.selectOption('1');
+  assert.equal(await castBane.isDisabled(), true);
   await bane.click();
   // Check the offered Aid gain without using the slot or the action.
   const aid = spells.getByRole('button', { name: 'Aid', exact: true });
@@ -1051,7 +1060,7 @@ async function exercise(browser, base) {
     'Scene objects and actual 3D pixels,',
     'Perf display rate and desktop caps,',
     'Prone attacker warning and removal,',
-    'Bane recipient and undo,',
+    'Bane recipient, undo and slot change,',
     'Cleave training and missing equipment,',
     'Misty Step direction, slot and preview clearing,',
     'ordered split rays and undo,',

@@ -93,6 +93,8 @@ the six additional class builds used in tests remain separate.
   body counts and time spent preparing the trajectories.
 - **Misty Step** (#698). The Spellbook and typed action show the
   landing's distance, direction, known difficult terrain and spell level.
+- **Slot changes** (#699). A missing slot blocks the draft cast until
+  the player chooses an available level and selects targets again.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

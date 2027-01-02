@@ -3447,6 +3447,112 @@ it('casts Mirror Image only on the acting character with an available slot (#607
   expect(sent).toEqual([self]);
 });
 
+it.each([true, false])(
+  'pins the offered level and clears lost slot assignments, split %s (#699)',
+  async (split) => {
+    const ui = createUiState();
+    const name = split ? 'Magic Missile' : 'Bane';
+    const sent = await mountFight((f) => {
+      const missile = f.spells![1]!;
+      f.spells = [
+        split
+          ? { ...missile, slots: [2] }
+          : {
+              ...missile,
+              id: 'bane',
+              name,
+              source: 'cleric',
+              kind: 'condition',
+              slots: [2],
+              targets: ['c1', 'c2'],
+              limit: 3,
+              rangeFeet: 30,
+              concentration: true,
+            },
+      ];
+    }, ui);
+    const refresh = (slots: number[]) =>
+      act(() => {
+        const v = ui.view.value!;
+        const fight = v.encounter!;
+        ui.view.value = {
+          ...v,
+          seq: v.seq + 1,
+          encounter: { ...fight, spells: [{ ...fight.spells![0]!, slots }] },
+        };
+      });
+    const level = () => root.querySelector<HTMLSelectElement>('[aria-label="' + name + ' slot"]');
+    const cast = () => button('Cast ' + name);
+    const pick = () => act(() => button('Select ' + name + ' on Wolf · 2 · 5 ft').click());
+    await act(() => button('Spellbook').click());
+    await act(() => button(name).click());
+    expect(level()?.value).toBe('2');
+    if (split) await act(() => button('Split darts').click());
+    for (let i = 0; i < (split ? 4 : 1); i++) await pick();
+    expect(cast().disabled).toBe(false);
+    await refresh([1, 2]);
+    expect(level()?.value).toBe('2');
+    expect(root.textContent).toContain(name + ' · Level 2 · ');
+    const previous = cast();
+    expect(previous.disabled).toBe(false);
+    await refresh([1]);
+    expect(level()?.value).toBe('');
+    expect(button(name).disabled).toBe(true);
+    expect(root.textContent).toContain(name + ' slot changed.');
+    expect(button(name).getAttribute('aria-expanded')).toBe('false');
+    expect(root.textContent).not.toContain(name + ' · Level 1 · ');
+    await act(() => previous.click());
+    await refresh([]);
+    expect(level()).toBeNull();
+    await refresh([1, 2]);
+    expect(level()?.value).toBe('');
+    expect(button(name).disabled).toBe(true);
+    await act(() => {
+      level()!.value = '1';
+      level()!.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(root.textContent).not.toContain(name + ' slot changed.');
+    expect(button(name).getAttribute('aria-expanded')).toBe('true');
+    expect(button('Undo').disabled).toBe(true);
+    expect(cast().disabled).toBe(true);
+    expect(sent).toEqual([]);
+    for (let i = 0; i < (split ? 3 : 1); i++) await pick();
+    await act(() => cast().click());
+    expect(sent).toMatchObject([
+      { payload: { level: 1, targets: split ? ['c1', 'c1', 'c1'] : ['c1'] } },
+    ]);
+  },
+);
+
+it('prevents an old single-target cast after its explicit slot is lost (#699)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight(undefined, ui);
+  await act(() => button('Spellbook').click());
+  const slot = root.querySelector<HTMLSelectElement>('[aria-label="Magic Missile slot"]')!;
+  await act(() => {
+    slot.value = '2';
+    slot.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await act(() => button('Magic Missile').click());
+  const old = button('Cast Magic Missile on Wolf · 2 · 5 ft');
+  const view = ui.view.value!,
+    fight = view.encounter!;
+  await act(() => {
+    ui.view.value = {
+      ...view,
+      encounter: {
+        ...fight,
+        spells: fight.spells!.map((s) => (s.id === 'magic-missile' ? { ...s, slots: [1] } : s)),
+      },
+    };
+    old.click();
+  });
+  expect(sent).toEqual([]);
+  expect(slot.value).toBe('');
+  expect(button('Magic Missile').disabled).toBe(true);
+  expect(button('Fire Bolt').disabled).toBe(false);
+});
+
 it('selects distinct Bane targets in the Spellbook or by initiative slot (#623)', async () => {
   const ui = createUiState();
   const sent = await mountFight((f) => {

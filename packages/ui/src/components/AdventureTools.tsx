@@ -733,13 +733,26 @@ function SpellRow({
   close: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState(spell.level);
+  // Undefined follows the initial offer. Null requires an explicit new
+  // choice, even if the same level returns in a later projection.
+  const [selected, setSelected] = useState<number | null | undefined>(undefined);
+  const [picks, setPicks] = useState<string[]>([]);
   const [description, setDescription] = useState('');
   const encounter = combat.encounter.value!;
   const turn = encounter.turn!;
   const levels = spell.slots;
-  const level = levels.includes(selected) ? selected : (levels[0] ?? spell.level);
-  const problem = spellProblem(spell, turn, level);
+  const usesLevel = spell.level > 0 && !spell.repeat && spell.kind !== 'shield';
+  const expired = usesLevel && typeof selected === 'number' && !levels.includes(selected);
+  const needsLevel = usesLevel && (selected === null || expired);
+  useLayoutEffect(() => {
+    if (expired) {
+      setSelected(null);
+      setPicks([]);
+    }
+  }, [expired]);
+  const initial = levels.includes(spell.level) ? spell.level : (levels[0] ?? spell.level);
+  const level = usesLevel && !needsLevel ? (selected ?? initial) : initial;
+  const problem = spellProblem(spell, turn, level) ?? (needsLevel ? 'Choose a slot.' : undefined);
   const preview = combat.areaPreview.value;
   const area = preview?.spell === spell ? preview : undefined;
   const shortcut = open && !problem ? foesOnlyArea(spell, encounter) : undefined;
@@ -763,7 +776,6 @@ function SpellRow({
     if (!open || problem || (!spell.areas && !spell.destinations)) return;
     return () => combat.previewArea(spell);
   }, [spell, combat, open, problem]);
-  const [picks, setPicks] = useState<string[]>([]);
   const [split, setSplit] = useState(false);
   const [word, setWord] = useState(
     spell.id === 'blindness-deafness'
@@ -820,6 +832,7 @@ function SpellRow({
     destination?: { col: number; row: number },
     viaFamiliar = false,
   ) => {
+    if (problem || combat.encounter.peek() !== encounter) return;
     combat.act(
       castCommand(turn, spell, level, id, {
         ...(multi && !viaFamiliar ? { targets: picks } : {}),
@@ -863,9 +876,12 @@ function SpellRow({
         <button
           type="button"
           class="chip"
-          aria-expanded={open}
+          aria-expanded={open && !problem}
           disabled={!!problem}
-          onClick={() => setOpen(!open)}
+          onClick={() => {
+            if (!open && usesLevel) setSelected(level);
+            setOpen(!open);
+          }}
         >
           {spell.name}
         </button>
@@ -876,14 +892,19 @@ function SpellRow({
         ) : levels.length ? (
           <select
             aria-label={spell.name + ' slot'}
-            value={level}
+            value={needsLevel ? '' : String(level)}
             onChange={(e) => {
               setSelected(Number(e.currentTarget.value));
               setPicks([]);
             }}
           >
+            {needsLevel && (
+              <option value="" disabled>
+                Choose a level
+              </option>
+            )}
             {levels.map((n) => (
-              <option key={n} value={n}>
+              <option key={n} value={String(n)}>
                 Level {n}
               </option>
             ))}
@@ -896,9 +917,15 @@ function SpellRow({
           · {spell.rangeFeet} ft
         </small>
       </div>
+      {needsLevel && (
+        <small role="alert">
+          {spell.name} slot changed.{' '}
+          {levels.length ? 'Choose the level and targets again.' : 'Targets cleared.'}
+        </small>
+      )}
       <small>
-        {summary}
-        {spell.freeInitiate && level === 1 && ' · Magic Initiate · no slot'}
+        {needsLevel ? spell.summary : summary}
+        {!needsLevel && spell.freeInitiate && level === 1 && ' · Magic Initiate · no slot'}
         {spell.concentration && ' · Concentration'}
         {spell.concentration &&
           !spell.repeat &&
