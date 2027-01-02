@@ -397,6 +397,9 @@ it('fits overhead beside the panel and tilts only the world in either view', () 
 
 it('leaves panel scrolling to the keyboard without sliding or tilting the board (#709)', () => {
   const { board, portal, anchor, key } = table();
+  key('PageUp');
+  const pitch = anchor.rotation.x;
+  expect(pitch).toBeGreaterThan(0);
   const start = board.getTransform();
   let inside = true;
   Object.assign(window, {
@@ -408,11 +411,11 @@ it('leaves panel scrolling to the keyboard without sliding or tilting the board 
     expect(event.defaultPrevented).toBe(false);
     portal.update(0.1);
     expect(board.getTransform()).toEqual(start);
-    expect(anchor.rotation.x).toBe(0);
+    expect(anchor.rotation.x).toBeCloseTo(pitch, 10);
   }
   inside = false;
-  key('PageUp');
-  expect(anchor.rotation.x).toBeGreaterThan(0);
+  key('Home');
+  expect(anchor.rotation.x).toBeCloseTo(0, 10);
 });
 
 it('does not leak held keys or drag input through a change of camera owner', () => {
