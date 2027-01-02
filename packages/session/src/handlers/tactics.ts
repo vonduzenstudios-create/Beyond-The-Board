@@ -7,18 +7,17 @@ import {
   abilityModifier,
   canManeuverAgainst,
   damageRequest,
-  resolveRoll,
   savingThrowModifiers,
 } from '@btb/rules';
 import type { CommandOf } from '@btb/protocol';
 import {
   activity,
+  combatActionDice,
   combatSkillCheck,
   halfSpeedFeet,
   effectOn,
   statsOf,
   save,
-  virtualDice,
   unarmed,
 } from '../combat-tools';
 import {
@@ -437,7 +436,8 @@ export function tactics(
     )
       return invalid('Move behind total cover and out of enemy sight to Hide.');
     const request = combatSkillCheck(world, state, actor, 'stealth', undefined, p.primalKnowledge);
-    const total = resolveRoll(request, virtualDice(state, request, events)).total;
+    const dice = combatActionDice(state, request, events);
+    const { total } = dice;
     return accept(
       ...events,
       activity(
@@ -450,6 +450,7 @@ export function tactics(
           ' vs DC 15' +
           (total >= 15 ? ' · hidden' : ' · failed'),
         {
+          roll: { kind: 'check', dice },
           cost: bonus ? 'bonus' : 'action',
           ...(total >= 15 ? { effect: { ...self, kind: 'hidden', value: total } } : {}),
         },
@@ -496,6 +497,7 @@ export function tactics(
     (result.success ? ' succeeds' : ' fails');
   events.push(
     activity(state, id, label, {
+      ...result.record,
       cost: 'action',
       ...(attackAction ? { attackAction } : {}),
       targetId: target.entityId,

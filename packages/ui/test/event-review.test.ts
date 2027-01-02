@@ -605,6 +605,65 @@ it('shows recorded weapon sets, adjustments and extras without guessing from the
   }
 });
 
+it('shows a new public saving throw once with its original Bane die (#756)', async () => {
+  const ui = createUiState();
+  const play = createPlayModel({ ui, submit: () => {}, hostNow: () => 0 });
+  const host = document.createElement('div');
+  const summary = { kind: 'combat-action', creatureId: 'a', label: 'Wisdom save 13 vs DC 14' };
+  const item = {
+    ...summary,
+    rollKind: 'save',
+    dice: {
+      method: 'virtual',
+      initiatedBy: 'system',
+      rawDice: [
+        { sides: 20, value: 14 },
+        { sides: 4, value: 3 },
+      ],
+      kept: [14, 3],
+      bane: true,
+      modifierTotal: 2,
+      total: 13,
+    },
+  };
+  ui.view.value = {
+    seq: 3,
+    you: { playerId: 'p', characterIds: ['a'] },
+    creatures: [{ entityId: 'a', name: 'Scout' }],
+    objects: [],
+    queue: [],
+    chronicle: [],
+    transcript: [
+      { seq: 1, item: summary },
+      { seq: 2, item },
+      { seq: 3, item, private: true },
+    ],
+  } as unknown as PlayerView;
+  try {
+    await act(() => render(h(EventReview, { log: play.log.value, mode: 'dice' }), host));
+    expect(host.querySelectorAll('li')).toHaveLength(1);
+    expect(host.querySelector('li strong')?.textContent).toBe('Saving throw · Automatic');
+    const filter = host.querySelector<HTMLSelectElement>('select')!;
+    for (const kind of ['Healing', 'Death save', 'Saving throw']) {
+      await act(() => {
+        filter.value = kind;
+        filter.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(filter.value).toBe(kind);
+      expect(host.querySelectorAll('li')).toHaveLength(kind === 'Saving throw' ? 1 : 0);
+    }
+    expect(host.querySelector('p')?.textContent).toBe('Scout Wisdom save 13 vs DC 14.');
+    expect([...host.querySelectorAll('dd')].map((e) => e.textContent)).toEqual([
+      'd20 · 14, d4 · 3',
+      '14, −3 (Bane)',
+      '+2',
+      '13',
+    ]);
+  } finally {
+    render(null, host);
+  }
+});
+
 it('separates automatic death saves from the rescuer’s Medicine check (#744)', async () => {
   const ui = createUiState();
   const play = createPlayModel({ ui, submit: () => {}, hostNow: () => 0 });

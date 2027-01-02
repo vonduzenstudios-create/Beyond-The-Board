@@ -1333,6 +1333,27 @@ async function exercise(browser, base) {
   assert.match(await actionSummary.innerText(), /Guiding Bolt · Level 1 →/);
   await declaration.fill('');
   assert.ok(!(await statusLine.innerText()).includes(blessDie));
+  await declaration.fill('I cast Bane on slot ' + baneSlot);
+  await actionSummary.filter({ hasText: 'Charisma save DC 13' }).waitFor();
+  await page.locator('.play__send button[type="submit"]').click();
+  // Compare the actual screen summary and kept face. Accept any
+  // committed result, including negative totals and a low die on Hide.
+  async function checkAutomaticD20(kind, label, pattern) {
+    await journal.click();
+    await page.getByRole('button', { name: 'Dice history', exact: true }).click();
+    await types.selectOption(kind);
+    const row = sharedDice.locator('.event-review__entries > li').filter({ hasText: label });
+    await row.filter({ hasText: kind + ' · Automatic' }).waitFor();
+    const summary = pattern.exec(await row.locator('p').innerText());
+    assert.ok(summary);
+    await row.getByText('Roll details', { exact: true }).click();
+    const [rolled, kept, modifier, total] = await row.locator('dd').allInnerTexts();
+    assert.ok(Number(kept) >= 1 && Number(kept) <= 20);
+    assert.ok(rolled.split(', ').includes('d20 · ' + kept));
+    assert.equal(Number(kept) + Number(modifier.replace('−', '-')), Number(total));
+    assert.equal(total, summary[1]);
+  }
+  await checkAutomaticD20('Saving throw', 'Charisma save', /Charisma save (-?\d+) vs DC 13/);
   // Use only the public controls, including the host's condition editor.
   // Compare the same targets before spending an action or a spell slot.
   // A controllable voice list in this disposable page. Never invoke
@@ -1519,6 +1540,10 @@ async function exercise(browser, base) {
   await localOnly.uncheck();
   await firstVoice.locator('option[value="online"]').waitFor({ state: 'attached' });
   await voice.locator('summary').click();
+  await applyToFoes('Eli', 'blinded');
+  await page.locator('.combat__extras > summary').filter({ hasText: 'More actions' }).click();
+  await page.getByRole('button', { name: 'Hide behind cover', exact: true }).click();
+  await checkAutomaticD20('Check', 'tries to Hide', /Stealth (-?\d+) vs DC 15/);
   // Use a fresh character after the combat journeys so this roll cannot
   // affect their initiative. Accept any face, including a natural 20.
   await startAs(/Nora Flintmantle/, /^Play as Nora/i);
@@ -1590,6 +1615,7 @@ async function exercise(browser, base) {
     'Short Rest invalid entries, capped manual healing and remaining Hit Dice,',
     'Dice history shows a manual Hit Die of 7, Constitution +2, roll total 9 and 2 HP restored,',
     'First aid death save matches its d20 and total in Dice history,',
+    'Bane Charisma save in Dice history matches d20, modifier and DC 13 summary, Hide check matches Stealth against DC 15,',
     'Public dice playback starts off and explains shared recovery rolls,',
     'Death save DC, die, modifier and natural outcomes before rolling,',
     'Long Rest conflict, typed training warning, expiring temporary HP and recovered die,',

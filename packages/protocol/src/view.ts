@@ -282,7 +282,7 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
     kind: z.literal('combat-action'),
     /** Untagged dice describe a healing throw. Tagged entries have
      * their own summary and can include a separate roll total. */
-    rollKind: z.enum(['hit-die', 'death-save', 'medicine']).optional(),
+    rollKind: z.enum(['hit-die', 'death-save', 'medicine', 'save', 'check']).optional(),
     dice: CombatDiceSchema.optional(),
     saveSource: ContentIdSchema.optional(),
     creatureId: ContentIdSchema,

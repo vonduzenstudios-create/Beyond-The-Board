@@ -342,6 +342,22 @@ export function savingThrowRequest(
   });
 }
 
+/** Preserve the system roll in the action that uses it. Neither saves
+ * nor immediate skill checks have a separate player roll prompt. */
+export function combatActionDice(
+  state: SessionState,
+  request: DiceRequest,
+  events: PendingEvent[],
+): CombatDice {
+  const { natural: _natural, ...dice } = diceOf(
+    request,
+    virtualDice(state, request, events),
+    'virtual',
+    'system',
+  );
+  return dice;
+}
+
 export function save(
   world: SessionWorld,
   state: SessionState,
@@ -354,8 +370,17 @@ export function save(
 ) {
   const request = savingThrowRequest(world, state, target, ability, cover, source);
   if (typeof request === 'string') return { total: request, success: false };
-  const total = resolveRoll(request, virtualDice(state, request, events)).total;
-  return { total, success: total >= dc };
+  const dice = combatActionDice(state, request, events);
+  // The action's audience protects rolls outside party sight. Do not
+  // expose extra detail on a foe with the Hidden condition.
+  return {
+    total: dice.total,
+    success: dice.total >= dc,
+    record:
+      target.faction !== 'party' && effectOn(state, target.entityId, 'hidden')
+        ? undefined
+        : { roll: { kind: 'save' as const, dice } },
+  };
 }
 
 export function hasNimbleness(world: SessionWorld, actor: CreatureRecord) {
