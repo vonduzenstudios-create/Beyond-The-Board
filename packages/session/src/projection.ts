@@ -541,17 +541,24 @@ export function encounterView(
     encounter.order.length > 0 ? encounter.order.map((id) => byId.get(id)!) : encounter.combatants;
   const turn = encounter.turn;
   const controls = (id: string) => state.creatures[id]?.controlledBy === playerId;
-  // Multiple targets share one casting and start round. A condition can
-  // have a different name from its spell. Keep other players' view unchanged.
-  const focus =
-    turn && encounter.effects?.find((e) => e.creatureId === turn.creatureId && e.concentration);
-  const focusSpell =
-    focus && turn && controls(turn.creatureId)
-      ? world.content.spells.get(
-          focus.kind === 'paralyzed' && focus.source === 'hold-person' ? 'hold-person' : focus.kind,
-        )
-      : undefined;
-  const rounds = focus?.duration ? focus.round + focus.duration - encounter.round : 0;
+  // A spell affecting several creatures has one caster and one timer.
+  // Retain the first effect for each caster, without exposing recipients.
+  const focusByCaster = new Map<string, CombatEffect>();
+  for (const effect of encounter.effects ?? [])
+    if (effect.concentration && !focusByCaster.has(effect.creatureId))
+      focusByCaster.set(effect.creatureId, effect);
+  const focus = turn && focusByCaster.get(turn.creatureId);
+  const concentrationFor = (id: string) => {
+    const effect = focusByCaster.get(id);
+    if (!effect?.duration || !controls(id)) return;
+    const spell = world.content.spells.get(
+      effect.kind === 'paralyzed' && effect.source === 'hold-person' ? 'hold-person' : effect.kind,
+    );
+    const rounds = effect.round + effect.duration - encounter.round;
+    if (spell && rounds >= 0) return { name: spell.name, rounds };
+    return;
+  };
+  const turnFocus = turn && concentrationFor(turn.creatureId);
   const turnCreature = turn ? state.creatures[turn.creatureId] : undefined;
   const paralyzed = !!turn && !!effectOn(state, turn.creatureId, 'paralyzed');
   const restrained = !!turn && !!effectOn(state, turn.creatureId, 'restrained');
@@ -676,6 +683,12 @@ export function encounterView(
       const expires = (effect: CombatEffect) =>
         c.side === 'party' ? wardExpiry(effect, visibleEffects, encounter.round) : '';
       const status = c.fled ? 'fled' : down ? 'down' : 'fighting';
+      const concentration =
+        status === 'fighting' && c.side === 'party' && !creature?.familiarOf
+          ? c.creatureId === turn?.creatureId
+            ? turnFocus
+            : concentrationFor(c.creatureId)
+          : undefined;
       // Replacing concentration removes only this caster's effects.
       // Don't send effect sources or make a hidden target discoverable.
       const retainedRollEffect =
@@ -710,6 +723,7 @@ export function encounterView(
         creatureId: c.creatureId,
         side: c.side,
         ...(retainedRollEffect ? { retainedRollEffect } : {}),
+        ...(concentration ? { concentrationDetail: concentration } : {}),
         ...(from.length && to?.length ? { footprintDistanceFeet: distanceFeet(from, to) } : {}),
         ...(!c.fled && (down || effectOn(state, c.creatureId, 'paralyzed'))
           ? { incapacitated: true as const }
@@ -869,9 +883,7 @@ export function encounterView(
               (e) => e.kind === 'grapple' && e.creatureId === turn.creatureId,
             ),
             concentration: focus?.kind.replaceAll('-', ' '),
-            ...(focusSpell && rounds > 0
-              ? { concentrationDetail: { name: focusSpell.name, rounds } }
-              : {}),
+            ...(turnFocus && turnFocus.rounds > 0 ? { concentrationDetail: turnFocus } : {}),
             yours: controls(turn.creatureId),
           }
         : null,

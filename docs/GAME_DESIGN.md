@@ -785,6 +785,12 @@ has an Initiative, Attack, Damage or Healing roll pending, the roll
 appears under their name. This can be a different character from the
 one taking the turn or the one you selected.
 
+For each character you control, check **Party** between turns to see
+which spell you’re concentrating on and how long it can last.
+**Ends this round** means the spell is due to end when that
+character’s turn comes up. **Reaction spent** clears at that same
+character’s next turn, even if it comes later in the current round.
+
 During combat, **Party** also shows the current Armor Class and active
 effects from initiative. For example, you can check which ally has
 Shield of Faith and see their Armor Class change when concentration ends.

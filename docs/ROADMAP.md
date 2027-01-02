@@ -137,6 +137,11 @@ the six additional class builds used in tests remain separate.
 - **Dice history** (#742, #744). Compare a Hit Die total with actual
   healing. Review new death saves and see who attempted first aid with
   Medicine. Previously saved summaries stay readable.
+- **First aid** (#747). Check the dice, modifier and natural death save
+  outcomes before rolling. Eligible rescuers can compare Medicine with a kit.
+- **Nearby** (#748). Check first-person directions before pinning a landmark.
+- **Party** (#750). Review your characters’ concentration and spent
+  Reactions between turns.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

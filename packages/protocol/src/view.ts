@@ -327,6 +327,11 @@ export const EncounterViewSchema = z.object({
       footprintDistanceFeet: z.number().int().nonnegative().optional(),
       /** Only the controller sees their own spent Reaction, including off turn. */
       reactionSpent: z.literal(true).optional(),
+      /** Controller only, including between turns. Zero means the
+       * spell ends at the caster's upcoming position this round. */
+      concentrationDetail: z
+        .object({ name: z.string(), rounds: z.number().int().nonnegative() })
+        .optional(),
       /** Acting controller only. This visible die remains even after
        * replacing the actor's concentration. No source or count. */
       retainedRollEffect: z.enum(['bless', 'bane']).optional(),
