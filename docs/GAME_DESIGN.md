@@ -521,6 +521,16 @@ Ava’s Priest’s Pack. Using a flask for Protection from Evil and Good
 reduces carried weight by one pound. A portion of incense for Find Familiar
 stays available through an interrupted casting and is consumed on completion.
 
+Type “I cast Protection from Evil and Good on myself.” Check for **Magic
+Initiate · no slot** in the action summary when that use is available.
+The spell still consumes Holy Water. Casting at a higher level uses a
+spell slot and the flask.
+
+An active **Spiritual Weapon** keeps its original level. Use a Bonus
+Action to move it up to 20 ft and strike without spending a second slot.
+The Spellbook and typed preview show the repeat. Leave the level out of
+the order or use the original level.
+
 ## Campaign controls
 
 The host can choose **Pause game** between rolls and rulings, including

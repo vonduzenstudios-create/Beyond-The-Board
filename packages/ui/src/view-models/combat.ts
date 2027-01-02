@@ -458,13 +458,30 @@ export function aidHint(
       };
 }
 
+export function usesMagicInitiate(spell: CombatSpell, level: number) {
+  return !!spell.freeInitiate && level === 1;
+}
+
+/** Keep material and slot costs separate. A free cast can still consume a flask. */
+function castCostHint(spell: CombatSpell | undefined, level: number) {
+  if (!spell) return '';
+  if (spell.repeat) return ' · ' + spell.summary;
+  const ward = spell.id === 'protection-from-evil-and-good';
+  const slot = usesMagicInitiate(spell, level)
+    ? ' · Magic Initiate · no slot'
+    : ward
+      ? ' · Uses a spell slot'
+      : '';
+  return slot + (ward ? ' · Consumes Holy Water' : '');
+}
+
 export function spellProblem(spell: CombatSpell, turn: Turn, level: number) {
   if (spell.unavailable) return spell.unavailable;
   if (spell.kind === 'shield') return;
   if (turn.surged && !spell.bonus) return 'Action Surge cannot grant a Magic action.';
   if (spell.bonus ? turn.bonusUsed : turn.actionUsed)
     return spell.bonus ? 'Bonus Action spent.' : 'Action spent.';
-  if (spell.level && !spell.repeat && !(spell.freeInitiate && level === 1) && turn.slotUsed)
+  if (spell.level && !spell.repeat && !usesMagicInitiate(spell, level) && turn.slotUsed)
     return 'One spell slot per turn. You can still use a cantrip if you have an action.';
   if (!spell.slots.includes(level))
     return spell.slots.length && spell.level
@@ -954,13 +971,23 @@ function actionOrder(
     );
   if (spell?.id === 'resistance' && !RESISTANCE_TYPES.some((type) => type === detail))
     return wait('Choose a damage type. Try “I cast Resistance piercing on myself”.');
-  const level = spell?.repeat ? spell.slots[0]! : cast?.[4] ? Number(cast[4]) : (spell?.level ?? 0);
+  const level = spell?.repeat
+    ? (spell.slots[0] ?? spell.level)
+    : cast?.[4]
+      ? Number(cast[4])
+      : (spell?.level ?? 0);
   const problem = spell
     ? spellProblem(spell, turn, level)
     : turn.actionUsed && !(strike && turn.extraAttacks)
       ? 'Action spent.'
       : undefined;
   if (problem) return wait(problem);
+  if (spell?.repeat && cast?.[4] && Number(cast[4]) !== level)
+    return wait(
+      'Spiritual Weapon is already active at level ' +
+        level +
+        '. Repeat at that level without a slot.',
+    );
   if (strike?.[1] === 'grapple' && turn.grappling) return wait(RELEASE_FIRST);
   const subject = help?.[2] ?? cast?.[3] ?? (spell?.id === 'mirror-image' ? 'myself' : undefined),
     nearest = help?.[1] ?? cast?.[2];
@@ -1064,7 +1091,7 @@ function actionOrder(
     const min = Math.min(...choices.map((c) => c.feet!));
     choices = choices.filter((c) => c.feet === min);
   }
-  const warning = replacementHint(turn, spell);
+  const warning = castCostHint(spell, level) + replacementHint(turn, spell);
   if (choices.length > 1 || !subject)
     return {
       kind: 'combat',
