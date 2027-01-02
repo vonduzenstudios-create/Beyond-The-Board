@@ -1191,6 +1191,10 @@ it.each([
     const bearing = diagonal ? 'northeast' : 'east';
     expect(t.hint.textContent).toContain('G · Step ' + bearing + ' · ' + feet + ' ft');
     expect(t.hint.textContent).toContain(' · 0 ft left after moving');
+    expect(t.hint.textContent?.includes('+5 ft difficult ground')).toBe(rough);
+    if (factor > 1)
+      expect(t.hint.textContent).toContain('+' + (factor - 1) * 5 + ' ft crawling or dragging');
+    else expect(t.hint.textContent).not.toContain('ft crawling or dragging');
     expect(t.hint.textContent).toContain('Opportunity Attack risk on first step ' + bearing);
     expect(t.hint.textContent).not.toContain('G may provoke');
     t.key('g', true);
@@ -1220,7 +1224,7 @@ it.each([
 it('keeps an unaffordable step at the source and rejects a stale view or bearing (#476)', () => {
   const t = singleStep(5, 1, true);
   expect(t.hint.textContent).toContain('Step east requires 10 ft');
-  expect(t.hint.textContent).toContain('5 ft short');
+  expect(t.hint.textContent).toContain('5 ft short · +5 ft difficult ground');
   expect(t.hint.textContent).not.toContain('G · Step');
   t.key('g');
   const view = t.ui.view.value!;
@@ -1258,6 +1262,7 @@ it.each([false, true])(
     t.frames(1);
     const label = 'G · Step ' + (diagonal ? 'northeast' : 'east');
     expect(t.hint.textContent).not.toContain('ft left after moving');
+    expect(t.hint.textContent).not.toContain('ft difficult ground');
     expect(t.hint.textContent).toContain(label);
     expect(t.hint.textContent).not.toContain(' ft');
     t.key('g', true);
@@ -1554,12 +1559,48 @@ it('lands across the passage before resuming movement held during confirmation',
   expect(t.sent).toHaveLength(1);
   t.walk.exit();
 });
+it('charges once for overlapping occupied and difficult ground while crawling past a foe (#678)', () => {
+  const t = passage('down', 25);
+  const view = t.ui.view.value!;
+  const encounter = view.encounter!;
+  t.ui.view.value = {
+    ...view,
+    location: { ...view.location, map: { ...view.location.map, difficultTerrain: [[2, 2]] } },
+    encounter: {
+      ...encounter,
+      turn: {
+        ...encounter.turn!,
+        prone: true,
+        movementCostFactor: 2,
+        routeRisks: [{ from: { col: 2, row: 2 }, to: [{ col: 3, row: 2 }] }],
+      },
+    },
+  };
+  t.frames(1);
+  expect(t.hint.textContent).toContain(
+    '25 ft · 0 ft left after moving · +10 ft crawling or dragging · +5 ft difficult ground',
+  );
+  expect(t.hint.textContent).toContain('G may provoke an Opportunity Attack on step 2');
+  const current = t.ui.view.value;
+  t.ui.view.value = {
+    ...current,
+    encounter: { ...current.encounter!, turn: { ...current.encounter!.turn!, yours: false } },
+  };
+  t.frames(1);
+  expect(t.hint.textContent).not.toContain('ft difficult ground');
+  expect(t.hint.textContent).not.toContain('ft crawling or dragging');
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
+
 it('quotes the full first-person passage and clears the balance when turning away (#602)', () => {
   const t = passage('down', 20);
   expect(t.hint.textContent).toContain('15 ft · 5 ft left after moving');
+  expect(t.hint.textContent).toContain('+5 ft difficult ground');
   t.key('ArrowRight');
   t.frames(1);
   expect(t.hint.textContent).not.toContain('15 ft · 5 ft left after moving');
+  expect(t.hint.textContent).not.toContain('ft difficult ground');
   expect(t.sent).toEqual([]);
   t.walk.exit();
 });

@@ -159,6 +159,9 @@ Stairs and companions have separate prompts on the same key.
 For one precise step in combat, release WASD and face an open square.
 **G · Step** shows the direction, price and how much movement you would
 have left. A move past a creature shows the balance for the entire route.
+The amounts marked **+** explain extra feet already in the total for
+crawling or dragging and difficult ground. Passing through a foe can
+make a square difficult, but a square only adds that charge once.
 If you are short, the prompt tells you how many more feet you need.
 Press G once and wait for your character to move. Each step needs a fresh press.
 

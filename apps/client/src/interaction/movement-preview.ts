@@ -25,8 +25,18 @@ export function movementBalance(budget: number, cost: number, protectedMove = fa
     : left + (protectedMove ? ' ft unused' : ' ft left after moving');
 }
 
-/** Use the price of the actual preview. Its grid already accounts for
- * passable enemies and only charges overlapping terrain once. */
+/** The path already prices passable enemies and overlapping terrain once.
+ * Use that price on both the tabletop and the first-person compass. */
+export function movementExtras(turn: Turn, steps: number, costFeet: number): string {
+  const base = steps * GRID_STEP_COST_FEET;
+  const penalty = base * (costFactor(turn) - 1);
+  const terrain = costFeet - base - penalty;
+  return (
+    (penalty > 0 ? ' · +' + penalty + ' ft crawling or dragging' : '') +
+    (terrain > 0 ? ' · +' + terrain + ' ft difficult ground' : '')
+  );
+}
+
 export function routePrice(
   path: PathResult,
   turn: Turn,
@@ -34,14 +44,9 @@ export function routePrice(
   protectedMove: boolean,
 ): string {
   const steps = path.cells.length;
-  const base = steps * GRID_STEP_COST_FEET;
-  const penalty = base * (costFactor(turn) - 1);
-  const terrain = path.costFeet - base - penalty;
   return [
     steps + (steps === 1 ? ' square' : ' squares'),
-    path.costFeet + ' ft to move',
-    ...(penalty > 0 ? ['+' + penalty + ' ft crawling or dragging'] : []),
-    ...(terrain > 0 ? ['+' + terrain + ' ft difficult ground'] : []),
+    path.costFeet + ' ft to move' + movementExtras(turn, steps, path.costFeet),
     budget + ' ft available',
     movementBalance(budget, path.costFeet, protectedMove),
   ].join(' · ');
