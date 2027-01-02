@@ -624,6 +624,35 @@ it('keeps only legal Extra Attack weapons selectable after spending the action',
   ]);
 });
 
+it('opens the combat Spellbook from Party without spending a turn or replacing a draft (#706)', async () => {
+  const sent = await mountFight();
+  await draft('I attack the nearest wolf.');
+  const press = (target: EventTarget, key: string, extra: KeyboardEventInit = {}) =>
+    act(() => {
+      target.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra }),
+      );
+    });
+  const field = root.querySelector('textarea')!;
+  await press(field, 'o');
+  await press(window, 'o', { ctrlKey: true });
+  await press(window, 'O', { isComposing: true });
+  expect(button('Spellbook').getAttribute('aria-expanded')).toBe('false');
+  expect(button('Spellbook').getAttribute('aria-keyshortcuts')).toBe('O');
+  expect(button('Spellbook').title).toBe('Spellbook (O)');
+  await press(window, 'l');
+  expect(button('Party').getAttribute('aria-expanded')).toBe('true');
+  await press(window, 'O');
+  await press(window, 'o', { repeat: true });
+  expect(button('Party').getAttribute('aria-expanded')).toBe('false');
+  expect(button('Spellbook').getAttribute('aria-expanded')).toBe('true');
+  expect(button('Fire Bolt').disabled).toBe(false);
+  await press(window, 'o');
+  expect(button('Spellbook').getAttribute('aria-expanded')).toBe('false');
+  expect(field.value).toBe('I attack the nearest wolf.');
+  expect(sent).toEqual([]);
+});
+
 it('opens Spellbook for a non-caster and attacks the chosen foe with the clicked weapon', async () => {
   const sent = await mountFight();
   await act(() => button('Spellbook').click());

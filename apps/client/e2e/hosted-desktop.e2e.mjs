@@ -678,7 +678,8 @@ async function exercise(browser, base) {
     .first();
   const combatArmor = (await activeHealth.innerText()).match(/AC (\d+)/);
   assert.ok(combatArmor, 'Expected initiative to show Armor Class');
-  await partyToggle.click();
+  assert.equal(await partyToggle.getAttribute('aria-keyshortcuts'), 'L');
+  await page.keyboard.press('l');
   await member.waitFor({ state: 'visible' });
   assert.ok((await member.innerText()).includes('Armor Class ' + combatArmor[1]));
   assert.equal(await member.getAttribute('aria-current'), 'true');
@@ -689,6 +690,14 @@ async function exercise(browser, base) {
   await page.keyboard.press('f');
   await walking.filter({ hasText: startFeet + ' ft left' }).waitFor();
   assert.match(await walking.innerText(), /Finish combat before changing maps\./);
+  const weaponBook = page.getByRole('region', { name: 'Weapon attacks' });
+  await page.keyboard.press('o');
+  await weaponBook.waitFor();
+  await page.keyboard.press('l');
+  await member.waitFor({ state: 'visible' });
+  await weaponBook.waitFor({ state: 'hidden' });
+  await page.keyboard.press('l');
+  await member.waitFor({ state: 'hidden' });
   assert.equal((await allowance.innerText()).trim(), startFeet + ' ft left');
   const combatFacing = (await walking.innerText()).match(/^Facing ([a-z]+) · /);
   assert.ok(combatFacing);
@@ -875,7 +884,7 @@ async function exercise(browser, base) {
     await rulesToggle.click();
   }
   await applyToFoes('Ava', 'restrained');
-  await page.getByRole('button', { name: 'Spellbook', exact: true }).first().click();
+  await page.keyboard.press('o');
   const spells = page.getByRole('region', { name: 'Combat spells' });
   const flame = spells.getByRole('button', { name: 'Sacred Flame', exact: true });
   await flame.click();
@@ -1064,6 +1073,7 @@ async function exercise(browser, base) {
     'Desktop GPU sample ' + [...gpuStates].join('/') + ', scene calls and triangles,',
     'Prayer of Healing recipients and level,',
     'Table height after reentry,',
+    'Party and combat Spellbook keyboard shortcuts,',
     'Active turn in Party,',
     'Manual initiative dice and kept face,',
     'Seated table height choices and default restoration,',

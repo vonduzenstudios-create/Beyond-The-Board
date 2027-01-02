@@ -99,6 +99,8 @@ the six additional class builds used in tests remain separate.
   before the initial Wisdom save. Another caster's Bane still applies.
 - **Typed spells** (#702). Check the action summary for the spell and
   remaining duration you would give up when changing concentration.
+- **Keyboard** (#706). L opens Party in either view. O opens the
+  Spellbook in combat, including weapon attacks for noncasters.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

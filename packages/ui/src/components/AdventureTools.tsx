@@ -105,7 +105,7 @@ export function AdventureTools({
   useEffect(() => setTab(''), [fighting, roll]);
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
-      const next = adventureShortcut(event.key);
+      const next = adventureShortcut(event.key, fighting);
       if (
         !next ||
         shortcutsPaused ||
@@ -125,7 +125,7 @@ export function AdventureTools({
     };
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
-  }, [shortcutsPaused, handouts]);
+  }, [shortcutsPaused, handouts, fighting]);
   const [review, setReview] = useState<
     'notes' | 'quests' | 'personal' | 'dice' | 'combat' | 'conversation' | 'events'
   >('notes');
