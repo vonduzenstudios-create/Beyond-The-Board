@@ -2911,6 +2911,81 @@ it('shows the exact Sneak Attack dice on a legal foe and sends the same weapon b
   await draft('Can I Sneak Attack the wolf?');
   expect(sent).toHaveLength(1);
 });
+it('prices Steady Aim and refreshes visible Sneak Attack slots with the chosen weapon (#778)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.turn!.canAim = true;
+    f.attacks[0]!.afterAim = ['c1'];
+    f.attacks[1]!.afterAim = ['c2'];
+  }, ui);
+  const base = ui.view.value!;
+  const fight = base.encounter!;
+  const cost = 'Bonus Action · Speed 0 · Advantage on the next attack this turn unless canceled';
+  const summary = () => root.querySelector('.play__intent summary')?.textContent;
+  const preview = () => button('Steady Aim').parentElement?.querySelector('p')?.textContent;
+  expect(preview()).toBe(cost + ' · Dagger · Sneak Attack against Wolf · 2');
+  await draft('I take Steady Aim.');
+  expect(summary()).toBe('Action · Steady Aim · ' + preview());
+  const bow = [...root.querySelectorAll<HTMLButtonElement>('button[role="radio"]')].find((el) =>
+    el.textContent?.includes('Shortbow'),
+  )!;
+  await act(() => bow.click());
+  expect(preview()).toBe(cost + ' · Shortbow · Sneak Attack against Wolf · 3');
+  expect(summary()).toBe('Action · Steady Aim · ' + preview());
+  await act(() => button('Act').click());
+  expect(sent).toEqual([
+    { type: 'CombatAction', payload: { characterId: 'c0', turnId: 45, action: 'aim' } },
+  ]);
+  await draft('Steady Aim');
+  await act(() => {
+    ui.view.value = {
+      ...base,
+      seq: 2,
+      encounter: { ...fight, turn: { ...fight.turn!, canAim: false } },
+    };
+  });
+  expect(summary()).toContain('Steady Aim unavailable');
+  expect(button('Act').disabled).toBe(true);
+  expect(sent).toHaveLength(1);
+  for (const blocked of [
+    { ...base, attention: {} as NonNullable<typeof base.attention> },
+    { ...base, encounter: { ...fight, roll: {} as NonNullable<typeof fight.roll> } },
+    ...[{ bonusUsed: true }, { yours: false }, { paralyzed: true }].map((change) => ({
+      ...base,
+      encounter: { ...fight, turn: { ...fight.turn!, ...change } },
+    })),
+  ]) {
+    const order = combatOrder('Steady Aim', blocked);
+    expect(order?.kind).toBe('combat');
+    expect(order?.command).toBeUndefined();
+  }
+  const spent = combatOrder('Steady Aim', {
+    ...base,
+    encounter: { ...fight, turn: { ...fight.turn!, actionUsed: true } },
+  });
+  expect(spent?.label).toContain('Regular action spent');
+  expect(spent?.command).toMatchObject({ payload: { action: 'aim' } });
+  expect(combatOrder('Steady Aim?', base)).toBeUndefined();
+  expect(combatOrder('Steady Aim if I can', base)).toBeUndefined();
+  expect(combatOrder('Steady Aim', { ...base, encounter: null })).toBeUndefined();
+});
+
+it('omits hidden, missing and out-of-ammunition Sneak Attack suggestions after aiming (#778)', async () => {
+  const ui = createUiState();
+  await mountFight((f) => {
+    f.turn!.canAim = true;
+    f.attacks[0]!.afterAim = ['c0', 'c1', 'c2', 'absent'];
+    f.combatants[1]!.conditions = ['hidden'];
+    f.attacks[1]!.afterAim = ['c2'];
+    f.attacks[1]!.ammunition = { type: 'arrow', left: 0 };
+  }, ui);
+  const view = ui.view.value!;
+  const label = combatOrder('Steady Aim', view, 'blade')?.label;
+  expect(label).toContain('Dagger · Sneak Attack against Wolf · 3');
+  expect(label).not.toMatch(/Hero|Wolf · 2|Creature|absent/);
+  expect(combatOrder('Steady Aim', view, 'bow')?.label).not.toContain('Sneak Attack');
+});
+
 it('keeps initiative visible but waits for a ruling to finish before allowing Steady Aim', async () => {
   const ui = createUiState();
   const sent = await mountFight((f) => {
@@ -3110,6 +3185,7 @@ it('keeps the knockout available when only the longer weapon can reach', async (
 
 it('routes aiming, unarmed actions and commands by name without guessing a target', async () => {
   const sent = await mountFight((f) => {
+    f.turn!.canAim = true;
     f.spells!.push({
       ...f.spells![0]!,
       id: 'command',

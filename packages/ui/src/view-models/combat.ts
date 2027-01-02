@@ -664,6 +664,33 @@ export function secondWindPreview(fight: EncounterView, turn: Turn) {
   return { label, full };
 }
 
+/** The session has already accounted for reach, visibility and
+ * competing sources of Advantage and Disadvantage in afterAim. */
+export function steadyAimPreview(view: PlayerView | undefined, weapon: AttackOption | undefined) {
+  const cost = 'Bonus Action · Speed 0 · Advantage on the next attack this turn unless canceled';
+  const fight = view?.encounter;
+  if (fight?.turn?.actionUsed) return cost + ' · Regular action spent';
+  if (!fight || !weapon) return cost;
+  const targets =
+    weapon.ammunition?.left === 0
+      ? []
+      : fight.combatants.flatMap((row) =>
+          row.side === 'foes' &&
+          row.status === 'fighting' &&
+          !row.conditions?.includes('hidden') &&
+          weapon.afterAim?.includes(row.creatureId) &&
+          view?.creatures.some((c) => c.entityId === row.creatureId)
+            ? [areaTargetName(view, row.creatureId)]
+            : [],
+        );
+  return (
+    cost +
+    ' · ' +
+    weapon.name +
+    (targets.length ? ' · Sneak Attack against ' + targets.join(', ') : '')
+  );
+}
+
 export function surgePreview(turn: Turn) {
   return 'Action Surge · ' + (turn.actionSurge ?? 0) + ' left · One extra action except Magic';
 }
@@ -845,6 +872,15 @@ function specialOrder(
   if (turn?.rage?.action === 'extend-rage' && line === 'extend rage') return send('extend-rage');
   if (turn?.yours && !fight.roll && Object.hasOwn(simpleActions, line)) {
     const action = simpleActions[line];
+    if (action === 'aim') {
+      if (view.attention) return wait('Finish the pending ruling first.');
+      if (turn.paralyzed) return wait('Paralyzed. You can only end your turn.');
+      if (turn.bonusUsed) return wait('Bonus Action spent.');
+      if (!turn.canAim)
+        return wait('Steady Aim unavailable. Requires the feature and no movement this turn.');
+      const weapon = fight.attacks.find((a) => a.attackId === selected);
+      return { ...send(action), label: 'Steady Aim · ' + steadyAimPreview(view, weapon) };
+    }
     if (action === 'drop-concentration' || action === 'release') {
       if (view.attention) return wait('Finish the pending ruling first.');
       if (turn.paralyzed) return wait('Paralyzed. You can only end your turn.');

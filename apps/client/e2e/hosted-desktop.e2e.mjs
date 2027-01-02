@@ -1064,6 +1064,10 @@ async function exercise(browser, base) {
   const declaration = page.locator('#play-text');
   const actionSummary = page.locator('.play__intent summary');
   const submitAction = page.locator('.play__send button[type="submit"]');
+  await declaration.fill('I use Steady Aim.');
+  assert.match(await actionSummary.innerText(), /Steady Aim unavailable/);
+  assert.ok(await submitAction.isDisabled());
+  assert.equal(await page.getByRole('button', { name: 'Steady Aim', exact: true }).count(), 0);
   const noraHP = /(\d+)\/(\d+) HP/.exec(await activeHealth.innerText());
   assert.ok(noraHP);
   const missing = Number(noraHP[2]) - Number(noraHP[1]);
@@ -1776,6 +1780,7 @@ async function exercise(browser, base) {
     'Search by total, d10 face, kept value and modifier before opening Roll details,',
     'Journal keyboard focus after clearing searches and filters,',
     'First aid death save matches its d20 and total in Dice history,',
+    'Steady Aim unavailable for Nora after moving,',
     'Second Wind matches Nora’s missing HP, Action Surge grants an action after Dodge,',
     'Bane Charisma save in Dice history matches d20, modifier and DC 13 summary,',
     'Ready weapon and counter trigger in initiative and Party. Cancelling leaves the action spent,',
