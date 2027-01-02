@@ -1620,8 +1620,15 @@ summary:focus-visible {
   white-space: nowrap;
 }
 .combat__buttons .combat__hint {
+  flex: 1 1 6rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin-right: auto;
   line-height: 1.2;
+}
+.combat__buttons .button {
+  max-width: 100%;
+  white-space: normal;
 }
 .combat__row .chip,
 .combat__weapon .chip:not(:disabled) {
@@ -1720,6 +1727,7 @@ summary:focus-visible {
 }
 .combat__buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
   align-items: center;
   justify-content: flex-end;

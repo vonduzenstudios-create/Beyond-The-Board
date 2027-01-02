@@ -1103,6 +1103,35 @@ async function exercise(browser, base) {
   await declaration.fill('I use my Dash action.');
   assert.equal(await actionSummary.textContent(), 'Action · ' + dashLabel);
   assert.ok(await submitAction.isEnabled());
+  const fullSize = page.viewportSize();
+  assert.ok(fullSize);
+  try {
+    await page.setViewportSize({ ...fullSize, width: 780 });
+    const row = page.locator('.combat--active .combat__buttons');
+    assert.deepEqual(await row.getByRole('button').allTextContents(), [dashLabel, 'End turn']);
+    assert.ok(
+      await row.evaluate((el) => {
+        const bounds = el.getBoundingClientRect();
+        const panel = el.closest('.combat--active').getBoundingClientRect();
+        return (
+          el.clientWidth > 0 &&
+          el.scrollWidth <= el.clientWidth + 1 &&
+          bounds.right <= panel.right + 1 &&
+          Array.from(el.querySelectorAll('button')).every((button) => {
+            const rect = button.getBoundingClientRect();
+            return (
+              rect.left >= bounds.left - 1 &&
+              rect.right <= bounds.right + 1 &&
+              button.scrollWidth <= button.clientWidth + 1
+            );
+          })
+        );
+      }),
+      'Movement actions should fit the narrow combat panel',
+    );
+  } finally {
+    await page.setViewportSize(fullSize);
+  }
   await declaration.fill('I stand up.');
   assert.equal(await actionSummary.textContent(), 'Action · ' + standLabel);
   assert.ok(await submitAction.isEnabled());
@@ -1860,6 +1889,7 @@ async function exercise(browser, base) {
       ' and back to glass,',
     'Partial initiative entry survives a roll method switch on the same request,',
     'Dice preference persists across openings and changes only the next request,',
+    'Dash and End turn fit the 780 px desktop,',
     'Dash and Stand button and typed balances, actual movement after standing,',
     'Combat step costs on ordinary and difficult ground,',
     'Scene objects and actual 3D pixels, 50% resolution and display bounds through walking, travel and three new openings,',
