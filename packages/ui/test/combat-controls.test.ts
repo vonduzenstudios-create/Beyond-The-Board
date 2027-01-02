@@ -3107,6 +3107,69 @@ it('shows exactly how Great Weapon Fighting changed the chosen faces', () => {
   );
   expect(text).toContain('6 + 1→3 + 4 = 13 (Savage Attacker · 6 + 1 or 4 + 4)');
 });
+it('quotes both defensive actions and handles blindness on a turn with no movement left (#806)', async () => {
+  const sent = await mountFight((fight) => {
+    Object.assign(fight.turn!, { speedFeet: 30, movementLeftFeet: 0, cunningAction: true });
+    fight.combatants[0]!.conditions = ['blinded', 'dodge'];
+  });
+  const dodge = button('Dodge');
+  expect(dodge.disabled).toBe(false);
+  expect(dodge.title).toContain('Already dodging. No extra benefit.');
+  expect(dodge.title).toContain('Blinded. No Dodge penalty on incoming attacks.');
+  expect(dodge.title).toContain('Advantage on Dexterity saves');
+  expect(dodge.title).not.toContain('Attackers you can see');
+  const summary = () => root.querySelector('.play__intent summary')?.textContent;
+  await draft('I Dodge.');
+  expect(summary()).toBe('Action · ' + dodge.title);
+  await draft('I use my bonus action to Dodge.');
+  expect(summary()).toContain('Dodge takes an action.');
+  expect(button('Act').disabled).toBe(true);
+  const disengage = button('Bonus Disengage');
+  expect(disengage.title).toContain(
+    'Bonus Action · Your movement provokes no Opportunity Attacks this turn',
+  );
+  expect(disengage.title).toContain('0 ft left. This adds no movement.');
+  await draft('I use my Bonus Action to Disengage.');
+  expect(summary()).toBe('Action · ' + disengage.title);
+  expect(sent).toEqual([]);
+  await act(() => button('Act').click());
+  expect(sent).toMatchObject([
+    { type: 'CombatAction', payload: { turnId: 45, action: 'disengage', bonus: true } },
+  ]);
+});
+
+it('preserves Disengage at zero Speed and never assigns a familiar order to the actor (#806)', async () => {
+  const sent = await mountFight((fight) => {
+    Object.assign(fight.turn!, { speedFeet: 0, movementLeftFeet: 0 });
+    fight.combatants[1]!.conditions = ['blinded', 'dodge'];
+  });
+  await draft('I take the Dodge action.');
+  expect(button('Dodge').disabled).toBe(true);
+  expect(button('Act').disabled).toBe(true);
+  expect(root.querySelector('.play__intent summary')?.textContent).toContain(
+    'Dodge gives no benefit at zero Speed.',
+  );
+  for (const text of [
+    'I use Dodge through my owl.',
+    'I use Disengage via my familiar.',
+    'Do I Dodge?',
+    'I Disengage if the wolf attacks.',
+  ]) {
+    await draft(text);
+    expect(root.querySelector('.play__intent summary')?.textContent ?? '').not.toMatch(
+      /Dodge gives no benefit|Disengage · Action/,
+    );
+  }
+  await draft('I disengage.');
+  expect(button('Disengage').disabled).toBe(false);
+  expect(button('Act').disabled).toBe(false);
+  expect(sent).toEqual([]);
+  await act(() => button('Act').click());
+  expect(sent).toMatchObject([
+    { type: 'CombatAction', payload: { turnId: 45, action: 'disengage', bonus: false } },
+  ]);
+});
+
 it('binds tactics to the current turn', async () => {
   const sent = await mountFight();
   await act(() => button('Dodge').click());
