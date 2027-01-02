@@ -1107,15 +1107,16 @@ async function exercise(browser, base) {
   assert.ok(fullSize);
   try {
     await page.setViewportSize({ ...fullSize, width: 780 });
-    const row = page.locator('.combat--active .combat__buttons');
+    const row = page.locator('.play .combat__turn .combat__buttons');
     assert.deepEqual(await row.getByRole('button').allTextContents(), [dashLabel, 'End turn']);
     assert.ok(
       await row.evaluate((el) => {
         const bounds = el.getBoundingClientRect();
-        const panel = el.closest('.combat--active').getBoundingClientRect();
+        const panel = el.closest('.play').getBoundingClientRect();
         return (
           el.clientWidth > 0 &&
           el.scrollWidth <= el.clientWidth + 1 &&
+          bounds.left >= panel.left - 1 &&
           bounds.right <= panel.right + 1 &&
           Array.from(el.querySelectorAll('button')).every((button) => {
             const rect = button.getBoundingClientRect();
