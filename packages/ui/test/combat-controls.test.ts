@@ -1179,6 +1179,15 @@ it('distinguishes both spell dice from the target and drops only a replaced effe
   expect(weapon?.label).not.toContain('Bless (+1d4');
   const view = ui.view.value!;
   const fight = view.encounter!;
+  const overlap = {
+    ...fight,
+    combatants: fight.combatants.map((c) =>
+      c.creatureId === 'c0' ? { ...c, retainedRollEffect: 'bless' as const } : c,
+    ),
+  };
+  expect(
+    combatOrder('I cast Spiritual Weapon on slot 2', { ...view, encounter: overlap })?.label,
+  ).toContain(dice);
   await act(() => {
     ui.view.value = {
       ...view,
@@ -1191,6 +1200,73 @@ it('distinguishes both spell dice from the target and drops only a replaced effe
   });
   expect(order('cast Spiritual Weapon on slot 2')?.label).toContain(dice);
   expect(sent).toEqual([]);
+});
+
+it('previews save dice per selected foe after ending concentration and on a changing group (#738)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.turn!.concentration = 'bane';
+    f.combatants[1]!.conditions = ['bless', 'bane'];
+    f.combatants[2]!.conditions = ['bane', 'bane'];
+    f.combatants[2]!.retainedRollEffect = 'bane';
+    const base = { ...f.spells![1]!, source: 'cleric', targets: ['c1', 'c2'] };
+    f.spells!.push(
+      { ...base, id: 'bane', name: 'Bane', kind: 'condition', concentration: true, limit: 3 },
+      { ...base, id: 'command', name: 'Command', kind: 'command', limit: 1 },
+      { ...base, id: 'inflict-wounds', name: 'Inflict Wounds', rangeFeet: 5 },
+      {
+        ...base,
+        id: 'hold-person',
+        name: 'Hold Person',
+        kind: 'condition',
+        level: 2,
+        slots: [2, 3],
+        concentration: true,
+      },
+      {
+        ...base,
+        id: 'blindness-deafness',
+        name: 'Blindness/Deafness',
+        kind: 'condition',
+        level: 2,
+        slots: [2, 3],
+      },
+    );
+  }, ui);
+  const label = (text: string) => combatOrder('I cast ' + text, ui.view.value!)?.label;
+  const plus = ' · Bless (+1d4 to save)',
+    minus = ' · Bane (−1d4 to save)';
+  for (const spell of ['Command Halt', 'Inflict Wounds', 'Blindness'])
+    expect(label(spell + ' on slot 2')).toContain('Wolf · 2' + plus + minus);
+  const targets = 'Wolf · 2' + plus + ', Wolf · 3' + minus;
+  const group = 'Bane on slot 2 and slot 3';
+  expect(label(group)).toContain(targets);
+  expect(label('Hold Person on slot 2 and slot 3 at level 3')).toContain(targets);
+  expect(label('Command Halt on slot 2 and slot 3 at level 2')).toContain(
+    'Wolf · 2' + plus + minus + ', Wolf · 3' + minus,
+  );
+  expect(label('Magic Missile on slot 2')).not.toContain('1d4 to save');
+  await act(() => button('Spellbook').click());
+  await act(() => button('Bane').click());
+  await act(() => button('Select Bane on Wolf · 2 · 5 ft' + plus).click());
+  await act(() => button('Select Bane on Wolf · 3 · 10 ft' + minus).click());
+  expect(root.textContent).toContain(targets);
+  await act(() => {
+    const v = ui.view.value!,
+      fight = v.encounter!;
+    ui.view.value = {
+      ...v,
+      encounter: {
+        ...fight,
+        combatants: fight.combatants.map((c, i) =>
+          i === 2 ? { ...c, conditions: ['hidden', 'bane'] } : c,
+        ),
+      },
+    };
+  });
+  expect(label(group)).not.toContain(minus);
+  expect(root.textContent).not.toContain(targets);
+  expect(sent).toHaveLength(0);
 });
 
 it('shows an attacker warning once per split cast and only for attack rolls (#662)', async () => {

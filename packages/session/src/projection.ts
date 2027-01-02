@@ -663,6 +663,18 @@ export function encounterView(
       const expires = (effect: CombatEffect) =>
         c.side === 'party' ? wardExpiry(effect, visibleEffects, encounter.round) : '';
       const status = c.fled ? 'fled' : down ? 'down' : 'fighting';
+      // Replacing concentration removes only this caster's effects.
+      // Don't send effect sources or make a hidden target discoverable.
+      const retainedRollEffect =
+        loadout &&
+        !c.fled &&
+        (focus?.kind === 'bless' || focus?.kind === 'bane') &&
+        !visibleEffects.some((e) => e.kind === 'hidden') &&
+        visibleEffects.some(
+          (e) => e.kind === focus.kind && (e.creatureId !== focus.creatureId || !e.concentration),
+        )
+          ? focus.kind
+          : undefined;
       const measure =
         attackMap &&
         turnCreature &&
@@ -684,6 +696,7 @@ export function encounterView(
       return {
         creatureId: c.creatureId,
         side: c.side,
+        ...(retainedRollEffect ? { retainedRollEffect } : {}),
         ...(from.length && to?.length ? { footprintDistanceFeet: distanceFeet(from, to) } : {}),
         ...(!c.fled && (down || effectOn(state, c.creatureId, 'paralyzed'))
           ? { incapacitated: true as const }

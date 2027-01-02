@@ -371,12 +371,16 @@ After casting **Bless** on yourself, check initiative and the Spellbook
 for **Bless (+1d4 to attack)**. A Bane penalty appears alongside it if
 both are active. You roll each spell's die once per attack. A split
 Scorching Ray preview lists your modifiers once for all the rays.
-Sacred Flame and area spells show each visible target's save dice.
-An automatic Dexterity failure needs no roll.
+Check each target for **Bless (+1d4 to save)** or **Bane (−1d4 to save)**.
+This works for Sacred Flame, area spells, Command, Inflict Wounds,
+Blindness/Deafness, Bane and Hold Person. An automatic Dexterity
+failure needs no roll.
 
 Starting another concentration spell ends your Bane first. If you cast
 **Hold Person**, your Bane no longer affects its Wisdom save. Another
-caster's Bane still applies. **Blindness/Deafness** lets you keep Bane
+caster's Bane still applies. Check each selected target before casting.
+The preview keeps the die if another casting will still affect the roll.
+**Blindness/Deafness** lets you keep Bane
 and its penalty on the target's Constitution save.
 
 Check **Replaces** in the Spellbook or in the action summary as you

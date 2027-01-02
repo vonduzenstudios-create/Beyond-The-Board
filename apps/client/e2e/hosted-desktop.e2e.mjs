@@ -1266,6 +1266,14 @@ async function exercise(browser, base) {
   assert.ok((await statusLine.innerText()).includes(blessDie));
   if (!(await spells.isVisible()))
     await page.getByRole('button', { name: 'Spellbook', exact: true }).first().click();
+  await bane.click();
+  const baneSlot = / · (\d+) · \d+ ft/.exec(await foe.getAttribute('aria-label'))?.[1];
+  assert.ok(baneSlot);
+  await declaration.fill('I cast Bane on slot ' + baneSlot);
+  assert.match(await actionSummary.innerText(), /Charisma save DC 13 · Replaces Bless/);
+  assert.doesNotMatch(await actionSummary.innerText(), /1d4 to (attack|save)/);
+  await declaration.fill('');
+  await bane.click();
   const bolt = spells.getByRole('button', { name: 'Guiding Bolt', exact: true });
   await bolt.click();
   const blessed = spells
@@ -1503,6 +1511,7 @@ async function exercise(browser, base) {
     'Short Rest invalid entries, capped manual healing and remaining Hit Dice,',
     'Long Rest conflict, typed training warning, expiring temporary HP and recovered die,',
     'Cleric and Wizard spell save DC in Spellbook, group and typed area previews,',
+    'Ava replacing Bless with a Bane draft without carrying her bonus onto a foe,',
     'Bless die in initiative, Spellbook and typed Guiding Bolt before and after ending concentration,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',
   );
