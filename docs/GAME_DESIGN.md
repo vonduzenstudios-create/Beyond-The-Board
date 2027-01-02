@@ -588,6 +588,11 @@ their known area, controller, tracked HP, temporary HP, exhaustion and
 death saves. The list updates as the party moves. Use the character
 sheet or **First aid** to act.
 
+**Current turn** marks the party member taking a turn here. If someone
+has an Initiative, Attack, Damage or Healing roll pending, the roll
+appears under their name. This can be a different character from the
+one taking the turn or the one you selected.
+
 During combat, **Party** also shows the current Armor Class and active
 effects from initiative. For example, you can check which ally has
 Shield of Faith and see their Armor Class change when concentration ends.
