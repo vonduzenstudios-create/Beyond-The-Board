@@ -1581,7 +1581,7 @@ it('charges once for overlapping occupied and difficult ground while crawling pa
     '25 ft · 0 ft left after moving · +10 ft crawling or dragging · +5 ft difficult ground',
   );
   expect(t.hint.textContent).toContain('G may provoke an Opportunity Attack on step 2');
-  const current = t.ui.view.value!;
+  const current = t.ui.view.value;
   t.ui.view.value = {
     ...current,
     encounter: { ...current.encounter!, turn: { ...current.encounter!.turn!, yours: false } },
