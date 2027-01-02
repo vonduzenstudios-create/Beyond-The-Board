@@ -552,6 +552,17 @@ Action to move it up to 20 ft and strike without spending a second slot.
 The Spellbook and typed preview show the repeat. Leave the level out of
 the order or use the original level.
 
+## Dictating a draft
+
+Choose **Dictate** beside the action box. Your browser may send audio
+to its speech service. You can also type or use device dictation in
+the same box. A recognized phrase appends to your draft once. Review
+it before pressing Enter to send it.
+
+Choose **Stop listening** to cancel. Editing the draft, changing
+characters or turns, or pausing cancels a pending phrase. You can
+resume typing immediately. A late result cannot replace your edits.
+
 ## Campaign controls
 
 The host can choose **Pause game** between rolls and rulings, including
@@ -796,6 +807,10 @@ the table agrees with first person. It checks the attack warning after
 Nora drops Prone and verifies it clears when she stands. In combat, it opens Journal → Quests,
 compares the number of objectives to the exploration drawer, searches,
 clears the filters and verifies the movement budget stays the same.
+The browser also delivers test phrases to Dictate and checks that
+editing or pausing cancels pending input. It uses no microphone or
+speech service, so recognition accuracy remains unverified.
+
 The same page reloads for Ava. She prepares Shield of Faith, Bane,
 Guiding Bolt and Protection from Poison at a Long Rest, descends and
 starts combat.

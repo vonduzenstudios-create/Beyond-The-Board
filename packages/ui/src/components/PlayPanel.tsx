@@ -285,7 +285,7 @@ export function PlayPanel({
       {play.rollPrompt.value ? (
         <RollPanel play={play} prompt={play.rollPrompt.value} />
       ) : (
-        <ActionEntry play={play} quiet={quiet} fighting={!!view.encounter} />
+        <ActionEntry play={play} ui={ui} quiet={quiet} fighting={!!view.encounter} />
       )}
       {!view.encounter && (
         <NewGame
@@ -368,10 +368,12 @@ function Log({
 
 function ActionEntry({
   play,
+  ui,
   quiet,
   fighting,
 }: {
   readonly play: PlayModel;
+  readonly ui: UiState;
   quiet?: (() => void) | undefined;
   readonly fighting: boolean;
 }) {
@@ -401,7 +403,7 @@ function ActionEntry({
           <span class="play__label">{TERMS.gameMaster} asks</span> {question.question}
         </p>
       )}
-      <Dictation play={play} disabled={blocked !== null} quiet={quiet} />
+      <Dictation play={play} ui={ui} disabled={blocked !== null} quiet={quiet} />
       <label class="play__sr" for="play-text">
         {question ? 'Your answer' : 'What do you do?'}
       </label>

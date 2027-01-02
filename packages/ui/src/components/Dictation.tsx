@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { effect } from '@preact/signals-core';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { UiState } from '../view-models/ui-state';
 import type { PlayModel } from '../view-models/play';
 
 interface Recognizer {
@@ -14,83 +16,134 @@ type SpeechBrowser = Window & {
   webkitSpeechRecognition?: new () => Recognizer;
 };
 
+/** Track the entry the player started dictating into. An unrelated view
+ * refresh may arrive while the browser is listening. */
+function watchEntry(ui: UiState, play: PlayModel, cancel: () => void) {
+  const before = ui.view.peek();
+  const actor = play.actorId.peek();
+  const draft = play.draft.peek();
+  const prompt = play.clarification.peek();
+  const targets = play.chosenTargets.peek();
+  return effect(() => {
+    const view = ui.view.value;
+    const question = play.clarification.value;
+    if (
+      !before ||
+      !view ||
+      view.pausedByHost ||
+      play.rollPrompt.value ||
+      play.actorId.value !== actor ||
+      play.draft.value !== draft ||
+      play.chosenTargets.value !== targets ||
+      view.location.id !== before.location.id ||
+      view.encounter?.encounterId !== before.encounter?.encounterId ||
+      view.encounter?.turn?.turnId !== before.encounter?.turn?.turnId ||
+      question?.adjudicationId !== prompt?.adjudicationId ||
+      question?.question !== prompt?.question ||
+      (!question && play.blocked.value !== null)
+    )
+      cancel();
+  });
+}
+
+const unavailable = 'Dictation unavailable. Use Windows + H or type.';
+
 /** Keep recognition user-initiated. Speech uses the same editable draft and target as typing. */
 export function Dictation({
   play,
+  ui,
   disabled,
   quiet,
 }: {
   play: PlayModel;
+  ui: UiState;
   disabled: boolean;
   quiet?: (() => void) | undefined;
 }) {
   const [status, setStatus] = useState('');
   const [listening, setListening] = useState(false);
-  const active = useRef<Recognizer | null>(null);
+  const active = useRef<(() => void) | null>(null);
   const browser = typeof window === 'undefined' ? undefined : (window as SpeechBrowser);
   const Recognition = browser?.SpeechRecognition ?? browser?.webkitSpeechRecognition;
   const actor = play.actorId.value;
   const question = play.clarification.value?.adjudicationId;
-  useEffect(() => {
+  useLayoutEffect(() => {
     setStatus('');
-    setListening(false);
-    return () => {
-      const session = active.current;
-      active.current = null;
-      session?.abort();
-    };
-  }, [play, actor, question, disabled]);
+    return () => active.current?.();
+  }, [play, ui, actor, question, disabled]);
   function toggle() {
-    const field = document.getElementById('play-text');
     if (active.current) {
-      const old = active.current;
-      active.current = null;
-      old.abort();
-      setListening(false);
+      active.current();
       return;
     }
+    const field = document.getElementById('play-text');
     field?.focus();
     if (!Recognition) {
       setStatus('Use device dictation here (Windows + H), or type.');
       return;
     }
-    quiet?.();
-    const session = new Recognition();
-    session.lang = navigator.language || 'en-US';
-    const current = () => active.current === session;
+    let session: Recognizer;
+    try {
+      session = new Recognition();
+      session.lang = navigator.language || 'en-US';
+    } catch {
+      setStatus(unavailable);
+      return;
+    }
+
+    let unwatch: (() => void) | undefined;
+    // Retire this request before aborting or touching the draft. Some
+    // browsers deliver final callbacks even after cancellation.
+    function finish(message: string, abort = true) {
+      if (active.current !== cancel) return false;
+      active.current = null;
+      unwatch?.();
+      setListening(false);
+      setStatus(message);
+      if (abort) {
+        try {
+          session.abort();
+        } catch {
+          // A browser may already have stopped this request.
+        }
+      }
+      return true;
+    }
+    function cancel() {
+      finish('');
+    }
     session.onresult = (event) => {
-      if (!current()) return;
+      if (active.current !== cancel) return;
       const text = event.results[0]?.[0]?.transcript.trim();
       if (!text) return;
-      const next = [play.draft.value.trimEnd(), text].filter(Boolean).join(' ');
-      if (next.length > 500) setStatus('That would exceed 500 characters. Try a shorter line.');
-      else {
-        play.draft.value = next;
-        setStatus('Check the words, then press Enter.');
-      }
+      const next = [play.draft.peek().trimEnd(), text].filter(Boolean).join(' ');
+      if (next.length > 500) finish('That would exceed 500 characters. Try a shorter line.');
+      else if (finish('Check the words, then press Enter.')) play.draft.value = next;
       field?.focus();
     };
     session.onerror = (event) => {
-      if (!current()) return;
-      setStatus(
+      finish(
         event.error === 'not-allowed'
           ? 'Microphone blocked. Allow it in your browser, or use Windows + H.'
           : 'No speech captured. Try Windows + H or type here.',
       );
     };
     session.onend = () => {
-      if (!current()) return;
-      active.current = null;
-      setListening(false);
+      finish('No speech captured. Try Windows + H or type here.', false);
     };
-    active.current = session;
+    active.current = cancel;
+    unwatch = watchEntry(ui, play, cancel);
+    if (active.current !== cancel) {
+      unwatch();
+      return;
+    }
     setListening(true);
     setStatus('');
     try {
-      session.start();
+      quiet?.();
+      if (active.current === cancel) session.start();
     } catch {
-      session.onend();
-      setStatus('Dictation unavailable. Use Windows + H or type.');
+      finish(unavailable);
     }
   }
   return (
