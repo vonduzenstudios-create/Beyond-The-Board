@@ -25,6 +25,10 @@ export function PerfOverlay({ ui }: { readonly ui: UiState }) {
                 ? 'Pending'
                 : 'Unavailable'}
           </dd>
+          <dt title="Active dynamic bodies and peak count in the current throw">Dice bodies</dt>
+          <dd>{stats.diceWork ? stats.diceWork.bodies + ' · peak ' + stats.diceWork.peak : '0'}</dd>
+          <dt title="Work preparing dice trajectories, excluding frame waits">Dice prep</dt>
+          <dd>{stats.diceWork ? stats.diceWork.ms.toFixed(2) + ' ms' : 'Idle'}</dd>
           <dt>3D pixels</dt>
           <dd>
             {stats.bufferWidth} × {stats.bufferHeight}

@@ -34,7 +34,7 @@ import {
   type Camera,
   type WebGLRenderer,
 } from 'three';
-import type { DisplayDice, ThrowAnimation } from '../app/glass-roll';
+import type { DiceWork, DisplayDice, ThrowAnimation } from '../app/glass-roll';
 import { CRIMSON, IVORY, createDieMesh } from './die-mesh';
 
 const EDGE = 0.2; // metres from the centre to a flat edge, independent of map scale
@@ -99,6 +99,7 @@ export function* planThrowSteps(
   random: () => number,
   floor?: ThrowFloor,
   gesture?: readonly GestureSample[],
+  work?: DiceWork,
 ) {
   const requests = result.rawDice.flatMap(({ sides, value }): DieRequest[] => {
     if (sides !== 100) return [{ shape: createDie(`d${sides}`), target: value }];
@@ -133,6 +134,12 @@ export function* planThrowSteps(
       requests.map((r) => r.shape),
       random,
     );
+    // planGroupRoll yields only inside the simulation with one dynamic
+    // body for each expanded request. Attempts never overlap.
+    if (work) {
+      work.bodies = requests.length;
+      work.peak = requests.length;
+    }
     const plan = yield* planGroupRoll(table, requests, throws);
     const choice = d20Choice(result);
     const sets = weaponSets(result);
@@ -164,6 +171,7 @@ export function* planThrowSteps(
       };
     });
   } finally {
+    if (work) work.bodies = 0;
     table.dispose();
   }
 }
@@ -195,6 +203,7 @@ export function planInFrames<T>(
   steps: Generator<void, T[], void>,
   signal: AbortSignal,
   clock: FrameClock = browserClock,
+  work?: DiceWork,
 ): Promise<T[]> {
   return new Promise((resolve, reject) => {
     let frame: number | undefined;
@@ -218,15 +227,20 @@ export function planInFrames<T>(
       if (signal.aborted) return;
       frame = undefined;
       try {
-        const until = clock.now() + 4;
+        const start = clock.now();
+        const until = start + 4;
+        let now: number;
         do {
           const result = steps.next();
           if (result.done) {
+            if (work) work.ms += clock.now() - start;
             signal.removeEventListener('abort', aborted);
             resolve(result.value);
             return;
           }
-        } while (clock.now() < until);
+          now = clock.now();
+        } while (now < until);
+        if (work) work.ms += now - start;
         frame = clock.request(run);
       } catch (error) {
         stop(error);
@@ -335,12 +349,15 @@ export async function prepareThrow(
   signal: AbortSignal,
   walk?: { floor: ThrowFloor; valid: () => boolean },
   gesture?: readonly GestureSample[],
+  work?: DiceWork,
 ): Promise<ThrowAnimation> {
   await initPhysics();
   if (walk && !walk.valid()) throw new Error('Throw surface changed');
   const plan = await planInFrames(
-    planThrowSteps(result, Math.random, walk?.floor, gesture),
+    planThrowSteps(result, Math.random, walk?.floor, gesture, work),
     signal,
+    browserClock,
+    work,
   );
   signal.throwIfAborted();
   if (walk && !walk.valid()) throw new Error('Throw surface changed');

@@ -17,6 +17,7 @@ export interface PerfStats {
   readonly cpuMs: number;
   /** One completed desktop draw, independently of the CPU averaging window. */
   readonly gpuMs: number | 'pending' | 'unavailable';
+  readonly diceWork: { readonly bodies: number; readonly peak: number; readonly ms: number } | null;
   readonly drawCalls: number;
   readonly triangles: number;
   readonly geometries: number;

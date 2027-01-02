@@ -365,12 +365,13 @@ export async function bootstrap({
   const glassAvailable = signal(false);
   const onFloor = signal(false);
   const clearThrowCount = signal(0);
-  const glass = new GlassRoll(async (dice, signal, gesture) => {
+  const glass: GlassRoll = new GlassRoll(async (dice, signal, gesture) => {
+    const work = ui.perfVisible.peek() && desktop() ? glass.measureThrow() : undefined;
     const walking = walk.active;
     const { prepareThrow } = await import('../dice/throw');
     if (walking !== walk.active) throw new Error('Perspective changed');
     signal.throwIfAborted();
-    if (!walking) return prepareThrow(dice, renderer, scene, signal, undefined, gesture);
+    if (!walking) return prepareThrow(dice, renderer, scene, signal, undefined, gesture, work);
     const eye = walk.throwEye,
       view = ui.view.peek();
     const count = physicalDice(dice.rawDice.map((d) => d.sides));
@@ -382,29 +383,37 @@ export async function bootstrap({
     }
     let verified = view;
     const pack = scene.worldPresentation;
-    return prepareThrow(dice, renderer, scene, signal, {
-      floor,
-      valid: () => {
-        const next = walk.throwEye,
-          current = ui.view.peek();
-        if (
-          !current ||
-          current.location.id !== view.location.id ||
-          pack !== scene.worldPresentation ||
-          next?.id !== eye.id ||
-          next.x !== eye.x ||
-          next.z !== eye.z ||
-          next.yaw !== eye.yaw
-        )
-          return false;
-        if (verified === current) return true;
-        const area = throwFloor(current, next, scene.board.walkFixtures, count);
-        if (!area || area.x !== floor.x || area.z !== floor.z || area.side !== floor.side)
-          return false;
-        verified = current;
-        return true;
+    return prepareThrow(
+      dice,
+      renderer,
+      scene,
+      signal,
+      {
+        floor,
+        valid: () => {
+          const next = walk.throwEye,
+            current = ui.view.peek();
+          if (
+            !current ||
+            current.location.id !== view.location.id ||
+            pack !== scene.worldPresentation ||
+            next?.id !== eye.id ||
+            next.x !== eye.x ||
+            next.z !== eye.z ||
+            next.yaw !== eye.yaw
+          )
+            return false;
+          if (verified === current) return true;
+          const area = throwFloor(current, next, scene.board.walkFixtures, count);
+          if (!area || area.x !== floor.x || area.z !== floor.z || area.side !== floor.side)
+            return false;
+          verified = current;
+          return true;
+        },
       },
-    });
+      undefined,
+      work,
+    );
   });
   client.onUpdate((update) => {
     if (update.focusChanged) glass.receive({ ...update, snapshot: true });
@@ -941,13 +950,14 @@ export async function bootstrap({
 
   const perf = new PerfMonitor();
   const gpu = new DesktopGpuTimer(renderer.getContext());
-  const clearGpu = () => {
+  const clearPerf = () => {
+    glass.clearMeasurement();
     gpu.reset();
     ui.perf.value = undefined;
   };
-  canvas.addEventListener('webglcontextlost', clearGpu);
+  canvas.addEventListener('webglcontextlost', clearPerf);
   effect(() => {
-    if (!ui.perfVisible.value || !desktop()) clearGpu();
+    if (!ui.perfVisible.value || !desktop()) clearPerf();
   });
   let drawnLayers = scene.camera.layers.mask;
   perf.subscribe((snapshot) => {
@@ -955,6 +965,7 @@ export async function bootstrap({
       ui.perf.value = {
         ...snapshot,
         gpuMs: gpu.sample(),
+        diceWork: glass.measurement,
         drawLimit: drawLimit.activeLimit,
         bufferWidth: canvas.width,
         bufferHeight: canvas.height,
