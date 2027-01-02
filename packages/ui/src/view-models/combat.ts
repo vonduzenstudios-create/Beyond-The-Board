@@ -126,6 +126,16 @@ export function coverText(
   );
 }
 
+/** Match the initiative labels in both previews, even when several foes share a name. */
+export function areaTargetName(view: PlayerView | undefined, id: string) {
+  const rows = view?.encounter?.combatants;
+  const index = rows?.findIndex((row) => row.creatureId === id) ?? -1;
+  const row = rows?.[index];
+  const target = view?.creatures.find((c) => c.entityId === id);
+  if (!row || !target) return 'Creature';
+  return (row.side === 'party' ? 'Ally · ' : '') + target.name + ' · ' + (index + 1);
+}
+
 export function areaTargetHint(
   fight: EncounterView,
   spell: CombatSpell,
@@ -523,12 +533,14 @@ function specialOrder(
     return;
   const turn = fight.turn;
   const wait = (label: string): CombatOrder => ({ kind: 'combat', label });
+  const waitForTurn = () =>
+    wait(fight.roll ? 'Finish the pending roll first.' : 'Wait for your turn.');
   const send = (
     action: ActionPayload['action'],
     extra: Partial<ActionPayload> = {},
   ): CombatOrder =>
     !turn?.yours || fight.roll
-      ? wait(fight.roll ? 'Finish the pending roll first.' : 'Wait for your turn.')
+      ? waitForTurn()
       : {
           kind: 'combat',
           label: line,
@@ -576,8 +588,7 @@ function specialOrder(
   const utility =
     /^(?:cast|use) (?:my )?(mage hand|minor illusion|thaumaturgy|light)(?: (.+))?$/.exec(line);
   if (tactic || utility) {
-    if (!turn?.yours || fight.roll)
-      return wait(fight.roll ? 'Finish the pending roll first.' : 'Wait for your turn.');
+    if (!turn?.yours || fight.roll) return waitForTurn();
     if (turn.actionUsed) return wait('Action spent.');
     const detail = (tactic ?? utility)![2];
     if (!detail || detail.length > 120 || /\b(?:and|also)\b/.test(detail))
@@ -684,6 +695,7 @@ function specialOrder(
       line,
     );
   if (area || teleport || sphere) {
+    if (!turn?.yours || fight.roll) return waitForTurn();
     const spell = fight.spells?.find((s) =>
       sphere
         ? s.id === sphere[1]
@@ -694,7 +706,7 @@ function specialOrder(
     if (!spell) return wait('Check your prepared spells.');
     const slot = area?.[3] ?? teleport?.[3] ?? sphere?.[4];
     const level = slot ? Number(slot) : spell.level;
-    const problem = turn && spellProblem(spell, turn, level);
+    const problem = spellProblem(spell, turn, level);
     if (problem) return wait(problem);
     if (area || sphere) {
       const direction = sphere
@@ -707,17 +719,17 @@ function specialOrder(
             ? 'Choose a listed ' + spell.name + ' center.'
             : 'No visible target in that direction.',
         );
-      const name = (id: string) =>
-        view.creatures.find((c) => c.entityId === id)?.name ?? 'Creature';
+      const name = (id: string) => areaTargetName(view, id);
       const names = choice.targets.map((id) => name(id) + areaTargetHint(fight, spell, choice, id));
       const allies = blastAllies(fight, choice.targets);
       const warning = allies.length
         ? ' · Allies in blast · ' +
-          allies.map((id) => name(id) + (id === turn?.creatureId ? ' (caster)' : '')).join(', ')
+          allies.map((id) => name(id) + (id === turn.creatureId ? ' (caster)' : '')).join(', ')
         : '';
       return {
         ...send('cast', { spellId: spell.id, source: spell.source, level, detail: direction }),
-        label: spell.name + ' ' + direction + ' → ' + names.join(', ') + warning,
+        label:
+          spell.name + ' ' + direction + ' · Level ' + level + ' → ' + names.join(', ') + warning,
       };
     }
     const destination = spell.destinations?.find(

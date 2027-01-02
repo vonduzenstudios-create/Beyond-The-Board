@@ -2851,6 +2851,54 @@ it('drops a preview when the projected turn or board changes without sending a c
   expect(sent).toEqual([]);
 });
 
+it('keeps blocked area orders and missing initiative labels safe (#711)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.spells!.push({
+      ...f.spells![0]!,
+      id: 'burning-hands',
+      name: 'Burning Hands',
+      kind: 'cone',
+      level: 1,
+      slots: [1, 2],
+      areas: [{ direction: 'east', targets: ['c1', 'c2'] }],
+    });
+  }, ui);
+  const view = ui.view.value!;
+  const fight = view.encounter!;
+  const line = 'Cast Burning Hands east at level 2';
+  expect(combatOrder(line, view)).toMatchObject({
+    label: 'Burning Hands east · Level 2 → Wolf · 2, Wolf · 3',
+    command: { payload: { level: 2, detail: 'east' } },
+  });
+  expect(combatOrder(line, { ...view, creatures: view.creatures.slice(0, 2) })?.label).toBe(
+    'Burning Hands east · Level 2 → Wolf · 2, Creature',
+  );
+  expect(combatOrder(line, { ...view, encounter: { ...fight, combatants: [] } })?.label).toBe(
+    'Burning Hands east · Level 2 → Creature, Creature',
+  );
+  expect(
+    combatOrder(line, { ...view, encounter: { ...fight, turn: { ...fight.turn!, yours: false } } }),
+  ).toEqual({ kind: 'combat', label: 'Wait for your turn.' });
+  expect(
+    combatOrder(line, {
+      ...view,
+      encounter: {
+        ...fight,
+        roll: {
+          kind: 'initiative',
+          creatureId: 'c0',
+          rollId: 124,
+          yours: true,
+          deadlineAt: null,
+          request: { purpose: 'initiative', terms: [{ sides: 20, count: 1 }], modifiers: [] },
+        },
+      },
+    }),
+  ).toEqual({ kind: 'combat', label: 'Finish the pending roll first.' });
+  expect(sent).toEqual([]);
+});
+
 it('shows forced Dexterity failures and restrained saves before an area cast (#643)', async () => {
   const sent = await mountFight((f) => {
     f.combatants[0]!.conditions = ['restrained'];
@@ -2892,10 +2940,14 @@ it('shows forced Dexterity failures and restrained saves before an area cast (#6
   expect(root.textContent).toContain('Allies in blast');
   await act(() => button('Spellbook').click());
   await draft('I cast Fireball at 2, 1.');
-  expect(root.textContent).toContain('Hero' + first + ', Wolf' + second + ', Wolf' + third);
+  expect(root.textContent).toContain(
+    'Ally · Hero · 1' + first + ', Wolf · 2' + second + ', Ally · Wolf · 3' + third,
+  );
   expect(root.textContent).toContain('Allies in blast');
   await draft('I cast Shatter at 2, 1.');
-  expect(root.textContent).toContain('Shatter at 2, 1 → Hero, Wolf, Wolf · Allies in blast');
+  expect(root.textContent).toContain(
+    'Shatter at 2, 1 · Level 2 → Ally · Hero · 1, Wolf · 2, Ally · Wolf · 3 · Allies in blast · Ally · Hero · 1 (caster), Ally · Wolf · 3',
+  );
   expect(root.textContent).not.toContain('Automatic Dex save failure');
   expect(root.textContent).not.toContain('Dex save Disadvantage');
   expect(sent).toEqual([]);
@@ -2915,7 +2967,7 @@ it('does not describe a hidden target’s save conditions in a cone (#643)', asy
     });
   });
   await draft('I cast Burning Hands east.');
-  expect(root.textContent).toContain('Burning Hands east → Wolf');
+  expect(root.textContent).toContain('Burning Hands east · Level 1 → Wolf · 2');
   expect(root.textContent).not.toContain('Automatic Dex save failure');
   expect(root.textContent).not.toContain('Dex save Disadvantage');
   expect(sent).toEqual([]);
@@ -3024,6 +3076,7 @@ it('labels Shatter separately from Fireball and confirms the same upcast from th
   expect(sent).toEqual([]);
   await act(() => button('Cast Shatter at -3, 2').click());
   await draft('I cast Shatter at -3, 2 at level 3.');
+  expect(root.textContent).toContain('Shatter at -3, 2 · Level 3 → Wolf · 2, Ally · Hero · 1');
   await act(() => button('Cast').click());
   expect(sent).toHaveLength(2);
   expect(sent[0]).toEqual(sent[1]);
@@ -3086,7 +3139,7 @@ it('flags the other party member on a typed blast without preventing the cast (#
   expect(root.textContent).not.toContain('Preview foes only');
   await act(() => button('Spellbook').click());
   await draft('I cast Thunderwave east.');
-  expect(root.textContent).toContain('Allies in blast · Wolf');
+  expect(root.textContent).toContain('Allies in blast · Ally · Wolf · 2');
   expect(root.textContent).not.toContain('(caster)');
   expect(sent).toEqual([]);
   await act(() => button('Cast').click());
@@ -3126,7 +3179,7 @@ it('shows the party at risk and confirms a Fireball center by button or typed co
   expect(sent).toEqual([]);
   await act(() => button('Cast Fireball at -3, 2').click());
   await draft('I cast Fireball at -3, 2 at level 3.');
-  expect(root.textContent).toContain('Allies in blast · Hero (caster)');
+  expect(root.textContent).toContain('Allies in blast · Ally · Hero · 1 (caster)');
   expect(root.textContent).toContain('Half Cover (+2 Dex save)');
   await act(() => button('Cast').click());
   expect(sent[0]).toEqual(sent[1]);

@@ -20,6 +20,7 @@ import {
   attackTargetHint,
   attackerHint,
   areaTargetHint,
+  areaTargetName,
   replacementHint,
   masteryHint,
   masteryName,
@@ -871,11 +872,7 @@ function SpellRow({
     );
     close();
   };
-  const name = (id: string) => {
-    const i = combat.rows.value.findIndex((r) => r.creatureId === id);
-    const row = combat.rows.value[i];
-    return (row?.side === 'party' ? 'Ally · ' : '') + row?.name + ' · ' + (i + 1);
-  };
+  const name = (id: string) => areaTargetName(combat.tableView.value, id);
   if (spell.kind === 'shield')
     return (
       <div class="combat__weapon">

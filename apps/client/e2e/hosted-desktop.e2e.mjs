@@ -1095,6 +1095,17 @@ async function exercise(browser, base) {
   await risk.click();
   assert.doesNotMatch(await risk.innerText(), /Cover/);
   await cone.getByRole('button', { name: /^Cast Burning Hands / }).waitFor();
+  const [direction, ...targets] = (await risk.innerText()).split(' · ');
+  const coneTargets = targets.join(' · ');
+  assert.match(coneTargets, / · \d+ · Paralyzed · Automatic Dex save failure/);
+  await declaration.fill('I cast Burning Hands ' + direction + ' at level 2.');
+  assert.ok(
+    (await actionSummary.innerText()).includes(
+      'Burning Hands ' + direction + ' · Level 2 → ' + coneTargets,
+    ),
+  );
+  assert.equal(await page.locator('.play__send button[type="submit"]').isEnabled(), true);
+  await declaration.fill('');
   await spells.getByRole('button', { name: 'Thunderwave', exact: true }).click();
   const cube = spells.getByRole('group', { name: 'Thunderwave targets' });
   await cube.waitFor();
@@ -1123,7 +1134,7 @@ async function exercise(browser, base) {
     'Misty Step direction, slot and preview clearing,',
     'ordered split rays and undo,',
     'Sacred Flame restrained save preview,',
-    'Burning Hands automatic save warning and Thunderwave comparison,',
+    'Burning Hands level 2 draft matches cone slots and save warnings, Thunderwave comparison,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',
   );
 }
