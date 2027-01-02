@@ -1516,6 +1516,8 @@ it('chooses only Poison on a marked Sneak Attack and clears it after submission 
   const targets = root.querySelectorAll<HTMLButtonElement>(
     '[aria-label="Choose attack target"] button',
   );
+  expect(targets[0]!.textContent).not.toContain('Sneak Attack');
+  expect(targets[1]!.textContent).toContain('Sneak Attack +2d6 · Poison');
   await act(() => targets[1]!.click());
   expect(sent).toEqual([
     {
@@ -1557,6 +1559,8 @@ it('keeps Withdraw exclusive with Trip in initiative and the Spellbook (#484)', 
   const list = root.querySelectorAll<HTMLButtonElement>(
     '[aria-label="Choose attack target"] button',
   );
+  expect(list[0]!.textContent).toContain('Sneak Attack +2d6 · Withdraw');
+  expect(list[1]!.textContent).toContain('Sneak Attack +2d6 · Withdraw');
   await act(() => list[1]!.click());
   expect(sent).toEqual([
     {
@@ -1977,6 +1981,89 @@ it('requires a choice for Reckless Attack and explains incoming Advantage', asyn
   ]);
   expect(input().checked).toBe(false);
 });
+it.each([
+  ['restrained', 'Restrained (Dex save Disadvantage)'],
+  ['paralyzed', 'Paralyzed · Automatic Dex save failure'],
+  ['prone', 'Already Prone'],
+] as const)(
+  'previews the Trip die and %s only on the marked target across all controls (#673)',
+  async (condition, hint) => {
+    const ui = createUiState();
+    const sent = await mountFight((f) => {
+      f.attacks[1]!.sneak = {
+        dice: 3,
+        targets: ['c1', 'c2'],
+        trip: { dc: 15, targets: ['c2'] },
+        poisonDc: 15,
+      };
+      f.combatants[1]!.conditions = [condition];
+      f.combatants[2]!.conditions = [condition];
+    }, ui);
+    const preview = 'Sneak Attack +2d6 · Trip · ' + hint;
+    await act(() => button('Spellbook').click());
+    const toggle = (effect: string) =>
+      root.querySelector<HTMLInputElement>(
+        'input[aria-label="Use Cunning Strike ' + effect + ' with Shortbow"]',
+      )!;
+    const book = (slot: number) =>
+      root.querySelector<HTMLButtonElement>(
+        '[aria-label^="Shortbow attack against Wolf · ' + slot + ' ·"]',
+      )!;
+    expect(book(3).textContent).toContain('Sneak Attack +3d6');
+    await act(() => toggle('Trip').click());
+    expect(book(3).textContent).toContain(preview);
+    expect(book(3).getAttribute('aria-label')).toContain(preview);
+    expect(book(2).getAttribute('aria-label')).toContain('Sneak Attack +3d6');
+    expect(book(2).textContent).not.toContain(hint);
+    await act(() => toggle('Poison').click());
+    expect(book(3).getAttribute('aria-label')).toContain('Sneak Attack +2d6 · Poison');
+    expect(book(3).textContent).not.toContain(hint);
+    await act(() => toggle('Trip').click());
+    await act(() => button('Spellbook').click());
+    expect(root.querySelectorAll('.combat__sneak')[1]!.textContent).toContain(preview);
+    await draft('I shoot wolf.');
+    const choices = root.querySelectorAll('[aria-label="Choose attack target"] button');
+    expect(choices[0]!.textContent).toContain('Sneak Attack +3d6');
+    expect(choices[0]!.textContent).not.toContain(hint);
+    expect(choices[1]!.textContent).toContain(preview);
+    await draft('I stab wolf 2.');
+    expect(root.textContent).toContain('Dagger → Wolf · 2');
+    expect(root.textContent).not.toContain('Dagger → Wolf · 2 · Sneak Attack');
+    await draft('I shoot wolf 3.');
+    expect(root.textContent).toContain('Shortbow → Wolf · 3 · ' + preview);
+    const previous = ui.view.value!;
+    await act(() => {
+      ui.view.value = { ...previous };
+    });
+    expect(root.textContent).not.toContain(preview);
+    expect(root.textContent).toContain('Shortbow → Wolf · 3 · Sneak Attack +3d6');
+    expect(sent).toEqual([]);
+  },
+);
+
+it('keeps hidden target details out of the Trip preview (#673)', async () => {
+  await mountFight((f) => {
+    f.attacks[1]!.sneak = { dice: 3, targets: ['c2'], trip: { dc: 15, targets: ['c2'] } };
+    f.combatants[2]!.conditions = ['hidden', 'paralyzed'];
+  });
+  await act(() => button('Spellbook').click());
+  await act(() =>
+    root
+      .querySelector<HTMLInputElement>('input[aria-label="Use Cunning Strike Trip with Shortbow"]')!
+      .click(),
+  );
+  expect(root.textContent).not.toContain('Automatic Dex save failure');
+  expect(
+    root
+      .querySelector('[aria-label^="Shortbow attack against Wolf · 3"]')!
+      .getAttribute('aria-label'),
+  ).not.toContain('Trip');
+  await act(() => button('Spellbook').click());
+  await draft('I shoot wolf 3.');
+  expect(root.textContent).not.toContain('Sneak Attack +2d6');
+  expect(root.textContent).not.toContain('Automatic Dex save failure');
+});
+
 it.each([true, false])(
   'applies Trip only to the designated Sneak Attack targets for a typed order (eligible %s)',
   async (eligible) => {

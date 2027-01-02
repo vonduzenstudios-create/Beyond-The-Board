@@ -1280,7 +1280,9 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
                       ? ' · Blocked'
                       : problem
                         ? ' · Out of reach'
-                        : attackTargetHint(weapon, row) + attacker;
+                        : sneakText(weapon, row, combat.cunning.value) +
+                          attackTargetHint(weapon, row) +
+                          attacker;
                 const label =
                   row.name +
                   ' · ' +
@@ -1301,13 +1303,6 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
                     }}
                   >
                     {label}
-                    {sneakText(
-                      weapon,
-                      row.creatureId,
-                      combat.tripId.value,
-                      combat.withdrawId.value,
-                      combat.poisonId.value,
-                    )}
                     {hint}
                   </button>
                 );
