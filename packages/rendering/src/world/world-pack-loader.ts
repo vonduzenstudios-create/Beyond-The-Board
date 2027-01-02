@@ -100,6 +100,7 @@ export async function loadWorldAssets(
   return {
     manifest,
     modelFiles,
+    fixedSceneMaterials: true,
     dispose: () => resources.dispose(),
     hall,
     scenes: new Map(manifest.scenes.map((scene, index) => [scene.id, scenes[index]!])),

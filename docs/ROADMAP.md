@@ -157,6 +157,9 @@ the six additional class builds used in tests remain separate.
 - **Interrupted world loads** (#779). A failed multi-file load releases
   both earlier and late model results. The client also releases unused
   responses after a location or access change.
+- **Portal materials** (#783). Imported floors get their portal
+  materials once, even when hidden on arrival. Board pieces and
+  overlays still pick up new materials on every update.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish
