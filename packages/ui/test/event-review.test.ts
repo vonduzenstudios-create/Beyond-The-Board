@@ -106,6 +106,7 @@ it.each([true, false])(
       await show('reader', 'first', true);
       expect(host.textContent).toContain('No matching quest entries.');
       await click(host, 'Clear filters');
+      expect(document.activeElement).toBe(input());
       expect(host.textContent).toContain('2 of 3 complete');
       expect(host.textContent).toContain('Reached the gate');
       await search('green');
@@ -326,6 +327,7 @@ it('reviews the public record without sending a command, changing the draft or e
     expect(labels()[0]).toContain('The Ford');
     expect(labels()[1]).toContain('marker 14.');
     await click(host, 'Show older events');
+    expect(document.activeElement).toBe(host.querySelectorAll('.event-review__entries > li')[12]);
     expect(labels()).toHaveLength(15);
     expect(labels().at(-1)).toContain('marker 1.');
     expect(labels().join(' ')).not.toMatch(/Private order|Private answer/);
@@ -342,6 +344,7 @@ it('reviews the public record without sending a command, changing the draft or e
     });
     expect(host.textContent).toContain('No matching events.');
     await click(host, 'Clear filters');
+    expect(document.activeElement).toBe(input);
     expect(labels()).toHaveLength(12);
     await draw(true);
     expect(labels()).toHaveLength(12);
@@ -1131,6 +1134,7 @@ it.each([true, false])(
         'DeclarationScout: Marker 13.',
       ]);
       await click(host, 'Show older conversations');
+      expect(document.activeElement).toBe(host.querySelectorAll('.event-review__entries > li')[12]);
       expect(rows()).toHaveLength(14);
       expect(rows().join(' ')).not.toMatch(/Private|Still streaming|Room prose|Unsent/);
       await search(' TWELVE ');
@@ -1140,6 +1144,7 @@ it.each([true, false])(
       await search('Private');
       expect(host.textContent).toContain('No matching conversations.');
       await click(host, 'Clear search');
+      expect(document.activeElement).toBe(field());
       expect(rows()).toHaveLength(12);
       await search('marker');
       await draw('second', true);
@@ -1154,6 +1159,43 @@ it.each([true, false])(
     }
   },
 );
+it('moves once per older page and ignores incoming history while searching (#775)', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const draw = (count: number) =>
+    act(() => {
+      const log = Array.from({ length: count }, (_, i) => ({
+        kind: 'notice' as const,
+        key: 'item' + i,
+        text: 'Notice ' + i,
+      }));
+      render(h(EventReview, { log }), host);
+    });
+  try {
+    await draw(28);
+    const field = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const rows = () => host.querySelectorAll<HTMLElement>('.event-review__entries > li');
+    for (const index of [12, 24]) {
+      const more = [...host.querySelectorAll('button')].find(
+        (b) => b.textContent === 'Show older events',
+      )!;
+      more.focus();
+      await act(() => more.click());
+      expect(document.activeElement).toBe(rows()[index]);
+      expect(document.activeElement?.textContent).toContain('Notice ' + (27 - index));
+      expect([...rows()].every((row) => row.tabIndex === -1)).toBe(true);
+    }
+    expect(host.textContent).not.toContain('Show older events');
+    field.focus();
+    await draw(29);
+    expect(document.activeElement).toBe(field);
+    expect(rows()).toHaveLength(29);
+  } finally {
+    await act(() => render(null, host));
+    host.remove();
+  }
+});
+
 it('omits provisional text and preserves the event order provided to other panels', async () => {
   const host = document.createElement('div');
   const log = [

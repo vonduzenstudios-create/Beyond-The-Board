@@ -705,6 +705,11 @@ have several damage entries when it affects multiple targets. Private rolls
 stay out of the list. Reconnecting replaces the list with results retained
 in your current view.
 
+In the Journal, **Clear search** or **Clear filters** returns you to
+the empty search field. You can type the next search immediately.
+Choose **Show older** to continue from the first newly displayed result.
+Tab reaches controls such as **Roll details** without stopping at each row.
+
 Open **Roll details** to see each die in order, the kept faces, modifier
 total and final result. Search for a die such as **d20** or a check
 modifier by name. You can also search the details while they’re closed.

@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useJournalSearch } from './journal-focus';
 import type { PlayerView } from '@btb/protocol';
 import type { HandoutReader } from '../view-models/adventure';
 
@@ -13,7 +13,7 @@ export function JournalNotes({
   handouts: HandoutReader;
   personal: boolean;
 }) {
-  const [query, setQuery] = useState('');
+  const { field, query, setQuery, clearSearch } = useJournalSearch();
   const needle = query.trim().toLowerCase();
   const matches = (title: string, text: string) =>
     (title + ' ' + text).toLowerCase().includes(needle);
@@ -31,6 +31,7 @@ export function JournalNotes({
       {personal && <small>Notes, handouts and recent narration sent to you.</small>}
       <div class="event-review__filters">
         <input
+          ref={field}
           type="search"
           value={query}
           autoComplete="off"
@@ -39,7 +40,7 @@ export function JournalNotes({
           onInput={(e) => setQuery(e.currentTarget.value)}
         />
         {query && (
-          <button type="button" class="chip" onClick={() => setQuery('')}>
+          <button type="button" class="chip" onClick={clearSearch}>
             Clear search
           </button>
         )}

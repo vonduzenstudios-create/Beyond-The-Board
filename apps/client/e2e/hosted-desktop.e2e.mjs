@@ -788,7 +788,15 @@ async function exercise(browser, base) {
   ]);
   await types.selectOption('Damage');
   assert.equal(await types.inputValue(), 'Damage');
-  await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+  async function clearJournal(section, label, field) {
+    const clear = section.getByRole('button', { name: label, exact: true });
+    await clear.focus();
+    await page.keyboard.press('Enter');
+    await clear.waitFor({ state: 'detached' });
+    assert.equal(await field.inputValue(), '');
+    assert.ok(await field.evaluate((el) => el === el.ownerDocument.activeElement));
+  }
+  await clearJournal(page, 'Clear filters', recoverySearch);
   assert.equal(await types.inputValue(), 'all');
   await page.getByRole('button', { name: 'Combat log', exact: true }).click();
   const fights = page.getByRole('region', { name: 'Recent shared combat' });
@@ -796,23 +804,25 @@ async function exercise(browser, base) {
   const combatType = fights.getByRole('combobox', { name: 'Combat entry type' });
   await combatType.selectOption('attack');
   assert.equal(await combatType.inputValue(), 'attack');
-  await fights.getByRole('button', { name: 'Clear filters', exact: true }).click();
+  await clearJournal(fights, 'Clear filters', fights.getByRole('searchbox'));
   assert.equal(await combatType.inputValue(), 'all');
   await page.getByRole('button', { name: 'Conversation history', exact: true }).click();
   const conversation = page.getByRole('region', { name: 'Shared conversations' });
   const phrase = conversation.getByRole('searchbox', { name: 'Search conversation history' });
   await phrase.fill('unmatched phrase');
-  await conversation.getByRole('button', { name: 'Clear search', exact: true }).click();
+  await clearJournal(conversation, 'Clear search', phrase);
   assert.equal(await phrase.inputValue(), '');
   await page.getByRole('button', { name: 'Only you', exact: true }).click();
   const personal = page.getByRole('region', { name: 'Personal journal' });
   const personalSearch = personal.getByRole('searchbox', { name: 'Search personal journal' });
   await personalSearch.fill('unmatched phrase');
   await personal.getByText('No matching entries.', { exact: true }).waitFor();
-  await personal.getByRole('button', { name: 'Clear search', exact: true }).click();
+  await clearJournal(personal, 'Clear search', personalSearch);
   assert.equal(await personalSearch.inputValue(), '');
   await page.getByRole('button', { name: 'Discoveries', exact: true }).click();
-  await page.getByRole('searchbox', { name: 'Search journal' }).waitFor();
+  const discoveries = page.getByRole('searchbox', { name: 'Search journal' });
+  await discoveries.fill('unmatched phrase');
+  await clearJournal(page, 'Clear search', discoveries);
   await journal.click();
 
   // Cross again using the precise step. Verify arrival using the other
@@ -1001,7 +1011,7 @@ async function exercise(browser, base) {
   const search = quests.getByRole('searchbox', { name: 'Search quest journal' });
   await search.fill('no-matching-entry-503');
   await quests.getByText('No matching quest entries.', { exact: true }).waitFor();
-  await quests.getByRole('button', { name: 'Clear filters' }).click();
+  await clearJournal(quests, 'Clear filters', search);
   assert.equal(await status.inputValue(), 'all');
   assert.equal(await search.inputValue(), '');
   assert.equal(await questRows.count(), partyObjectives);
@@ -1764,6 +1774,7 @@ async function exercise(browser, base) {
     'Short Rest invalid entries, capped manual healing and remaining Hit Dice,',
     'Dice history shows a manual Hit Die of 7, Constitution +2, roll total 9 and 2 HP restored,',
     'Search by total, d10 face, kept value and modifier before opening Roll details,',
+    'Journal keyboard focus after clearing searches and filters,',
     'First aid death save matches its d20 and total in Dice history,',
     'Second Wind matches Nora’s missing HP, Action Surge grants an action after Dodge,',
     'Bane Charisma save in Dice history matches d20, modifier and DC 13 summary,',

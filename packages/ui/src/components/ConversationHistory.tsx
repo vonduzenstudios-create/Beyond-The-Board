@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useHistoryPages, useJournalSearch } from './journal-focus';
 import type { LogEntry } from '../view-models/play';
 
 interface Exchange {
@@ -27,11 +27,9 @@ function conversations(log: readonly LogEntry[]) {
   return Array.from(entries.values()).reverse();
 }
 
-const batch = 12;
-
 export function ConversationHistory({ log }: { log: readonly LogEntry[] }) {
-  const [query, setQuery] = useState('');
-  const [limit, setLimit] = useState(batch);
+  const { field, query, setQuery, clearSearch } = useJournalSearch();
+  const { list, limit, resetPages, showOlder } = useHistoryPages();
   const needle = query.trim().toLowerCase();
   const entries = conversations(log);
   const matches = needle
@@ -41,8 +39,8 @@ export function ConversationHistory({ log }: { log: readonly LogEntry[] }) {
       )
     : entries;
   const clear = () => {
-    setQuery('');
-    setLimit(batch);
+    clearSearch();
+    resetPages();
   };
   return (
     <section class="event-review" aria-label="Shared conversations">
@@ -52,13 +50,14 @@ export function ConversationHistory({ log }: { log: readonly LogEntry[] }) {
       </small>
       <div class="event-review__filters">
         <input
+          ref={field}
           type="search"
           aria-label="Search conversation history"
           placeholder="Find a name or phrase"
           value={query}
           onInput={(event) => {
             setQuery(event.currentTarget.value);
-            setLimit(batch);
+            resetPages();
           }}
         />
         {query && (
@@ -74,9 +73,9 @@ export function ConversationHistory({ log }: { log: readonly LogEntry[] }) {
             ? 'No matching conversations.'
             : 'Showing ' + Math.min(limit, matches.length) + ' of ' + matches.length}
       </small>
-      <ol class="event-review__entries">
+      <ol ref={list} class="event-review__entries">
         {matches.slice(0, limit).map(({ id, action, narration }) => (
-          <li key={id}>
+          <li key={id} tabIndex={-1}>
             {action !== undefined && (
               <>
                 <strong>Declaration</strong>
@@ -93,7 +92,7 @@ export function ConversationHistory({ log }: { log: readonly LogEntry[] }) {
         ))}
       </ol>
       {matches.length > limit && (
-        <button class="chip" type="button" onClick={() => setLimit((old) => old + batch)}>
+        <button class="chip" type="button" onClick={showOlder}>
           Show older conversations
         </button>
       )}
