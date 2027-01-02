@@ -958,8 +958,10 @@ discards the change and then repeats it through completion. The Javelin
 stays on the sheet without Slow and the Greatsword keeps Graze. The
 browser compares Perf with the display, 60 FPS and 30 FPS settings.
 It checks the scene count and compares the reported 3D pixels with
-the canvas at 75%, 50% and 100% resolution. It then
-checks the speed control, reopens Help to verify the choice, switches to
+the canvas at 75%, 50% and 100% resolution. It selects 50% again
+and checks that the smaller drawing buffer and full display size
+survive walking, travel and three new openings in the same disposable
+browser. It also checks the speed control, reopens Help to verify the choice, switches to
 first person, turns with an arrow key and verifies that the on-screen
 bearing changes before returning to the table. On the same page it opens the
 hatch, descends to the cellar, reads the count of difficult squares in Travel

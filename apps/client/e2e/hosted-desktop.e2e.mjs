@@ -433,14 +433,21 @@ async function exercise(browser, base) {
   const pixels = perf.locator('dt:text-is("3D pixels") + dd');
   const objects = perf.locator('dt:text-is("Scene objects") + dd');
   await objects.filter({ hasText: /^[1-9]\d*$/ }).waitFor();
-  for (const percent of [75, 50, 100]) {
-    await resolution.selectOption(String(percent));
+  const checkCanvas = async (percent) => {
     const w = Math.floor(width * (percent / 100)),
       h = Math.floor(height * (percent / 100));
     await page
       .locator('canvas#scene[width="' + w + '"][height="' + h + '"]')
       .waitFor({ state: 'visible' });
     assert.deepEqual(await canvas.boundingBox(), viewport);
+    return { w, h };
+  };
+  // Leave a non-default choice in this disposable context. Each later
+  // opening must recover it through the game's own preference handling.
+  for (const percent of [75, 50, 100, 50]) {
+    await resolution.selectOption(String(percent));
+    assert.equal(await resolution.inputValue(), String(percent));
+    const { w, h } = await checkCanvas(percent);
     await pixels.filter({ hasText: new RegExp('^' + w + ' × ' + h + '$') }).waitFor();
     await checkDraw();
   }
@@ -501,6 +508,7 @@ async function exercise(browser, base) {
   await page.keyboard.press('f');
   const walking = page.locator('.walk-hint');
   await walking.waitFor({ state: 'visible' });
+  await checkCanvas(50);
   assert.match(await walking.innerText(), /WASD to walk/);
   assert.match(await walking.innerText(), /Drag to look/);
   assert.ok(await walking.evaluate((el) => el.ownerDocument.pointerLockElement === null));
@@ -666,6 +674,7 @@ async function exercise(browser, base) {
   await doors.getByRole('button', { name: /^Descend stairs$/i }).click();
   await doors.getByRole('button', { name: /^Climb back up$/i }).waitFor({ timeout: 90000 });
   assert.notEqual((await location.innerText()).trim(), upstairs);
+  await checkCanvas(50);
   await travel.click();
   const here = page.locator('.adventure-row').filter({ hasText: 'You are here' });
   await here.locator('.travel__terrain').waitFor();
@@ -1170,7 +1179,9 @@ async function exercise(browser, base) {
   await tableHeight.selectOption('-1');
   await closeHelp.click();
   await startAs(/Ava Marsh/, /^Play as Ava/i);
+  await checkCanvas(50);
   await help.click();
+  assert.equal(await resolution.inputValue(), '50');
   assert.equal(await tableHeight.inputValue(), '-1');
   await tableHeight.selectOption('0');
   await closeHelp.click();
@@ -1511,6 +1522,7 @@ async function exercise(browser, base) {
     });
   });
   await startAs(/Eli Vale/, /^Play as Eli/i);
+  await checkCanvas(50);
   await restToggle.click();
   await begin.click();
   await rest.locator('summary').filter({ hasText: 'Prepare spells' }).click();
@@ -1709,6 +1721,7 @@ async function exercise(browser, base) {
   // Use a fresh character after the combat journeys so this roll cannot
   // affect their initiative. Accept any face, including a natural 20.
   await startAs(/Nora Flintmantle/, /^Play as Nora/i);
+  await checkCanvas(50);
   await summary.click();
   assert.equal((await hp.innerText()).trim(), original);
   await amount.fill(String(current));
@@ -1757,7 +1770,7 @@ async function exercise(browser, base) {
     'Manual initiative dice and Savage Attacker critical hit with set B kept,',
     'Seated table height choices and default restoration,',
     'Combat step costs on ordinary and difficult ground,',
-    'Scene objects and actual 3D pixels,',
+    'Scene objects and actual 3D pixels, 50% resolution and display bounds through walking, travel and three new openings,',
     'Loaded world models match Chrome resources ' + modelReading + ',',
     'Perf display rate and desktop caps,',
     'Prone attacker warning and removal,',
