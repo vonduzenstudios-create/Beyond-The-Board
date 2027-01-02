@@ -539,6 +539,72 @@ it('offers a guest shared dice, excludes text and private rolls, and replaces re
   }
 });
 
+it('shows recorded weapon sets, adjustments and extras without guessing from the raw totals (#714)', async () => {
+  const ui = createUiState();
+  const play = createPlayModel({ ui, submit: () => {}, hostNow: () => 0 });
+  const host = document.createElement('div');
+  const draw = async (faces: number[], kept: number[], total: number, extra = false) => {
+    const dice = {
+      method: 'manual',
+      initiatedBy: 'player',
+      modifierTotal: 2,
+      total,
+      kept,
+      rawDice: faces.map((value, i) => ({ sides: extra && i === 4 ? 8 : 6, value })),
+      savageSetSize: 2,
+      greatWeaponFighting: true,
+    };
+    const item = { kind: 'damage', targetId: 'b', amount: total, damageType: 'slashing', dice };
+    ui.view.value = {
+      seq: 2,
+      you: { playerId: 'p', characterIds: ['a'] },
+      creatures: [],
+      objects: [],
+      queue: [],
+      chronicle: [],
+      transcript: [
+        { seq: 1, item },
+        { seq: 2, item, private: true },
+      ],
+    } as unknown as PlayerView;
+    await act(() => render(h(EventReview, { log: play.log.value, mode: 'dice' }), host));
+    expect(host.querySelectorAll('.roll-details')).toHaveLength(1);
+    return [...host.querySelectorAll('dl > *')].map((el) => el.textContent);
+  };
+  try {
+    // A counts as nine even though the raw sum of B is higher.
+    expect(await draw([6, 1, 4, 4, 7], [6, 1, 7], 18, true)).toEqual([
+      'Set A · kept',
+      'd6 · 6, d6 · 1',
+      'Set B',
+      'd6 · 4, d6 · 4',
+      'Extra dice',
+      'd8 · 7',
+      'Kept',
+      '6, 1→3, 7',
+      'Modifier total',
+      '+2',
+      'Roll total',
+      '18',
+    ]);
+    expect((await draw([5, 1, 5, 4], [5, 4], 11)).slice(0, 5)).toEqual([
+      'Set A',
+      'd6 · 5, d6 · 1',
+      'Set B · kept',
+      'd6 · 5, d6 · 4',
+      'Kept',
+    ]);
+    expect((await draw([5, 2, 5, 2], [5, 2], 10))[0]).toBe('Set A · kept');
+    expect((await draw([5, 2, 4, 4], [5, 2], 10))[0]).toBe('Set A · kept');
+    expect((await draw([5, 2, 4], [5, 2], 10))[0]).toBe('Rolled');
+    expect((await draw([5, 2, 4, 7], [4, 7], 13))[0]).toBe('Rolled');
+    expect((await draw([5, 2, 5, 3], [5, 4], 11))[0]).toBe('Rolled');
+    expect((await draw([5, 2, 4, 4, 7], [5, 2, 5], 15, true))[0]).toBe('Rolled');
+  } finally {
+    render(null, host);
+  }
+});
+
 it('lists Tactical Mind once among recorded modifiers without changing the check total (#682)', async () => {
   const ui = createUiState();
   const play = createPlayModel({ ui, submit: () => {}, hostNow: () => 0 });

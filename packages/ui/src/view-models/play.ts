@@ -108,6 +108,7 @@ export interface LogEntry {
     total: number;
     bane: boolean;
     greatWeaponFighting: boolean;
+    savageSetSize?: number;
   };
   /** `roll`, `room` and `notice` are written by the engine itself, never by the GM's prose. */
   readonly kind: 'action' | 'roll' | 'room' | 'notice' | 'narration' | 'streaming';
@@ -1485,6 +1486,9 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
                 total: dice.total,
                 bane: 'bane' in dice && !!dice.bane,
                 greatWeaponFighting: 'greatWeaponFighting' in dice && !!dice.greatWeaponFighting,
+                ...(item.kind === 'damage' && item.dice?.savageSetSize
+                  ? { savageSetSize: item.dice.savageSetSize }
+                  : {}),
                 kind:
                   item.kind === 'roll'
                     ? 'Check'

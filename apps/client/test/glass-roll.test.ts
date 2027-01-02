@@ -709,6 +709,9 @@ describe('the visible tabletop faces', () => {
     expect(
       planThrow({ ...dice, kept: [3, 4] }, cosmeticRandom(123)).every((d) => !d.kept && !d.set),
     ).toBe(true);
+    expect(
+      planThrow({ ...dice, kept: [4, 3] }, cosmeticRandom(123)).every((d) => !d.kept && !d.set),
+    ).toBe(true);
   });
   it('keeps the positive d4 separate from the Bane penalty on glass and floor (#623)', () => {
     const dice: CombatDice = {

@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { recordedWeaponSets } from '@btb/rules';
 import type { LogEntry } from '../view-models/play';
 
 const batch = 12;
@@ -67,6 +68,9 @@ type Roll = NonNullable<LogEntry['dice']>;
 /** Preserve face order and the recorded result. Flat bonuses already
  * include any Tactical Mind die, while Bane is a separate kept face. */
 function RollDetails({ dice }: { dice: Roll }) {
+  const sets = recordedWeaponSets(dice);
+  const raw = (faces: Roll['rawDice']) =>
+    faces.map((die) => 'd' + die.sides + ' · ' + die.value).join(', ');
   const signed = (n: number) => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
   const kept = dice.kept.map((value, index) =>
     dice.bane && index === dice.kept.length - 1
@@ -79,8 +83,25 @@ function RollDetails({ dice }: { dice: Roll }) {
     <details class="roll-details">
       <summary>Roll details</summary>
       <dl>
-        <dt>Rolled</dt>
-        <dd>{dice.rawDice.map((die) => 'd' + die.sides + ' · ' + die.value).join(', ')}</dd>
+        {sets ? (
+          <>
+            <dt>Set A{sets.winner === 'A' && ' · kept'}</dt>
+            <dd>{raw(dice.rawDice.slice(0, sets.n))}</dd>
+            <dt>Set B{sets.winner === 'B' && ' · kept'}</dt>
+            <dd>{raw(dice.rawDice.slice(sets.n, 2 * sets.n))}</dd>
+            {dice.rawDice.length > 2 * sets.n && (
+              <>
+                <dt>Extra dice</dt>
+                <dd>{raw(dice.rawDice.slice(2 * sets.n))}</dd>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <dt>Rolled</dt>
+            <dd>{raw(dice.rawDice)}</dd>
+          </>
+        )}
         <dt>Kept</dt>
         <dd>{kept.join(', ')}</dd>
         {dice.modifiers.length > 0 && (

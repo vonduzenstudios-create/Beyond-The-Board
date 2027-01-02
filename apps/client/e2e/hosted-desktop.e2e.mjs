@@ -691,7 +691,7 @@ async function exercise(browser, base) {
   await member.getByText('Initiative roll pending', { exact: true }).waitFor();
   assert.equal(await member.getAttribute('aria-current'), null);
   await partyToggle.click();
-  async function startTurn() {
+  async function manualTwenty() {
     await roll.getByRole('radio', { name: 'Enter my own dice' }).click();
     const d20s = roll.locator('input[type="number"][max="20"]');
     await d20s.first().waitFor();
@@ -699,6 +699,9 @@ async function exercise(browser, base) {
     assert.ok(count === 1 || count === 2);
     for (let i = 0; i < count; i++) await d20s.nth(i).fill('20');
     await roll.getByRole('button', { name: 'Confirm dice' }).click();
+  }
+  async function startTurn() {
+    await manualTwenty();
     await allowance.waitFor();
   }
   const allowance = page.locator('.combat--active .combat__status strong').first();
@@ -787,6 +790,7 @@ async function exercise(browser, base) {
   const detail = manual.locator('details');
   await detail.getByText('Roll details', { exact: true }).click();
   await detail.getByText('Rolled', { exact: true }).waitFor();
+  assert.doesNotMatch(await detail.innerText(), /Set [AB]/);
   assert.match(await detail.innerText(), /d20 · 20/);
   assert.equal(await detail.locator('dd').nth(1).innerText(), '20');
   const recorded = (await manual.locator('p').innerText()).match(/= (\d+)/);
@@ -851,6 +855,47 @@ async function exercise(browser, base) {
   await dropProne.waitFor();
   await proneAttacks.waitFor({ state: 'detached' });
   assert.equal((await allowance.innerText()).trim(), startFeet - 30 + ' ft left');
+  // A manual critical hit doubles each set. One matching face must not
+  // make both sets look kept in the shared Journal.
+  await page.keyboard.press('o');
+  await weaponBook
+    .getByRole('checkbox', { name: 'Use Savage Attacker with Shortbow', exact: true })
+    .check();
+  await weaponBook
+    .locator('button[aria-label^="Shortbow attack against "]:enabled')
+    .first()
+    .click();
+  await manualTwenty();
+  await roll
+    .getByRole('heading', { name: /Shortbow · Savage Attacker damage.*Critical Hit/ })
+    .waitFor();
+  await roll.getByRole('radio', { name: 'Enter my own dice' }).click();
+  for (const [set, one, two] of [
+    ['A', 5, 1],
+    ['B', 5, 4],
+  ]) {
+    await roll.getByLabel('Set ' + set + ', die 1, a d6', { exact: true }).fill(String(one));
+    await roll.getByLabel('Set ' + set + ', die 2, a d6', { exact: true }).fill(String(two));
+  }
+  await roll.getByRole('button', { name: 'Confirm dice' }).click();
+  await roll.waitFor({ state: 'hidden' });
+  await journal.click();
+  await page.getByRole('button', { name: 'Dice history', exact: true }).click();
+  await types.selectOption('Damage');
+  const damageRow = sharedDice
+    .locator('.event-review__entries > li')
+    .filter({ hasText: 'Savage Attacker' })
+    .first();
+  await damageRow.getByText('Roll details', { exact: true }).click();
+  assert.deepEqual((await damageRow.locator('dl > *').allTextContents()).slice(0, 6), [
+    'Set A',
+    'd6 · 5, d6 · 1',
+    'Set B · kept',
+    'd6 · 5, d6 · 4',
+    'Kept',
+    '5, 4',
+  ]);
+  await journal.click();
   // Reuse the same hosted page. Navigation starts a fresh static game, so
   // only visible controls are needed to verify the Cleric's spell choices.
   await help.click();
@@ -1122,7 +1167,7 @@ async function exercise(browser, base) {
     'Inventory arrow scrolling and Journal keyboard focus and return,',
     'Party and combat Spellbook keyboard shortcuts,',
     'Active turn in Party,',
-    'Manual initiative dice and kept face,',
+    'Manual initiative dice and Savage Attacker critical hit with set B kept,',
     'Seated table height choices and default restoration,',
     'Combat step costs on ordinary and difficult ground,',
     'Scene objects and actual 3D pixels,',

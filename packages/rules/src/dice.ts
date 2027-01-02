@@ -170,6 +170,34 @@ export const RawDieSchema = z.object({
 });
 export type RawDie = z.infer<typeof RawDieSchema>;
 
+/** Savage Attacker (SRD 5.2.1 p. 87). Match the recorded weapon faces,
+ * never a recomputed total. Separate damage dice follow the two sets in
+ * the raw roll and the single chosen set in the kept roll. Identical
+ * sets use the first, as in resolveRoll. */
+export function recordedWeaponSets(result: {
+  readonly savageSetSize?: number | undefined;
+  readonly rawDice: readonly RawDie[];
+  readonly kept: readonly number[];
+}) {
+  const { savageSetSize: n, rawDice, kept } = result;
+  if (
+    !n ||
+    !Number.isInteger(n) ||
+    n < 1 ||
+    rawDice.length < 2 * n ||
+    kept.length !== rawDice.length - n
+  )
+    return;
+  const sides = rawDice[0]!.sides;
+  if (rawDice.some((d) => !Number.isInteger(d.value) || d.value < 1 || d.value > d.sides)) return;
+  if (sides === 100 || rawDice.slice(0, 2 * n).some((d) => d.sides !== sides)) return;
+  if (rawDice.slice(2 * n).some((d, i) => d.value !== kept[n + i])) return;
+  const matches = (start: number) =>
+    rawDice.slice(start, start + n).every((d, i) => d.value === kept[i]);
+  const winner = matches(0) ? 'A' : matches(n) ? 'B' : undefined;
+  return winner ? ({ n, winner } as const) : undefined;
+}
+
 export const RollMethodSchema = z.enum(['virtual', 'manual']);
 export type RollMethod = z.infer<typeof RollMethodSchema>;
 

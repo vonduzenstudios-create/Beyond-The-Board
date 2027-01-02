@@ -18,6 +18,7 @@ import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import { TERMS, UNITS_PER_CELL } from '@btb/core';
 import {
   areaSaveAbility,
+  recordedWeaponSets,
   combatSpellRule,
   spellGroupProblem,
   aidBonus,
@@ -1375,18 +1376,17 @@ function diceText(dice: CombatDice): string {
       : dice.modifierTotal > 0
         ? ` + ${dice.modifierTotal}`
         : ` − ${-dice.modifierTotal}`;
-  const n = dice.savageSetSize;
+  const n = recordedWeaponSets(dice)?.n;
   const faces = dice.rawDice.map((d) => d.value);
-  const rolled =
-    n && faces.length >= 2 * n
-      ? ' (Savage Attacker · ' +
-        faces.slice(0, n).join(' + ') +
-        ' or ' +
-        faces.slice(n, 2 * n).join(' + ') +
-        ')'
-      : faces.length > dice.kept.length
-        ? ' (rolled ' + faces.join(', ') + ')'
-        : '';
+  const rolled = n
+    ? ' (Savage Attacker · ' +
+      faces.slice(0, n).join(' + ') +
+      ' or ' +
+      faces.slice(n, 2 * n).join(' + ') +
+      ')'
+    : faces.length > dice.kept.length
+      ? ' (rolled ' + faces.join(', ') + ')'
+      : '';
   const how = dice.method === 'manual' ? ', own dice' : dice.initiatedBy === 'system' ? '' : '';
   return `${kept}${penalty}${mod} = ${dice.total}${rolled}${how}`;
 }
