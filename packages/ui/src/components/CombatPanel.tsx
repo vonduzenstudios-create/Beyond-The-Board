@@ -11,6 +11,7 @@ import {
   RELEASE_FIRST,
   readyProblem,
   secondWindPreview,
+  steadyAimPreview,
   surgePreview,
   reachHint,
   weaponRestriction,
@@ -605,6 +606,8 @@ export function CombatPanel({
     selectedCommand?.type === 'CombatAction' ? selectedCommand.payload.action : undefined;
   const canAttack =
     !!yourTurn && (!turn?.actionUsed || !!aimed?.extraAttack || !!aimed?.offhand) && !actionOrder;
+  // Compare Sneak Attack targets without offering a strike in place of aiming.
+  const choosingForAim = actionKind === 'aim' && !turn?.actionUsed;
   const tactic = (
     action: CommandOf<'CombatAction'>['payload']['action'],
     bonus = false,
@@ -940,7 +943,7 @@ export function CombatPanel({
       )}
       {yourTurn && !turn?.paralyzed && (
         <div class="combat__turn">
-          {canAttack && encounter.attacks.length > 0 && (
+          {(canAttack || choosingForAim) && encounter.attacks.length > 0 && (
             <div class="play__chips" role="radiogroup" aria-label="Attack with">
               {encounter.attacks
                 .filter((a) => !turn?.actionUsed || a.extraAttack || a.offhand)
@@ -1119,15 +1122,13 @@ export function CombatPanel({
                   </p>
                 </div>
               )}
-              {turn.canAim && !turn.actionUsed && (
-                <button
-                  type="button"
-                  class="chip"
-                  title="Spend your Bonus Action. Speed becomes 0 and your next attack has Advantage."
-                  onClick={() => tactic('aim')}
-                >
-                  Steady Aim{weapon?.afterAim?.length ? ' · Sneak Attack' : ''}
-                </button>
+              {turn.canAim && !turn.bonusUsed && !turn.actionUsed && (
+                <div>
+                  <button type="button" class="chip" onClick={() => tactic('aim')}>
+                    Steady Aim
+                  </button>
+                  <p class="play__small">{steadyAimPreview(view, weapon)}</p>
+                </div>
               )}
               {turn.grappling && (
                 <small>
@@ -1356,27 +1357,25 @@ export function CombatPanel({
                   : 'Bonus attack with a different Light weapon.'
                 : turn?.extraAttacks && !actionOrder
                   ? 'Extra Attack · Choose an eligible weapon or strike unarmed. You can move first.'
-                  : turn?.canAim && weapon?.afterAim?.length
-                    ? 'Steady Aim grants Advantage but leaves 0 ft.'
-                    : actionOrder
-                      ? order?.label
-                      : encounter.spells?.some(
-                            (s) =>
-                              !s.unavailable &&
-                              (s.bonus
-                                ? !turn?.bonusUsed && (!s.level || s.repeat || !turn?.slotUsed)
-                                : !turn?.actionUsed),
-                          )
-                        ? 'Open Spellbook or type “I cast … on …”.'
-                        : turn?.actionUsed
-                          ? turn.movementLeftFeet > 0
-                            ? 'Move or end your turn.'
-                            : turn.cunningAction && !turn.bonusUsed && turn.speedFeet
-                              ? 'Bonus Dash to move, or end your turn.'
-                              : 'No movement left. End your turn when ready.'
-                          : order?.fixedWeapon
-                            ? 'Edit your order to change weapons.'
-                            : 'Pick a weapon, then Attack beside a foe.'}
+                  : actionOrder
+                    ? order?.label
+                    : encounter.spells?.some(
+                          (s) =>
+                            !s.unavailable &&
+                            (s.bonus
+                              ? !turn?.bonusUsed && (!s.level || s.repeat || !turn?.slotUsed)
+                              : !turn?.actionUsed),
+                        )
+                      ? 'Open Spellbook or type “I cast … on …”.'
+                      : turn?.actionUsed
+                        ? turn.movementLeftFeet > 0
+                          ? 'Move or end your turn.'
+                          : turn.cunningAction && !turn.bonusUsed && turn.speedFeet
+                            ? 'Bonus Dash to move, or end your turn.'
+                            : 'No movement left. End your turn when ready.'
+                        : order?.fixedWeapon
+                          ? 'Edit your order to change weapons.'
+                          : 'Pick a weapon, then Attack beside a foe.'}
             </p>
             <button
               type="button"

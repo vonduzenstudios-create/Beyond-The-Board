@@ -335,6 +335,12 @@ click a space, drag the miniature, or type “I use Remarkable Athlete to
 or regular movement and provokes no Opportunity Attacks. Another action
 or ordinary movement ends the choice. Off-turn movement is unavailable.
 
+Before moving, a Rogue with **Steady Aim** can spend a Bonus Action
+to set Speed to 0 and gain Advantage on the next attack this turn.
+Disadvantage can cancel it. Choose a weapon in initiative to see which
+foes would qualify for Sneak Attack after aiming. You can also type
+“I use Steady Aim.” Aiming does not fire the weapon or grant an extra attack.
+
 A level-five Rogue can choose **Cunning Strike** with a weapon in initiative
 or Spellbook. Check the target or type an attack to see the selected
 effect and the remaining Sneak Attack dice before spending one die.
