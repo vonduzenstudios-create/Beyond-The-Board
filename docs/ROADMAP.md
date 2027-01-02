@@ -95,6 +95,8 @@ the six additional class builds used in tests remain separate.
   landing's distance, direction, known difficult terrain and spell level.
 - **Slot changes** (#699). A missing slot blocks the draft cast until
   the player chooses an available level and selects targets again.
+- **Concentration** (#701). Hold Person ends the caster's previous Bane
+  before the initial Wisdom save. Another caster's Bane still applies.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish
