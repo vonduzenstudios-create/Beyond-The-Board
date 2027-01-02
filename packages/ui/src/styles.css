@@ -1352,6 +1352,10 @@ summary:focus-visible {
   top: 3.4rem;
   left: 0.8rem;
   max-width: 18rem;
+  max-height: calc(100dvh - 4.2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
   padding: 0.4rem 0.5rem;
   border-radius: 8px;
   background: var(--panel);
@@ -1381,6 +1385,7 @@ summary:focus-visible {
 }
 .voice__field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.15rem;
   margin-top: 0.45rem;
 }

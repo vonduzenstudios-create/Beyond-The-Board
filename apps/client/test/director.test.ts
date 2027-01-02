@@ -385,6 +385,52 @@ describe('controls', () => {
     expect(['google', 'david', 'mark']).toContain(engine.said.at(-1)!.voiceId);
   });
 
+  it('cancels the old voice and replays with a stored voice after switching (#726)', () => {
+    const engine = new FakeEngine([...NATURAL, ...VOICES]);
+    const director = new SpeechDirector({ engine, settings: memoryStore() });
+    director.receiveUpdate({
+      view: view({ gameMasterId: 'aldric', transcript: [] }),
+      events: [],
+      snapshot: true,
+    });
+    director.setVoice('gm', 'christopher');
+    engine.finish();
+    director.announce('voice-test', 'Voice check.');
+    expect(engine.said.at(-1)).toMatchObject({ voiceId: 'christopher', localOnly: false });
+    director.update({ localOnly: true });
+    expect(engine.speaking).toBe(false);
+    expect(director.canReplay.value).toBe(true);
+    director.replay();
+    const id = engine.said.at(-1)?.voiceId;
+    expect(VOICES.some((v) => v.id === id && v.local)).toBe(true);
+    expect(engine.said.at(-1)).toMatchObject({ text: 'Voice check.', localOnly: true });
+    director.skip();
+  });
+
+  it('never previews or retries with the default when no stored voice is available (#726)', () => {
+    const engine = new FakeEngine(NATURAL);
+    const director = new SpeechDirector({ engine, settings: memoryStore(), recordings: true });
+    director.receiveUpdate({
+      view: view({ gameMasterId: 'aldric', transcript: [] }),
+      events: [],
+      snapshot: true,
+    });
+    director.announce('voice-test', 'Voice check.');
+    engine.fail('network');
+    expect(engine.said).toHaveLength(1);
+    director.update({ localOnly: true });
+    expect(director.availability.value).toBe('recorded');
+    director.preview();
+    expect(engine.said).toHaveLength(1);
+    director.playRecordings('voice-test', [{ text: 'Voice check.', recording: 'sample.mp3' }]);
+    expect(engine.said.at(-1)).toMatchObject({
+      recording: 'sample.mp3',
+      localOnly: true,
+      voiceId: undefined,
+    });
+    director.skip();
+  });
+
   it('says a line again in a stored voice when a network voice fails', () => {
     const engine = new FakeEngine([...VOICES, ...NATURAL]);
     const director = new SpeechDirector({ engine, settings: memoryStore() });
@@ -396,6 +442,7 @@ describe('controls', () => {
       'A cold hall of cracked flagstones.',
     ]);
     expect(['david', 'mark', 'google']).toContain(engine.said[1]!.voiceId);
+    expect(engine.said[1]?.localOnly).toBe(true);
   });
 
   it('says so, once, when the browser refuses to speak', () => {
