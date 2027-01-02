@@ -1188,6 +1188,32 @@ async function exercise(browser, base) {
   await shieldOff.waitFor();
   assert.equal(await shieldOff.getAttribute('aria-pressed'), 'false');
   assert.equal(await shieldOff.locator('..').locator('small').innerText(), shieldInfo);
+  await declaration.fill('I punch the foe');
+  const fists = page.locator('.combat__order button[aria-label*=" with Unarmed Strike"]');
+  await fists.first().waitFor();
+  assert.match(await page.locator('.combat--active .combat__status').innerText(), /Unarmed Strike/);
+  const punches = page.getByRole('group', { name: 'Choose attack target' }).getByRole('button');
+  const foeCount = await fists.count();
+  assert.ok(foeCount > 0);
+  if (foeCount === 1) {
+    const submit = page.locator('.play__send button[type="submit"]');
+    assert.equal(await fists.first().isDisabled(), await submit.isDisabled());
+    assert.match(await actionSummary.innerText(), /Unarmed Strike/);
+  } else assert.equal(await punches.count(), foeCount);
+  for (let i = 0; i < (await punches.count()); i++) {
+    const tracker = fists.nth(i);
+    const option = punches.nth(i);
+    const label = await tracker.getAttribute('aria-label');
+    const slot = / in slot (\d+) with Unarmed Strike/.exec(label)?.[1];
+    assert.ok(slot && (await option.innerText()).includes(' · ' + slot + ' · '));
+    assert.equal(await tracker.isDisabled(), await option.isDisabled());
+    if (await tracker.isDisabled()) {
+      assert.equal(await tracker.getAttribute('title'), await option.getAttribute('title'));
+      assert.ok((await option.innerText()).endsWith(await tracker.innerText()));
+    }
+  }
+  await declaration.fill('');
+  assert.equal(await fists.count(), 0);
   assert.deepEqual(errors, []);
   console.info(
     'Desktop controls verified',
@@ -1215,6 +1241,7 @@ async function exercise(browser, base) {
     'Sacred Flame restrained save preview,',
     'Burning Hands level 2 draft matches cone slots and save warnings, Thunderwave comparison,',
     'Automatic Shield slot, toggle and typed disable,',
+    'Unarmed Strike reach and target matching in initiative,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',
   );
 }

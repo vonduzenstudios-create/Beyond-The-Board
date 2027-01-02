@@ -109,6 +109,11 @@ the six additional class builds used in tests remain separate.
 - **Dice history** (#714). Damage details distinguish Savage Attacker
   sets, the recorded choice and extra dice. The same face comparison
   labels the thrown dice.
+- **Spell costs** (#716, #718). Typed wards show Holy Water and slot
+  costs. Automatic Shield shows the current lowest slot and whether
+  the Reaction is spent. Spiritual Weapon repeats at its original level.
+- **Initiative targets** (#720). Drafting a punch or kick uses unarmed
+  reach. Disabled choices explain why an attack or spell is unavailable.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

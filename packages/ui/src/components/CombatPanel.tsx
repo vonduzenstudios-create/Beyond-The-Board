@@ -10,7 +10,8 @@ import { survivalText } from '../view-models/resources';
 import {
   RELEASE_FIRST,
   reachHint,
-  weaponBlocked,
+  weaponRestriction,
+  unarmedStrike,
   attackTargetHint,
   attackerHint,
   concentrationText,
@@ -609,13 +610,15 @@ export function CombatPanel({
   const attack = order?.command?.type === 'CombatAttack' ? order.command : undefined;
   const chosen = order?.fixedWeapon ?? combat.attackId.value;
   const weapon = encounter.attacks.find((a) => a.attackId === chosen);
+  const aimed = turn && order?.fixedWeapon === 'unarmed-strike' ? unarmedStrike(turn) : weapon;
+  const rejected = !!order && !order.command && !order.choices;
   const actionOrder =
     order?.command?.type === 'CombatAction' || order?.choices?.[0]?.command.type === 'CombatAction';
   const selectedCommand = order?.command ?? order?.choices?.[0]?.command;
   const actionKind =
     selectedCommand?.type === 'CombatAction' ? selectedCommand.payload.action : undefined;
   const canAttack =
-    !!yourTurn && (!turn?.actionUsed || !!weapon?.extraAttack || !!weapon?.offhand) && !actionOrder;
+    !!yourTurn && (!turn?.actionUsed || !!aimed?.extraAttack || !!aimed?.offhand) && !actionOrder;
   const tactic = (
     action: CommandOf<'CombatAction'>['payload']['action'],
     bonus = false,
@@ -751,7 +754,7 @@ export function CombatPanel({
             {motion && !turn?.paralyzed && ' · ' + motion}
             {weapon?.offhand && (weapon.nick ? ' · Nick' : ' · Light bonus attack')}
             {turn?.disengaged ? ' · Disengaged' : ''}
-            {canAttack && weapon ? ' · ' + weapon.name + attackerHint(encounter) : ''}
+            {canAttack && aimed ? ' · ' + aimed.name + attackerHint(encounter) : ''}
             {weapon?.ammunition && ' · Ammo ' + weapon.ammunition.left}
             {canAttack &&
               weapon?.sap &&
@@ -808,11 +811,13 @@ export function CombatPanel({
             );
             const mismatch =
               (order?.choices && !choice) || (attack && attack.payload.targetId !== row.creatureId);
-            const problem = weapon && reachHint(weapon, row.feet, row.creatureId);
-            const blocked = weapon && weaponBlocked(weapon, row.creatureId);
+            const restriction =
+              choice ?? (aimed && weaponRestriction(aimed, row.feet, row.creatureId));
+            const problem = restriction?.problem;
+            const reason = restriction?.problemLabel;
             const cover =
-              weapon && !problem && canAttack && row.side === 'foes' && row.status === 'fighting'
-                ? attackTargetHint(weapon, row)
+              aimed && !problem && canAttack && row.side === 'foes' && row.status === 'fighting'
+                ? attackTargetHint(aimed, row)
                 : '';
             return (
               <li
@@ -865,11 +870,7 @@ export function CombatPanel({
                       onClick={() => play.declare(choice)}
                     >
                       {choice?.problem
-                        ? choice.tooLarge
-                          ? 'Too large'
-                          : choice.blockedPath
-                            ? 'Blocked'
-                            : 'Too far'
+                        ? choice.problemLabel
                         : actionKind === 'cast'
                           ? 'Cast'
                           : actionKind === 'help'
@@ -885,32 +886,20 @@ export function CombatPanel({
                     <button
                       type="button"
                       class="chip chip--target"
-                      disabled={!canAttack || !!mismatch || !weapon || !!problem}
-                      title={problem ?? weapon?.name}
+                      disabled={!canAttack || !!mismatch || rejected || !aimed || !!problem}
+                      title={problem ?? (rejected ? order.label : aimed?.name)}
                       aria-label={
                         'Attack ' +
                         row.name +
                         ' in slot ' +
                         (index + 1) +
                         ' with ' +
-                        (weapon?.name ?? 'weapon') +
-                        (weapon?.ammunition?.left === 0
-                          ? ' · No ammo'
-                          : blocked
-                            ? ' · Blocked'
-                            : problem
-                              ? ' · Out of reach'
-                              : cover)
+                        (aimed?.name ?? 'weapon') +
+                        (reason ? ' · ' + reason : cover)
                       }
                       onClick={() => play.attackFoe(row.creatureId)}
                     >
-                      {weapon?.ammunition?.left === 0
-                        ? 'No ammo'
-                        : blocked
-                          ? 'Blocked'
-                          : problem
-                            ? 'Too far'
-                            : 'Attack'}
+                      {reason ?? 'Attack'}
                     </button>
                   )}
                 {survival && (
