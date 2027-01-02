@@ -626,7 +626,14 @@ export function AdventureTools({
             </>
           )}
           {tab === 'Nearby' && (
-            <Nearby key={scope} pinControl={pinControl} view={view} actor={actor} here={here} />
+            <Nearby
+              key={scope}
+              pinControl={pinControl}
+              view={view}
+              actor={actor}
+              here={here}
+              facing={facing}
+            />
           )}
           {tab === 'Travel' && (
             <>
@@ -700,8 +707,10 @@ function Nearby({
   view,
   actor,
   here,
+  facing,
   pinControl,
 }: {
+  facing: Props['facing'];
   pinControl: (kind: DirectionPin['kind'], id: string, name: string) => ComponentChildren;
   view: PlayerView;
   actor: string | undefined;
@@ -713,7 +722,8 @@ function Nearby({
     (c) => c.entityId !== actor && currentRegion(view, c.entityId) === here,
   );
   const objects = objectsHere(view, actor).filter((o) => !o.carriedBy);
-  const guide = nearbyGuide(view, actor);
+  const compass = facing?.value;
+  const guide = nearbyGuide(view, actor, compass?.actor === actor ? compass.heading : undefined);
   const direction = (entry: PlayerView['objects'][number] | PlayerView['creatures'][number]) => {
     const text = guide?.(entry);
     return text && <small class="nearby__bearing"> · {text}</small>;

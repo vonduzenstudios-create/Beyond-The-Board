@@ -566,7 +566,11 @@ async function exercise(browser, base) {
   const hatch = nearby
     .locator('details')
     .filter({ has: page.locator('summary').filter({ hasText: /cellar hatch · closed/i }) });
-  const hatchBearing = await hatch.locator('.nearby__bearing').innerText();
+  const turnHint = / · (Ahead|Behind|To your)/;
+  const walkingHatch = await hatch.locator('.nearby__bearing').innerText();
+  const directionIndex = walkingHatch.search(turnHint);
+  assert.ok(directionIndex > 0);
+  const hatchBearing = walkingHatch.slice(0, directionIndex);
   assert.match(hatchBearing, /\d+ ft (north|south|east|west)/);
   await hatch.locator('summary').click();
   await hatch.locator('p').waitFor({ state: 'visible' });
@@ -574,8 +578,7 @@ async function exercise(browser, base) {
   const pin = page.getByRole('group', { name: 'Pinned direction' });
   await page.keyboard.press('i');
   await nearby.waitFor({ state: 'hidden' });
-  assert.ok((await pin.innerText()).includes(hatchBearing.trim()));
-  const turnHint = / · (Ahead|Behind|To your)/;
+  assert.ok((await pin.innerText()).includes(walkingHatch.trim()));
   const relative = pin.locator('span').filter({ hasText: turnHint });
   const pinnedText = await relative.innerText();
   const previous = pinnedText.match(/ · ([A-Za-z ]+)$/);
@@ -598,6 +601,13 @@ async function exercise(browser, base) {
   await facePin.click();
   await onBearing.waitFor({ state: 'visible' });
   assert.ok((await pin.innerText()).includes(hatchBearing.trim()));
+  await page.keyboard.press('i');
+  await hatch
+    .locator('.nearby__bearing')
+    .filter({ hasText: / · Ahead$/ })
+    .waitFor();
+  await page.keyboard.press('i');
+  await nearby.waitFor({ state: 'hidden' });
   await page.keyboard.press('f');
   await relative.waitFor({ state: 'hidden' });
   await walking.waitFor({ state: 'hidden' });
@@ -1575,6 +1585,7 @@ async function exercise(browser, base) {
     'Cleric and Wizard spell save DC in Spellbook, group and typed area previews,',
     'Ava replacing Bless with a Bane draft without carrying her bonus onto a foe,',
     'Nearest difficult terrain in Travel on the table and in first person,',
+    'Relative hatch direction in Nearby before and after facing a pin, compass only on table,',
     'Bless die in initiative, Spellbook and typed Guiding Bolt before and after ending concentration,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',
   );
