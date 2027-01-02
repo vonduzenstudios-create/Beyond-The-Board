@@ -98,6 +98,7 @@ export function Dictation({
       if (active.current !== cancel) return false;
       active.current = null;
       unwatch?.();
+      unwatch = undefined;
       setListening(false);
       setStatus(message);
       if (abort) {
