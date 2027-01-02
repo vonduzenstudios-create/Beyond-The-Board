@@ -138,6 +138,8 @@ export class TabletopScene {
   }
 
   dispose(): void {
+    this.world?.dispose();
+    this.world = undefined;
     this.board.dispose();
     this.gmSeat.dispose();
     this.table.dispose();
