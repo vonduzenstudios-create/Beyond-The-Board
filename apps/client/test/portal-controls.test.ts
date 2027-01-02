@@ -38,7 +38,7 @@ it('fits the glass during a throw and returns to the same seat and map transform
   expect(board.getTransform()).toEqual(map);
 });
 
-function table(claim = false) {
+function table(claim = false, eyeY = 1.66) {
   const window = new EventTarget();
   vi.stubGlobal('window', window);
   vi.stubGlobal('document', {});
@@ -65,7 +65,7 @@ function table(claim = false) {
     activeSceneId: 'room',
     manifest: {
       hall: {
-        seat: { eye: [0, 1.66, 2.15], target: [0, 0.96, 0] },
+        seat: { eye: [0, eyeY, 2.15], target: [0, 0.96, 0] },
         portal: { center: [0, 0.8, 0], depth: 0.42, apothem: 1.2 },
       },
     },
@@ -121,6 +121,92 @@ function table(claim = false) {
     },
   };
 }
+
+it.each([-1, 1] as const)(
+  'adjusts only the seated table height and keeps the cursor aligned (%i, #679)',
+  (height) => {
+    const { board, camera, handlers, portal, project, key, send } = table();
+    const original = camera.matrixWorld.clone();
+    const seat = camera.position.clone();
+    const mask = board.portalMask!.matrixWorld.clone();
+    const start = board.getTransform();
+    portal.setTableHeight(height);
+    portal.update(0.016);
+    expect(camera.position.y).toBeCloseTo(seat.y - 0.12 * height);
+    expect(camera.position.x).toBe(seat.x);
+    expect(camera.position.z).toBe(seat.z);
+    expect(board.portalMask!.matrixWorld.equals(mask)).toBe(true);
+    expect(board.getTransform()).toEqual(start);
+    const adjusted = camera.matrixWorld.clone();
+    const point = new Vector3(0.9, 0, 0.4);
+    const [x, y] = project(point);
+    send('wheel', x, y, 0, -100);
+    expect(project(point)[0]).toBeCloseTo(x);
+    expect(project(point)[1]).toBeCloseTo(y);
+    const zoomed = board.getTransform();
+    expect(zoomed.zoom).toBeGreaterThan(start.zoom);
+    key('t');
+    const overhead = camera.matrixWorld.clone();
+    portal.setTableHeight(0);
+    portal.update(0.016);
+    expect(camera.matrixWorld.equals(overhead)).toBe(true);
+    key('t');
+    expect(camera.matrixWorld.equals(original)).toBe(true);
+    portal.setThrowView(true);
+    portal.update(0.016);
+    const throwing = camera.matrixWorld.clone();
+    portal.setTableHeight(height);
+    portal.update(0.016);
+    expect(camera.matrixWorld.equals(throwing)).toBe(true);
+    portal.setThrowView(false);
+    portal.update(0.016);
+    expect(camera.matrixWorld.equals(adjusted)).toBe(true);
+    expect(board.getTransform()).toEqual(zoomed);
+    expect(handlers.select).not.toHaveBeenCalled();
+  },
+);
+
+it('limits height changes at a low seat and preserves the authored view at Default (#679)', () => {
+  const { portal, camera, anchor } = table(false, 1.2);
+  expect(anchor.rotation.x).toBeCloseTo(0);
+  portal.setTableHeight(1);
+  portal.update(0.016);
+  expect(camera.position.y).toBeCloseTo(1.14);
+  expect(anchor.rotation.x).toBeGreaterThan(0);
+  portal.setTableHeight(0);
+  portal.update(0.016);
+  expect(camera.position.y).toBeCloseTo(1.2);
+  expect(anchor.rotation.x).toBeCloseTo(0);
+});
+
+it('keeps a raised table above the minimum viewing angle and restores the prior tilt (#679)', () => {
+  const { portal, camera, anchor, key, disable } = table();
+  for (let i = 0; i < 12; i++) key('pagedown');
+  const original = anchor.rotation.x;
+  portal.setTableHeight(1);
+  portal.update(0.016);
+  const elevation = Math.atan2(camera.position.y - 0.8, 2.15);
+  expect(((elevation + anchor.rotation.x) * 180) / Math.PI).toBeCloseTo(12.8);
+  expect(anchor.rotation.x).toBeGreaterThan(original);
+  portal.setTableHeight(0);
+  portal.update(0.016);
+  expect(anchor.rotation.x).toBeCloseTo(original);
+  // Adjusting tilt at the lower height can take it beyond the default seat's limits.
+  portal.setTableHeight(-1);
+  portal.update(0.016);
+  key('pagedown');
+  expect(anchor.rotation.x).toBeLessThan(original);
+  portal.setTableHeight(0);
+  portal.update(0.016);
+  expect(anchor.rotation.x).toBeCloseTo(original);
+  disable();
+  portal.suspend(true);
+  camera.position.set(4, 1.4, -2);
+  portal.setTableHeight(-1);
+  portal.update(0.016);
+  expect(camera.position.toArray()).toEqual([4, 1.4, -2]);
+  expect(anchor.rotation.x).toBe(0);
+});
 
 it('drags and scales the ground under the cursor without moving the seat or clicking on a return drag', () => {
   const { board, camera, handlers, send, project } = table();

@@ -70,6 +70,8 @@ the six additional class builds used in tests remain separate.
 - **First-person step cost** (#678). The G prompt explains the extra
   feet already in a combat move. GitHub Chrome checks both ordinary
   and difficult ground in the cellar.
+- **Table height** (#679). Help offers a lower or higher table relative
+  to the seated desktop player. The default preserves the original seat.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

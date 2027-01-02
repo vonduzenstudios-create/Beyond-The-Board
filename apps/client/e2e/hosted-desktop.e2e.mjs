@@ -259,6 +259,10 @@ async function exercise(browser, base) {
     assert.equal(await fps.inputValue(), rate);
     await drawLimit.filter({ hasText: new RegExp('^' + rate + ' FPS$') }).waitFor();
   }
+  const tableHeight = controls.getByRole('combobox', { name: 'Table height' });
+  assert.equal(await tableHeight.inputValue(), '0');
+  await tableHeight.selectOption('-1');
+  assert.equal(await tableHeight.inputValue(), '-1');
   const reading = controls.getByRole('combobox', { name: 'Reading size' });
   assert.equal(await reading.inputValue(), '100');
   const fontSize = (locator) =>
@@ -332,6 +336,14 @@ async function exercise(browser, base) {
   await perf.waitFor({ state: 'detached' });
   await help.click();
   assert.equal(await pace.inputValue(), '50');
+  assert.equal(await tableHeight.inputValue(), '-1');
+  await tableHeight.selectOption('1');
+  await closeHelp.click();
+  await tableHeight.waitFor({ state: 'hidden' });
+  await help.click();
+  assert.equal(await tableHeight.inputValue(), '1');
+  await tableHeight.selectOption('0');
+  assert.equal(await tableHeight.inputValue(), '0');
   assert.equal(await fps.inputValue(), '30');
   assert.equal(await turning.inputValue(), 'snap');
   assert.equal(await mouseMode.inputValue(), 'drag');
@@ -938,6 +950,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
+    'Seated table height choices and default restoration,',
     'Combat step costs on ordinary and difficult ground,',
     'Scene objects and actual 3D pixels,',
     'Perf display rate and desktop caps,',

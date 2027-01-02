@@ -130,6 +130,7 @@ export function App({
           frameLimit={ui.frameLimit}
           limitBackground={ui.limitBackground}
           readingPercent={ui.readingPercent}
+          tableHeight={ui.tableHeight}
           walkPercent={ui.walkPercent}
           snapTurn={ui.snapTurn}
           dragLookOnly={ui.dragLookOnly}
