@@ -5,6 +5,7 @@ import {
   createPlayModel,
   doorAction,
   groundByRegion,
+  travelGround,
   rollText,
   suggestIntent,
   suggestRoute,
@@ -376,6 +377,49 @@ describe('the play view-model', () => {
       ['B', 1],
     ]);
   });
+  it('finds the nearest projected mark in the current region, including negative columns (#740)', () => {
+    const current = view();
+    const here = {
+      ...current,
+      location: {
+        ...current.location,
+        map: {
+          width: 5,
+          height: 2,
+          minCol: -3,
+          rows: ['AA#AB', 'AAAAB'],
+          walls: [],
+          regions: [
+            { key: 'A', id: 'arch', name: 'Arch' },
+            { key: 'B', id: 'road', name: 'Road' },
+          ],
+          difficultTerrain: [
+            [-3, 0],
+            [-1, 0],
+            [1, 0],
+            [-2, 1],
+          ] as [number, number][],
+          halfCover: [
+            [-1, 0],
+            [3, 0],
+          ] as [number, number][],
+        },
+      },
+    };
+    const ground = travelGround(here, 'hero', 'north');
+    expect(ground.hasCover).toBe(false);
+    expect(ground.rows.get('A')).toEqual([
+      {
+        layer: 'difficultTerrain',
+        label: '2 difficult squares · +5 ft each in combat',
+        nearest: '10 ft southwest · Behind to your left',
+      },
+    ]);
+    expect(ground.rows.get('B')?.[0]?.nearest).toBeUndefined();
+    expect(travelGround(here, 'unknown').rows.get('A')?.[0]?.nearest).toBeUndefined();
+    expect(travelGround(here, 'hero').rows.get('A')?.[0]?.nearest).toBe('10 ft southwest');
+  });
+
   it('travels only to a different projected region outside combat', () => {
     const current = view();
     const { model, sent, ui } = setup({

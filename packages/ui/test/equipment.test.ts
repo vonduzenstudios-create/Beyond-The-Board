@@ -361,6 +361,15 @@ it('finds and pins a nearby ally from Party without pointing through an area bou
         map: {
           minCol: 0,
           rows: ['AAB'],
+          difficultTerrain: [
+            [1, 0],
+            [2, 0],
+          ],
+          halfCover: [
+            [0, 0],
+            [1, 0],
+          ],
+          threeQuartersCover: [[2, 0]],
           regions: [
             { key: 'A', id: 'arch', name: 'Arch' },
             { key: 'B', id: 'bridge', name: 'Bridge' },
@@ -431,6 +440,26 @@ it('finds and pins a nearby ally from Party without pointing through an area bou
     );
     await toggle();
     expect(pin()?.textContent).toContain('Scout · 5 ft east · To your right');
+    const travel = () =>
+      act(() => root.querySelector<HTMLButtonElement>('[aria-keyshortcuts="M"]')!.click());
+    await travel();
+    const marks = () => [...root.querySelectorAll('.travel__terrain')].map((n) => n.textContent);
+    expect(marks()).toEqual([
+      '1 difficult square · +5 ft each in combat · Nearest · 5 ft east · To your right',
+      'Half Cover · 2 squares · +2 on a line across a mark · Nearest · Here',
+      '1 difficult square · +5 ft each in combat',
+      'Three-Quarters Cover · 1 square · +5 on a line across a mark',
+    ]);
+    expect(root.textContent).toContain('Standing on a mark alone gives no bonus');
+    expect(pin()?.textContent).toContain('Scout · 5 ft east · To your right');
+    await act(() => {
+      ui.walkFacing.value = { actor: 'other', heading: 'north' };
+    });
+    expect(marks()[0]).toMatch(/Nearest · 5 ft east$/);
+    await act(() => {
+      ui.walkFacing.value = { actor: 'hero', heading: 'north' };
+    });
+    await travel();
     await toggle();
     expect(party().querySelector('button')?.getAttribute('aria-pressed')).toBe('true');
     await act(() => {
