@@ -235,23 +235,58 @@ export function WeaponChoices({
     </>
   );
 }
+function healingRecipient(rows: readonly CombatantRow[], id: string) {
+  const slot = rows.findIndex((r) => r.creatureId === id);
+  const row = rows[slot];
+  if (!row) return { row, name: 'Ally' };
+  const duplicate = rows.some(
+    (other) => other.side === 'party' && other !== row && other.name === row.name,
+  );
+  return { row, name: duplicate ? row.name + ' · ' + (slot + 1) : row.name };
+}
+
+function healingEntry(rows: readonly CombatantRow[], targetId: string, limit: number, raw: string) {
+  const { row, name } = healingRecipient(rows, targetId);
+  // A number input can turn a partial edit into an empty string. Keep the draft as text.
+  const amount = /^\d*$/.test(raw) ? Number(raw) : NaN;
+  const problem =
+    !row || row.side !== 'party' || row.status === 'fled'
+      ? 'Choose a current party member.'
+      : !Number.isSafeInteger(amount) || amount > limit
+        ? 'Enter whole HP from 0 to ' + limit + '.'
+        : '';
+  const hp = row?.hitPoints;
+  const result = hp
+    ? ' · ' +
+      hp.current +
+      (!problem && amount ? ' → ' + (hp.current + amount) : '') +
+      '/' +
+      hp.maximum +
+      ' HP'
+    : '';
+  return { targetId, limit, amount, problem, result, name, raw };
+}
+
 function LayOnHands({ combat }: { combat: CombatModel }) {
-  const turn = combat.encounter.value!.turn!;
+  const encounter = combat.encounter.value!,
+    turn = encounter.turn!;
   const choice = turn.layOnHands!;
   const [id, setId] = useState(choice.targets[0]?.targetId ?? '');
   const [amount, setAmount] = useState('');
   const [cure, setCure] = useState(false);
   const target = choice.targets.find((t) => t.targetId === id);
-  const heal = Number(amount);
-  const total = heal + (cure ? 5 : 0);
-  const max = target ? Math.min(target.limit, choice.pool - (cure ? 5 : 0)) : 0;
+  const cureCost = cure ? 5 : 0;
+  const max = target ? Math.min(target.limit, Math.max(0, choice.pool - cureCost)) : 0;
+  const { name, amount: heal, problem, result } = healingEntry(combat.rows.value, id, max, amount);
+  const total = heal + cureCost;
+  const left = choice.pool - total;
   const valid =
     !!target &&
-    Number.isInteger(heal) &&
-    heal >= 0 &&
-    heal <= max &&
+    !choice.unavailable &&
+    !turn.bonusUsed &&
+    !problem &&
     total > 0 &&
-    total <= choice.pool &&
+    left >= 0 &&
     (!cure || target.poisoned);
   return (
     <details class="combat__preserve">
@@ -274,7 +309,7 @@ function LayOnHands({ combat }: { combat: CombatModel }) {
             >
               {choice.targets.map((t) => (
                 <option key={t.targetId} value={t.targetId}>
-                  {combat.rows.value.find((r) => r.creatureId === t.targetId)?.name ?? 'Ally'}
+                  {healingRecipient(combat.rows.value, t.targetId).name}
                 </option>
               ))}
             </select>
@@ -291,24 +326,34 @@ function LayOnHands({ combat }: { combat: CombatModel }) {
             </label>
           )}
           <label>
-            Restore up to {max} HP
+            <span id="hands-limit">Restore up to {max} HP</span>
             <input
-              type="number"
+              type="text"
+              inputMode="numeric"
               aria-label="Lay On Hands HP"
-              min="0"
-              max={max}
-              step="1"
+              aria-invalid={problem ? 'true' : undefined}
+              aria-describedby={problem ? 'hands-problem' : 'hands-limit'}
               placeholder="0"
               value={amount}
               onInput={(e) => setAmount(e.currentTarget.value)}
             />
           </label>
+          {problem && (
+            <p class="combat__allocation-error" id="hands-problem">
+              {problem}
+            </p>
+          )}
+          <p class="play__small" role="status">
+            {name}
+            {result}
+            {valid && ' · ' + left + (left === 1 ? ' point' : ' points') + ' left after spending'}
+          </p>
           <button
             type="button"
             class="chip"
             disabled={!valid}
             onClick={() => {
-              if (!valid) return;
+              if (!valid || combat.encounter.peek() !== encounter) return;
               combat.act({
                 type: 'CombatAction',
                 payload: {
@@ -321,7 +366,9 @@ function LayOnHands({ combat }: { combat: CombatModel }) {
               });
             }}
           >
-            Spend {total} points · Lay On Hands
+            {Number.isSafeInteger(total)
+              ? 'Spend ' + total + (total === 1 ? ' point' : ' points') + ' · Lay On Hands'
+              : 'Check healing amount'}
           </button>
         </>
       )}
@@ -329,25 +376,28 @@ function LayOnHands({ combat }: { combat: CombatModel }) {
   );
 }
 
-/** Keep a split for this offer only. A chat update can advance the sequence
- * without changing any of these terms. Reconnecting can do the reverse. */
-function preserveLifeKey(combat: CombatModel) {
+/** Keep edits for this offer only. Chat can advance the sequence without
+ * changing any terms. Reconnecting can do the reverse. */
+function healingKey(combat: CombatModel, kind: 'preserveLife' | 'layOnHands') {
   const encounter = combat.encounter.value!,
     turn = encounter.turn!,
-    choice = turn.preserveLife!;
+    choice = turn[kind]!;
   return JSON.stringify([
     combat.tableView.value?.sessionId,
     encounter.encounterId,
     turn.turnId,
     turn.creatureId,
-    choice.uses,
+    kind,
+    'uses' in choice ? choice.uses : undefined,
     choice.pool,
     choice.unavailable,
-    choice.targets.map(({ targetId, limit }) => {
+    choice.targets.map((t) => {
+      const { targetId, limit } = t;
       const row = encounter.combatants.find((c) => c.creatureId === targetId);
       return [
         targetId,
         limit,
+        'poisoned' in t ? t.poisoned : undefined,
         row?.side,
         row?.status,
         row?.hitPoints?.current,
@@ -362,26 +412,9 @@ function PreserveLife({ combat }: { combat: CombatModel }) {
     turn = encounter.turn!,
     choice = turn.preserveLife!;
   const rows = combat.rows.value;
-  const entries = choice.targets.map(({ targetId, limit }) => {
-    const slot = rows.findIndex((r) => r.creatureId === targetId);
-    const row = rows[slot],
-      hp = row?.hitPoints;
-    const name = row
-      ? rows.some((other) => other.side === 'party' && other !== row && other.name === row.name)
-        ? row.name + ' · ' + (slot + 1)
-        : row.name
-      : 'Ally';
-    const raw = input.get(targetId) ?? '';
-    // A number input can turn a partial edit into an empty string. Keep the draft as text.
-    const amount = /^\d*$/.test(raw) ? Number(raw) : NaN;
-    const problem =
-      !row || row.side !== 'party' || row.status === 'fled'
-        ? 'Choose a current party member.'
-        : !Number.isSafeInteger(amount) || amount > limit
-          ? 'Enter whole HP from 0 to ' + limit + '.'
-          : '';
-    return { targetId, limit, amount, problem, hp, name, raw };
-  });
+  const entries = choice.targets.map(({ targetId, limit }) =>
+    healingEntry(rows, targetId, limit, input.get(targetId) ?? ''),
+  );
   const total = entries.reduce((sum, e) => sum + e.amount, 0);
   const valid =
     !!choice.uses &&
@@ -415,20 +448,14 @@ function PreserveLife({ combat }: { combat: CombatModel }) {
             Divide healing within 30 ft. Each ally can reach half their maximum HP, rounded down.
             Unused points expire.
           </p>
-          {entries.map(({ targetId, limit, amount, raw, hp, name, problem }, i) => {
+          {entries.map(({ targetId, limit, raw, result, name, problem }, i) => {
             const id = 'preserve-life-' + i;
             return (
               <div key={targetId}>
                 <label>
                   <span id={id + '-limit'}>
                     {name} · up to {limit} HP
-                    {hp &&
-                      ' · ' +
-                        hp.current +
-                        (!problem && amount ? ' → ' + (hp.current + amount) : '') +
-                        '/' +
-                        hp.maximum +
-                        ' HP'}
+                    {result}
                   </span>
                   <input
                     type="text"
@@ -1043,9 +1070,11 @@ export function CombatPanel({
           {turn && (
             <div class="play__chips" role="group" aria-label="Combat actions">
               {turn.layOnHands && (
-                <LayOnHands key={'hands-' + turn.turnId + '-' + view?.seq} combat={combat} />
+                <LayOnHands key={healingKey(combat, 'layOnHands')} combat={combat} />
               )}
-              {turn.preserveLife && <PreserveLife key={preserveLifeKey(combat)} combat={combat} />}
+              {turn.preserveLife && (
+                <PreserveLife key={healingKey(combat, 'preserveLife')} combat={combat} />
+              )}
               {turn.divineSpark && <DivineSpark combat={combat} />}
               {turn.magicSlots && view && (
                 <FontOfMagic

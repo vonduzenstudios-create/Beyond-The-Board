@@ -2905,6 +2905,95 @@ it('recognizes a direct declaration to extend Rage and leaves the use count to t
     { type: 'CombatAction', payload: { characterId: 'c0', turnId: 45, action: 'extend-rage' } },
   ]);
 });
+it.each(['', '0'])(
+  'protects a Lay On Hands draft and allows an intentional cure with HP %s (#819)',
+  async (blank) => {
+    const ui = createUiState();
+    const sent = await mountFight((f) => {
+      f.turn!.layOnHands = { pool: 8, targets: [{ targetId: 'c1', limit: 8, poisoned: true }] };
+      f.combatants[1]!.side = 'party';
+      f.combatants[1]!.hitPoints = { current: 1, maximum: 10, temporary: 5 };
+    }, ui);
+    const field = () => root.querySelector<HTMLInputElement>('[aria-label="Lay On Hands HP"]')!;
+    const panel = () => field().closest('details')!;
+    const cure = () => panel().querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    const spend = () => panel().querySelector('button')!;
+    const enter = async (value: string) =>
+      act(() => {
+        field().value = value;
+        field().dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    await act(() => cure().click());
+    for (const raw of ['1e', '-', '1.2', '4']) {
+      await enter(raw);
+      expect(field().value).toBe(raw);
+      expect(field().getAttribute('aria-invalid')).toBe('true');
+      expect(
+        document.getElementById(field().getAttribute('aria-describedby')!)?.textContent,
+      ).toContain('Enter whole HP from 0 to 3.');
+      expect(spend().disabled).toBe(true);
+      await act(() => spend().click());
+      expect(sent).toEqual([]);
+    }
+    await enter('2');
+    expect(field().hasAttribute('aria-invalid')).toBe(false);
+    expect(panel().textContent).toContain('Wolf · 1 → 3/10 HP');
+    expect(panel().textContent).toContain('1 point left after spending');
+    const prior = ui.view.value!;
+    await act(() => {
+      ui.view.value = { ...prior, seq: prior.seq + 1, encounter: { ...prior.encounter! } };
+    });
+    expect(field().value).toBe('2');
+    expect(cure().checked).toBe(true);
+    const stale = spend();
+    const change = async (pool: number, poisoned: boolean) =>
+      act(() => {
+        const v = ui.view.value!,
+          fight = v.encounter!,
+          turn = fight.turn!;
+        ui.view.value = {
+          ...v,
+          encounter: {
+            ...fight,
+            turn: {
+              ...turn,
+              layOnHands: {
+                pool,
+                targets: [{ targetId: 'c1', limit: Math.min(8, pool), poisoned }],
+              },
+            },
+          },
+        };
+      });
+    await change(8, false);
+    await act(() => stale.click());
+    expect(sent).toEqual([]);
+    expect(cure()).toBeNull();
+    expect(field().value).toBe('');
+    await enter('3');
+    await change(6, true);
+    expect(field().value).toBe('');
+    expect(cure().checked).toBe(false);
+    await act(() => cure().click());
+    await enter(blank);
+    expect(spend().disabled).toBe(false);
+    expect(panel().textContent).toContain('1 point left after spending');
+    await act(() => spend().click());
+    expect(sent).toEqual([
+      {
+        type: 'CombatAction',
+        payload: {
+          turnId: 45,
+          characterId: 'c0',
+          action: 'lay-on-hands',
+          targetId: 'c1',
+          hands: { heal: 0, curePoison: true },
+        },
+      },
+    ]);
+  },
+);
+
 it('limits Lay On Hands to the available pool and clears the first recipient’s inputs', async () => {
   const sent = await mountFight((f) => {
     f.turn!.layOnHands = {
@@ -2932,7 +3021,7 @@ it('limits Lay On Hands to the available pool and clears the first recipient’s
   expect(input.value).toBe('');
   const cure = root.querySelector<HTMLInputElement>('.combat__preserve input[type=checkbox]')!;
   await act(() => cure.click());
-  expect(input.max).toBe('2');
+  expect(root.querySelector('#hands-limit')?.textContent).toBe('Restore up to 2 HP');
   expect(button('Spend 5 points · Lay On Hands').disabled).toBe(false);
   await amount(3);
   expect(button('Spend 8 points · Lay On Hands').disabled).toBe(true);
