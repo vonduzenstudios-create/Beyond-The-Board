@@ -1030,6 +1030,11 @@ do not establish desktop or headset performance.
 
 ### Entering damage dice by hand
 
+You can switch between **Enter my own dice** and **Roll for me**
+without losing faces you entered for the same pending roll. A new
+roll starts with empty fields, even when it uses the same dice.
+Choose Tactical Mind separately for each eligible check.
+
 For **Savage Attacker**, enter the first weapon roll in **Set A** and
 the second in **Set B**. Each set includes its critical dice. Enter any
 **Extra** dice once. With **Great Weapon Fighting**, enter the faces

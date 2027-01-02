@@ -524,6 +524,61 @@ it.each([2, 4])(
     ]);
   },
 );
+it('keeps a fresh d20 empty and ignores the previous initiative form (#791)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.roll = {
+      kind: 'initiative',
+      creatureId: 'c0',
+      rollId: 73,
+      yours: true,
+      deadlineAt: null,
+      request: { purpose: 'initiative', terms: [{ count: 1, sides: 20 }], modifiers: [] },
+    };
+  }, ui);
+  await act(() => button('Enter my own dice').click());
+  const field = () => root.querySelector<HTMLInputElement>('.roll__slot input')!;
+  const edit = (el: HTMLInputElement, value: string) =>
+    act(() => {
+      el.value = value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  const first = field();
+  const oldForm = first.form!;
+  await edit(first, '12');
+  expect(button('Confirm dice').disabled).toBe(false);
+  const base = ui.view.value!;
+  const fight = base.encounter!;
+  await act(() => {
+    ui.view.value = {
+      ...base,
+      seq: 2,
+      encounter: { ...fight, roll: { ...fight.roll!, rollId: 74 } },
+    };
+  });
+  expect(field()).not.toBe(first);
+  expect(field().value).toBe('');
+  expect(button('Confirm dice').disabled).toBe(true);
+  await edit(first, '8');
+  expect(field().value).toBe('');
+  await edit(field(), '15');
+  await act(() => {
+    oldForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  expect(sent).toEqual([]);
+  await act(() => button('Confirm dice').click());
+  expect(sent).toEqual([
+    {
+      type: 'RollCombat',
+      payload: {
+        characterId: 'c0',
+        rollId: 74,
+        input: { method: 'manual', dice: [{ sides: 20, value: 15 }] },
+      },
+    },
+  ]);
+});
+
 it('leaves ordinary manual rolls ungrouped (#499)', async () => {
   await mountFight((fight) => {
     fight.roll = {

@@ -905,21 +905,27 @@ async function exercise(browser, base) {
   await member.getByText('Initiative roll pending', { exact: true }).waitFor();
   assert.equal(await member.getAttribute('aria-current'), null);
   await partyToggle.click();
-  async function manualTwenty() {
+  async function manualTwenty(switchMethod = false) {
     await roll.getByRole('radio', { name: 'Enter my own dice' }).click();
     const d20s = roll.locator('input[type="number"][max="20"]');
     await d20s.first().waitFor();
     const count = await d20s.count();
     assert.ok(count === 1 || count === 2);
+    if (switchMethod) {
+      await d20s.first().fill('12');
+      await roll.getByRole('radio', { name: 'Roll for me' }).click();
+      await roll.getByRole('radio', { name: 'Enter my own dice' }).click();
+      assert.equal(await d20s.first().inputValue(), '12');
+    }
     for (let i = 0; i < count; i++) await d20s.nth(i).fill('20');
     await roll.getByRole('button', { name: 'Confirm dice' }).click();
   }
-  async function startTurn() {
-    await manualTwenty();
+  async function startTurn(switchMethod = false) {
+    await manualTwenty(switchMethod);
     await allowance.waitFor();
   }
   const allowance = page.locator('.combat--active .combat__status strong').first();
-  await startTurn();
+  await startTurn(true);
   const initial = (await allowance.innerText()).match(/^(\d+) ft left$/);
   assert.ok(initial, 'Expected movement on the player turn');
   const startFeet = Number(initial[1]);
@@ -1796,6 +1802,7 @@ async function exercise(browser, base) {
     'Ava’s concentration timer in Party before and after releasing Shield of Faith,',
     'Manual initiative dice and Savage Attacker critical hit with set B kept,',
     'Seated table height choices and default restoration,',
+    'Partial initiative entry survives a roll method switch on the same request,',
     'Combat step costs on ordinary and difficult ground,',
     'Scene objects and actual 3D pixels, 50% resolution and display bounds through walking, travel and three new openings,',
     'Loaded world models match Chrome resources ' + modelReading + ',',
