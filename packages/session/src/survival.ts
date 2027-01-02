@@ -1,12 +1,6 @@
-import {
-  attackRequest,
-  damageAtZero,
-  deathSave,
-  DYING,
-  resolveRoll,
-  type Survival,
-} from '@btb/rules';
-import { attackOrSaveModifiers, virtualDice } from './combat-tools';
+import { attackRequest, damageAtZero, deathSave, DYING, type Survival } from '@btb/rules';
+import type { GameEventOf } from '@btb/protocol';
+import { attackOrSaveModifiers, diceOf, virtualDice } from './combat-tools';
 import type { PendingEvent } from './handlers/types';
 import type { CreatureRecord, SessionState } from './state';
 import { hitPointsOf } from './vitality';
@@ -33,12 +27,14 @@ export function survivalEvent(
   target: CreatureRecord,
   result: Survival | 'recover',
   label: string,
+  roll?: GameEventOf<'SurvivalResolved'>['payload']['roll'],
 ): PendingEvent {
   return {
     type: 'SurvivalResolved',
     audience: { kind: 'party' },
     payload: {
       characterId: target.entityId,
+      ...(roll ? { roll } : {}),
       result,
       label:
         label +
@@ -59,6 +55,7 @@ export function rollDeathSave(
   state: SessionState,
   target: CreatureRecord,
   track: Extract<Survival, { status: 'dying' }>,
+  initiatedBy: 'player' | 'system',
   events: PendingEvent[],
 ) {
   const request = attackOrSaveModifiers(state, target.entityId, {
@@ -66,11 +63,13 @@ export function rollDeathSave(
     purpose: 'saving-throw',
   });
   const raw = virtualDice(state, request, events);
-  const face = raw[0]!.value;
-  const total = resolveRoll(request, raw).total;
-  const result = deathSave(track, face, total, () => recoveryHours(state, events));
+  const { natural: face, ...dice } = diceOf(request, raw, 'virtual', initiatedBy);
+  const result = deathSave(track, face, dice.total, () => recoveryHours(state, events));
   events.push(
-    survivalEvent(target, result, 'Death save · d20 ' + face + ' · ' + total + ' vs DC 10'),
+    survivalEvent(target, result, 'Death save · d20 ' + face + ' · ' + dice.total + ' vs DC 10', {
+      kind: 'death-save',
+      dice,
+    }),
   );
   return result === 'recover';
 }

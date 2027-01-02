@@ -102,7 +102,7 @@ export interface LogEntry {
   readonly key: string;
   /** A record with actual dice attached. Do not interpret prose as a roll. */
   readonly dice?: {
-    kind: 'Check' | 'Initiative' | 'Attack' | 'Damage' | 'Healing';
+    kind: 'Check' | 'Initiative' | 'Attack' | 'Damage' | 'Healing' | 'Death save';
     method: 'Manual' | 'Virtual' | 'Automatic';
     rawDice: readonly RawDie[];
     kept: readonly number[];
@@ -120,6 +120,23 @@ export interface LogEntry {
   readonly exchangeId?: number;
   /** For a room description: the room's name. */
   readonly title?: string;
+}
+
+function recordedRollKind(item: TranscriptItem): NonNullable<LogEntry['dice']>['kind'] {
+  switch (item.kind) {
+    case 'initiative':
+      return 'Initiative';
+    case 'attack':
+      return 'Attack';
+    case 'damage':
+      return 'Damage';
+    case 'combat-action':
+      if (item.rollKind === 'death-save') return 'Death save';
+      if (item.rollKind === 'medicine') return 'Check';
+      return 'Healing';
+    default:
+      return 'Check';
+  }
 }
 
 /**
@@ -1544,16 +1561,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
                 ...(item.kind === 'damage' && item.dice?.savageSetSize
                   ? { savageSetSize: item.dice.savageSetSize }
                   : {}),
-                kind:
-                  item.kind === 'roll'
-                    ? 'Check'
-                    : item.kind === 'initiative'
-                      ? 'Initiative'
-                      : item.kind === 'attack'
-                        ? 'Attack'
-                        : item.kind === 'damage'
-                          ? 'Damage'
-                          : 'Healing',
+                kind: recordedRollKind(item),
                 method:
                   dice.initiatedBy === 'system'
                     ? 'Automatic'

@@ -132,6 +132,11 @@ the six additional class builds used in tests remain separate.
 - **Spell saves** (#736, #738). Check the caster’s spell DC and each
   visible target’s Bless and Bane dice. Replacing concentration can
   leave another caster’s die in effect.
+- **Travel** (#740). Find the nearest difficult square on either camera.
+  Maps with marked cover also show the nearest square for each cover type.
+- **Dice history** (#742, #744). Compare a Hit Die total with actual
+  healing. Review new death saves and see who attempted first aid with
+  Medicine. Previously saved summaries stay readable.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

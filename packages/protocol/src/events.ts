@@ -641,6 +641,17 @@ export const SurvivalResolvedEventSchema = event(
   z.object({
     characterId: ContentIdSchema,
     result: z.union([SurvivalSchema, z.literal('recover')]),
+    /** Only the d20 test. Recovery time is a separate result. */
+    roll: z
+      .discriminatedUnion('kind', [
+        z.object({ kind: z.literal('death-save'), dice: CombatDiceSchema }),
+        z.object({
+          kind: z.literal('medicine'),
+          rescuerId: ContentIdSchema,
+          dice: CombatDiceSchema,
+        }),
+      ])
+      .optional(),
     label: z.string().min(1),
   }),
 );

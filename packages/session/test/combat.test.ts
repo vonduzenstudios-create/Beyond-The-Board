@@ -5893,6 +5893,7 @@ describe('a character at 0 Hit Points (review round 1)', () => {
         t.ok(use(t));
         expect(t.state.creatures[id]!.gear![1]?.kitSpent).toBe(i);
         expect(t.state.creatures[patient]?.survival?.status).toBe('stable');
+        expect(t.state.transcript.at(-1)?.item).not.toHaveProperty('dice');
         t.ok(zero(t, 0));
       }
       t.ok(zero(t));
@@ -6057,6 +6058,48 @@ describe('a character at 0 Hit Points (review round 1)', () => {
     );
     expect(t.state).toEqual(before);
   });
+  it('keeps both d4s and Exhaustion separate from the natural death save (#744)', () => {
+    const t = table();
+    startFight(t);
+    t.ok(zero(t));
+    const state = SessionStateSchema.parse(t.state);
+    state.encounter!.order = ['hero-1', 'hero-2', 'rat-1', 'rat-2'];
+    const targetId = 'hero-2';
+    state.creatures[targetId]!.exhaustion = 1;
+    state.encounter!.effects = [
+      { kind: 'bless', targetId, creatureId: 'hero-1', round: 1 },
+      { kind: 'bane', targetId, creatureId: 'rat-1', round: 1 },
+    ];
+    const events = nextTurnEvents(t.session.world, state);
+    const save = events.find((e) => e.type === 'SurvivalResolved');
+    const roll = save?.payload.roll;
+    if (roll?.kind !== 'death-save') throw Error('Missing death save');
+    const dice = roll.dice;
+    expect(dice.rawDice.map((d) => d.sides)).toEqual([20, 4, 4]);
+    expect(dice.kept).toEqual(dice.rawDice.map((d) => d.value));
+    const face = dice.kept[0]!;
+    const total = face + dice.kept[1]! - dice.kept[2]! - 2;
+    expect(dice).toMatchObject({
+      initiatedBy: 'system',
+      method: 'virtual',
+      bane: true,
+      modifierTotal: -2,
+      total,
+    });
+    expect(save?.payload.label).toContain('Death save · d20 ' + face + ' · ' + total + ' vs DC 10');
+    expect(events.filter((e) => e.type === 'RngAdvanced')).toHaveLength(1);
+    const success = face !== 1 && total >= 10;
+    expect(save?.payload.result).toEqual(
+      face === 20
+        ? 'recover'
+        : {
+            status: 'dying',
+            successes: success ? 1 : 0,
+            failures: face === 1 ? 2 : success ? 0 : 1,
+          },
+    );
+  });
+
   it('gives only an adjacent authorized rescuer the Help action and preserves its cost', () => {
     const t = table();
     startFight(t);
@@ -6085,7 +6128,36 @@ describe('a character at 0 Hit Points (review round 1)', () => {
       'not-now',
     );
     expect(t.state.encounter?.turn?.actionUsed).toBe(false);
-    t.ok(t.player('host', command));
+    const result = t.ok(t.player('host', command));
+    const medicine = result.batches
+      .flatMap((b) => b.events.map((e) => GameEventSchema.parse(e.event)))
+      .find((e) => e.type === 'SurvivalResolved');
+    const roll = medicine?.payload.roll;
+    if (roll?.kind !== 'medicine') throw Error('Missing Medicine check');
+    expect(roll.rescuerId).toBe('hero-1');
+    expect(roll.dice).toMatchObject({
+      method: 'virtual',
+      initiatedBy: 'player',
+      rawDice: [{ sides: 20 }],
+    });
+    expect(roll.dice.total).toBe(roll.dice.kept[0]! + roll.dice.modifierTotal);
+    expect(medicine?.payload.label).toContain('Medicine ' + roll.dice.total + ' vs DC 10');
+    for (const seat of ['host', 'guest']) {
+      const record = PlayerViewSchema.parse(t.session.projectFor(seat)).transcript.filter(
+        ({ item }) => item.kind === 'combat-action' && item.rollKind === 'medicine',
+      );
+      expect(record).toMatchObject([
+        {
+          private: false,
+          item: {
+            creatureId: 'hero-1',
+            targetId: 'hero-2',
+            dice: roll.dice,
+            label: medicine?.payload.label,
+          },
+        },
+      ]);
+    }
     expect(t.state.encounter?.turn?.actionUsed).toBe(true);
     expect(t.state.creatures['hero-2']?.expended?.hitPointsLost).toBe(12);
     t.rejected(
@@ -6116,6 +6188,9 @@ describe('a character at 0 Hit Points (review round 1)', () => {
         ({ event }) => event.type === 'SurvivalResolved' && event.payload.characterId === 'hero-2',
       );
     expect(saves).toHaveLength(1);
+    expect(saves[0]?.event.payload).toMatchObject({
+      roll: { kind: 'death-save', dice: { method: 'virtual', initiatedBy: 'system' } },
+    });
     const restored = restoreSession(saved, CONTENT);
     if (!restored.ok) throw Error(restored.problems.join(', '));
     for (const batch of done.batches) restored.session.replay(batch);
@@ -6141,6 +6216,16 @@ describe('a character at 0 Hit Points (review round 1)', () => {
     t.ok(t.player('guest', command));
     const after = t.state;
     expect(t.player('guest', command).outcome).toBe('duplicate');
+    const shared = PlayerViewSchema.parse(t.session.projectFor('host')).transcript.at(-1);
+    expect(shared).toMatchObject({
+      private: false,
+      item: {
+        kind: 'combat-action',
+        creatureId: 'hero-2',
+        rollKind: 'death-save',
+        dice: { method: 'virtual', initiatedBy: 'player', rawDice: [{ sides: 20 }] },
+      },
+    });
     t.rejected(t.player('guest', { ...command, id: 'late-save' }), 'not-now');
     expect(t.state).toEqual(after);
   });
@@ -6172,6 +6257,7 @@ describe('a character at 0 Hit Points (review round 1)', () => {
       });
     t.rejected(action('death-save'), 'not-now');
     t.ok(action('wake'));
+    expect(t.state.transcript.at(-1)?.item).not.toHaveProperty('dice');
     expect(t.state.creatures['hero-2']?.expended?.hitPointsLost).toBe(11);
     expect(t.state.creatures['hero-2']?.survival).toBeUndefined();
     t.rejected(action('wake'), 'not-now');
@@ -8288,6 +8374,7 @@ describe('Spare the Dying in First aid (#639)', () => {
     for (const batch of result.batches) saved.session.replay(batch);
     expect(saved.session.getState()).toEqual(t.state);
     const timer = view()?.survival;
+    expect(t.state.transcript.at(-1)?.item).not.toHaveProperty('dice');
     if (timer?.status !== 'stable') throw Error('Expected a stable ally');
     expect([1, 2, 3, 4]).toContain(timer.hours);
     expect(view()?.spareRescuers).toBeUndefined();

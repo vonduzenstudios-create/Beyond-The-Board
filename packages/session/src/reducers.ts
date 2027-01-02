@@ -207,7 +207,7 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       });
     }
     case 'SurvivalResolved': {
-      const { characterId, result, label } = event.payload;
+      const { characterId, result, label, roll } = event.payload;
       const resolved = updateCreature(next, characterId, (c) => {
         if (result !== 'recover') return { ...c, survival: result };
         const { survival: _old, expended: spent, ...rest } = c;
@@ -221,7 +221,13 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       return withTranscript(resolved, {
         seq: event.seq,
         holder: { kind: 'party' },
-        item: { kind: 'combat-action', creatureId: characterId, label },
+        item: {
+          kind: 'combat-action',
+          creatureId: roll?.kind === 'medicine' ? roll.rescuerId : characterId,
+          ...(roll?.kind === 'medicine' ? { targetId: characterId } : {}),
+          label,
+          ...(roll ? { rollKind: roll.kind, dice: roll.dice } : {}),
+        },
       });
     }
     case 'RecoveryChanged': {

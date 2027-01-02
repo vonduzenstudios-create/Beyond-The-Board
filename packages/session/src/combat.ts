@@ -580,7 +580,7 @@ export function nextTurnEvents(world: SessionWorld, state: SessionState): Pendin
       if (
         combatant.side !== 'party' ||
         track?.status !== 'dying' ||
-        !rollDeathSave(state, creature, track, saves) ||
+        !rollDeathSave(state, creature, track, 'system', saves) ||
         creature.effects.includes('knocked-out')
       )
         continue;
