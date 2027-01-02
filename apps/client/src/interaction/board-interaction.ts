@@ -1,7 +1,7 @@
 import type { PointerIntentHandlers, PointerSource } from '@btb/input';
 import type { CreatureView, PlayerView } from '@btb/protocol';
 import type { BoardPick, BoardView } from '@btb/rendering';
-import { firstRiskStep, movementPreview, routePrice } from './movement-preview';
+import { boardRiskHint, movementPreview, routePrice } from './movement-preview';
 import {
   cellKey,
   gridMapFromView,
@@ -162,7 +162,6 @@ export class BoardInteraction implements PointerIntentHandlers {
       const cover = grid.halfCover?.has(key);
       const stronger = grid.threeQuartersCover?.has(key);
       const turn = view.encounter.turn;
-      const risky = valid && !this.shift?.shifting.value ? firstRiskStep(turn, path.cells) : 0;
       this.ui.tooltip.value = {
         text:
           (this.shift?.shifting.value === 'withdraw'
@@ -179,11 +178,7 @@ export class BoardInteraction implements PointerIntentHandlers {
               ? 'Half Cover across this square · '
               : '') +
           routePrice(path, turn, this.budget(turn), !!this.shift?.shifting.value) +
-          (risky === 1
-            ? ' · First step may provoke an Opportunity Attack'
-            : risky
-              ? ' · Step ' + risky + ' may provoke an Opportunity Attack'
-              : ''),
+          (valid && !this.shift?.shifting.value ? boardRiskHint(turn, path.cells) : ''),
         x: this.pointer.x,
         y: this.pointer.y,
       };

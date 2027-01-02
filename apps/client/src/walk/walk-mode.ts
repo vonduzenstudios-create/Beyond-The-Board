@@ -36,6 +36,7 @@ import { samePosition, walkPosition } from './walk-position';
 import { Walker, passageClear } from './walker';
 import {
   firstRiskStep,
+  disengageOptions,
   movementBalance,
   movementExtras,
   movementPreview,
@@ -850,6 +851,7 @@ export class WalkMode {
         };
       }
       hint += this.departure.hint;
+      if (this.departure.hint) hint += disengageOptions(turn);
     } else this.departure = undefined;
     if (this.returning) {
       this.showHint(hint);
@@ -974,7 +976,8 @@ export class WalkMode {
         if (step)
           hint +=
             ' · G may provoke an Opportunity Attack on ' +
-            (step === 1 ? 'the first step' : 'step ' + step);
+            (step === 1 ? 'the first step' : 'step ' + step) +
+            (this.departure?.hint ? '' : disengageOptions(turn));
       }
     } else this.passage = undefined;
     this.showHint(hint);

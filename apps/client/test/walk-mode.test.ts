@@ -5,7 +5,7 @@ import type { MapView } from '@btb/spatial';
 import finn from '../../../content/creatures/demo-rogue-3.json';
 import nora from '../../../content/creatures/demo-fighter-3.json';
 import { BoardInteraction } from '../src/interaction/board-interaction';
-import { routePrice } from '../src/interaction/movement-preview';
+import { boardRiskHint, routePrice } from '../src/interaction/movement-preview';
 import { Ray, Vector3 } from 'three';
 import { WorldRequest } from '../src/app/world-request';
 import { loadContent } from '@btb/content';
@@ -1257,6 +1257,7 @@ it.each([
       expect(t.hint.textContent).toContain('+' + (factor - 1) * 5 + ' ft crawling or dragging');
     else expect(t.hint.textContent).not.toContain('ft crawling or dragging');
     expect(t.hint.textContent).toContain('Opportunity Attack risk on first step ' + bearing);
+    expect(t.hint.textContent).toContain('Avoid with Disengage');
     expect(t.hint.textContent).not.toContain('G may provoke');
     t.key('g', true);
     expect(t.sent).toEqual([]);
@@ -1547,6 +1548,42 @@ it.each([
     expect(t.sent).toEqual([]);
   },
 );
+it('quotes a Disengage choice only once for visible risks on bearings and G (#811)', () => {
+  const t = passage('ally', 10);
+  const view = t.ui.view.value!;
+  const show = (actionUsed: boolean, bonusUsed: boolean, disengaged = false, feet = 10) => {
+    t.ui.view.value = {
+      ...view,
+      encounter: {
+        ...view.encounter!,
+        turn: {
+          ...view.encounter!.turn!,
+          movementLeftFeet: feet,
+          actionUsed,
+          bonusUsed,
+          cunningAction: true,
+          disengaged,
+          ...(feet >= 10 ? { departureRisks: [{ col: 1, row: 1 }] } : {}),
+          routeRisks: [{ from: { col: 2, row: 2 }, to: [{ col: 3, row: 2 }] }],
+        },
+      },
+    };
+    t.frames(1);
+    return t.hint.textContent ?? '';
+  };
+  const both = show(false, false);
+  expect(both).toContain('risk on first step north');
+  expect(both).toContain('G may provoke an Opportunity Attack on step 2');
+  expect(both).toContain('Avoid with Disengage or Bonus Disengage');
+  expect(both.match(/Avoid with/g)).toHaveLength(1);
+  expect(show(true, false)).toContain('Avoid with Bonus Disengage');
+  expect(show(true, true)).not.toContain('Avoid with');
+  expect(show(false, false, true)).not.toMatch(/Opportunity Attack|Avoid with/);
+  expect(show(false, false, false, 5)).not.toMatch(/Opportunity Attack|Avoid with/);
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
+
 it('warns on a later step across an ally only for an affordable route (#500)', () => {
   const t = passage('ally', 10);
   const view = t.ui.view.value!;
@@ -1568,6 +1605,7 @@ it('warns on a later step across an ally only for an affordable route (#500)', (
     return t.hint.textContent;
   };
   expect(show(10)).toContain('G may provoke an Opportunity Attack on step 2');
+  expect(show(10)).toContain('step 2 · Avoid with Disengage');
   expect(show(5)).not.toContain('Opportunity Attack');
   expect(show(10, { col: 3, row: 3 })).not.toContain('Opportunity Attack');
   expect(t.sent).toEqual([]);
@@ -2353,6 +2391,27 @@ it.each(['click', 'drag', 'shift', 'same map', 'exploring'])(
   },
 );
 
+it('keeps the last projected departure at step twelve and flags longer routes (#811)', () => {
+  const t = table(true, undefined, false);
+  const turn = t.ui.view.value!.encounter!.turn!;
+  const route = Array.from({ length: 13 }, (_, i) => ({ col: i + 1, row: 2 }));
+  turn.movementLeftFeet = 65;
+  turn.routeRisks = [{ from: route[10]!, to: [route[11]!] }];
+  const limit = 'Opportunity Attack preview covers only the first 12 squares';
+  expect(boardRiskHint(turn, route.slice(0, 12))).toBe(
+    ' · Step 12 may provoke an Opportunity Attack · Avoid with Disengage',
+  );
+  expect(boardRiskHint(turn, route)).toContain(limit);
+  turn.routeRisks = [{ from: route[11]!, to: [route[12]!] }];
+  expect(boardRiskHint(turn, route)).toBe(' · ' + limit);
+  turn.disengaged = true;
+  expect(boardRiskHint(turn, route)).toBe('');
+  turn.disengaged = false;
+  turn.yours = false;
+  expect(boardRiskHint(turn, route)).toBe('');
+  t.walk.exit();
+});
+
 it('quotes the earliest risky step on the actual board route (#500)', () => {
   const { ui } = passage('ally', 10);
   const turn = ui.view.value!.encounter!.turn!;
@@ -2379,9 +2438,15 @@ it('quotes the earliest risky step on the actual board route (#500)', () => {
   piece = false;
   interaction.hover(ray, 'mouse');
   expect(ui.tooltip.value?.text).toContain('Step 2 may provoke an Opportunity Attack');
+  expect(ui.tooltip.value?.text).toContain('Avoid with Disengage');
+  Object.assign(turn, { actionUsed: true, cunningAction: true });
+  interaction.hover(ray, 'mouse');
+  expect(ui.tooltip.value?.text).toContain('Avoid with Bonus Disengage');
+  turn.bonusUsed = true;
   turn.departureRisks = [from];
   interaction.hover(ray, 'mouse');
   expect(ui.tooltip.value?.text).toContain('First step may provoke an Opportunity Attack');
+  expect(ui.tooltip.value?.text).not.toContain('Avoid with');
   turn.disengaged = true;
   interaction.hover(ray, 'mouse');
   expect(ui.tooltip.value?.text).not.toContain('Opportunity Attack');

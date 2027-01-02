@@ -376,7 +376,9 @@ export function HelpPanel({
           <dd>
             Face a companion and release the walking keys. G · Walk past appears when there is a
             clear route to a free square beyond them. In combat, check the cost beside G · Move.
-            Opportunity Attacks still apply.
+            Opportunity Attacks still apply. The board previews only the first 12 squares. A later
+            step can still provoke an attack. If offered, choose Disengage or Bonus Disengage before
+            moving to prevent it.
           </dd>
           <dt>L · Party / O · Combat Spellbook</dt>
           <dd>
