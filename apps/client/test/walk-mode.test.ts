@@ -2239,10 +2239,20 @@ it('commits a short stop before returning to the table and restores the accepted
   t.walk.exit();
 });
 
-it.each(['i', 'M', 'j', 'B', 'k'])(
+it('leaves O available outside combat without releasing the cursor (#706)', () => {
+  const t = table(false, undefined, false);
+  const exit = vi.fn();
+  Object.assign(document, { pointerLockElement: t.target, exitPointerLock: exit });
+  t.target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'o' }));
+  expect(exit).not.toHaveBeenCalled();
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
+
+it.each(['i', 'M', 'j', 'B', 'k', 'L', 'o'])(
   'stops held movement and frees the cursor for %s without selecting a target (#447, #577)',
   (key) => {
-    const t = table(false, undefined, false);
+    const t = table(key === 'o', undefined, false);
     const exit = vi.fn();
     Object.assign(document, { pointerLockElement: t.target, exitPointerLock: exit });
     t.hold();

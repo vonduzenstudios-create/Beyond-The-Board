@@ -173,7 +173,7 @@ it('inspects only the current known area, preserving the draft and targets (#447
     await press(window, { ctrlKey: true });
     await press(window, { repeat: true });
     expect(nearby()).toBeNull();
-    for (const key of ['m', 'J', 'b', 'K']) {
+    for (const key of ['m', 'J', 'b', 'K', 'l', 'O']) {
       await press(field, { key });
       await press(window, { key, repeat: true });
       await press(window, { key, altKey: true });
@@ -189,6 +189,7 @@ it('inspects only the current known area, preserving the draft and targets (#447
       ['M', 'Travel'],
       ['I', 'Nearby'],
       ['J', 'Journal'],
+      ['L', 'Party'],
     ] as const) {
       const nav = root.querySelector('[aria-keyshortcuts="' + key + '"]');
       expect(nav?.textContent).toBe(name);
@@ -209,6 +210,12 @@ it('inspects only the current known area, preserving the draft and targets (#447
     expect(root.textContent).not.toContain('Known places');
     expect(root.querySelector('[aria-label="Journal view"]')).not.toBeNull();
     await press(window, { key: 'j' });
+    expect(root.querySelector('.adventure-page')).toBeNull();
+    await press(window, { key: 'l' });
+    expect(root.querySelector('[aria-label="Party on this map"]')).not.toBeNull();
+    await press(window, { key: 'O' });
+    expect(root.querySelector('[aria-label="Party on this map"]')).not.toBeNull();
+    await press(window, { key: 'L' });
     expect(root.querySelector('.adventure-page')).toBeNull();
     expect(play.draft.value).toBe('I signal to my friend.');
     expect(play.chosenTargets.value).toEqual(['gate']);

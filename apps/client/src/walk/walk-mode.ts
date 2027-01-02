@@ -1131,7 +1131,7 @@ export class WalkMode {
       return;
     }
     if (
-      adventureShortcut(key) &&
+      adventureShortcut(key, !!this.deps.ui.view.peek()?.encounter) &&
       !event.repeat &&
       !event.defaultPrevented &&
       !event.isComposing &&

@@ -659,8 +659,10 @@ move. This shares the reminder from Nearby. Walls can change the route.
 
 ## Inspecting the area
 
-Use **B** for Inventory, **K** for Equipment, **M** for Travel or **J**
-for Journal in either camera. Hover over a panel button to see its shortcut.
+Use **B** for Inventory, **K** for Equipment, **L** for Party, **M** for
+Travel or **J** for Journal in either camera. In combat, press **O** for
+the Spellbook, including weapon attacks. Hover over a panel button to
+see its shortcut.
 These keys and **I** stop held walking input and free the cursor. Press the same
 key again to close that panel, or switch directly with a different key.
 Click the scene to resume continuous mouse look.

@@ -377,6 +377,11 @@ export function HelpPanel({
             clear route to a free square beyond them. In combat, check the cost beside G · Move.
             Opportunity Attacks still apply.
           </dd>
+          <dt>L · Party / O · Combat Spellbook</dt>
+          <dd>
+            Check the party list with L. In combat, use O to review weapon attacks and spells. Press
+            the same key to close or choose another panel shortcut to switch.
+          </dd>
           <dt>B · Inventory / K · Equipment</dt>
           <dd>Check keys and adventure items with B, or review gear and ammunition with K.</dd>
           <dt>M · Travel / J · Journal</dt>

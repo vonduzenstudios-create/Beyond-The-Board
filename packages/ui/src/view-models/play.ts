@@ -1024,10 +1024,13 @@ const panelKeys = [
   ['J', 'Journal'],
   ['B', 'Inventory'],
   ['K', 'Equipment'],
+  ['L', 'Party'],
+  ['O', 'Spellbook'],
 ] as const;
-export function adventureShortcut(key: string) {
+export function adventureShortcut(key: string, fighting = false) {
   const letter = key.toUpperCase();
-  return panelKeys.find(([shortcut]) => shortcut === letter)?.[1];
+  const panel = panelKeys.find(([shortcut]) => shortcut === letter)?.[1];
+  return panel === 'Spellbook' && !fighting ? undefined : panel;
 }
 
 export function shortcutForPanel(name: string) {
