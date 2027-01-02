@@ -1,3 +1,4 @@
+import { compass, compassIndex, localCell, type LocalPoint } from './compass';
 import {
   discussesOffer,
   matchOfferAction,
@@ -1039,26 +1040,6 @@ export function currentRegion(view: PlayerView, actor: string | undefined) {
 }
 
 type VisibleObject = PlayerView['objects'][number];
-
-const compass = [
-  'north',
-  'northeast',
-  'east',
-  'southeast',
-  'south',
-  'southwest',
-  'west',
-  'northwest',
-] as const;
-type LocalPoint = { readonly col: number; readonly row: number };
-const localCell = (position: { x: number; z: number }) => ({
-  col: Math.floor(position.x / CELL_UNITS),
-  row: Math.floor(position.z / CELL_UNITS),
-});
-
-function compassIndex(dx: number, dy: number) {
-  return (Math.round((Math.atan2(dx, -dy) * 4) / Math.PI) + 8) % 8;
-}
 
 function relativeHeading(octant: number, facing?: string) {
   const from = compass.findIndex((d) => d === facing);

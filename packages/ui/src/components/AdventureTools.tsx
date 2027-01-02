@@ -1,11 +1,12 @@
 import { combatSpellRule, ENERGY_TYPES, SkillSchema, skillName } from '@btb/rules';
 import type { PlayerView, CombatSpell } from '@btb/protocol';
+import { landingLabels } from '../view-models/compass';
 import { RestPanel, CompanionPanel } from './Camp';
 import { ExhaustionPanel } from './Recovery';
 import { ExtendedSpells } from './ExtendedSpells';
 import { WeaponChoices } from './CombatPanel';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { signed, type CharacterSheet } from '../view-models/character';
 import {
   aidHint,
@@ -747,17 +748,21 @@ function SpellRow({
   const compass = open && choice ? facing?.value : undefined;
   const view = compass && combat.tableView.value;
   const actor = turn.creatureId;
+  const landingLabel =
+    open && !problem && spell.destinations
+      ? landingLabels(combat.tableView.value!, actor)
+      : undefined;
   const look = compass?.actor === actor ? compass.face : undefined;
   const bearing =
     view && choice && compass && look && !view.pausedByHost && view.you.characterIds[0] === actor
       ? spellBearing(view, actor, compass.heading, choice)
       : undefined;
-  useEffect(
-    () => () => {
-      if (spell.areas || spell.destinations) combat.previewArea(spell);
-    },
-    [spell, combat, open, problem],
-  );
+  // The first selection can arrive before paint. A closed row must
+  // never clear the preview that its newly opened controls just made.
+  useLayoutEffect(() => {
+    if (!open || problem || (!spell.areas && !spell.destinations)) return;
+    return () => combat.previewArea(spell);
+  }, [spell, combat, open, problem]);
   const [picks, setPicks] = useState<string[]>([]);
   const [split, setSplit] = useState(false);
   const [word, setWord] = useState(
@@ -984,10 +989,10 @@ function SpellRow({
                   : 'Choose a direction to preview the blast.'}
               </small>
             ))}
-          {spell.destinations && (
+          {spell.destinations && landingLabel && (
             <>
               <label>
-                Column, row · distance
+                Column, row · distance · direction
                 <select
                   aria-label="Misty Step destination"
                   value={landing ? landing.col + ',' + landing.row : ''}
@@ -1002,20 +1007,14 @@ function SpellRow({
                   <option value="">Pick a square</option>
                   {spell.destinations.map((d) => (
                     <option value={d.col + ',' + d.row} key={d.col + ',' + d.row}>
-                      {d.col}, {d.row} · {d.feet} ft
+                      {landingLabel(d)}
                     </option>
                   ))}
                 </select>
               </label>
               <small role="status">
                 {landing
-                  ? 'Misty Step landing · ' +
-                    landing.col +
-                    ', ' +
-                    landing.row +
-                    ' · ' +
-                    landing.feet +
-                    ' ft'
+                  ? 'Misty Step landing · ' + landingLabel(landing) + ' · Level ' + level
                   : spell.destinations.length
                     ? 'Choose a square to preview your landing.'
                     : 'No available landing square.'}

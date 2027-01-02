@@ -2706,8 +2706,33 @@ it('marks only the current projected landing and forgets it on a new view', asyn
 it('previews Misty Step on signed squares before committing the same spell as chat', async () => {
   const ui = createUiState();
   const sent = await mountFight(addTeleport, ui);
+  const base = ui.view.value!;
+  await act(() => {
+    ui.view.value = {
+      ...base,
+      location: {
+        ...base.location,
+        map: {
+          minCol: -2,
+          width: 4,
+          height: 2,
+          rows: ['AAAA', 'AAAA'],
+          regions: [{ key: 'A', id: 'hall', name: 'Hall' }],
+          walls: [],
+          difficultTerrain: [[-2, 1]],
+        },
+      },
+    };
+  });
   await act(() => button('Spellbook').click());
   await act(() => button('Misty Step').click());
+  const options = root.querySelectorAll('select[aria-label="Misty Step destination"] option');
+  const southwest = '-2, 1 · 10 ft · southwest · Difficult terrain';
+  expect(Array.from(options, (o) => o.textContent)).toEqual([
+    'Pick a square',
+    southwest,
+    '1, -5 · 25 ft · north',
+  ]);
   const choose = async (value: string) =>
     act(() => {
       const field = root.querySelector<HTMLSelectElement>(
@@ -2718,15 +2743,17 @@ it('previews Misty Step on signed squares before committing the same spell as ch
     });
   expect(button('Teleport').disabled).toBe(true);
   await choose('1,-5');
-  expect(root.textContent).toContain('Misty Step landing · 1, -5 · 25 ft');
+  expect(root.textContent).toContain('Misty Step landing · 1, -5 · 25 ft · north · Level 2');
   await act(() => button('Misty Step').click());
   await act(() => button('Misty Step').click());
   expect(button('Teleport').disabled).toBe(true);
   await choose('-2,1');
-  expect(root.textContent).toContain('Misty Step landing · -2, 1 · 10 ft');
+  const preview = 'Misty Step landing · ' + southwest + ' · Level 2';
+  expect(root.textContent).toContain(preview);
   expect(sent).toEqual([]);
   await act(() => button('Teleport').click());
   await draft('I cast Misty Step to -2, 1.');
+  expect(root.textContent).toContain('Action · ' + preview);
   await act(() => button('Cast').click());
   expect(sent).toHaveLength(2);
   expect(sent[0]).toEqual(sent[1]);
@@ -2735,10 +2762,41 @@ it('previews Misty Step on signed squares before committing the same spell as ch
   });
   const order = (line: string) => combatOrder(line, ui.view.value!);
   expect(order('Use Misty Step to square 1,-5 at level 3')).toMatchObject({
+    label: 'Misty Step landing · 1, -5 · 25 ft · north · Level 3',
     command: { payload: { level: 3, destination: { col: 1, row: -5 } } },
   });
   expect(order('Cast Misty Step to 1, 5')?.command).toBeUndefined();
   expect(order('Cast Misty Step to -2, 1 at level 4')?.command).toBeUndefined();
+});
+
+it('keeps unavailable bearings and blocked Misty Step orders distinct (#698)', async () => {
+  const ui = createUiState();
+  await mountFight(addTeleport, ui);
+  const view = ui.view.value!;
+  const fight = view.encounter!;
+  const line = 'Cast Misty Step to -2,1';
+  expect(combatOrder(line, { ...view, creatures: [] })?.label).toBe(
+    'Misty Step landing · -2, 1 · 10 ft · Level 2',
+  );
+  expect(
+    combatOrder(line, { ...view, encounter: { ...fight, turn: { ...fight.turn!, yours: false } } }),
+  ).toEqual({ kind: 'combat', label: 'Wait for your turn.' });
+  expect(
+    combatOrder(line, {
+      ...view,
+      encounter: {
+        ...fight,
+        roll: {
+          kind: 'initiative',
+          creatureId: 'c0',
+          rollId: 124,
+          yours: true,
+          deadlineAt: null,
+          request: { purpose: 'initiative', terms: [{ sides: 20, count: 1 }], modifiers: [] },
+        },
+      },
+    }),
+  ).toEqual({ kind: 'combat', label: 'Finish the pending roll first.' });
 });
 it('drops a preview when the projected turn or board changes without sending a command', async () => {
   const ui = createUiState();
