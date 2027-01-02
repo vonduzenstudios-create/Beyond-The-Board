@@ -221,6 +221,8 @@ async function exercise(browser, base) {
   await perfToggle.click();
   await drawLimit.filter({ hasText: /^Display rate$/ }).waitFor();
   const gpuSample = perf.locator('dt:text-is("GPU sample") + dd');
+  assert.equal(await perf.locator('dt:text-is("Dice bodies") + dd').innerText(), '0');
+  assert.equal(await perf.locator('dt:text-is("Dice prep") + dd').innerText(), 'Idle');
   const gpuStates = new Set();
   async function checkDraw() {
     const reading = await gpuSample.innerText();
@@ -1016,6 +1018,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
+    'Idle dice body count and planning time,',
     'Desktop GPU sample ' + [...gpuStates].join('/') + ', scene calls and triangles,',
     'Prayer of Healing recipients and level,',
     'Table height after reentry,',

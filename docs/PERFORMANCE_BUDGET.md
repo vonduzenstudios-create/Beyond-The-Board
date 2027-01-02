@@ -23,6 +23,20 @@ canvas draws a quarter as many pixels. This leaves draw calls and geometry
 unchanged. Record the setting when comparing runs. The pixel count alone
 does not predict a frame rate. The default remains 100%.
 
+## Desktop dice planning
+
+Open Perf before a visual throw (#693). The group planner creates a
+dynamic body per physical die. It releases these bodies before playback.
+The panel samples active and peak counts for one throw. Preparation
+can finish between samples, so the first reading can show zero active
+bodies and a positive peak.
+
+**Dice prep** accumulates elapsed time inside the planning slices. It
+includes table setup, physics, settling, face alignment and disposal.
+It excludes loading, waits for the next animation frame, drawing and
+playback. The idle display clears the figures on the next sample.
+No roll history is stored for these measurements.
+
 ## Desktop GPU sample
 
 With desktop Perf open, the client uses the optional WebGL 2

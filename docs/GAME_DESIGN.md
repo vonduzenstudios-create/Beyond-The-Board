@@ -86,6 +86,13 @@ table. One object may also require several draw calls.
 **Draw calls** and **Triangles** include the separate dice pass during
 playback. **Scene objects** counts the main scene only.
 
+Open Perf before throwing. **Dice bodies** shows how many dice the
+physics engine is moving and the peak count for that throw. A percentile
+pair counts as two. During playback the active count drops to zero
+because the dice follow the prepared paths. **Dice prep** shows time
+spent preparing those paths, excluding waits between frames. The
+readings clear after the throw.
+
 **Help → Desktop 3D resolution** adjusts the tabletop and first-person view.
 Choose 75% or 50% to draw fewer pixels. Fine details may look softer. The
 menus stay sharp and the view covers the same area. Choose 100% to restore

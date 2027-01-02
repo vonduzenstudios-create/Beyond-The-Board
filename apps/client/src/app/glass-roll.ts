@@ -4,6 +4,18 @@ import type { GestureSample } from '@btb/dice';
 import type { DieSides } from '@btb/rules';
 import type { ViewUpdate } from '../net/game-client';
 
+/** Transient desktop measurements for one throw. Never keep the faces or actor. */
+export interface DiceWork {
+  bodies: number;
+  peak: number;
+  ms: number;
+}
+
+export function diceWorkSample(work: DiceWork | undefined, playing: boolean) {
+  // Playback uses the recorded poses after all dynamic bodies have been removed.
+  return work && work.peak && (work.bodies || playing) ? { ...work } : null;
+}
+
 export interface ThrowAnimation {
   readonly camera?: PerspectiveCamera;
   readonly valid?: () => boolean;
@@ -87,6 +99,22 @@ export class GlassRoll {
   private seen = 0;
   private loading: AbortController | undefined;
   private animation: ThrowAnimation | undefined;
+  private work: DiceWork | undefined;
+
+  /** Opt in at the start of preparation. A later panel opening cannot
+   * attach to a throw that has already started. */
+  measureThrow(): DiceWork {
+    this.work = { bodies: 0, peak: 0, ms: 0 };
+    return this.work;
+  }
+
+  clearMeasurement(): void {
+    this.work = undefined;
+  }
+
+  get measurement() {
+    return diceWorkSample(this.work, this.active);
+  }
 
   constructor(
     private readonly prepare: (
@@ -179,6 +207,7 @@ export class GlassRoll {
   }
 
   skip(): void {
+    this.clearMeasurement();
     this.pending = undefined;
     this.loading?.abort();
     this.loading = undefined;

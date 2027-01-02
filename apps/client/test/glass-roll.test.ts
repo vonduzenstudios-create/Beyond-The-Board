@@ -5,7 +5,13 @@ import { MINIATURE_SCALE } from '../src/dice/floor';
 import { cosmeticRandom, initPhysics, resultFace, visualOrientation } from '@btb/dice';
 import type { CombatDice, GameEvent, PlayerView } from '@btb/protocol';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { GlassRoll, fitsGlass, physicalDice, type DisplayDice } from '../src/app/glass-roll';
+import {
+  diceWorkSample,
+  GlassRoll,
+  fitsGlass,
+  physicalDice,
+  type DisplayDice,
+} from '../src/app/glass-roll';
 import {
   planThrow,
   cupRelease,
@@ -141,6 +147,76 @@ describe('interruptible desktop dice planning (#537)', () => {
       expect(view(await pending)).toEqual(view(planThrow(roll, cosmeticRandom(807))));
     },
   );
+  it('measures the planning slices without including waits between frames (#693)', async () => {
+    let now = 10;
+    const frames = clock();
+    const work = { bodies: 0, peak: 0, ms: 0 };
+    function* steps() {
+      now += 2;
+      yield;
+      now += 3;
+      yield;
+      now += 1;
+      return [1];
+    }
+    const pending = planInFrames(
+      steps(),
+      new AbortController().signal,
+      { ...frames, now: () => now },
+      work,
+    );
+    expect(work.ms).toBe(5);
+    now += 1000;
+    expect(frames.next()).toBe(true);
+    expect(await pending).toEqual([1]);
+    expect(work.ms).toBe(6);
+    expect(frames.count()).toBe(1);
+  });
+
+  it.each([true, false])(
+    'counts percentile bodies and clears them on cancellation or playback, cancel %s (#693)',
+    async (cancel) => {
+      const frames = clock();
+      const work = { bodies: 0, peak: 0, ms: 0 };
+      const request = new AbortController();
+      const dice = {
+        ...roll,
+        rawDice: [{ sides: 100 as const, value: 43 }],
+        kept: [43],
+        total: 48,
+      };
+      expect(diceWorkSample(work, false)).toBeNull();
+      expect(diceWorkSample(undefined, true)).toBeNull();
+      const pending = planInFrames(
+        planThrowSteps(dice, cosmeticRandom(807), undefined, undefined, work),
+        request.signal,
+        frames,
+        work,
+      );
+      const first = diceWorkSample(work, false);
+      expect(first).toEqual({ bodies: 2, peak: 2, ms: 5 });
+      if (cancel) {
+        request.abort();
+        await expect(pending).rejects.toThrow('canceled');
+        expect(frames.next()).toBe(false);
+      } else {
+        while (frames.next()) expect(frames.count()).toBeLessThan(10000);
+        const plan = await pending;
+        expect(plan.map((die) => die.target)).toEqual(
+          planThrow(dice, cosmeticRandom(807)).map((die) => die.target),
+        );
+        expect(diceWorkSample(work, true)).toEqual({
+          bodies: 0,
+          peak: 2,
+          ms: (frames.count() + 1) * 5,
+        });
+      }
+      expect(work.bodies).toBe(0);
+      expect(diceWorkSample(work, false)).toBeNull();
+      expect(first?.bodies).toBe(2);
+    },
+  );
+
   it('rejects a broken planner and releases its frame callback', async () => {
     const frames = clock();
     const failed = new Error('Could not plan this throw');
@@ -172,18 +248,23 @@ describe('interruptible desktop dice planning (#537)', () => {
         }
       }
       const ready = animation();
-      const glass = new GlassRoll(async (_, signal) => {
-        await planInFrames(steps(), signal, frames);
+      const glass: GlassRoll = new GlassRoll(async (_, signal) => {
+        const work = glass.measureThrow();
+        work.peak = work.bodies = 2;
+        await planInFrames(steps(), signal, frames, work);
+        work.bodies = 0;
         return ready;
       });
       glass.expect('ours');
       glass.receive(update(event('AttackRolled')));
+      expect(glass.measurement).toEqual({ bodies: 2, peak: 2, ms: 5 });
       expect(frames.count()).toBe(1);
       expect(finished).not.toHaveBeenCalled();
       if (reason === 'skip') glass.skip();
       if (reason === 'sync') glass.receive(sync);
       if (reason === 'view') glass.changePerspective();
       if (reason === 'replace') glass.expect('next');
+      expect(glass.measurement).toBeNull();
       expect(finished).toHaveBeenCalledOnce();
       expect(seen).not.toHaveBeenCalled();
       expect(frames.next()).toBe(false);
@@ -195,7 +276,15 @@ describe('interruptible desktop dice planning (#537)', () => {
       expect(seen).toHaveBeenCalledOnce();
       expect(finished).toHaveBeenCalledTimes(2);
       expect(glass.active).toBe(true);
-      glass.skip();
+      expect(glass.measurement).toEqual({ bodies: 0, peak: 2, ms: 10 });
+      if (reason === 'view') {
+        glass.clearMeasurement();
+        expect(glass.measurement).toBeNull();
+        expect(glass.active).toBe(true);
+      }
+      ready.draw.mockReturnValueOnce(false);
+      glass.draw(0.1);
+      expect(glass.measurement).toBeNull();
       expect(ready.dispose).toHaveBeenCalledOnce();
     },
   );

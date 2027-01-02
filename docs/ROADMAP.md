@@ -89,6 +89,8 @@ the six additional class builds used in tests remain separate.
   draw when the browser supports it. Closing Perf stops the timer.
 - **Dice playback** (#691). Perf keeps the main scene in the draw
   call and triangle totals while the dice are on screen.
+- **Dice preparation** (#693). Open Perf before a throw to see dynamic
+  body counts and time spent preparing the trajectories.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish
