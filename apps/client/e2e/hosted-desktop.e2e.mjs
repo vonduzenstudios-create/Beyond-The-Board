@@ -934,6 +934,7 @@ async function exercise(browser, base) {
   await prepare(1, 'shield-of-faith');
   await prepare(2, 'protection-from-poison');
   await prepare(3, 'bane');
+  await prepare(4, 'guiding-bolt');
   await rest.getByRole('button', { name: 'Finish Long Rest' }).click();
   await begin.waitFor();
   await restToggle.click();
@@ -947,7 +948,8 @@ async function exercise(browser, base) {
   const armor = Number(baseAC[1]);
   async function applyToFoes(hero, condition) {
     await rulesToggle.click();
-    await rules.getByText('Correct a condition', { exact: true }).click();
+    if (!(await conditionTarget.isVisible()))
+      await rules.getByText('Correct a condition', { exact: true }).click();
     const foes = await conditionTarget
       .locator('option')
       .evaluateAll(
@@ -1092,6 +1094,43 @@ async function exercise(browser, base) {
   assert.doesNotMatch(await actionSummary.innerText(), /Replaces/);
   await declaration.fill('');
   await checkArmor(armor);
+  // Keep the same encounter and use only player controls. Wait for a
+  // fresh turn before casting and another before comparing attack dice.
+  await applyToFoes('Ava', 'paralyzed');
+  const nextAvaTurn = async (round) => {
+    await page.getByRole('button', { name: 'End turn', exact: true }).click();
+    await page
+      .locator('.combat__round')
+      .filter({ hasText: 'Round ' + round })
+      .waitFor();
+    await statusLine.filter({ hasText: 'Action ready' }).waitFor();
+  };
+  await nextAvaTurn(2);
+  await declaration.fill('I cast Bless on myself');
+  assert.match(await actionSummary.innerText(), /Bless · Level 1 → Ava Marsh/);
+  await page.locator('.play__send button[type="submit"]').click();
+  await statusLine.filter({ hasText: 'Concentrating on Bless' }).waitFor();
+  await nextAvaTurn(3);
+  const blessDie = 'Bless (+1d4 to attack)';
+  assert.ok((await statusLine.innerText()).includes(blessDie));
+  if (!(await spells.isVisible()))
+    await page.getByRole('button', { name: 'Spellbook', exact: true }).first().click();
+  const bolt = spells.getByRole('button', { name: 'Guiding Bolt', exact: true });
+  await bolt.click();
+  const blessed = spells
+    .getByRole('button', { name: /^Cast Guiding Bolt on .*Bless \(\+1d4 to attack\)/ })
+    .first();
+  await blessed.waitFor();
+  const targetSlot = / · (\d+) · \d+ ft/.exec(await blessed.getAttribute('aria-label'))?.[1];
+  assert.ok(targetSlot);
+  await declaration.fill('I cast Guiding Bolt on slot ' + targetSlot);
+  assert.ok((await actionSummary.innerText()).includes(blessDie));
+  await page.getByRole('button', { name: 'End Concentration', exact: true }).click();
+  await blessed.waitFor({ state: 'hidden' });
+  await actionSummary.filter({ hasNotText: blessDie }).waitFor();
+  assert.match(await actionSummary.innerText(), /Guiding Bolt · Level 1 →/);
+  await declaration.fill('');
+  assert.ok(!(await statusLine.innerText()).includes(blessDie));
   // Use only the public controls, including the host's condition editor.
   // Compare the same targets before spending an action or a spell slot.
   await startAs(/Eli Vale/, /^Play as Eli/i);
@@ -1242,6 +1281,7 @@ async function exercise(browser, base) {
     'Burning Hands level 2 draft matches cone slots and save warnings, Thunderwave comparison,',
     'Automatic Shield slot, toggle and typed disable,',
     'Unarmed Strike reach and target matching in initiative,',
+    'Bless die in initiative, Spellbook and typed Guiding Bolt before and after ending concentration,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',
   );
 }

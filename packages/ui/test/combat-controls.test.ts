@@ -1096,10 +1096,57 @@ it('separates the acting character’s penalties from the target and refreshes t
   expect(sent).toEqual([]);
 });
 
+it('distinguishes both spell dice from the target and drops only a replaced effect (#722)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((fight) => {
+    fight.turn!.concentration = 'bless';
+    fight.combatants[0]!.conditions = ['bless', 'bane', 'bless', 'bane'];
+    fight.spells!.push({
+      ...fight.spells![1]!,
+      id: 'spiritual-weapon',
+      name: 'Spiritual Weapon',
+      kind: 'weapon',
+      source: 'cleric',
+      concentration: true,
+      level: 2,
+      slots: [2],
+      bonus: true,
+      targets: ['c1'],
+    });
+  }, ui);
+  const dice = ' · Bless (+1d4 to attack) · Bane (−1d4 to attack)';
+  expect(root.querySelector('.combat__status')?.textContent).toContain('Dagger' + dice);
+  await act(() => button('Spellbook').click());
+  expect(button('Dagger attack against Wolf · 2 · 5 ft' + dice).disabled).toBe(false);
+  await act(() => button('Fire Bolt').click());
+  expect(button('Cast Fire Bolt on Wolf · 2 · 5 ft' + dice).disabled).toBe(false);
+  const order = (line: string) => combatOrder('I ' + line, ui.view.value!);
+  expect(order('punch slot 2')?.label).toBe('Unarmed Strike → Wolf · 2' + dice);
+  expect(order('cast Fire Bolt on slot 2')?.label).toBe('Fire Bolt → Wolf · 2' + dice);
+  const weapon = order('cast Spiritual Weapon on slot 2');
+  expect(weapon?.command).toBeDefined();
+  expect(weapon?.label).toContain(' · Bane (−1d4 to attack)');
+  expect(weapon?.label).not.toContain('Bless (+1d4');
+  const view = ui.view.value!;
+  const fight = view.encounter!;
+  await act(() => {
+    ui.view.value = {
+      ...view,
+      encounter: {
+        ...fight,
+        turn: { ...fight.turn!, concentration: 'spiritual weapon' },
+        spells: fight.spells!.map((s) => (s.kind === 'weapon' ? { ...s, repeat: true } : s)),
+      },
+    };
+  });
+  expect(order('cast Spiritual Weapon on slot 2')?.label).toContain(dice);
+  expect(sent).toEqual([]);
+});
+
 it('shows an attacker warning once per split cast and only for attack rolls (#662)', async () => {
   const ui = createUiState();
   const sent = await mountFight((fight) => {
-    fight.combatants[0]!.conditions = ['blinded', 'restrained'];
+    fight.combatants[0]!.conditions = ['blinded', 'restrained', 'bless', 'bane'];
     fight.spells!.push(
       { ...fight.spells![1]!, id: 'scorching-ray', name: 'Scorching Ray', level: 2, slots: [2] },
       { ...fight.spells![0]!, id: 'sacred-flame', name: 'Sacred Flame' },
@@ -1107,7 +1154,8 @@ it('shows an attacker warning once per split cast and only for attack rolls (#66
   }, ui);
   const order = (text: string) => combatOrder('I ' + text, ui.view.value!);
   const picks = ' on slot 2, slot 3 and slot 2';
-  const warning = ' · You are Restrained and Blinded (Disadvantage)';
+  const warning =
+    ' · You are Restrained and Blinded (Disadvantage) · Bless (+1d4 to attack) · Bane (−1d4 to attack)';
   const rays = order('cast Scorching Ray' + picks)!;
   expect(rays.label).toBe(
     'Scorching Ray · Level 2' + warning + ' · Ray 1 → Wolf · 2, Ray 2 → Wolf · 3, Ray 3 → Wolf · 2',
@@ -1122,6 +1170,7 @@ it('shows an attacker warning once per split cast and only for attack rolls (#66
     const preview = order(line);
     expect(preview?.command).toBeDefined();
     expect(preview?.label).not.toContain('Disadvantage');
+    expect(preview?.label).not.toContain('1d4 to attack');
   }
   await act(() => button('Spellbook').click());
   await act(() => button('Scorching Ray').click());
@@ -1508,8 +1557,8 @@ it('does not suggest a critical Magic Missile or reveal hidden target modifiers 
 
 it('previews Sacred Flame saves without cover or attack effects on both routes (#651)', async () => {
   const sent = await mountFight((f) => {
-    f.combatants[1]!.conditions = ['paralyzed', 'prone', 'restrained'];
-    f.combatants[2]!.conditions = ['restrained', 'blinded'];
+    f.combatants[1]!.conditions = ['paralyzed', 'prone', 'restrained', 'bane'];
+    f.combatants[2]!.conditions = ['restrained', 'blinded', 'bane', 'bless'];
     f.spells!.push({
       ...f.spells![0]!,
       id: 'sacred-flame',
@@ -1524,7 +1573,7 @@ it('previews Sacred Flame saves without cover or attack effects on both routes (
     });
   });
   const near = ' · Paralyzed · Automatic Dex save failure';
-  const far = ' · Restrained (Dex save Disadvantage)';
+  const far = ' · Restrained (Dex save Disadvantage) · Bless (+1d4 to save) · Bane (−1d4 to save)';
   await act(() => button('Spellbook').click());
   await act(() => button('Sacred Flame').click());
   expect(button('Cast Sacred Flame on Wolf · 2 · 5 ft' + near).disabled).toBe(false);
@@ -1553,7 +1602,7 @@ it('previews Sacred Flame saves without cover or attack effects on both routes (
 it('keeps hidden conditions and Constitution saves out of Dexterity hints (#651)', async () => {
   const sent = await mountFight((f) => {
     f.combatants[1]!.conditions = ['paralyzed'];
-    f.combatants[2]!.conditions = ['hidden', 'paralyzed', 'restrained'];
+    f.combatants[2]!.conditions = ['hidden', 'paralyzed', 'restrained', 'bane', 'bless'];
     f.spells!.push(
       { ...f.spells![0]!, id: 'sacred-flame', name: 'Sacred Flame', source: 'cleric' },
       {
@@ -1573,6 +1622,7 @@ it('keeps hidden conditions and Constitution saves out of Dexterity hints (#651)
     expect(root.textContent).toContain('→ Wolf · ' + slot);
     expect(root.textContent).not.toContain('Automatic Dex save failure');
     expect(root.textContent).not.toContain('Dex save Disadvantage');
+    expect(root.textContent).not.toContain('1d4 to save');
   }
   expect(sent).toEqual([]);
 });
@@ -2966,10 +3016,11 @@ it('keeps blocked area orders and missing initiative labels safe (#711)', async 
 
 it('shows forced Dexterity failures and restrained saves before an area cast (#643)', async () => {
   const sent = await mountFight((f) => {
-    f.combatants[0]!.conditions = ['restrained'];
-    f.combatants[1]!.conditions = ['paralyzed', 'restrained'];
+    f.combatants[0]!.conditions = ['restrained', 'bless', 'bless'];
+    f.combatants[1]!.conditions = ['paralyzed', 'restrained', 'bane'];
     f.combatants[2]!.side = 'party';
     f.combatants[2]!.status = 'down';
+    f.combatants[2]!.conditions = ['bless'];
     for (const [id, name, level] of [
       ['shatter', 'Shatter', 2],
       ['fireball', 'Fireball', 3],
@@ -2992,7 +3043,8 @@ it('shows forced Dexterity failures and restrained saves before an area cast (#6
         ],
       });
   });
-  const first = ' · Half Cover (+2 Dex save) · Restrained (Dex save Disadvantage)';
+  const first =
+    ' · Half Cover (+2 Dex save) · Restrained (Dex save Disadvantage) · Bless (+1d4 to save)';
   const second = ' · Paralyzed · Automatic Dex save failure';
   const third = ' · Unconscious · Automatic Dex save failure';
   await act(() => button('Spellbook').click());
@@ -3011,7 +3063,7 @@ it('shows forced Dexterity failures and restrained saves before an area cast (#6
   expect(root.textContent).toContain('Allies in blast');
   await draft('I cast Shatter at 2, 1.');
   expect(root.textContent).toContain(
-    'Shatter at 2, 1 · Level 2 → Ally · Hero · 1, Wolf · 2, Ally · Wolf · 3 · Allies in blast · Ally · Hero · 1 (caster), Ally · Wolf · 3',
+    'Shatter at 2, 1 · Level 2 → Ally · Hero · 1 · Bless (+1d4 to save), Wolf · 2 · Bane (−1d4 to save), Ally · Wolf · 3 · Bless (+1d4 to save) · Allies in blast · Ally · Hero · 1 (caster), Ally · Wolf · 3',
   );
   expect(root.textContent).not.toContain('Automatic Dex save failure');
   expect(root.textContent).not.toContain('Dex save Disadvantage');
@@ -3020,7 +3072,14 @@ it('shows forced Dexterity failures and restrained saves before an area cast (#6
 
 it('does not describe a hidden target’s save conditions in a cone (#643)', async () => {
   const sent = await mountFight((f) => {
-    f.combatants[1]!.conditions = ['hidden', 'paralyzed', 'restrained'];
+    f.combatants[1]!.conditions = ['hidden', 'paralyzed', 'restrained', 'bless', 'bane'];
+    f.spells!.push({
+      ...f.spells![1]!,
+      id: 'thunderwave',
+      name: 'Thunderwave',
+      kind: 'cube',
+      areas: [{ direction: 'east', targets: ['c1'] }],
+    });
     f.spells!.push({
       ...f.spells![0]!,
       id: 'burning-hands',
@@ -3035,6 +3094,10 @@ it('does not describe a hidden target’s save conditions in a cone (#643)', asy
   expect(root.textContent).toContain('Burning Hands east · Level 1 → Wolf · 2');
   expect(root.textContent).not.toContain('Automatic Dex save failure');
   expect(root.textContent).not.toContain('Dex save Disadvantage');
+  expect(root.textContent).not.toContain('1d4 to save');
+  await draft('I cast Thunderwave east.');
+  expect(root.textContent).toContain('Thunderwave east · Level 1 → Wolf · 2');
+  expect(root.textContent).not.toContain('1d4 to save');
   expect(sent).toEqual([]);
 });
 

@@ -137,25 +137,46 @@ export function areaTargetName(view: PlayerView | undefined, id: string) {
   return (row.side === 'party' ? 'Ally · ' : '') + target.name + ' · ' + (index + 1);
 }
 
+/** Only the presence of each effect matters. The session rolls one d4
+ * per spell even when several casters have granted the same effect. */
+function effectDice(
+  conditions: readonly string[] | undefined,
+  roll: 'attack' | 'save',
+  ending?: string,
+) {
+  return (
+    (conditions?.includes('bless') && ending !== 'bless' ? ' · Bless (+1d4 to ' + roll + ')' : '') +
+    (conditions?.includes('bane') && ending !== 'bane' ? ' · Bane (−1d4 to ' + roll + ')' : '')
+  );
+}
+
 export function areaTargetHint(
   fight: EncounterView,
   spell: CombatSpell,
   choice: NonNullable<CombatSpell['areas']>[number],
   id: string,
 ) {
-  if (areaSaveAbility(spell.id) !== 'dexterity') return '';
+  const save = areaSaveAbility(spell.id);
+  if (!save) return '';
   const target = fight.combatants.find((c) => c.creatureId === id);
-  return dexSaveHint(target, coverText(choice, id, true));
+  if (save === 'constitution')
+    return target?.conditions?.includes('hidden') ? '' : effectDice(target?.conditions, 'save');
+  return dexSaveHint(target, 'spell', coverText(choice, id, true));
 }
 
 /** An automatic failure precedes cover and other roll modifiers in the session. */
-function dexSaveHint(target: Pick<CombatantRow, 'conditions' | 'status'> | undefined, cover = '') {
+function dexSaveHint(
+  target: Pick<CombatantRow, 'conditions' | 'status'> | undefined,
+  source: 'spell' | 'trip',
+  cover = '',
+) {
   if (!target || target.conditions?.includes('hidden')) return cover;
   if (target.conditions?.includes('paralyzed')) return ' · Paralyzed · Automatic Dex save failure';
   if (target.status === 'down') return ' · Unconscious · Automatic Dex save failure';
   return (
     cover +
-    (target.conditions?.includes('restrained') ? ' · Restrained (Dex save Disadvantage)' : '')
+    (target.conditions?.includes('restrained') ? ' · Restrained (Dex save Disadvantage)' : '') +
+    (source === 'spell' ? effectDice(target.conditions, 'save') : '')
   );
 }
 
@@ -175,7 +196,7 @@ type AttackTarget = Pick<CombatantRow, 'creatureId' | 'feet' | 'conditions'>;
 
 /** The session combines these sources with Advantage when rolling. Only
  * describe conditions on the acting player's own projected row. */
-export function attackerHint(fight: EncounterView) {
+export function attackerHint(fight: EncounterView, spell?: CombatSpell) {
   const turn = fight.turn;
   if (!turn?.yours || turn.paralyzed) return '';
   const conditions = fight.combatants.find((c) => c.creatureId === turn.creatureId)?.conditions;
@@ -184,9 +205,13 @@ export function attackerHint(fight: EncounterView) {
     conditions.includes(label.toLowerCase()),
   );
   const last = penalties.pop();
-  if (!last) return '';
+  // A replacement cast ends the old spell before the attack. The view
+  // cannot guarantee another caster will maintain an overlapping effect.
+  const ending = spell?.concentration && !spell.repeat ? turn.concentration : undefined;
+  const dice = effectDice(conditions, 'attack', ending);
+  if (!last) return dice;
   const list = penalties.length ? penalties.join(', ') + ' and ' + last : last;
-  return ' · You are ' + list + ' (Disadvantage)';
+  return ' · You are ' + list + ' (Disadvantage)' + dice;
 }
 
 export function spellTargetHint(
@@ -196,10 +221,10 @@ export function spellTargetHint(
   target: AttackTarget & Pick<CombatantRow, 'status'>,
 ) {
   // SRD 5.2.1 p. 159. Sacred Flame ignores cover, even when a save is rolled.
-  if (spell.id === 'sacred-flame') return dexSaveHint(target);
+  if (spell.id === 'sacred-flame') return dexSaveHint(target, 'spell');
   // Character level affects cantrip damage dice, not which spells roll to hit.
   return combatSpellRule(spell.id, level, 1)?.mode === 'attack'
-    ? attackTargetHint(spell, target) + attackerHint(fight)
+    ? attackTargetHint(spell, target) + attackerHint(fight, spell)
     : shotText(spell, target.creatureId);
 }
 
@@ -242,7 +267,8 @@ export function sneakText(
     return '';
   const trip = choice?.tripId === weapon.attackId && sneak.trip?.targets.includes(id);
   const effect = trip
-    ? ' · Trip' + (target.conditions?.includes('prone') ? ' · Already Prone' : dexSaveHint(target))
+    ? ' · Trip' +
+      (target.conditions?.includes('prone') ? ' · Already Prone' : dexSaveHint(target, 'trip'))
     : choice?.poisonId === weapon.attackId && sneak.poisonDc
       ? ' · Poison'
       : choice?.withdrawId === weapon.attackId && sneak.withdrawFeet
@@ -466,7 +492,7 @@ export function groupCastPreview(
     })
     .join(', ');
   // Show the caster's conditions once, then list each ray's target effects.
-  const attacker = kind === 'Ray' ? attackerHint(fight) : '';
+  const attacker = kind === 'Ray' ? attackerHint(fight, spell) : '';
   return {
     label: spell.name + spellEffect(detail) + ' · Level ' + level + attacker + ' · ' + targets,
     available,

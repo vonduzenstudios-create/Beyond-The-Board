@@ -350,6 +350,13 @@ means the foe subtracts a d4 on attacks and saving throws for up to ten
 rounds while Ava concentrates. Look for the minus sign in the combat
 log. The last d4 is the penalty die, even if Bless adds another d4.
 
+After casting **Bless** on yourself, check initiative and the Spellbook
+for **Bless (+1d4 to attack)**. A Bane penalty appears alongside it if
+both are active. You roll each spell's die once per attack. A split
+Scorching Ray preview lists your modifiers once for all the rays.
+Sacred Flame and area spells show each visible target's save dice.
+An automatic Dexterity failure needs no roll.
+
 Starting another concentration spell ends your Bane first. If you cast
 **Hold Person**, your Bane no longer affects its Wisdom save. Another
 caster's Bane still applies. **Blindness/Deafness** lets you keep Bane
@@ -789,16 +796,21 @@ the table agrees with first person. It checks the attack warning after
 Nora drops Prone and verifies it clears when she stands. In combat, it opens Journal → Quests,
 compares the number of objectives to the exploration drawer, searches,
 clears the filters and verifies the movement budget stays the same.
-The same page reloads for Ava. She prepares Shield of Faith, Bane and
-Protection from Poison at a Long Rest, descends and starts combat.
+The same page reloads for Ava. She prepares Shield of Faith, Bane,
+Guiding Bolt and Protection from Poison at a Long Rest, descends and
+starts combat.
 The browser checks the Sacred Flame preview against a restrained foe,
 checks the name and slot of a Bane recipient and undoes the selection.
 It changes the Bane slot and checks that Ava must select the target again.
 It casts Shield of Faith and compares Armor Class in initiative and Party before and after
-ending concentration. A third game prepares Burning Hands for Eli.
+ending concentration. It then casts Bless and checks Guiding Bolt's
+attack preview before and after ending Bless.
+A third game prepares Burning Hands for Eli.
 The browser applies paralysis to visible foes and compares the warning
 on Burning Hands with the Constitution save on Thunderwave. It also
 assigns three rays to one foe, then undoes the third assignment.
+It switches automatic Shield on and off and compares a punch with
+the matching targets in initiative.
 The browser uses a fresh context
 with no connection to a game server. This checks software behavior only.
 Aldric's responses require independent live Haiku evidence. Runner graphics timings
