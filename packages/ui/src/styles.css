@@ -1207,7 +1207,19 @@ summary:focus-visible {
   transform: rotate(45deg);
 }
 .roll__default {
-  white-space: nowrap;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.roll__default select {
+  color: var(--ink);
+  background: var(--panel);
+  font: inherit;
+  max-width: 100%;
+  border: 1px solid var(--panel-edge);
+  border-radius: 6px;
+  padding: 0.25rem;
 }
 .sheet__abilities {
   display: grid;

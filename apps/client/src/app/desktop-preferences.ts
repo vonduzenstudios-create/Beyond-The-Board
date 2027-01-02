@@ -1,7 +1,31 @@
 import type { Signal } from '@preact/signals';
+import type { RollMethod } from '@btb/rules';
 import type { UiState } from '@btb/ui';
 
 export type PreferenceStore = () => Pick<Storage, 'getItem' | 'setItem'>;
+
+/** The player's own default roll method, kept in this browser (ADR 0019). */
+export function rollPreferences(storage: PreferenceStore = () => localStorage) {
+  const key = 'btb.rollMethod';
+  return {
+    get: (): RollMethod | undefined => {
+      try {
+        const stored = storage().getItem(key);
+        return stored === 'manual' || stored === 'virtual' ? stored : undefined;
+      } catch {
+        return undefined;
+      }
+    },
+    set: (method: RollMethod): void => {
+      try {
+        storage().setItem(key, method);
+      } catch {
+        // The in-memory preference remains available for this session.
+      }
+    },
+  };
+}
+
 export function rememberControl<T extends number | boolean>(
   control: Signal<T>,
   storage: PreferenceStore,

@@ -901,6 +901,13 @@ async function exercise(browser, base) {
     await page.mouse.up();
   }
   await throwButton.waitFor({ state: 'visible' });
+  const nextMethod = roll.getByRole('combobox', { name: 'Start new rolls with', exact: true });
+  const manualMethod = roll.getByRole('radio', { name: 'Enter my own dice', exact: true });
+  assert.equal(await nextMethod.inputValue(), 'virtual');
+  await nextMethod.selectOption('manual');
+  assert.equal(await nextMethod.inputValue(), 'manual');
+  assert.ok(await throwButton.isVisible());
+  assert.equal(await manualMethod.getAttribute('aria-checked'), 'false');
   await partyToggle.click();
   await member.getByText('Initiative roll pending', { exact: true }).waitFor();
   assert.equal(await member.getAttribute('aria-current'), null);
@@ -1245,6 +1252,10 @@ async function exercise(browser, base) {
   await doors.getByRole('button', { name: /^Descend stairs$/i }).click();
   await doors.getByRole('button', { name: /^Climb back up$/i }).waitFor({ timeout: 90000 });
   await page.getByRole('button', { name: /^Start a fight/ }).click();
+  assert.equal(await nextMethod.inputValue(), 'manual');
+  assert.equal(await manualMethod.getAttribute('aria-checked'), 'true');
+  await nextMethod.selectOption('virtual');
+  assert.equal(await manualMethod.getAttribute('aria-checked'), 'true');
   await startTurn();
   const baseAC = (await activeHealth.innerText()).match(/AC (\d+)/);
   assert.ok(baseAC, 'Ava should have visible Armor Class on her turn');
@@ -1558,6 +1569,8 @@ async function exercise(browser, base) {
   await doors.getByRole('button', { name: /^Descend stairs$/i }).click();
   await doors.getByRole('button', { name: /^Climb back up$/i }).waitFor({ timeout: 90000 });
   await page.getByRole('button', { name: /^Start a fight/ }).click();
+  assert.equal(await nextMethod.inputValue(), 'virtual');
+  assert.equal(await manualMethod.getAttribute('aria-checked'), 'false');
   await startTurn();
   await applyToFoes('Eli', 'paralyzed');
   await page.getByRole('button', { name: 'Spellbook', exact: true }).first().click();
@@ -1803,6 +1816,7 @@ async function exercise(browser, base) {
     'Manual initiative dice and Savage Attacker critical hit with set B kept,',
     'Seated table height choices and default restoration,',
     'Partial initiative entry survives a roll method switch on the same request,',
+    'Dice preference persists across openings and changes only the next request,',
     'Combat step costs on ordinary and difficult ground,',
     'Scene objects and actual 3D pixels, 50% resolution and display bounds through walking, travel and three new openings,',
     'Loaded world models match Chrome resources ' + modelReading + ',',

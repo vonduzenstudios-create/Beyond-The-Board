@@ -547,6 +547,14 @@ it('keeps a fresh d20 empty and ignores the previous initiative form (#791)', as
   const oldForm = first.form!;
   await edit(first, '12');
   expect(button('Confirm dice').disabled).toBe(false);
+  const preference = root.querySelector<HTMLSelectElement>('.roll__default select')!;
+  expect(preference.value).toBe('virtual');
+  await act(() => {
+    preference.value = 'manual';
+    preference.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(field().value).toBe('12');
+  expect(sent).toEqual([]);
   const base = ui.view.value!;
   const fight = base.encounter!;
   await act(() => {
@@ -557,6 +565,7 @@ it('keeps a fresh d20 empty and ignores the previous initiative form (#791)', as
     };
   });
   expect(field()).not.toBe(first);
+  expect(root.querySelector<HTMLSelectElement>('.roll__default select')!.value).toBe('manual');
   expect(field().value).toBe('');
   expect(button('Confirm dice').disabled).toBe(true);
   await edit(first, '8');
