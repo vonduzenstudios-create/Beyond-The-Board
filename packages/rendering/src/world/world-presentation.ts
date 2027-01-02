@@ -3,6 +3,7 @@ import { mapFixtures } from './walk-fixtures';
 import { METERS_PER_CELL, METERS_PER_UNIT } from '@btb/core';
 import type { WorldPackManifest, WorldPackScene } from '@btb/content';
 import type { PlayerView } from '@btb/protocol';
+import { sameProjectedFloor } from '@btb/spatial';
 import {
   AlwaysDepth,
   AlwaysStencilFunc,
@@ -64,7 +65,7 @@ export class WorldPresentation {
   private lastView?: PlayerView;
   private lastFocus: string | undefined;
   private activeScene: string | undefined;
-  private fixtureRegions: PlayerView['location']['map']['regions'] | undefined;
+  private readonly known = new Set<string>();
   private stencilled = new WeakSet<Material>();
   private readonly copies = new Map<Material, Material>();
   private gameMasterNode: Object3D | undefined;
@@ -254,27 +255,31 @@ export class WorldPresentation {
 
   /** Brings the scenes, revealed pieces and doors in line with the player's view. */
   sync(view: PlayerView, focusEntityId?: string): void {
+    const previous = this.lastView?.location.map;
+    const map = view.location.map;
+    const floorChanged = !previous || !sameProjectedFloor(previous, map);
     this.lastView = view;
     this.lastFocus = focusEntityId;
-    const known = new Set(view.location.map.regions.map((region) => region.id));
+    if (floorChanged) {
+      this.known.clear();
+      for (const region of map.regions) this.known.add(region.id);
+    }
     const focusRegion = this.focusRegion(view, focusEntityId);
     const sceneId =
       this.sceneOf(focusRegion) ?? this.activeScene ?? this.scenes.keys().next().value;
-    if (sceneId !== this.activeScene) {
+    const sceneChanged = sceneId !== this.activeScene;
+    if (sceneChanged) {
       this.activeScene = sceneId;
-      this.fixtureRegions = undefined;
-      const active = sceneId ? this.scenes.get(sceneId) : undefined;
       for (const [id, { root }] of this.scenes) root.visible = id === sceneId;
-      if (active) this.fitTo(active.def, view);
     }
-    if (this.fixtureRegions !== view.location.map.regions) {
-      this.fixtureRegions = view.location.map.regions;
-      const active = sceneId && this.scenes.get(sceneId);
-      this.board.setWalkFixtures(active ? mapFixtures(active.def, known) : []);
+    if (floorChanged || sceneChanged) {
+      const active = sceneId ? this.scenes.get(sceneId) : undefined;
+      if (active) this.fitTo(active.def, view);
+      this.board.setWalkFixtures(active ? mapFixtures(active.def, this.known) : []);
     }
     for (const part of this.visibilityNodes) {
       part.node.visible =
-        (!part.region || known.has(part.region)) &&
+        (!part.region || this.known.has(part.region)) &&
         (this.walking
           ? !part.walkHidden
           : !part.tableHidden && (!focusRegion || !part.hiddenWhileIn?.includes(focusRegion)));
@@ -376,6 +381,7 @@ export class WorldPresentation {
       if (mesh instanceof Mesh && mesh.material instanceof ShaderMaterial) mesh.material.dispose();
     });
     this.visibilityNodes.length = 0;
+    this.known.clear();
     for (const { root } of this.scenes.values()) root.removeFromParent();
     this.board.portalMask = undefined;
     for (const id of this.doors.keys()) this.board.setPackObject(id, false);
@@ -404,13 +410,12 @@ export class WorldPresentation {
   private focusRegion(view: PlayerView, focusEntityId?: string): string | undefined {
     // Yours: the one asked for, else your first character. Another player's character never
     // decides what you see.
-    const mine = new Set(view.you.characterIds);
+    const mine = view.you.characterIds;
+    const requested = focusEntityId ?? mine[0];
     const focus =
-      view.creatures.find(
-        (creature) =>
-          mine.has(creature.entityId) &&
-          creature.entityId === (focusEntityId ?? view.you.characterIds[0]),
-      ) ?? view.creatures.find((creature) => mine.has(creature.entityId));
+      (requested && mine.includes(requested)
+        ? view.creatures.find((creature) => creature.entityId === requested)
+        : undefined) ?? view.creatures.find((creature) => mine.includes(creature.entityId));
     if (!focus) return undefined;
     const col = Math.floor((focus.position.x * METERS_PER_UNIT) / METERS_PER_CELL);
     const row = Math.floor((focus.position.z * METERS_PER_UNIT) / METERS_PER_CELL);
@@ -437,7 +442,10 @@ export class WorldPresentation {
         maxR = Math.max(maxR, row + 1);
       }
     });
-    if (!Number.isFinite(minC)) return;
+    if (!Number.isFinite(minC)) {
+      this.board.setFitArea(undefined);
+      return;
+    }
     const span = def.span ?? this.pack.manifest.hall.portal.span;
     const center = new Vector3(
       ((map.minCol ?? 0) + (minC + maxC) / 2) * METERS_PER_CELL,

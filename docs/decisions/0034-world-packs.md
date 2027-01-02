@@ -126,6 +126,13 @@ the current camera, focus region and disclosed regions. A replacement
 snapshot with the same sequence can hide a room again. No discovery
 state is carried by the node list.
 
+Compare disclosed map contents when a view replaces another (#676).
+Wall identities, terrain and cover change the board independently of
+framing. Refit the current scene to its visible floor when the layout,
+logical origin or region mapping changes. A replacement can reveal or
+remove a room without moving the viewer or advancing the sequence.
+Keep the user's independent pan, rotation and zoom.
+
 Refresh the map frame and its ancestors once when placing the walking
 camera (#647). Use that matrix for position, rotation and clipping scale
 in the same update. Reuse the local vectors and rotations across frames.

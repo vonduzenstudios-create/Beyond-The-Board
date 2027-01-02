@@ -76,6 +76,10 @@ the original resolution. This preference stays in the current browser.
 
 ## Moving and fighting
 
+The tabletop fits the known floor when a room appears or disappears,
+including after reconnecting. Your pan, zoom and rotation stay in place.
+Opening or closing a door alone leaves the framing unchanged.
+
 With the grid on, one blue shield outline marks Half Cover. A double
 outline marks Three-Quarters Cover. A ranged shot across the marked
 square can give the target +2 or +5 to Armor Class. The same bonus

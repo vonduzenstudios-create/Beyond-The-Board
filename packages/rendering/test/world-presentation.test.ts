@@ -1,4 +1,5 @@
 import { WorldPackManifestSchema } from '@btb/content';
+import { METERS_PER_CELL } from '@btb/core';
 import type { PlayerView } from '@btb/protocol';
 import {
   AlwaysDepth,
@@ -187,6 +188,43 @@ describe('world pack presentation (ADR 0034)', () => {
     expect(otherWall.visible).toBe(true);
     other.world.dispose();
   });
+  it('fits newly disclosed and revoked floor on the same scene without resetting the player’s controls (#676)', () => {
+    const { world, scenes, board } = setup();
+    const hidden = { ...view({ row: 1 }), seq: 42 };
+    const shown = { ...view({ row: 1, vaultKnown: true }), seq: 42 };
+    const wall = scenes.get('downstairs')!.getObjectByName('V_wall')!;
+    const fit = vi.spyOn(board, 'setFitArea');
+    const fixtures = vi.spyOn(board, 'setWalkFixtures');
+    world.sync(hidden);
+    board.setTransform({ offsetX: 0.12, offsetZ: -0.07, zoom: 1.6, yaw: 0.8 });
+    const transform = board.getTransform();
+    expect(board.mapFrame.position.z).toBeCloseTo(-1.5 * METERS_PER_CELL);
+    world.setWalking(true);
+    for (let frame = 0; frame < 6; frame++) world.sync(hidden, 'hero');
+    const opened = structuredClone(hidden);
+    opened.objects[0]!.state = 'open';
+    opened.location.map.walls = ['0,1:e'];
+    world.sync(opened);
+    expect(fit).toHaveBeenCalledOnce();
+    expect(fixtures).toHaveBeenCalledOnce();
+    world.sync(shown);
+    expect(world.activeSceneId).toBe('downstairs');
+    expect(board.mapFrame.position.z).toBeCloseTo(-2 * METERS_PER_CELL);
+    expect(wall.visible).toBe(true);
+    expect(board.walkFixtures).toHaveLength(1);
+    world.setWalking(false);
+    world.sync(structuredClone(shown));
+    expect(fit).toHaveBeenCalledTimes(2);
+    expect(fixtures).toHaveBeenCalledTimes(2);
+    world.sync(hidden);
+    expect(fit).toHaveBeenCalledTimes(3);
+    expect(board.mapFrame.position.z).toBeCloseTo(-1.5 * METERS_PER_CELL);
+    expect(wall.visible).toBe(false);
+    expect(board.walkFixtures).toEqual([]);
+    expect(board.getTransform()).toEqual(transform);
+    world.dispose();
+  });
+
   it('shows the scene where your character stands and fits the board to the portal', () => {
     const { world, scenes, board } = setup();
     world.sync(view({ row: 0 }));
