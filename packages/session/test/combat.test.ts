@@ -11492,7 +11492,19 @@ describe('SRD combat actions', () => {
   it.each(['halt', 'approach'] as const)(
     'obeys Command %s without an automated attack and replays the turn',
     (detail) => {
-      const { t, turn, bundle } = magic(cleric);
+      // A rat that wins initiative may already be adjacent when Command
+      // lands. Start the movement case before either rat gets a normal turn.
+      const rat = { ...RAT, combat: { ...(RAT['combat'] as object), initiative: -10 } };
+      const { t, turn, bundle } =
+        detail === 'halt' ? magic(cleric) : magic(cleric, false, 1, false, rat);
+      if (detail === 'approach') {
+        expect(t.state.creatures['rat-1']!.position).toEqual(
+          positionForAnchor({ col: 4, row: 1 }, 1),
+        );
+        expect(t.state.creatures['rat-2']!.position).toEqual(
+          positionForAnchor({ col: 4, row: 3 }, 1),
+        );
+      }
       const payload = { characterId: 'hero-1', turnId: turn.turnId };
       const spell = t.session
         .projectFor('host')
