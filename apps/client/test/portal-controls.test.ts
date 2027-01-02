@@ -15,6 +15,7 @@ import {
   Vector3,
 } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
+import { Arrival } from '../src/app/arrival';
 import { PortalControls } from '../src/interaction/portal-controls';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -109,6 +110,7 @@ function table(claim = false, eyeY = 1.66) {
   }
   return {
     board,
+    world,
     camera,
     anchor,
     handlers,
@@ -121,6 +123,55 @@ function table(claim = false, eyeY = 1.66) {
     },
   };
 }
+
+it.each([-1, 0, 1] as const)(
+  'keeps the chosen seat through arrival and the glass reveal, height %i (#695)',
+  (height) => {
+    const { board, world, camera, portal } = table();
+    const entrance = { eye: [3, 1.8, 6], target: [1, 1, 0] } as const;
+    const lean = { eye: [0, 1.85, 1.25], target: [0, 0.5, -0.1] } as const;
+    const authored = world.manifest.hall.seat;
+    const eye = [...authored.eye],
+      target = [...authored.target];
+    portal.setTableHeight(height);
+    portal.update(0.016);
+    const position = camera.position.clone(),
+      facing = camera.quaternion.clone();
+    const framing = board.getTransform();
+    const check = () => {
+      expect(camera.position.distanceTo(position)).toBeCloseTo(0, 8);
+      expect(camera.quaternion.angleTo(facing)).toBeCloseTo(0, 5);
+      expect(board.getTransform()).toEqual(framing);
+    };
+    expect(position.y).toBeCloseTo(1.66 - height * 0.12);
+    for (const skip of [true, false]) {
+      const seat = portal.seatPose(world);
+      expect(seat.target).toEqual(target);
+      const walk = new Arrival(camera, entrance, seat, 5, check);
+      walk.update(1);
+      if (skip) walk.skip();
+      else walk.update(4);
+      expect(walk.finished).toBe(true);
+      check();
+      portal.attach(world, true);
+      check();
+      const reveal = vi.fn();
+      const opening = Arrival.introduction(camera, portal.seatPose(world), lean, reveal, check);
+      check();
+      opening.update(7.5);
+      expect(camera.position.toArray()).toEqual(lean.eye);
+      expect(reveal).toHaveBeenLastCalledWith(1);
+      if (skip) opening.skip();
+      else opening.update(6);
+      expect(opening.finished).toBe(true);
+      check();
+      portal.update(0.016);
+      check();
+      expect(authored.eye).toEqual(eye);
+      expect(authored.target).toEqual(target);
+    }
+  },
+);
 
 it.each([-1, 1] as const)(
   'adjusts only the seated table height and keeps the cursor aligned (%i, #679)',

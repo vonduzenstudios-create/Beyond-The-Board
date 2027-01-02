@@ -515,7 +515,7 @@ export async function bootstrap({
     // Only the plain board uses the orbit camera. At the octagon the
     // camera stays seated and each player moves their own map.
     orbit.setEnabled(false);
-    const { seat, arrival: entrance } = pack.manifest.hall;
+    const { arrival: entrance } = pack.manifest.hall;
     const sit = (): void => {
       if (walk.active) {
         world.setWalking(true);
@@ -539,7 +539,7 @@ export async function bootstrap({
       speech.playRecordings('welcome', [tableWelcome]);
       const welcome = { speaker: 'Aldric the Lawgiver', text: tableWelcome.text };
       ui.subtitle.value = welcome;
-      arrival = new Arrival(scene.camera, entrance, seat, 5, () => {
+      arrival = new Arrival(scene.camera, entrance, portal.seatPose(world), 5, () => {
         sit();
         setTimeout(() => {
           speech.afterSpeech(() => {
@@ -667,7 +667,7 @@ export async function bootstrap({
       world.glass.reveal(1);
       return;
     }
-    const { seat, portal: well } = world.manifest.hall;
+    const { portal: well } = world.manifest.hall;
     const [cx, cy, cz] = well.center;
     const lean = {
       eye: [cx, cy + 1.05, cz + 1.25] as const,
@@ -677,7 +677,7 @@ export async function bootstrap({
     ui.arriving.value = true;
     arrival = Arrival.introduction(
       scene.camera,
-      seat,
+      portal.seatPose(world),
       lean,
       (progress) => world.glass.reveal(progress),
       () => {

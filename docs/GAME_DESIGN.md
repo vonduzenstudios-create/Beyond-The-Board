@@ -44,7 +44,9 @@ portal. Choose **Lower** to see more of the tops of miniatures or
 **Higher** for a shallower angle across the table. Close Help to see
 the change. Choose **Default** to return to the original seat.
 Your browser remembers this preference when storage is available.
-It leaves the board controls, overhead view, throws and walking alone.
+The walk into the hall and the opening view over the glass return
+to that height, including when you skip.
+Board controls, overhead view, throws and first-person walking stay the same.
 
 **Help → Reading size** enlarges the play log, journal entries, party
 list and opening subtitles. Choose 125% or 150% for larger text or

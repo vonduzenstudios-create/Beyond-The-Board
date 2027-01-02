@@ -796,7 +796,14 @@ async function exercise(browser, base) {
   assert.equal((await allowance.innerText()).trim(), startFeet - 30 + ' ft left');
   // Reuse the same hosted page. Navigation starts a fresh static game, so
   // only visible controls are needed to verify the Cleric's spell choices.
+  await help.click();
+  await tableHeight.selectOption('-1');
+  await closeHelp.click();
   await startAs(/Ava Marsh/, /^Play as Ava/i);
+  await help.click();
+  assert.equal(await tableHeight.inputValue(), '-1');
+  await tableHeight.selectOption('0');
+  await closeHelp.click();
 
   const prayerToggle = page
     .getByRole('region', { name: 'Adventure tools' })
@@ -1000,6 +1007,7 @@ async function exercise(browser, base) {
     expected,
     'Desktop GPU sample ' + (gpuReading.endsWith(' ms') ? 'available' : gpuReading) + ',',
     'Prayer of Healing recipients and level,',
+    'Table height after reentry,',
     'Active turn in Party,',
     'Manual initiative dice and kept face,',
     'Seated table height choices and default restoration,',
