@@ -58,6 +58,9 @@ the six additional class builds used in tests remain separate.
   movement but ends the turn without an attack.
 - **Command Flee** (#670). A single search visits reachable stops. If a
   farther square is available, a second search keeps the original route.
+- **Cunning Strike** (#673). At level five, initiative, the Spellbook and
+  typed attacks show the chosen effect and remaining Sneak Attack dice.
+  Trip flags visible save effects and targets already Prone.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

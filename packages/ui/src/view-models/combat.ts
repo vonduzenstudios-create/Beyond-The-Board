@@ -209,21 +209,31 @@ export function attackTargetHint(weapon: AttackOption | CombatSpell, target: Att
   return hint;
 }
 
+export interface CunningChoice {
+  readonly tripId: string | undefined;
+  readonly withdrawId: string | undefined;
+  readonly poisonId: string | undefined;
+}
+
 export function sneakText(
   weapon: AttackOption,
-  id: string,
-  tripId: string | undefined,
-  withdrawId?: string,
-  poisonId?: string,
+  target: Pick<CombatantRow, 'creatureId' | 'status' | 'conditions'>,
+  choice?: CunningChoice,
 ) {
   const sneak = weapon.sneak;
-  if (!sneak?.targets.includes(id)) return '';
-  const trip = tripId === weapon.attackId && sneak.trip?.targets.includes(id);
+  const id = target.creatureId;
+  if (
+    target.status !== 'fighting' ||
+    target.conditions?.includes('hidden') ||
+    !sneak?.targets.includes(id)
+  )
+    return '';
+  const trip = choice?.tripId === weapon.attackId && sneak.trip?.targets.includes(id);
   const effect = trip
-    ? ' · Trip'
-    : poisonId === weapon.attackId && sneak.poisonDc
+    ? ' · Trip' + (target.conditions?.includes('prone') ? ' · Already Prone' : dexSaveHint(target))
+    : choice?.poisonId === weapon.attackId && sneak.poisonDc
       ? ' · Poison'
-      : withdrawId === weapon.attackId && sneak.withdrawFeet
+      : choice?.withdrawId === weapon.attackId && sneak.withdrawFeet
         ? ' · Withdraw'
         : '';
   return ' · Sneak Attack +' + (sneak.dice - (effect ? 1 : 0)) + 'd6' + effect;
@@ -1045,6 +1055,7 @@ export function combatOrder(
   text: string,
   view: PlayerView,
   selected?: string,
+  cunning?: CunningChoice,
 ): CombatOrder | undefined {
   let line = text
     .trim()
@@ -1168,7 +1179,7 @@ export function combatOrder(
         creature,
         number: index + 1,
         feet: separation(actor, creature, c.footprintDistanceFeet),
-        conditions: c.conditions,
+        target: c,
       },
     ];
   });
@@ -1231,11 +1242,17 @@ export function combatOrder(
       ? { fixedWeapon: choice.attackId }
       : {};
   const attacker = attackerHint(fight);
-  const choices = matches.map(({ creature, number, feet, conditions }): TargetChoice => {
+  const choices = matches.map(({ creature, number, feet, target }): TargetChoice => {
     const problem = reachHint(choice, feet, creature.entityId);
     const hint = problem
       ? ''
-      : attackTargetHint(choice, { creatureId: creature.entityId, feet, conditions }) + attacker;
+      : sneakText(choice, target, cunning) +
+        attackTargetHint(choice, {
+          creatureId: target.creatureId,
+          feet,
+          conditions: target.conditions,
+        }) +
+        attacker;
     return {
       name: creature.name,
       slot: number,
@@ -1275,7 +1292,6 @@ export function combatOrder(
     ...fixed,
     label:
       choice.name +
-      (choice.sneak?.targets.includes(target.command.payload.targetId!) ? ' + Sneak Attack' : '') +
       (verb === 'knock out' ? ' · Knock out' : '') +
       ' → ' +
       target.name +
@@ -1445,6 +1461,7 @@ export interface CombatModel {
   readonly gripId: ReadonlySignal<string | undefined>;
   readonly savageId: ReadonlySignal<string | undefined>;
   readonly tripId: ReadonlySignal<string | undefined>;
+  readonly cunning: ReadonlySignal<CunningChoice>;
   readonly chooseTrip: (id: string | undefined) => void;
   readonly poisonId: ReadonlySignal<string | undefined>;
   readonly choosePoison: (id: string | undefined) => void;
@@ -1795,6 +1812,11 @@ export function createCombatModel(deps: {
     gripId,
     masteryId,
     tripId,
+    cunning: computed(() => ({
+      tripId: tripId.value,
+      poisonId: poisonId.value,
+      withdrawId: withdrawId.value,
+    })),
     chooseTrip: (id) => chooseStrikeOption('trip', id),
     poisonId,
     choosePoison: (id) => chooseStrikeOption('poison', id),

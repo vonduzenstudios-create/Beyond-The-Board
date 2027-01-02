@@ -847,13 +847,7 @@ export function CombatPanel({
                   {cover && <strong>{cover}</strong>}
                   {canAttack && weapon?.sneak?.targets.includes(row.creatureId) && (
                     <strong class="combat__sneak">
-                      {sneakText(
-                        weapon,
-                        row.creatureId,
-                        combat.tripId.value,
-                        combat.withdrawId.value,
-                        combat.poisonId.value,
-                      )}
+                      {sneakText(weapon, row, combat.cunning.value)}
                     </strong>
                   )}
                   {row.armorClass !== undefined && ` · AC ${row.armorClass}`}

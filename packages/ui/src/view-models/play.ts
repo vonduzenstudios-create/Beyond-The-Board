@@ -48,6 +48,7 @@ import {
   combatOrder,
   combatRollLabel,
   type CombatOrder,
+  type CunningChoice,
   type CombatItem,
   type TargetChoice,
   type CombatModel,
@@ -73,7 +74,7 @@ export type CupMotion = readonly { readonly x: number; readonly z: number; reado
 export interface PlayDeps {
   readonly ui: UiState;
   readonly combat?: Pick<CombatModel, 'attackId' | 'attack'> &
-    Partial<Pick<CombatModel, 'submitAttack'>>;
+    Partial<Pick<CombatModel, 'submitAttack' | 'cunning'>>;
   readonly submit: (command: CommandInput) => void;
   /** The optional desktop presentation submits exactly the same virtual command. */
   readonly glass?: {
@@ -607,8 +608,13 @@ function walkingRoute(destination: string, view: PlayerView, here: string | unde
  * obvious surroundings (answered with a description, no roll, no one targeted), or walking into
  * a room (normal movement). Anything addressed to someone stays an action.
  */
-export function suggestRoute(text: string, view: PlayerView, selectedAttack?: string): Route {
-  const order = combatOrder(text, view, selectedAttack);
+export function suggestRoute(
+  text: string,
+  view: PlayerView,
+  selectedAttack?: string,
+  cunning?: CunningChoice,
+): Route {
+  const order = combatOrder(text, view, selectedAttack, cunning);
   if (order) return order;
   const lower = text.toLowerCase().replace(/[’']/g, "'").trim();
   const names = view.creatures
@@ -1275,7 +1281,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
   const route = computed<Route>(() => {
     const current = view();
     const guessed: Route = current
-      ? suggestRoute(draft.value, current, deps.combat?.attackId.value)
+      ? suggestRoute(draft.value, current, deps.combat?.attackId.value, deps.combat?.cunning?.value)
       : { kind: 'intent' };
     const chosen = chosenRoute.value ?? (chosenIntent.value !== null ? 'intent' : null);
     if (chosen === null) return guessed;

@@ -244,10 +244,13 @@ or regular movement and provokes no Opportunity Attacks. Another action
 or ordinary movement ends the choice. Off-turn movement is unavailable.
 
 A level-five Rogue can choose **Cunning Strike** with a weapon in initiative
-or Spellbook. Targets marked **Trip** show one fewer Sneak Attack die.
-On a hit that deals damage, a surviving target must make a Dexterity save
-or fall Prone. Use Trip only on direct attacks against Large or smaller
-targets. Alternatively, choose **Withdraw** to give up one die and move
+or Spellbook. Check the target or type an attack to see the selected
+effect and the remaining Sneak Attack dice before spending one die.
+On a damaging hit with **Trip**, a surviving target must make a Dexterity
+save or fall Prone. Restrained gives the target Disadvantage on the save.
+A Paralyzed target fails automatically. If the target is already Prone,
+Trip still costs a die. Only direct attacks against Large or smaller
+targets qualify. Alternatively, choose **Withdraw** to give up one die and move
 up to half your Speed without provoking Opportunity Attacks. After dealing
 damage, choose Withdraw in initiative and click a square or drag the
 miniature. You can also type “I withdraw to -2, 1.” A different action or
