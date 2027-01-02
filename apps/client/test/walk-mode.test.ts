@@ -2171,6 +2171,87 @@ it.each([
   },
 );
 
+it.each([true, false])(
+  'rechecks a combat route on drag=%s and never submits a short or blocked move (#807)',
+  (drag) => {
+    const t = passage('ally', 15);
+    const ui = t.ui;
+    const original = ui.view.value!;
+    const encounter = original.encounter!;
+    const turn = { ...encounter.turn!, speedFeet: 30 };
+    const landing = { col: 3, row: 2 },
+      occupied = { col: 2, row: 2 };
+    const view = {
+      ...original,
+      location: {
+        ...original.location,
+        map: { ...original.location.map, difficultTerrain: [[3, 2] as [number, number]] },
+      },
+      encounter: { ...encounter, turn },
+    };
+    ui.view.value = view;
+    const submit = vi.fn();
+    let piece = true,
+      cell = landing;
+    const board = {
+      pick: () => (piece ? { kind: 'creature', entityId: 'hero-1' } : { kind: 'cell', cell }),
+      setHover: vi.fn(),
+      setObjectHover: vi.fn(),
+      setSelected: vi.fn(),
+      setPathPreview: vi.fn(),
+    };
+    const interaction = new BoardInteraction(
+      board as unknown as TabletopScene['board'],
+      ui,
+      { submit } as unknown as GameClient,
+      vi.fn(),
+    );
+    const ray = new Ray();
+    const begin = () => {
+      piece = true;
+      if (drag) expect(interaction.beginDrag(ray)).toBe(true);
+      else interaction.select(ray, 'mouse');
+      piece = false;
+      interaction.hover(ray, 'mouse');
+    };
+    const finish = () => (drag ? interaction.drop(ray) : interaction.select(ray, 'mouse'));
+    begin();
+    expect(ui.tooltip.value?.text).toContain('15 ft to move');
+    expect(ui.tooltip.value?.text).toContain('0 ft left after moving');
+    ui.view.value = {
+      ...view,
+      encounter: { ...encounter, turn: { ...turn, movementLeftFeet: 10 } },
+    };
+    finish();
+    expect(ui.notices.value.at(-1)?.text).toContain('5 ft short · Dash · +30 ft');
+    expect(board.setPathPreview).toHaveBeenLastCalledWith(null, false);
+    expect(ui.tooltip.value).toBeNull();
+    ui.view.value = view;
+    begin();
+    ui.view.value = {
+      ...view,
+      encounter: { ...view.encounter, roll: { rollId: 1 } as NonNullable<typeof encounter.roll> },
+    };
+    finish();
+    expect(ui.notices.value.at(-1)?.text).toBe('Finish the pending roll first.');
+    ui.view.value = view;
+    cell = occupied;
+    begin();
+    finish();
+    expect(ui.notices.value.at(-1)?.text).toContain('unoccupied');
+    expect(submit).not.toHaveBeenCalled();
+    cell = landing;
+    begin();
+    finish();
+    expect(submit).toHaveBeenCalledOnce();
+    expect(submit).toHaveBeenCalledWith({
+      type: 'MoveCharacter',
+      payload: { turnId: 10, characterId: 'hero-1', destination: landing, faceTravel: true },
+    });
+    t.walk.exit();
+  },
+);
+
 it('quotes the earliest risky step on the actual board route (#500)', () => {
   const { ui } = passage('ally', 10);
   const turn = ui.view.value!.encounter!.turn!;

@@ -1151,6 +1151,33 @@ async function exercise(browser, base) {
   await page.keyboard.press('f');
   await walking.waitFor({ state: 'hidden' });
   assert.equal((await allowance.innerText()).trim(), '0 ft left');
+  // Only click a visible floor quote. Camera framing can vary with the viewport.
+  let floorQuote;
+  for (const y of [0.5, 0.43, 0.57, 0.36, 0.64, 0.29, 0.71]) {
+    for (const x of [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65]) {
+      const point = { x: Math.round(fullSize.width * x), y: Math.round(fullSize.height * y) };
+      if (
+        !(await canvas.evaluate(
+          (node, p) => node.ownerDocument.elementFromPoint(p.x, p.y) === node,
+          point,
+        ))
+      )
+        continue;
+      await page.mouse.move(point.x, point.y);
+      const [tip] = await page.locator('.tooltip').allTextContents();
+      floorQuote = tip?.match(
+        /\b\d+ squares? · \d+ ft to move .+0 ft available · \d+ ft short · Dash · \+30 ft.*$/,
+      )?.[0];
+      if (floorQuote) break;
+    }
+    if (floorQuote) break;
+  }
+  assert.ok(floorQuote, 'Expected a visible combat floor price after standing');
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.locator('.notices').getByText(floorQuote, { exact: true }).waitFor();
+  assert.equal((await allowance.innerText()).trim(), '0 ft left');
+  assert.ok(await page.getByRole('button', { name: 'Dodge', exact: true }).isEnabled());
   // Match the actual Fighter's health without counting temporary HP.
   await declaration.fill('I use Steady Aim.');
   assert.match(await actionSummary.innerText(), /Steady Aim unavailable/);
@@ -1928,6 +1955,7 @@ async function exercise(browser, base) {
     'Dash and End turn fit the 780 px desktop,',
     'Dash and Stand button and typed balances, actual movement after standing,',
     'First-person Dash option after spending the last movement to stand,',
+    'Mouse floor click matched the over-budget tooltip and left Dodge available,',
     'Combat step costs on ordinary and difficult ground,',
     'Scene objects and actual 3D pixels, 50% resolution and display bounds through walking, travel and three new openings,',
     'Loaded world models match Chrome resources ' + modelReading + ',',
