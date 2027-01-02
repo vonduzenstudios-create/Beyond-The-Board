@@ -786,6 +786,11 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
           {play.rollOnGlass.value && (
             <ThrowButton submit={play.rollOnGlass.value} floor={play.rollOnFloor.value} />
           )}
+          {play.throwHint.value && (
+            <p class="roll__help roll__landing" role="status">
+              {play.throwHint.value}
+            </p>
+          )}
         </div>
       )}
       <p class="roll__footer">

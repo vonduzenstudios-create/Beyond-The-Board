@@ -269,15 +269,22 @@ describe('the play view-model', () => {
         glass: {
           onFloor: () => true,
           available: (slots) => slots.length <= limit,
+          hint: (slots) => 'Space needed for ' + slots.join(', '),
           submit: (c) => sent.push(c),
         },
       });
     const floor = setupThrow(2);
     const stale = floor.rollOnGlass.value!;
+    expect(floor.throwHint.value).toBeUndefined();
     floor.setTacticalMind(true);
     expect(floor.throwSlots.value).toEqual([20, 20, 10]);
     expect(floor.rollPrompt.value?.slots).toEqual([20, 20]);
     expect(floor.rollOnGlass.value).toBeNull();
+    expect(floor.throwHint.value).toBe('Space needed for 20, 20, 10');
+    floor.rollMethod.value = 'manual';
+    expect(floor.throwHint.value).toBeUndefined();
+    floor.rollMethod.value = 'virtual';
+    expect(floor.throwHint.value).toBe('Space needed for 20, 20, 10');
     stale();
     expect(sent).toEqual([]);
     floor.rollVirtual();

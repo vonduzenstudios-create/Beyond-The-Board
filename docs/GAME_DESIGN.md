@@ -1069,6 +1069,11 @@ longer results across the top row first, then the bottom row. A gold
 ring shows which weapon set counts for Savage Attacker. In first person
 the floor still fits at most four dice. A percentile pair takes two places.
 
+If the floor needs more room, face clear ground or press **F** to
+return to the table. The prompt tells you when the dice only fit on
+the table. For more than eight, use the instant roll button or
+**Enter my own dice**. Changing views never rolls the dice for you.
+
 For Advantage or Disadvantage the gold ring marks the d20 that counts.
 A tie marks both dice, but only one contributes to the total. An extra
 die such as Bless appears separately as **BONUS** even if it shows the

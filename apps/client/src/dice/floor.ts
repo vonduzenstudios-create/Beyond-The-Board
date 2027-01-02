@@ -1,4 +1,5 @@
 import { METERS_PER_CELL as CELL } from '@btb/core';
+import { FLOOR_LIMIT } from './surfaces';
 import type { PlayerView } from '@btb/protocol';
 import type { WalkFixture } from '@btb/rendering';
 import { footprintCells } from '@btb/rules';
@@ -51,7 +52,7 @@ export class FloorThrowPreview {
     fixtures: readonly WalkFixture[],
     world: unknown,
   ): number {
-    const eye = count > 0 && count <= 4 && view && walk.throwEye;
+    const eye = count > 0 && count <= FLOOR_LIMIT && view && walk.throwEye;
     if (!eye || !view) {
       this.last = undefined;
       return 0;
@@ -89,7 +90,7 @@ export function throwFloor(
   fixtures: readonly WalkFixture[],
   count: number,
 ): ThrowFloor | undefined {
-  if (count < 1 || count > 4 || !view.you.characterIds.includes(eye.id)) return;
+  if (count < 1 || count > FLOOR_LIMIT || !view.you.characterIds.includes(eye.id)) return;
   const map = gridMapFromView(view.location.map);
   const origin = tile(eye.x, eye.z);
   if (!isFloor(map, origin)) return;

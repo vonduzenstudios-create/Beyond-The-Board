@@ -3,7 +3,8 @@ import { openingFor, recordedEngine, tableWelcome } from '../speech/recordings';
 import { openingCaptions } from './opening-captions';
 import { WorldRequest } from './world-request';
 import { FloorThrowPreview, throwFloor } from '../dice/floor';
-import { fitsGlass, GlassRoll, physicalDice } from './glass-roll';
+import { GlassRoll } from './glass-roll';
+import { physicalDice, throwOffer } from '../dice/surfaces';
 import {
   DesktopPointer,
   KEY_BINDINGS,
@@ -45,7 +46,7 @@ import {
   type ContentBundle,
   type RawContentFile,
 } from '@btb/content';
-import { remainingHitDice } from '@btb/rules';
+import { remainingHitDice, type DieSides } from '@btb/rules';
 import { computed, effect, signal } from '@preact/signals';
 import { h, render } from 'preact';
 import { Ray, Timer, Vector3 } from 'three';
@@ -347,6 +348,8 @@ export async function bootstrap({
   const glassAvailable = signal(false);
   const onFloor = signal(false);
   const clearThrowCount = signal(0);
+  const surfaceOffer = (slots: readonly DieSides[]) =>
+    throwOffer(slots, glassAvailable.value, onFloor.value, clearThrowCount.value);
   const glass: GlassRoll = new GlassRoll(async (dice, signal, gesture) => {
     const work = ui.perfVisible.peek() && desktop() ? glass.measureThrow() : undefined;
     const walking = walk.active;
@@ -716,10 +719,8 @@ export async function bootstrap({
     combat,
     glass: {
       onFloor: () => onFloor.value,
-      available: (slots) =>
-        glassAvailable.value &&
-        fitsGlass(slots) &&
-        (!onFloor.value || clearThrowCount.value === physicalDice(slots)),
+      available: (slots) => surfaceOffer(slots).available,
+      hint: (slots) => surfaceOffer(slots).hint,
       submit: (command, gesture) => {
         speech.noteLocalCommand(command.type);
         client.submit(command, (id) => glass.expect(id, gesture));
