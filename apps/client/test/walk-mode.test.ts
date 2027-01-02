@@ -2252,6 +2252,107 @@ it.each([true, false])(
   },
 );
 
+it.each(['click', 'drag', 'shift', 'same map', 'exploring'])(
+  'checks a visible threshold before the picked destination with %s (#809)',
+  (mode) => {
+    const exploring = mode === 'exploring',
+      same = mode === 'same map',
+      shifting = mode === 'shift',
+      drag = mode === 'drag';
+    const t = table(!exploring, undefined, false);
+    const ui = t.ui;
+    const view = ui.view.value!;
+    const map: MapView = {
+      width: 5,
+      height: 3,
+      rows: ['#####', '#####', '#AABA'],
+      regions: [
+        { key: 'A', id: 'hall', name: 'Hall' },
+        { key: 'B', id: 'step', name: 'Step' },
+      ],
+      walls: [],
+    };
+    const stairs = [{ from: 'hall', via: 'step', label: 'Stairs', acrossMaps: !same }];
+    if (shifting)
+      Object.assign(view.encounter!.turn!, {
+        tacticalShiftFeet: 15,
+        secondWind: 2,
+        movementLeftFeet: 0,
+      });
+    ui.view.value = {
+      ...view,
+      creatures: view.creatures.filter((c) => c.entityId === 'hero-1'),
+      location: { ...view.location, map, stairs },
+    };
+    const submit = vi.fn();
+    const combat = createCombatModel({ ui, submit });
+    let piece = true,
+      cell = { col: 4, row: 2 };
+    const board = {
+      pick: () => (piece ? { kind: 'creature', entityId: 'hero-1' } : { kind: 'cell', cell }),
+      setHover: vi.fn(),
+      setObjectHover: vi.fn(),
+      setSelected: vi.fn(),
+      setPathPreview: vi.fn(),
+    };
+    const interaction = new BoardInteraction(
+      board as unknown as TabletopScene['board'],
+      ui,
+      { submit } as unknown as GameClient,
+      vi.fn(),
+      vi.fn(),
+      () => true,
+      combat,
+    );
+    const ray = new Ray();
+    if (drag) expect(interaction.beginDrag(ray)).toBe(true);
+    else interaction.select(ray, 'mouse');
+    if (shifting) combat.chooseShift('second-wind');
+    piece = false;
+    interaction.hover(ray, 'mouse');
+    if (exploring || same) {
+      expect(board.setPathPreview).toHaveBeenLastCalledWith(
+        [{ col: 2, row: 2 }, { col: 3, row: 2 }, cell],
+        true,
+      );
+      interaction.select(ray, 'mouse');
+      expect(submit).toHaveBeenCalledExactlyOnceWith({
+        type: 'MoveCharacter',
+        payload: {
+          characterId: 'hero-1',
+          destination: cell,
+          faceTravel: true,
+          ...(!exploring ? { turnId: 10 } : {}),
+        },
+      });
+    } else {
+      const warning = 'Finish combat before changing maps.';
+      expect(ui.tooltip.value?.text).toBe(warning);
+      expect(board.setPathPreview).toHaveBeenLastCalledWith(null, false);
+      expect(board.setHover).toHaveBeenLastCalledWith(cell, false);
+      if (drag) interaction.drop(ray);
+      else interaction.select(ray, 'mouse');
+      expect(ui.notices.value.at(-1)?.text).toBe(warning);
+      expect(submit).not.toHaveBeenCalled();
+      if (shifting) expect(combat.shifting.value).toBe('second-wind');
+      cell = { col: 2, row: 2 };
+      interaction.hover(ray, 'mouse');
+      expect(board.setPathPreview).toHaveBeenLastCalledWith([cell], true);
+      interaction.select(ray, 'mouse');
+      expect(submit).toHaveBeenCalledExactlyOnceWith({
+        type: shifting ? 'CombatAction' : 'MoveCharacter',
+        payload: {
+          characterId: 'hero-1',
+          destination: cell,
+          turnId: 10,
+          ...(shifting ? { action: 'second-wind' } : { faceTravel: true }),
+        },
+      });
+    }
+    t.walk.exit();
+  },
+);
+
 it('quotes the earliest risky step on the actual board route (#500)', () => {
   const { ui } = passage('ally', 10);
   const turn = ui.view.value!.encounter!.turn!;
