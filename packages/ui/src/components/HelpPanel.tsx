@@ -424,6 +424,12 @@ export function HelpPanel({
             “I cast Fire Bolt at the nearest foe” and press Enter. Casting spends the listed action
             and slot. Cantrips cost no slot.
           </dd>
+          <dt>Next attack only</dt>
+          <dd>
+            Steady Aim gives Advantage and Sap gives Disadvantage on your next attack roll. Guiding
+            Bolt gives Advantage on the next attack against the affected target. A miss still spends
+            these effects.
+          </dd>
           <dt>Defend or assist</dt>
           <dd>
             Dodge gives attackers you can see Disadvantage and gives you Advantage on Dexterity

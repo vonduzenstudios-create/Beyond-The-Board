@@ -1217,7 +1217,13 @@ function SpellRow({
                   ? ''
                   : (aid?.label ??
                     healingHint(combat.tableView.value, spell, row.creatureId) ??
-                    spellTargetHint(encounter, spell, level, row)));
+                    spellTargetHint(
+                      encounter,
+                      spell,
+                      level,
+                      row,
+                      split && rule?.rays ? picks : [],
+                    )));
               const viaAvailable = spell.familiarTargets?.includes(row.creatureId);
               if (viaAvailable && !multi) {
                 const routes = spell.directTargets?.includes(row.creatureId)
