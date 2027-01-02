@@ -219,9 +219,37 @@ async function exercise(browser, base) {
   assert.equal(await member.getByRole('button', { name: /Pin direction/ }).count(), 0);
   assert.ok((await member.innerText()).includes(current + '/' + maximum + ' HP'));
   await partyToggle.click();
+  await summary.click();
+  await amount.fill('2');
+  await tracker.getByRole('button', { name: 'Damage', exact: true }).click();
+  await tracker
+    .getByText(current - 2 + ' / ' + maximum, { exact: true })
+    .first()
+    .waitFor();
+  await summary.click();
   const restToggle = page.getByRole('button', { name: 'Rest', exact: true }).first();
   await restToggle.click();
   const rest = page.getByRole('region', { name: 'Rest', exact: true });
+  await rest.getByRole('button', { name: 'Begin Short Rest' }).click();
+  await rest.getByRole('button', { name: /Finish Short Rest/ }).click();
+  const ownHitDie = rest.getByPlaceholder('Virtual');
+  const hitDie = rest.getByRole('button', { name: /Spend 1d10/ });
+  const healing = rest.locator('#hit-die-10');
+  await ownHitDie.waitFor();
+  assert.equal(await healing.innerText(), 'Virtual roll · Restore 2 HP');
+  for (const invalid of ['-', '1e', '11']) {
+    await ownHitDie.fill(invalid);
+    assert.equal(await ownHitDie.inputValue(), invalid);
+    assert.ok(await hitDie.isDisabled());
+    assert.match(await healing.innerText(), /Enter a whole number from 1 to 10/);
+  }
+  await ownHitDie.fill('7');
+  assert.equal(await healing.innerText(), 'Own roll 7 · Restore 2 HP');
+  await hitDie.click();
+  await rest.getByText('No healing needed.', { exact: true }).waitFor();
+  assert.match(await rest.innerText(), /2\/3 d10/);
+  await rest.getByRole('button', { name: /Done with Hit Dice/ }).click();
+  await rest.getByRole('button', { name: 'Begin Short Rest' }).waitFor();
   const begin = rest.getByRole('button', { name: 'Begin Long Rest' });
   await begin.click();
   await rest.locator('summary').filter({ hasText: 'Weapon Mastery' }).click();
@@ -1431,6 +1459,7 @@ async function exercise(browser, base) {
     'Stored-only voice selection, unavailable preview and a changing synthetic voice list,',
     'Live log Home, readback across rolls and keyboard jump to latest,',
     'Opening subtitles with a separate Dismiss control and keyboard scrolling,',
+    'Short Rest invalid entries, capped manual healing and remaining Hit Dice,',
     'Bless die in initiative, Spellbook and typed Guiding Bolt before and after ending concentration,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',
   );

@@ -5714,13 +5714,32 @@ it('validates an own Hit Die and sends one result before offering another', asyn
   const order = (line: string) => combatOrder(line, ui.view.value!)?.command;
   expect(order('I spend a Hit Die.')).toBeUndefined();
   expect(order('I spend a d10 Hit Die.')?.payload).toMatchObject({ die: 10 });
+  expect(combatOrder('I spend a d10 Hit Die.', ui.view.value)?.label).toBe(
+    'Spend 1d10 · Virtual roll · Restore 3–8 HP · To enter your own roll, use Rest.',
+  );
   await act(() => render(h(RestPanel, { camp, combat, seq: 41 }), root));
   const own = root.querySelector<HTMLInputElement>('input[placeholder="Virtual"]')!;
+  const preview = (die: number) => root.querySelector('#hit-die-' + die)?.textContent;
+  expect(preview(6)).toBe('Virtual roll · Restore 3–8 HP');
+  expect(button('Spend 1d6 · 1 left').getAttribute('aria-describedby')).toBe('hit-die-6');
+  for (const invalid of ['-', '1e', ' ', '0', '0x5', '1.5', '1e0', '11']) {
+    await act(() => {
+      own.value = invalid;
+      own.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(own.value).toBe(invalid);
+    expect(button('Spend 1d6 · 1 left').disabled).toBe(true);
+    expect(button('Spend 1d10 · 1 left').disabled).toBe(true);
+    expect(preview(10)).toContain('Enter a whole number from 1 to 10');
+  }
+  expect(sent).toHaveLength(0);
   await act(() => {
     own.value = '7';
     own.dispatchEvent(new Event('input', { bubbles: true }));
   });
   expect(button('Spend 1d6 · 1 left').disabled).toBe(true);
+  expect(preview(6)).toContain('Enter a whole number from 1 to 6');
+  expect(preview(10)).toBe('Own roll 7 · Restore 8 HP');
   await act(() => button('Spend 1d10 · 1 left').click());
   expect(sent).toEqual([
     {
@@ -5729,4 +5748,24 @@ it('validates an own Hit Die and sends one result before offering another', asyn
     },
   ]);
   expect(own.value).toBe('');
+  const next = {
+    ...camp,
+    recovery: {
+      ...camp.recovery,
+      constitution: -3,
+      dice: [
+        { count: 2, left: 1, die: 6 },
+        { count: 1, left: 0, die: 10 },
+      ],
+    },
+  };
+  await act(() => render(h(RestPanel, { camp: next, combat, seq: 42 }), root));
+  expect(preview(6)).toBe('Virtual roll · Restore 1–3 HP');
+  expect(preview(10)).toBe('No dice left');
+  expect(button('Spend 1d10 · 0 left').disabled).toBe(true);
+  await act(() => button('Spend 1d6 · 1 left').click());
+  expect(sent[1]).toEqual({
+    type: 'Recover',
+    payload: { characterId: 'c0', seq: 42, action: 'spend', die: 6 },
+  });
 });

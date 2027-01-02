@@ -1,5 +1,6 @@
 import type { Camp, PlayerView, CommandOf } from '@btb/protocol';
 import { useState } from 'preact/hooks';
+import { hitDiePreview } from '../view-models/extended';
 import type { CombatModel } from '../view-models/combat';
 
 function penalty(level: number) {
@@ -199,10 +200,9 @@ export function RecoveryPanel({
               <label>
                 Own roll (optional){' '}
                 <input
-                  type="number"
-                  min="1"
-                  max="12"
-                  step="1"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
                   placeholder="Virtual"
                   value={manual}
                   onInput={(e) => enter(e.currentTarget.value)}
@@ -211,28 +211,37 @@ export function RecoveryPanel({
               <div class="play__chips">
                 {dice.map(({ die, left }) => {
                   if (die !== 6 && die !== 8 && die !== 10 && die !== 12) return null;
-                  const face = Number(manual);
+                  const preview = hitDiePreview({ constitution, missing }, die, manual);
+                  const hint = 'hit-die-' + die;
                   return (
-                    <button
-                      type="button"
-                      class="chip"
-                      key={die}
-                      disabled={
-                        !left ||
-                        (manual !== '' && (!Number.isInteger(face) || face < 1 || face > die))
-                      }
-                      onClick={() => {
-                        combat.recover({
-                          ...base,
-                          action: 'spend',
-                          die,
-                          ...(manual !== '' ? { manual: face } : {}),
-                        });
-                        enter('');
-                      }}
-                    >
-                      Spend 1d{die} · {left} left
-                    </button>
+                    <div key={die}>
+                      <button
+                        type="button"
+                        class="chip"
+                        aria-describedby={hint}
+                        disabled={!left || !preview}
+                        onClick={() => {
+                          if (!left || !preview) return;
+                          combat.recover({
+                            ...base,
+                            action: 'spend',
+                            die,
+                            ...(preview.manual !== undefined ? { manual: preview.manual } : {}),
+                          });
+                          enter('');
+                        }}
+                      >
+                        Spend 1d{die} · {left} left
+                      </button>
+                      <div id={hint} role="status">
+                        {!left
+                          ? 'No dice left'
+                          : (preview?.label ??
+                            'Enter a whole number from 1 to ' +
+                              die +
+                              ' or clear for a virtual roll.')}
+                      </div>
+                    </div>
                   );
                 })}
               </div>
