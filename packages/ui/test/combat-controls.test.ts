@@ -3899,6 +3899,58 @@ it('allows protective casting on an ally without an existing poison through eith
   });
 });
 
+it('shows one replacement warning for a typed group or a legal choice and none for a blocked cast (#702)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((fight) => {
+    fight.turn!.concentration = 'bless';
+    fight.turn!.concentrationDetail = { name: 'Bless', rounds: 3 };
+    const missile = fight.spells![1]!;
+    fight.spells!.push(
+      {
+        ...missile,
+        id: 'bane',
+        name: 'Bane',
+        source: 'cleric',
+        kind: 'condition',
+        concentration: true,
+        targets: ['c1', 'c2'],
+        limit: 3,
+        rangeFeet: 30,
+      },
+      {
+        ...missile,
+        id: 'spiritual-weapon',
+        name: 'Spiritual Weapon',
+        source: 'cleric',
+        kind: 'weapon',
+        level: 2,
+        slots: [2],
+        concentration: true,
+        repeat: true,
+        bonus: true,
+        targets: ['c1'],
+      },
+    );
+  }, ui);
+  const order = (line: string) => combatOrder(line, ui.view.value!)!;
+  const warning = ' · Replaces Bless · up to 3 rounds left';
+  const group = order('Cast Bane on slot 2 and slot 3');
+  expect(group.label).toBe('Bane · Level 1 · Wolf · 2, Wolf · 3' + warning);
+  expect(group.command).toMatchObject({ payload: { spellId: 'bane', targets: ['c1', 'c2'] } });
+  const choice = order('Cast Bane on wolf');
+  expect(choice.choices).toHaveLength(2);
+  expect(choice.label).toContain(warning);
+  const blocked = order('Cast Bane on slot 2 at level 3');
+  expect(blocked.command).toBeUndefined();
+  expect(blocked.label).not.toContain('Replaces');
+  for (const line of ['Cast Magic Missile on slot 2', 'Cast Spiritual Weapon on slot 2']) {
+    const safe = order(line);
+    expect(safe.command).toBeDefined();
+    expect(safe.label).not.toContain('Replaces');
+  }
+  expect(sent).toEqual([]);
+});
+
 it.each([1, 9])(
   'shows the caster which spell would end with %i round(s) left (#574)',
   async (rounds) => {
@@ -3922,6 +3974,12 @@ it.each([1, 9])(
     await act(() => button('Spellbook').click());
     expect(root.textContent).toContain('Replaces ' + status);
     await act(() => button('Spellbook').click());
+    await draft('I cast Guidance on myself for Perception.');
+    expect(root.querySelector('.play__intent summary')?.textContent).toContain(
+      'Replaces ' + status,
+    );
+    expect(button('Cast').disabled).toBe(false);
+    await draft('');
     expect(sent).toEqual([]);
     await act(() => button('End Concentration').click());
     expect(sent).toHaveLength(1);

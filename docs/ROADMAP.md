@@ -97,6 +97,8 @@ the six additional class builds used in tests remain separate.
   the player chooses an available level and selects targets again.
 - **Concentration** (#701). Hold Person ends the caster's previous Bane
   before the initial Wisdom save. Another caster's Bane still applies.
+- **Typed spells** (#702). Check the action summary for the spell and
+  remaining duration you would give up when changing concentration.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

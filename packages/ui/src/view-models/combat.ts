@@ -321,6 +321,14 @@ export function concentrationText(turn: Turn) {
         ' left'
     : turn.concentration;
 }
+
+/** Reusing a Spiritual Weapon continues the original concentration. */
+export function replacementHint(turn: Turn, spell: CombatSpell | undefined) {
+  return spell?.concentration && !spell.repeat && turn.concentration
+    ? ' · Replaces ' + concentrationText(turn)
+    : '';
+}
+
 function blastAllies(fight: EncounterView, targets: readonly string[]) {
   return targets.filter((id) =>
     fight.combatants.some((c) => c.side === 'party' && c.creatureId === id),
@@ -781,7 +789,10 @@ function specialOrder(
     if (!spell) return wait('Check your prepared spells.');
     const preview = groupCastPreview(view, spell, level, ids, first.payload.detail);
     if (!preview.available) return wait(preview.label);
-    return { ...send('cast', { ...first.payload, targets: ids }), label: preview.label };
+    return {
+      ...send('cast', { ...first.payload, targets: ids }),
+      label: preview.label + replacementHint(turn, spell),
+    };
   }
   return undefined;
 }
@@ -1030,8 +1041,14 @@ function actionOrder(
     const min = Math.min(...choices.map((c) => c.feet!));
     choices = choices.filter((c) => c.feet === min);
   }
+  const warning = replacementHint(turn, spell);
   if (choices.length > 1 || !subject)
-    return { kind: 'combat', choices, label: 'Choose a target for ' + label + '.' };
+    return {
+      kind: 'combat',
+      choices,
+      label:
+        'Choose a target for ' + label + '.' + (choices.some((c) => !c.problem) ? warning : ''),
+    };
   const choice = choices[0]!;
   return choice.problem
     ? wait(choice.problem)
@@ -1046,7 +1063,8 @@ function actionOrder(
           (choice.cover ?? '') +
           (choice.command.type === 'CombatAction' && choice.command.payload.viaFamiliar
             ? ' via familiar · Reaction'
-            : ''),
+            : '') +
+          warning,
         command: choice.command,
       };
 }
