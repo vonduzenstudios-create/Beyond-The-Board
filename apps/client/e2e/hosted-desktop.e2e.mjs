@@ -1080,7 +1080,8 @@ async function exercise(browser, base) {
   // of the 5 ft and 10 ft step charges already checked on this turn.
   const dropProne = page.getByRole('button', { name: 'Drop Prone', exact: true });
   await dropProne.click();
-  const stand = page.getByRole('button', { name: 'Stand up · 15 ft', exact: true });
+  const standLabel = 'Stand up · 15 ft · ' + (left - 15) + ' ft left';
+  const stand = page.getByRole('button', { name: standLabel, exact: true });
   await stand.waitFor();
   const crawlPrice = 'Crawling · 10 ft per ordinary square';
   const proneAttacks = page.locator('.combat--active .combat__status').filter({
@@ -1088,21 +1089,60 @@ async function exercise(browser, base) {
   });
   await proneAttacks.waitFor();
   await page.locator('.combat--active .combat__status').filter({ hasText: crawlPrice }).waitFor();
-  await page.getByRole('button', { name: 'Dash · +30 ft', exact: true }).waitFor();
+  const dashLabel = 'Dash · +30 ft · ' + (left + 30) + ' ft available';
+  await page.getByRole('button', { name: dashLabel, exact: true }).waitFor();
   await page.keyboard.press('f');
   await walking.filter({ hasText: crawlPrice }).waitFor();
   assert.match(await walking.innerText(), /Difficult ground .*15 ft to enter/);
   await page.keyboard.press('f');
   await walking.waitFor({ state: 'hidden' });
   assert.equal((await allowance.innerText()).trim(), startFeet - 15 + ' ft left');
+  const declaration = page.locator('#play-text');
+  const actionSummary = page.locator('.play__intent summary');
+  const submitAction = page.locator('.play__send button[type="submit"]');
+  await declaration.fill('I use my Dash action.');
+  assert.equal(await actionSummary.textContent(), 'Action · ' + dashLabel);
+  assert.ok(await submitAction.isEnabled());
+  const fullSize = page.viewportSize();
+  assert.ok(fullSize);
+  try {
+    await page.setViewportSize({ ...fullSize, width: 780 });
+    const row = page.locator('.play .combat__turn .combat__buttons');
+    assert.deepEqual(await row.getByRole('button').allTextContents(), [dashLabel, 'End turn']);
+    assert.ok(
+      await row.evaluate((el) => {
+        const bounds = el.getBoundingClientRect();
+        const panel = el.closest('.play').getBoundingClientRect();
+        return (
+          el.clientWidth > 0 &&
+          el.scrollWidth <= el.clientWidth + 1 &&
+          bounds.left >= panel.left - 1 &&
+          bounds.right <= panel.right + 1 &&
+          Array.from(el.querySelectorAll('button')).every((button) => {
+            const rect = button.getBoundingClientRect();
+            return (
+              rect.left >= bounds.left - 1 &&
+              rect.right <= bounds.right + 1 &&
+              button.scrollWidth <= button.clientWidth + 1
+            );
+          })
+        );
+      }),
+      'Movement actions should fit the narrow combat panel',
+    );
+  } finally {
+    await page.setViewportSize(fullSize);
+  }
+  await declaration.fill('I stand up.');
+  assert.equal(await actionSummary.textContent(), 'Action · ' + standLabel);
+  assert.ok(await submitAction.isEnabled());
+  assert.equal((await allowance.innerText()).trim(), left + ' ft left');
+  await declaration.fill('');
   await stand.click();
   await dropProne.waitFor();
   await proneAttacks.waitFor({ state: 'detached' });
   assert.equal((await allowance.innerText()).trim(), startFeet - 30 + ' ft left');
   // Match the actual Fighter's health without counting temporary HP.
-  const declaration = page.locator('#play-text');
-  const actionSummary = page.locator('.play__intent summary');
-  const submitAction = page.locator('.play__send button[type="submit"]');
   await declaration.fill('I use Steady Aim.');
   assert.match(await actionSummary.innerText(), /Steady Aim unavailable/);
   assert.ok(await submitAction.isDisabled());
@@ -1850,6 +1890,8 @@ async function exercise(browser, base) {
       ' and back to glass,',
     'Partial initiative entry survives a roll method switch on the same request,',
     'Dice preference persists across openings and changes only the next request,',
+    'Dash and End turn fit the 780 px desktop,',
+    'Dash and Stand button and typed balances, actual movement after standing,',
     'Combat step costs on ordinary and difficult ground,',
     'Scene objects and actual 3D pixels, 50% resolution and display bounds through walking, travel and three new openings,',
     'Loaded world models match Chrome resources ' + modelReading + ',',

@@ -22,7 +22,8 @@ import {
   attackerHint,
   concentrationText,
   movementStatus,
-  dashGain,
+  dashLabel,
+  standPreview,
   masteryHint,
   masteryName,
   sneakText,
@@ -584,7 +585,7 @@ export function CombatPanel({
       : undefined;
   const turn = encounter.turn;
   const motion = turn && movementStatus(turn);
-  const standFeet = Math.floor((turn?.speedFeet ?? 0) / 2);
+  const stand = standPreview(turn);
   const wind =
     yourTurn && turn?.secondWind && !turn.bonusUsed
       ? secondWindPreview(encounter, turn)
@@ -1149,14 +1150,9 @@ export function CombatPanel({
                   type="button"
                   class="chip"
                   onClick={() => tactic('stand')}
-                  disabled={!turn.speedFeet || turn.movementLeftFeet < standFeet}
+                  disabled={!stand.allowed}
                 >
-                  {turn.speedFeet
-                    ? 'Stand up · ' +
-                      standFeet +
-                      ' ft' +
-                      (turn.movementLeftFeet < standFeet ? ' · insufficient movement' : '')
-                    : 'Cannot stand · Speed 0'}
+                  {stand.label}
                 </button>
               ) : (
                 !!turn.speedFeet && (
@@ -1166,7 +1162,7 @@ export function CombatPanel({
                     onClick={() => tactic('drop-prone')}
                     title={
                       'No cost to drop. Crawl or spend ' +
-                      standFeet +
+                      stand.cost +
                       ' ft to stand. Your attacks have Disadvantage. Attacks against you have Advantage within 5 ft and Disadvantage farther away.'
                     }
                   >
@@ -1334,7 +1330,7 @@ export function CombatPanel({
                     disabled={turn.speedFeet === 0}
                     onClick={() => tactic('dash', true)}
                   >
-                    Bonus Dash{dashGain(turn, true)}
+                    {dashLabel(turn, true)}
                   </button>
                   <button type="button" class="chip" onClick={() => tactic('hide', true)}>
                     Bonus Hide
@@ -1384,7 +1380,7 @@ export function CombatPanel({
               onClick={combat.dash}
               title="Use your action to add your current Speed to the movement left this turn."
             >
-              Dash{dashGain(turn ?? undefined)}
+              {dashLabel(turn ?? undefined)}
             </button>
             <button type="button" class="button button--small" onClick={combat.endTurn}>
               End turn

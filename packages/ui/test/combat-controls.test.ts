@@ -5223,20 +5223,19 @@ it.each([0, 10, 15])('shows the cost to stand with %i feet of movement (#579)', 
     });
   });
   expect(root.textContent).not.toContain('Drop Prone');
-  const stand = button(
+  const label =
     feet === 0
       ? 'Cannot stand · Speed 0'
       : feet < 15
-        ? 'Stand up · 15 ft · insufficient movement'
-        : 'Stand up · 15 ft',
-  );
+        ? 'Stand up · 15 ft · 5 ft short'
+        : 'Stand up · 15 ft · 0 ft left';
+  const stand = button(label);
   expect(stand.disabled).toBe(feet < 15);
-  if (feet < 15) {
-    await draft('I stand up.');
-    expect(root.textContent).toContain(
-      feet === 0 ? 'Cannot stand · Speed 0' : 'Standing needs 15 ft of movement.',
-    );
-  }
+  await draft('I stand up.');
+  expect(root.querySelector('.play__intent summary')?.textContent).toContain(label);
+  expect(root.querySelector<HTMLButtonElement>('.play__send button[type="submit"]')?.disabled).toBe(
+    feet < 15,
+  );
   if (feet === 15) {
     await act(() => stand.click());
     expect(sent[0]).toMatchObject({
@@ -5677,7 +5676,11 @@ it.each([false, true])(
     expect(root.querySelector('.combat__status')?.textContent).toContain(
       'Dragging · 10 ft per ordinary square',
     );
-    await act(() => button(bonus ? 'Bonus Dash · +20 ft' : 'Dash · +20 ft').click());
+    const label = (bonus ? 'Bonus Dash' : 'Dash') + ' · +20 ft · 25 ft available';
+    await draft(bonus ? 'I use my bonus action to Dash.' : 'I use my Dash action.');
+    expect(root.querySelector('.play__intent summary')?.textContent).toContain(label);
+    expect(sent).toEqual([]);
+    await act(() => button(label).click());
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject(
       bonus

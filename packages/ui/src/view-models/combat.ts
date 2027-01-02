@@ -396,7 +396,8 @@ export function movementStatus(turn: Turn): string {
   return mode + ' · ' + GRID_STEP_COST_FEET * factor + ' ft per ordinary square';
 }
 
-export function dashGain(turn: Turn | undefined, bonus = false) {
+export function dashLabel(turn: Turn | undefined, bonus = false) {
+  const name = bonus ? 'Bonus Dash' : 'Dash';
   if (
     !turn?.yours ||
     turn.paralyzed ||
@@ -404,8 +405,26 @@ export function dashGain(turn: Turn | undefined, bonus = false) {
     !turn.speedFeet ||
     (bonus ? !turn.cunningAction || turn.bonusUsed : turn.actionUsed)
   )
-    return '';
-  return ' · +' + turn.speedFeet + ' ft';
+    return name;
+  return (
+    name +
+    ' · +' +
+    turn.speedFeet +
+    ' ft · ' +
+    (turn.movementLeftFeet + turn.speedFeet) +
+    ' ft available'
+  );
+}
+
+export function standPreview(turn: Turn | null | undefined) {
+  const cost = Math.floor((turn?.speedFeet ?? 0) / 2);
+  if (!turn?.speedFeet) return { cost, allowed: false, label: 'Cannot stand · Speed 0' };
+  const left = turn.movementLeftFeet - cost;
+  return {
+    cost,
+    allowed: left >= 0,
+    label: 'Stand up · ' + cost + ' ft · ' + (left < 0 ? -left + ' ft short' : left + ' ft left'),
+  };
 }
 
 export function concentrationText(turn: Pick<Turn, 'concentrationDetail' | 'concentration'>) {
@@ -954,10 +973,11 @@ function specialOrder(
       if (turn.speedFeet === 0) return wait('You cannot drop Prone with Speed 0.');
     }
     if (action === 'stand') {
+      if (view.attention) return wait('Finish the pending ruling first.');
+      if (turn.paralyzed) return wait('Paralyzed. You can only end your turn.');
       if (!turn.prone) return wait('You are already standing.');
-      if (turn.speedFeet === 0) return wait('Cannot stand · Speed 0');
-      const cost = Math.floor((turn.speedFeet ?? 0) / 2);
-      if (turn.movementLeftFeet < cost) return wait('Standing needs ' + cost + ' ft of movement.');
+      const preview = standPreview(turn);
+      return preview.allowed ? { ...send(action), label: preview.label } : wait(preview.label);
     }
   }
   if (Object.hasOwn(simpleActions, line)) return send(simpleActions[line]!);
@@ -1214,7 +1234,7 @@ function actionOrder(
     : /^(?:help (?:attack|against)|distract|(?:use |take )(?:the )?help(?: action)?(?: to distract)?) (?:the )?(?:(nearest|closest) )?([\p{L}\d #·'-]+)$/u.exec(
         line,
       );
-  if (tactic?.[2] === 'dash' && !tactic[1]) return;
+  if (via && tactic?.[2] === 'dash') return;
   const name = cast?.[1]?.trim().replace(/[- ]/g, '');
   const spells =
     fight.spells?.filter((s) => s.name.toLowerCase().replace(/[- /]/g, '') === name) ?? [];
@@ -1230,16 +1250,22 @@ function actionOrder(
     const bonus = !!tactic[1];
     if (action === 'dodge' && turn.speedFeet === 0)
       return wait('Dodge gives no benefit at zero Speed.');
-    if (action === 'dash' && turn.speedFeet === 0)
-      return wait('Speed is zero. Dash cannot add movement.');
+    if (action === 'dash') {
+      if (view.attention) return wait('Finish the pending ruling first.');
+      if (turn.paralyzed) return wait('Paralyzed. You can only end your turn.');
+      if (turn.speedFeet === 0 || turn.aimed)
+        return wait('Speed is zero. Dash cannot add movement.');
+    }
     if (bonus && (!turn.cunningAction || action === 'dodge'))
       return wait('Cunning Action is required for a bonus Dash or Disengage.');
     if (bonus ? turn.bonusUsed : turn.actionUsed)
       return wait(bonus ? 'Bonus Action spent.' : 'Action spent.');
     if (action === 'disengage' && turn.disengaged) return wait('Already disengaged.');
+    if (action === 'dash' && !bonus)
+      return { kind: 'combat', label: dashLabel(turn), command: { type: 'CombatDash', payload } };
     return {
       kind: 'combat',
-      label: line,
+      label: action === 'dash' ? dashLabel(turn, true) : line,
       command: { type: 'CombatAction', payload: { ...payload, action, bonus } },
     };
   }
@@ -1513,7 +1539,6 @@ export function combatOrder(
     .replace(/^use (?:my )?sneak attack (?:on|against) /, 'sneak attack ')
     .replace(/^sneak attack (?:on|against) /, 'sneak attack ')
     .replace(/^knock (.+) out$/, 'knock out $1');
-  const dash = /^(?:dash|(?:take|use) (?:the )?dash action)$/.test(line);
   const end = /^end (?:my |the )?turn$/.test(line);
   const attack =
     /^(attack|shoot|stab|strike|hit|sneak attack|knock out|punch|kick) (?:the )?(?:(nearest|closest) )?([\p{L}\d #·'-]+?)(?: with (?:my |the )?([\p{L} '-]+))?$/u.exec(
@@ -1549,18 +1574,13 @@ export function combatOrder(
   }
   const action = actionOrder(line, view, fight);
   if (action) return action;
-  if (!dash && !end && !attack) return;
+  if (!end && !attack) return;
   const wait = (label: string): CombatOrder => ({ kind: 'combat', label });
   const turn = fight.turn;
   if (fight.roll) return wait('Finish the pending roll first.');
   if (!turn?.yours) return wait('Wait for your turn.');
   const payload = { characterId: turn.creatureId, turnId: turn.turnId };
   if (end) return { kind: 'combat', label: 'End turn', command: { type: 'EndTurn', payload } };
-  if (dash && turn.speedFeet === 0) return wait('Speed is zero. Dash cannot add movement.');
-  if (dash)
-    return turn.actionUsed
-      ? wait('Action spent.')
-      : { kind: 'combat', label: 'Dash', command: { type: 'CombatDash', payload } };
   if (!attack) return;
   if (turn.paralyzed) return wait('Paralyzed. You can only end your turn.');
   const [, verb, nearest, subject, weapon] = attack;
