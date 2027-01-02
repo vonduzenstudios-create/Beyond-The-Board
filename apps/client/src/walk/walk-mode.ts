@@ -20,7 +20,14 @@ import {
   type GridCell,
   type GridMap,
 } from '@btb/spatial';
-import { adventureShortcut, doorAction, heldKeys, movementStatus, type UiState } from '@btb/ui';
+import {
+  adventureShortcut,
+  dashOptions,
+  doorAction,
+  heldKeys,
+  movementStatus,
+  type UiState,
+} from '@btb/ui';
 import { rememberControl, type PreferenceStore as WalkStorage } from '../app/desktop-preferences';
 import { Color, Euler, Quaternion, Vector3 } from 'three';
 import { panelNavigationKey } from '../interaction/panel-navigation';
@@ -187,8 +194,17 @@ export function difficultGroundHint(
     : '';
 }
 
-function stepHint(cost: number, left: number): string {
-  return `This step needs ${cost} ft · ${left} ft left · Look with the arrow keys · F returns to table`;
+function stepHint(
+  cost: number,
+  turn: NonNullable<NonNullable<PlayerView['encounter']>['turn']>,
+  minimum = false,
+): string {
+  return (
+    (minimum ? 'An ordinary step' : 'This step') +
+    ` needs ${cost} ft · ${turn.movementLeftFeet} ft left` +
+    dashOptions(turn, cost) +
+    ' · Look with the arrow keys · F returns to table'
+  );
 }
 
 const KEYS: Record<string, 'forward' | 'back' | 'left' | 'right'> = {
@@ -777,7 +793,7 @@ export class WalkMode {
         hint = 'Waiting for your turn. You can still look around.';
       else if (locked)
         hint = (motion || 'You cannot move right now') + '. You can still look around.';
-      else if (turn) hint = stepHint(minimum, turn.movementLeftFeet);
+      else if (turn) hint = stepHint(minimum, turn, true);
     } else if (turn?.yours && grid.difficultTerrain && !this.pending && !this.returning) {
       let ground = this.ground;
       if (
@@ -888,7 +904,7 @@ export class WalkMode {
                 }
                 const cost = combatStepCost(grid, next, size, factor);
                 if (cost <= turn.movementLeftFeet) return true;
-                hint = stepHint(cost, turn.movementLeftFeet);
+                hint = stepHint(cost, turn);
                 return false;
               }
             : undefined,
@@ -951,6 +967,7 @@ export class WalkMode {
       if (route && turn) {
         hint += ' · ' + movementBalance(turn.movementLeftFeet, route.feet);
         hint += movementExtras(turn, route.steps, route.feet);
+        hint += dashOptions(turn, route.feet);
       }
       if (route && route.steps > 1 && turn && route.feet <= turn.movementLeftFeet) {
         const step = firstRiskStep(turn, route.line);

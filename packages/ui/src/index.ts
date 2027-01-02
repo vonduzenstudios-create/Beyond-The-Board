@@ -65,6 +65,7 @@ export type {
 } from './view-models/voice';
 export {
   movementStatus,
+  dashOptions,
   combatLogText,
   combatRollLabel,
   createCombatModel,

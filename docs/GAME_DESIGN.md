@@ -168,6 +168,13 @@ feet for difficult ground, crawling or dragging. Check how much movement
 would remain or how far short the route falls. Unused distance from a
 special move expires when you take it.
 
+When an ordinary combat route costs too much, the tabletop preview
+and first-person compass show which Dash options are available.
+The gain shown is for one use. Check for a remaining shortfall
+after that gain. If even an ordinary step costs too
+much, the compass shows its minimum price. A route across difficult
+ground can cost more. Choose Dash separately before trying the move.
+
 On your combat turn choose **Drop Prone** or type “I drop prone.”
 This costs no action or movement. You can do it after using all your
 movement, provided your Speed is above zero. Your attacks have

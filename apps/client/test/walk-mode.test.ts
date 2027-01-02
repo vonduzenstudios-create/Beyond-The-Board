@@ -5,6 +5,7 @@ import type { MapView } from '@btb/spatial';
 import finn from '../../../content/creatures/demo-rogue-3.json';
 import nora from '../../../content/creatures/demo-fighter-3.json';
 import { BoardInteraction } from '../src/interaction/board-interaction';
+import { routePrice } from '../src/interaction/movement-preview';
 import { Ray, Vector3 } from 'three';
 import { WorldRequest } from '../src/app/world-request';
 import { loadContent } from '@btb/content';
@@ -1664,6 +1665,34 @@ it('quotes the full first-person passage and clears the balance when turning awa
   expect(t.sent).toEqual([]);
   t.walk.exit();
 });
+it('offers a single Dash gain on a short passage without making it a legal G move (#804)', () => {
+  const t = passage('down', 10);
+  const fight = t.ui.view.value!.encounter!;
+  const turn = fight.turn!;
+  Object.assign(turn, { speedFeet: 20, cunningAction: true });
+  t.frames(1);
+  expect(t.hint.textContent).toContain('Dash or Bonus Dash · +20 ft');
+  expect(t.hint.textContent).not.toContain('G · Move');
+  t.key('g');
+  turn.actionUsed = true;
+  t.frames(1);
+  expect(t.hint.textContent).toContain('Bonus Dash · +20 ft');
+  expect(t.hint.textContent).not.toContain('Dash or Bonus');
+  turn.bonusUsed = true;
+  t.frames(1);
+  expect(t.hint.textContent).not.toContain('Dash');
+  turn.actionUsed = false;
+  fight.roll = { rollId: 4 } as NonNullable<typeof fight.roll>;
+  t.frames(1);
+  expect(t.hint.textContent).not.toContain('Dash');
+  fight.roll = null;
+  turn.yours = false;
+  t.frames(1);
+  expect(t.hint.textContent).not.toContain('Dash');
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
+
 it('requires the full cost even as the player holds a direction', () => {
   const t = passage('down', 10);
   expect(t.hint.textContent).toContain('Moving past requires 15 ft');
@@ -1885,7 +1914,7 @@ it('explains only your active movement rule and clears it on roll or turn change
   Object.assign(turn, { grappling: true, movementCostFactor: 3, movementLeftFeet: 5 });
   t.frames(1);
   expect(t.hint.textContent).toContain('Crawling and dragging · 15 ft per ordinary square');
-  expect(t.hint.textContent).toContain('This step needs 15 ft');
+  expect(t.hint.textContent).toContain('An ordinary step needs 15 ft · 5 ft left · Dash · +30 ft');
   Object.assign(turn, { speedFeet: 0, canEscape: true });
   t.frames(1);
   expect(t.hint.textContent).toContain('Grappled · Speed 0');
@@ -2217,11 +2246,34 @@ it('reprices a drag and its cover when the map is replaced at the same sequence 
   walk.exit();
 });
 
+it('excludes protected moves and names a remaining shortfall after a single Dash (#804)', () => {
+  const t = table(true, undefined, false);
+  const turn = t.ui.view.value!.encounter!.turn!;
+  Object.assign(turn, { movementLeftFeet: 5, movementCostFactor: 2, speedFeet: 10 });
+  const route = {
+    cells: [
+      { col: 2, row: 2 },
+      { col: 3, row: 2 },
+    ],
+    costFeet: 20,
+  };
+  const quote = (special = false) => routePrice(route, turn, 5, special);
+  expect(quote()).toContain('15 ft short · Dash · +10 ft · Still 5 ft short');
+  expect(quote(true)).not.toContain('Dash');
+  Object.assign(turn, { aimed: true });
+  expect(quote()).not.toContain('Dash');
+  Object.assign(turn, { aimed: false, speedFeet: 0 });
+  expect(quote()).not.toContain('Dash');
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
+
 it('prices a dragged path against the current turn and cancels it if the turn ends', () => {
   const { ui } = table(true);
   const turn = ui.view.value!.encounter!.turn!;
   turn.movementLeftFeet = 5;
   turn.movementCostFactor = 2;
+  turn.speedFeet = 25;
   const view = ui.view.value!;
   ui.view.value = {
     ...view,
@@ -2252,6 +2304,7 @@ it('prices a dragged path against the current turn and cancels it if the turn en
   expect(ui.tooltip.value?.text).toContain('Difficult terrain · 1 square · 15 ft to move');
   expect(ui.tooltip.value?.text).toContain('+5 ft crawling or dragging · +5 ft difficult ground');
   expect(ui.tooltip.value?.text).toContain('10 ft short');
+  expect(ui.tooltip.value?.text).toContain('Dash · +25 ft');
   interaction.drop(ray);
   expect(submit).not.toHaveBeenCalled();
   turn.movementLeftFeet = 20;
@@ -2260,6 +2313,7 @@ it('prices a dragged path against the current turn and cancels it if the turn en
   piece = false;
   interaction.hover(ray, 'mouse');
   expect(board.setPathPreview).toHaveBeenLastCalledWith([floor.cell], true);
+  expect(ui.tooltip.value?.text).not.toContain('Dash');
   expect(ui.tooltip.value?.text).toContain('5 ft left after moving');
   turn.turnId++;
   interaction.drop(ray);
