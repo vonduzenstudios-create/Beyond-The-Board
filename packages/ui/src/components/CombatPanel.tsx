@@ -10,6 +10,8 @@ import { survivalText } from '../view-models/resources';
 import {
   RELEASE_FIRST,
   readyProblem,
+  secondWindPreview,
+  surgePreview,
   reachHint,
   weaponRestriction,
   unarmedStrike,
@@ -580,6 +582,10 @@ export function CombatPanel({
   const turn = encounter.turn;
   const motion = turn && movementStatus(turn);
   const standFeet = Math.floor((turn?.speedFeet ?? 0) / 2);
+  const wind =
+    yourTurn && turn?.secondWind && !turn.bonusUsed
+      ? secondWindPreview(encounter, turn)
+      : undefined;
   const reactionSpent =
     yourTurn && combat.rows.value.some((row) => row.active && row.yours && row.reactionSpent);
   const outOfTouch = (r: { feet: number | undefined; creatureId: string }) =>
@@ -1030,23 +1036,18 @@ export function CombatPanel({
                 </button>
               )}
               {!!turn.actionSurge && turn.actionUsed && !turn.surged && (
-                <button
-                  type="button"
-                  class="chip"
-                  title="Gain another action except Magic"
-                  onClick={() => tactic('action-surge')}
-                >
-                  Action Surge · {turn.actionSurge}
+                <button type="button" class="chip" onClick={() => tactic('action-surge')}>
+                  {surgePreview(turn)}
                 </button>
               )}
-              {!!turn.secondWind && !turn.bonusUsed && (
+              {wind && (
                 <button
                   type="button"
                   class="chip"
-                  title="Bonus Action · recover 1d10 + Fighter level HP"
+                  disabled={wind.full}
                   onClick={() => tactic('second-wind')}
                 >
-                  Second Wind · {turn.secondWind}
+                  {wind.label}
                 </button>
               )}
               {turn.withdraw && (

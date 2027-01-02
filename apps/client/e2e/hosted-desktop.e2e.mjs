@@ -1050,6 +1050,45 @@ async function exercise(browser, base) {
   await dropProne.waitFor();
   await proneAttacks.waitFor({ state: 'detached' });
   assert.equal((await allowance.innerText()).trim(), startFeet - 30 + ' ft left');
+  // Match the actual Fighter's health without counting temporary HP.
+  const declaration = page.locator('#play-text');
+  const actionSummary = page.locator('.play__intent summary');
+  const submitAction = page.locator('.play__send button[type="submit"]');
+  const noraHP = /(\d+)\/(\d+) HP/.exec(await activeHealth.innerText());
+  assert.ok(noraHP);
+  const missing = Number(noraHP[2]) - Number(noraHP[1]);
+  const wind = page.getByRole('button', { name: /^Second Wind · \d+ left · Bonus Action/ });
+  const windLabel = await wind.textContent();
+  assert.ok(
+    windLabel.endsWith(
+      missing ? '1d10 + Fighter level · Missing ' + missing + ' HP' : 'Full HP · No healing',
+    ),
+  );
+  await declaration.fill('I use Second Wind.');
+  assert.equal(await actionSummary.textContent(), 'Action · ' + windLabel);
+  assert.equal(await wind.isDisabled(), missing === 0);
+  assert.equal(await submitAction.isDisabled(), missing === 0);
+  await declaration.fill('Action Surge');
+  assert.match(await actionSummary.innerText(), /Spend your action before Action Surge/);
+  assert.ok(await submitAction.isDisabled());
+  await declaration.fill('');
+  await page.getByRole('button', { name: 'Dodge', exact: true }).click();
+  const surge = page.getByRole('button', {
+    name: 'Action Surge · 1 left · One extra action except Magic',
+    exact: true,
+  });
+  await surge.waitFor();
+  await declaration.fill('I use Action Surge.');
+  assert.equal(await actionSummary.textContent(), 'Action · ' + (await surge.textContent()));
+  await submitAction.click();
+  await page
+    .locator('.combat--active .combat__status')
+    .filter({ hasText: 'Action ready' })
+    .waitFor();
+  await declaration.fill('Action Surge');
+  assert.match(await actionSummary.innerText(), /Action Surge already used this turn/);
+  assert.ok(await submitAction.isDisabled());
+  await declaration.fill('');
   // Read earlier entries while rolling. Only inspect scrolling and focus.
   await logList.focus();
   const listNode = await logList.elementHandle();
@@ -1264,8 +1303,6 @@ async function exercise(browser, base) {
   await spells.getByRole('button', { name: 'Undo', exact: true }).click();
   assert.equal(await castAid.isDisabled(), true);
   await aid.click();
-  const declaration = page.locator('#play-text');
-  const actionSummary = page.locator('.play__intent summary');
   const wardDraft = 'I cast Protection from Evil and Good on myself';
   const checkWard = async () => {
     await declaration.fill(wardDraft);
@@ -1715,6 +1752,7 @@ async function exercise(browser, base) {
     'Dice history shows a manual Hit Die of 7, Constitution +2, roll total 9 and 2 HP restored,',
     'Search by total, d10 face, kept value and modifier before opening Roll details,',
     'First aid death save matches its d20 and total in Dice history,',
+    'Second Wind matches Nora’s missing HP, Action Surge grants an action after Dodge,',
     'Bane Charisma save in Dice history matches d20, modifier and DC 13 summary,',
     'Ready weapon and counter trigger in initiative and Party. Cancelling leaves the action spent,',
     'Typed Hide matches the button, recorded Stealth modifier and DC 15. Spent or unavailable choices stay disabled,',
