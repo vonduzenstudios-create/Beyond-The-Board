@@ -67,6 +67,9 @@ the six additional class builds used in tests remain separate.
 - **Board refresh** (#676). Replacing one wall with another updates the
   map even when the count stays the same. Discovery and restored views
   refit the visible floor without resetting the player's controls.
+- **First-person step cost** (#678). The G prompt explains the extra
+  feet already in a combat move. GitHub Chrome checks both ordinary
+  and difficult ground in the cellar.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

@@ -665,7 +665,11 @@ async function exercise(browser, base) {
     assert.ok(
       (await quote.innerText()).includes(cost + ' ft · ' + (left - cost) + ' ft left after moving'),
     );
-    if (cost === 10) assert.match(await quote.innerText(), /Difficult ground .*10 ft to enter/);
+    if (cost === 10) {
+      assert.match(await quote.innerText(), /Difficult ground .*10 ft to enter/);
+      assert.equal((await quote.innerText()).split('+5 ft difficult ground').length, 2);
+    } else assert.doesNotMatch(await quote.innerText(), /\+\d+ ft difficult ground/);
+    assert.doesNotMatch(await quote.innerText(), /\+\d+ ft crawling or dragging/);
     await page.keyboard.press('g');
     left -= cost;
     await walking.filter({ hasText: new RegExp('^Facing west · ' + left + ' ft left') }).waitFor();
@@ -934,6 +938,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
+    'Combat step costs on ordinary and difficult ground,',
     'Scene objects and actual 3D pixels,',
     'Perf display rate and desktop caps,',
     'Prone attacker warning and removal,',
