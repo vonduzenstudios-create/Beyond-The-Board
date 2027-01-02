@@ -16,11 +16,11 @@ export function rollPreviewText({ check, firstAid, hide }: RollPreviewOptions): 
   const parts: string[] = [];
   if (hide) parts.push((hide === 'ordinary' ? 'Stealth DC ' : 'DC ') + HIDE_DC);
   parts.push(describeDice(check) + ' ' + signed(total));
-  if (firstAid)
-    for (const m of check.modifiers) {
-      if (m.value !== 0) parts.push(m.label + ' ' + signed(m.value));
-    }
-  if ((firstAid === 'medicine' || hide) && check.terms[1]?.sides === 4) parts.push('Guidance d4');
+  const sources = firstAid
+    ? check.modifiers.filter((m) => m.value !== 0).map((m) => m.label + ' ' + signed(m.value))
+    : [];
+  if ((firstAid === 'medicine' || hide) && check.terms[1]?.sides === 4) sources.push('Guidance d4');
+  if (sources.length) parts.push(sources.join(', '));
   if (edges.length) {
     const label =
       edge === 'none'
