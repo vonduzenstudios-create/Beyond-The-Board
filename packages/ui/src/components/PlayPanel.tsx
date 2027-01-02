@@ -624,7 +624,8 @@ function useNow(play: PlayModel, active: boolean): number {
 function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt: RollPrompt }) {
   const now = useNow(play, prompt.deadlineAt !== null);
   const left = secondsLeft(prompt.deadlineAt, now);
-  const manual = play.rollMethod.value === 'manual';
+  const method = play.rollMethod;
+  const manual = method.value === 'manual';
   const faces = play.manualValues;
   const bonus = play.tacticalDie;
   const values = faces.value;
@@ -668,7 +669,7 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
           class="chip"
           aria-checked={!manual}
           onClick={() => {
-            play.rollMethod.value = 'virtual';
+            method.value = 'virtual';
           }}
         >
           Roll for me
@@ -679,7 +680,7 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
           class="chip"
           aria-checked={manual}
           onClick={() => {
-            play.rollMethod.value = 'manual';
+            method.value = 'manual';
           }}
         >
           Enter my own dice
@@ -805,12 +806,18 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
       <p class="roll__footer">
         {left !== null && <span>Rolls itself in {left} s.</span>}{' '}
         <label class="roll__default">
-          <input
-            type="checkbox"
-            checked={play.defaultMethod.value === play.rollMethod.value}
-            onChange={() => play.setDefaultMethod(play.rollMethod.value)}
-          />{' '}
-          Always start with “{manual ? 'Enter my own dice' : 'Roll for me'}”
+          Start new rolls with
+          <select
+            value={play.defaultMethod.value}
+            onChange={(event) => {
+              if (!current()) return;
+              const next = event.currentTarget.value;
+              if (next === 'manual' || next === 'virtual') play.setDefaultMethod(next);
+            }}
+          >
+            <option value="virtual">Roll for me</option>
+            <option value="manual">Enter my own dice</option>
+          </select>
         </label>
       </p>
     </section>

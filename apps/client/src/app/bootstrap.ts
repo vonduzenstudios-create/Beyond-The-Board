@@ -45,7 +45,7 @@ import {
   type ContentBundle,
   type RawContentFile,
 } from '@btb/content';
-import { remainingHitDice, type RollMethod } from '@btb/rules';
+import { remainingHitDice } from '@btb/rules';
 import { computed, effect, signal } from '@preact/signals';
 import { h, render } from 'preact';
 import { Ray, Timer, Vector3 } from 'three';
@@ -67,6 +67,7 @@ import { Arrival } from './arrival';
 import { DesktopGpuTimer } from './desktop-gpu-timer';
 import {
   rememberResolution,
+  rollPreferences,
   rememberFrameLimit,
   rememberBackgroundLimit,
   rememberReadingSize,
@@ -107,7 +108,6 @@ export interface BootstrapTargets {
  * content at all.
  */
 export const DEFAULT_LOCAL_ADVENTURE = 'ratcatcher';
-const ROLL_METHOD_KEY = 'btb.rollMethod';
 
 /** Bundled adventures someone can play: those with at least one party character. */
 function playableAdventures(content: ContentBundle): Adventure[] {
@@ -123,25 +123,6 @@ function localAdventureId(content: ContentBundle, search: string): string {
     ? asked!
     : DEFAULT_LOCAL_ADVENTURE;
 }
-
-/** The player's own default roll method, kept in this browser (ADR 0019). */
-const rollPreference = {
-  get: (): RollMethod | undefined => {
-    try {
-      const stored = localStorage.getItem(ROLL_METHOD_KEY);
-      return stored === 'manual' || stored === 'virtual' ? stored : undefined;
-    } catch {
-      return undefined;
-    }
-  },
-  set: (method: RollMethod): void => {
-    try {
-      localStorage.setItem(ROLL_METHOD_KEY, method);
-    } catch {
-      // Storage can be unavailable (private windows); the choice then lasts this session.
-    }
-  },
-};
 
 /**
  * Composition root: creates each system and connects them. Systems do not reach for each other;
@@ -750,7 +731,7 @@ export async function bootstrap({
       speech.noteLocalCommand(command.type);
       client.submit(command);
     },
-    preferences: rollPreference,
+    preferences: rollPreferences(),
     hostNow: () => client.hostNow(),
     // Party templates are public content (the loader insists), so the limits are derived here too.
     resourceLimits: (templateId) => {

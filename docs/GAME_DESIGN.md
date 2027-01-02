@@ -1030,6 +1030,11 @@ do not establish desktop or headset performance.
 
 ### Entering damage dice by hand
 
+Use **Start new rolls with** to choose the first method offered for
+future rolls in this browser. That setting leaves the current roll
+alone. Switching methods at the top changes only this roll. If browser
+storage is unavailable, your preference lasts until you reload.
+
 You can switch between **Enter my own dice** and **Roll for me**
 without losing faces you entered for the same pending roll. A new
 roll starts with empty fields, even when it uses the same dice.

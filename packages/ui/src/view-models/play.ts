@@ -1317,7 +1317,6 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
   const chosenIntent = signal<IntentType | null>(null);
   const chosenTargets = signal<readonly string[] | null>(null);
   const defaultMethod = signal<RollMethod>(deps.preferences?.get() ?? 'virtual');
-  const rollMethod = signal<RollMethod>(defaultMethod.value);
   const chosenRoute = signal<Exclude<Route['kind'], 'combat'> | null>(null);
   const streaming = signal<{ adjudicationId: number; text: string } | null>(null);
   /** The creature this player last spoke to; a reply with no one named continues with them. */
@@ -1469,6 +1468,8 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
   const entryKey = computed(() => rollPrompt.value?.entryKey);
   const entry = computed(() => ({
     key: entryKey.value,
+    // A change to the preference must not rebuild the pending form.
+    method: signal<RollMethod>(defaultMethod.peek()),
     faces: signal<readonly string[]>([]),
     tacticalDie: signal(''),
     mind: signal(false),
@@ -1747,7 +1748,9 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     clarification,
     rollPrompt,
     throwSlots,
-    rollMethod,
+    get rollMethod() {
+      return entry.value.method;
+    },
     defaultMethod,
     get manualValues() {
       return entry.value.faces;
@@ -2048,7 +2051,6 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       fields.faces.value = [];
     },
     setDefaultMethod(method) {
-      rollMethod.value = method;
       defaultMethod.value = method;
       deps.preferences?.set(method);
     },
@@ -2067,7 +2069,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
         if (event.type === 'RollRequested' || event.type === 'CombatRollRequested') {
           setTacticalMind(false);
           entry.value.faces.value = [];
-          rollMethod.value = defaultMethod.value;
+          entry.value.method.value = defaultMethod.value;
         }
       }
     },

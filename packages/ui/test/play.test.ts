@@ -204,6 +204,37 @@ describe('the play view-model', () => {
     }
   });
 
+  it('applies a new default to the next request while preserving the pending dice (#794)', () => {
+    const check = (adjudicationId: number) =>
+      view({
+        gameMasterId: 'aldric',
+        adjudication: {
+          adjudicationId,
+          actorId: 'hero',
+          status: 'awaiting-roll',
+          roll: { ability: 'charisma', request: ADVANTAGE, deadlineAt: null, yours: true },
+        } as PlayerView['adjudication'],
+      });
+    const { model, ui, sent } = setup(check(17));
+    expect(model.rollMethod.value).toBe('virtual');
+    model.setDefaultMethod('manual');
+    expect(model.rollMethod.value).toBe('virtual');
+    ui.view.value = check(18);
+    expect(model.rollMethod.value).toBe('manual');
+    model.manualValues.value = ['17', ''];
+    model.setDefaultMethod('virtual');
+    ui.view.value = { ...check(18), seq: 2 };
+    expect(model.rollMethod.value).toBe('manual');
+    expect(model.manualValues.value).toEqual(['17', '']);
+    model.rollMethod.value = 'virtual';
+    model.rollMethod.value = 'manual';
+    expect(model.defaultMethod.value).toBe('virtual');
+    ui.view.value = check(19);
+    expect(model.rollMethod.value).toBe('virtual');
+    expect(model.manualValues.value).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+
   it('reserves space for Tactical Mind without changing the check and guards an old throw (#597)', () => {
     const ui = createUiState();
     ui.view.value = view({

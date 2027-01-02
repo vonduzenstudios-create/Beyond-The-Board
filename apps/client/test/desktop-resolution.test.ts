@@ -3,12 +3,35 @@ import { createUiState } from '@btb/ui';
 import { expect, it } from 'vitest';
 import {
   rememberResolution,
+  rollPreferences,
   rememberFrameLimit,
   rememberBackgroundLimit,
   rememberReadingSize,
   rememberTableHeight,
   DesktopFrameLimit,
 } from '../src/app/desktop-preferences';
+
+it('stores a supported roll method in this browser and tolerates unavailable storage (#794)', () => {
+  const saved = new Map([['btb.rollMethod', 'unknown']]);
+  const storage = () => ({
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      saved.set(key, value);
+    },
+  });
+  const prefs = rollPreferences(storage);
+  expect(prefs.get()).toBeUndefined();
+  for (const method of ['manual', 'virtual'] as const) {
+    prefs.set(method);
+    expect(rollPreferences(storage).get()).toBe(method);
+    expect(saved.get('btb.rollMethod')).toBe(method);
+  }
+  const denied = rollPreferences(() => {
+    throw Error('Storage unavailable');
+  });
+  expect(denied.get()).toBeUndefined();
+  expect(() => denied.set('manual')).not.toThrow();
+});
 
 it('saves only a supported local table height and can work without storage (#679)', () => {
   const saved = new Map([['btb.tableHeight', '99']]);
