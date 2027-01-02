@@ -48,6 +48,117 @@ afterEach(() => {
   root.remove();
 });
 
+it('keeps the selected Prayer party and level until a choice becomes unavailable (#686)', async () => {
+  document.body.append(root);
+  const sent: CommandInput[] = [];
+  const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });
+  const all = ['p', 'h', 'a', 'b', 'c', 'd'];
+  const draw = async (
+    seq: number,
+    slots = [2, 3],
+    targets = all,
+    pending = false,
+    characterId = 'p',
+  ) => {
+    const book = {
+      characterId,
+      spells: [
+        {
+          id: 'prayer-of-healing',
+          name: 'Prayer of Healing',
+          source: 'cleric',
+          level: 2,
+          slots,
+          targets,
+          bonus: false,
+          healing: true,
+          rangeFeet: 30,
+          summary: 'Ten minutes',
+        },
+      ],
+      ...(pending
+        ? {
+            pending: {
+              characterId,
+              minutes: 10,
+              castingId: 9,
+              choice: {
+                spellId: 'prayer-of-healing' as const,
+                level: 3,
+                targets: ['p', 'h'],
+              },
+            },
+          }
+        : {}),
+    };
+    const view = {
+      seq,
+      you: { characterIds: [characterId] },
+      creatures: targets.map((entityId) => ({
+        entityId,
+        name: entityId === 'p' ? 'Ava Marsh' : entityId === 'h' ? 'Hilda Pike' : 'Scout',
+      })),
+    } as unknown as PlayerView;
+    const hp = new Map([
+      ['p', { expended: 0 }],
+      ['h', { expended: seq === 1 ? 5 : 3 }],
+    ]);
+    await act(() => render(h(ExtendedSpells, { view, book, combat, hp }), root));
+  };
+  const inputs = () => [...root.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
+  const begin = () => button('Begin Prayer of Healing');
+  const pick = async (index: number) => act(() => inputs()[index]!.click());
+  await draw(1);
+  expect(root.textContent).toContain('Ava Marsh (you) · Full HP');
+  expect(root.textContent).toContain('Hilda Pike · 5 HP missing');
+  expect(root.textContent).not.toContain('Scout · Full HP');
+  for (let i = 0; i < 5; i++) await pick(i);
+  expect(inputs()[5]!.disabled).toBe(true);
+  expect(root.textContent).toContain('5 of 5 selected · Level 2');
+  await draw(2, [3, 2]);
+  expect(root.textContent).toContain('Hilda Pike · 3 HP missing');
+  expect(root.textContent).toContain('5 of 5 selected · Level 2');
+  await draw(3, [3]);
+  expect(begin().disabled).toBe(true);
+  expect(inputs().some((box) => box.checked)).toBe(false);
+  expect(root.textContent).toContain('choose recipients again');
+  await pick(0);
+  await pick(1);
+  await draw(4, [2, 3], ['p']);
+  expect(root.textContent).not.toContain('Hilda');
+  expect(begin().disabled).toBe(true);
+  await draw(5);
+  expect(inputs().some((box) => box.checked)).toBe(false);
+  expect(sent).toEqual([]);
+  await act(() => {
+    const slot = root.querySelector('select')!;
+    slot.value = '3';
+    slot.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await pick(0);
+  await pick(1);
+  expect(root.textContent).toContain('2 of 5 selected · Level 3');
+  await act(() => begin().click());
+  expect(sent).toEqual([
+    {
+      type: 'BeginCasting',
+      payload: {
+        characterId: 'p',
+        seq: 5,
+        choice: { spellId: 'prayer-of-healing', level: 3, targets: ['p', 'h'] },
+      },
+    },
+  ]);
+  await draw(6, [2, 3], all, true);
+  expect(root.textContent).toContain('Level 3 · Ava Marsh, Hilda Pike');
+  await draw(7);
+  expect(begin().disabled).toBe(true);
+  await pick(0);
+  await draw(8, [2, 3], all, false, 'h');
+  expect(begin().disabled).toBe(true);
+  expect(sent).toHaveLength(1);
+});
+
 it('locks book-only Find Familiar to a ritual for clicks and explicit declarations', async () => {
   const sent: CommandInput[] = [];
   const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });
@@ -4007,6 +4118,9 @@ it('targets an extended cast by name and never starts a cast from questions or u
       },
     ],
   } as unknown as PlayerView;
+  expect(combatOrder('I cast Prayer of Healing on myself and Hilda.', view)?.label).toContain(
+    'Level 2 · Ava Marsh, Hilda Pike',
+  );
   expect(combatOrder('I cast Prayer of Healing on myself and Hilda.', view)?.command).toMatchObject(
     {
       type: 'BeginCasting',

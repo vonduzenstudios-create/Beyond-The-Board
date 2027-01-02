@@ -37,7 +37,18 @@ export function extendedOrder(line: string, view: PlayerView): CombatOrder | und
     return wait(option?.unavailable ?? 'That spell is not prepared.');
   const start = (choice: ExtendedChoice): CombatOrder => ({
     kind: 'combat',
-    label: 'Begin ' + option.name + ' · confirm completion in Spells',
+    label:
+      'Begin ' +
+      option.name +
+      (choice.spellId === 'prayer-of-healing'
+        ? ' · Level ' +
+          choice.level +
+          ' · ' +
+          choice.targets
+            .map((id) => view.creatures.find((c) => c.entityId === id)?.name ?? 'Ally')
+            .join(', ')
+        : '') +
+      ' · confirm completion in Spells',
     command: { type: 'BeginCasting', payload: { characterId, seq: view.seq, choice } },
   });
   const tail = match[2] ?? '';

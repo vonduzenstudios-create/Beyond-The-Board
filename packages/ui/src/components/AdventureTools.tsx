@@ -420,7 +420,13 @@ export function AdventureTools({
             )}
           {tab === 'Spellbook' && combat && <AttackBook combat={combat} close={() => setTab('')} />}
           {tab === 'Spells' && combat && book && (
-            <ExtendedSpells book={book} combat={combat} view={view} key={book.characterId} />
+            <ExtendedSpells
+              book={book}
+              combat={combat}
+              view={view}
+              key={book.characterId}
+              hp={play.partyHp.value}
+            />
           )}
           {(tab === 'Spells' || tab === 'Spellbook') && !!details?.spellcasting.length && (
             <>

@@ -794,6 +794,22 @@ async function exercise(browser, base) {
   // only visible controls are needed to verify the Cleric's spell choices.
   await startAs(/Ava Marsh/, /^Play as Ava/i);
 
+  const prayerToggle = page
+    .getByRole('region', { name: 'Adventure tools' })
+    .getByRole('button', { name: 'Spells', exact: true });
+  await prayerToggle.click();
+  const extended = page.getByRole('region', { name: 'Extended casting' });
+  await extended.locator('summary').filter({ hasText: 'Prayer of Healing' }).click();
+  const selfPrayer = extended.getByRole('checkbox', { name: /Ava Marsh .*Full HP/ });
+  const startPrayer = extended.getByRole('button', { name: 'Begin Prayer of Healing' });
+  assert.equal(await startPrayer.isDisabled(), true);
+  await selfPrayer.check();
+  await extended.getByText('1 of 5 selected · Level 2', { exact: true }).waitFor();
+  assert.equal(await startPrayer.isEnabled(), true);
+  await selfPrayer.uncheck();
+  assert.equal(await startPrayer.isDisabled(), true);
+  await prayerToggle.click();
+
   await restToggle.click();
   await begin.click();
   await rest.locator('summary').filter({ hasText: 'Prepare spells' }).click();
@@ -978,6 +994,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
+    'Prayer of Healing recipients and level,',
     'Active turn in Party,',
     'Manual initiative dice and kept face,',
     'Seated table height choices and default restoration,',

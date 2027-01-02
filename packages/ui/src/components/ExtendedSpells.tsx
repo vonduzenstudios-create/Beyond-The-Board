@@ -4,24 +4,117 @@ import {
   type ExtendedChoice,
   type PlayerView,
 } from '@btb/protocol';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { CombatModel } from '../view-models/combat';
+
+type PartyHealth = ReadonlyMap<string, { readonly expended: number }>;
+
+function PrayerChoices({
+  spell,
+  characterId,
+  name,
+  hp,
+  start,
+}: {
+  spell: ExtendedBook['spells'][number];
+  characterId: string;
+  name: (id: string) => string;
+  hp: PartyHealth | undefined;
+  start: (choice: ExtendedChoice) => void;
+}) {
+  // Pin the displayed slot when the first recipient is picked. A book
+  // update must never silently submit a smaller party or a different slot.
+  // Undefined is a fresh draft. Null keeps the warning until a new choice.
+  const [choice, choose] = useState<{ level: number; targets: string[] } | null | undefined>(
+    undefined,
+  );
+  const changed =
+    !!choice &&
+    (!spell.slots.includes(choice.level) ||
+      choice.targets.some((id) => !spell.targets?.includes(id)));
+  useEffect(() => {
+    if (changed) choose(null);
+  }, [changed]);
+  const selected = !changed && choice ? choice.targets : [];
+  const level = !changed && choice ? choice.level : (spell.slots[0] ?? 2);
+  return (
+    <>
+      <p>
+        Up to five allies who stay within 30 ft gain Short Rest recovery and {level}d8 healing. Once
+        per recipient until a Long Rest.
+      </p>
+      {(choice === null || changed) && (
+        <p role="alert">
+          A recipient or slot became unavailable. Check the level and choose recipients again.
+        </p>
+      )}
+      <label>
+        Spell slot{' '}
+        <select
+          value={level}
+          onChange={(e) => choose({ level: Number(e.currentTarget.value), targets: selected })}
+        >
+          {spell.slots.map((l) => (
+            <option key={l} value={l}>
+              Level {l}
+            </option>
+          ))}
+        </select>
+      </label>
+      {spell.targets?.map((id) => {
+        const missing = hp?.get(id)?.expended;
+        const checked = selected.includes(id);
+        return (
+          <label key={id}>
+            <input
+              type="checkbox"
+              checked={checked}
+              disabled={selected.length >= 5 && !checked}
+              onChange={(e) =>
+                choose({
+                  level,
+                  targets: e.currentTarget.checked
+                    ? [...selected, id]
+                    : selected.filter((t) => t !== id),
+                })
+              }
+            />{' '}
+            {name(id)}
+            {id === characterId ? ' (you)' : ''}
+            {missing !== undefined && (missing ? ' · ' + missing + ' HP missing' : ' · Full HP')}
+          </label>
+        );
+      })}
+      <p role="status">
+        {selected.length} of 5 selected · Level {level}
+      </p>
+      <button
+        type="button"
+        class="chip"
+        disabled={!selected.length || !spell.slots.includes(level)}
+        onClick={() => start({ spellId: 'prayer-of-healing', targets: selected, level })}
+      >
+        Begin Prayer of Healing
+      </button>
+    </>
+  );
+}
 
 export function ExtendedSpells({
   book,
   view,
   combat,
+  hp,
 }: {
   book: ExtendedBook;
   view: PlayerView;
   combat: CombatModel;
+  hp?: PartyHealth;
 }) {
   const { pending, characterId } = book;
   const [acquired, record] = useState(false);
-  const [targets, select] = useState<string[]>([]);
   const [repair, describe] = useState('');
   const [inches, size] = useState('1');
-  const [slot, setSlot] = useState(0);
   const [ritual, setRitual] = useState(true);
   const [form, setForm] = useState('owl');
   const [spirit, setSpirit] = useState('fey');
@@ -77,8 +170,6 @@ export function ExtendedSpells({
             here. Costs apply on completion.
           </p>
           {book.spells.map((s) => {
-            const level = s.slots.includes(slot) ? slot : (s.slots[0] ?? 2);
-            const selected = targets.filter((id) => s.targets?.includes(id));
             const summon = FamiliarSchema.parse({ form, spirit });
             const asRitual = !!s.ritualOnly || ritual;
             return (
@@ -114,51 +205,14 @@ export function ExtendedSpells({
                     )}
                   </>
                 ) : s.id === 'prayer-of-healing' ? (
-                  <>
-                    <p>
-                      Up to five allies who stay within 30 ft gain Short Rest recovery and {level}d8
-                      healing. Once per recipient until a Long Rest.
-                    </p>
-                    <label>
-                      Spell slot{' '}
-                      <select
-                        value={level}
-                        onChange={(e) => setSlot(Number(e.currentTarget.value))}
-                      >
-                        {s.slots.map((l) => (
-                          <option value={l}>Level {l}</option>
-                        ))}
-                      </select>
-                    </label>
-                    {s.targets?.map((id) => (
-                      <label key={id}>
-                        <input
-                          type="checkbox"
-                          checked={selected.includes(id)}
-                          disabled={selected.length >= 5 && !selected.includes(id)}
-                          onChange={(e) =>
-                            select(
-                              e.currentTarget.checked
-                                ? [...selected, id]
-                                : selected.filter((t) => t !== id),
-                            )
-                          }
-                        />{' '}
-                        {name(id)}
-                        {id === characterId ? ' (you)' : ''}
-                      </label>
-                    ))}
-                    <button
-                      type="button"
-                      class="chip"
-                      disabled={!selected.length}
-                      onClick={() =>
-                        start({ spellId: 'prayer-of-healing', targets: selected, level })
-                      }
-                    >
-                      Begin Prayer of Healing
-                    </button>
-                  </>
+                  <PrayerChoices
+                    key={characterId}
+                    spell={s}
+                    characterId={characterId}
+                    name={name}
+                    hp={hp}
+                    start={start}
+                  />
                 ) : s.id === 'mending' ? (
                   <>
                     <p>

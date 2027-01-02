@@ -80,6 +80,9 @@ the six additional class builds used in tests remain separate.
 - **Movement markers** (#685). Moving a route into view refreshes
   its camera bounds. Repeating the same path or spell footprint
   leaves the existing marker positions in place.
+- **Prayer of Healing** (#686). Check missing HP, recipient count and
+  spell level. Losing an eligible recipient or the chosen slot clears
+  the selection before casting.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish
