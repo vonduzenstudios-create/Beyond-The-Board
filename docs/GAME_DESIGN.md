@@ -288,6 +288,10 @@ your action. You can also type **I escape the grapple with Athletics**
 or **I escape the grapple with Acrobatics**. Check the roll before
 pressing **Act**.
 
+If you’re holding someone, choose **Release** or type “I release the grapple.”
+Letting go costs no action and frees your hand. If another creature
+is holding you, you still need to escape its grapple separately.
+
 **Long range** means the nearest clear shot with this weapon is beyond
 normal range. You can still attack. This adds a source of Disadvantage
 which Advantage can cancel. Cover affects Armor Class separately.
@@ -370,7 +374,9 @@ When you concentrate on a spell, initiative shows its name and how
 many rounds it can still last, counting this turn. The Spellbook warns
 you before a different spell replaces it. Damage or an early end to
 combat can cut the duration short. Choose **End Concentration** on
-your turn to stop the effect yourself.
+your turn to stop the effect yourself. Or type “I end concentration.”
+Check the spell and remaining rounds before pressing **Act**. You
+can end concentration even after spending your action and Bonus Action.
 
 In combat, Ava can cast **Shield of Faith** on a party member within
 60 feet, including herself. It costs a Bonus Action and one spell slot.

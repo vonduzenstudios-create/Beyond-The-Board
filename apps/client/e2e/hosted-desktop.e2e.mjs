@@ -1344,6 +1344,12 @@ async function exercise(browser, base) {
     await partyToggle.click();
   };
   await checkArmor(armor + 2);
+  await declaration.fill('I drop concentration.');
+  assert.match(
+    await actionSummary.innerText(),
+    /End Concentration · Shield of Faith · up to 100 rounds left · No action cost/,
+  );
+  assert.ok(await page.locator('.play__send button[type="submit"]').isEnabled());
   await checkWard();
   assert.match(await actionSummary.innerText(), /Replaces Shield of Faith/);
   await declaration.fill(wardDraft + ' at level 2');
@@ -1361,6 +1367,13 @@ async function exercise(browser, base) {
   assert.doesNotMatch(await actionSummary.innerText(), /Replaces/);
   await declaration.fill('');
   await checkArmor(armor);
+  await declaration.fill('I end concentration.');
+  assert.match(await actionSummary.innerText(), /You are not concentrating/);
+  assert.ok(await page.locator('.play__send button[type="submit"]').isDisabled());
+  await declaration.fill('I release the grapple.');
+  assert.match(await actionSummary.innerText(), /You are not grappling a creature/);
+  assert.ok(await page.locator('.play__send button[type="submit"]').isDisabled());
+  await declaration.fill('');
   // Keep the same encounter and use only player controls. Wait for a
   // fresh turn before casting and another before comparing attack dice.
   await applyToFoes('Ava', 'paralyzed');
@@ -1755,6 +1768,7 @@ async function exercise(browser, base) {
     'Second Wind matches Nora’s missing HP, Action Surge grants an action after Dodge,',
     'Bane Charisma save in Dice history matches d20, modifier and DC 13 summary,',
     'Ready weapon and counter trigger in initiative and Party. Cancelling leaves the action spent,',
+    'Shield of Faith release preview and unavailable concentration and grapple shortcuts,',
     'Typed Hide matches the button, recorded Stealth modifier and DC 15. Spent or unavailable choices stay disabled,',
     'Public dice playback starts off and explains shared recovery rolls,',
     'Death save DC, die, modifier and natural outcomes before rolling,',

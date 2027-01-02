@@ -845,6 +845,28 @@ function specialOrder(
   if (turn?.rage?.action === 'extend-rage' && line === 'extend rage') return send('extend-rage');
   if (turn?.yours && !fight.roll && Object.hasOwn(simpleActions, line)) {
     const action = simpleActions[line];
+    if (action === 'drop-concentration' || action === 'release') {
+      if (view.attention) return wait('Finish the pending ruling first.');
+      if (turn.paralyzed) return wait('Paralyzed. You can only end your turn.');
+      if (action === 'drop-concentration') {
+        if (!turn.concentration) return wait('You are not concentrating.');
+        return {
+          ...send(action),
+          label: 'End Concentration · ' + concentrationText(turn) + ' · No action cost',
+        };
+      }
+      if (!turn.grappling)
+        return wait(
+          turn.canEscape
+            ? 'You are held. Escaping a grapple takes an action.'
+            : 'You are not grappling a creature.',
+        );
+      return {
+        ...send(action),
+        label:
+          'Release your grapple · No action cost' + (turn.canEscape ? ' · You are still held' : ''),
+      };
+    }
     if (action === 'cancel-ready') {
       if (view.attention) return wait('Finish the pending ruling first.');
       if (!turn.ready) return wait('No attack is readied.');

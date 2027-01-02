@@ -4738,6 +4738,94 @@ it('shows one replacement warning for a typed group or a legal choice and none f
   expect(sent).toEqual([]);
 });
 
+it('updates the typed spell and grapple release from the acting seat without spending an action (#772)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    Object.assign(f.turn!, {
+      actionUsed: true,
+      bonusUsed: true,
+      concentration: 'paralyzed',
+      concentrationDetail: { name: 'Hold Person', rounds: 1 },
+      grappling: true,
+      canEscape: true,
+    });
+  }, ui);
+  const base = ui.view.value!;
+  const fight = base.encounter!;
+  const summary = () => root.querySelector('.play__intent summary')?.textContent;
+  expect(button('End Concentration').title).toBe(
+    'End Hold Person · up to 1 round left · No action cost',
+  );
+  await draft('I end concentration.');
+  expect(summary()).toBe(
+    'Action · End Concentration · Hold Person · up to 1 round left · No action cost',
+  );
+  await act(() => button('Act').click());
+  await draft('I release the grapple.');
+  expect(summary()).toContain('Release your grapple · No action cost · You are still held');
+  await act(() => button('Act').click());
+  expect(sent).toEqual(
+    ['drop-concentration', 'release'].map((action) => ({
+      type: 'CombatAction',
+      payload: { action, characterId: 'c0', turnId: 45 },
+    })),
+  );
+  await draft('Drop concentration');
+  await act(() => {
+    ui.view.value = {
+      ...base,
+      seq: 2,
+      encounter: {
+        ...fight,
+        turn: {
+          ...fight.turn!,
+          concentrationDetail: { name: 'Bless', rounds: 8 },
+          concentration: 'bless',
+        },
+      },
+    };
+  });
+  expect(summary()).toContain('Bless · up to 8 rounds left');
+  await act(() => {
+    ui.view.value = {
+      ...base,
+      seq: 3,
+      encounter: {
+        ...fight,
+        turn: {
+          creatureId: 'c0',
+          turnId: 45,
+          actionUsed: true,
+          yours: true,
+          movementLeftFeet: 0,
+          canEscape: true,
+        },
+      },
+    };
+  });
+  expect(summary()).toContain('You are not concentrating.');
+  expect(button('Act').disabled).toBe(true);
+  await draft('Release grapple');
+  expect(summary()).toContain('You are held. Escaping a grapple takes an action.');
+  expect(button('Act').disabled).toBe(true);
+  expect(sent).toHaveLength(2);
+  for (const text of ['Drop concentration', 'Release grapple']) {
+    for (const blocked of [
+      { ...base, attention: {} as NonNullable<typeof base.attention> },
+      { ...base, encounter: { ...fight, roll: {} as NonNullable<typeof fight.roll> } },
+      { ...base, encounter: { ...fight, turn: { ...fight.turn!, yours: false } } },
+      { ...base, encounter: { ...fight, turn: { ...fight.turn!, paralyzed: true } } },
+    ]) {
+      const order = combatOrder(text, blocked);
+      expect(order?.kind).toBe('combat');
+      expect(order?.command).toBeUndefined();
+    }
+    expect(combatOrder(text + '?', base)).toBeUndefined();
+    expect(combatOrder(text + ' when I move', base)).toBeUndefined();
+    expect(combatOrder(text, { ...base, encounter: null })).toBeUndefined();
+  }
+});
+
 it.each([1, 9])(
   'shows the caster which spell would end with %i round(s) left (#574)',
   async (rounds) => {
