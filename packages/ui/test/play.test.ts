@@ -680,6 +680,24 @@ describe('the play view-model', () => {
     expect(suggestIntent('I press the button.', v, 'warden').intentType).toBe('interact');
   });
 
+  it('restores a conversation after editing an Inventory draft without sending it (#784)', () => {
+    const { model, sent } = setup(view());
+    model.draft.value = 'I ask Old Tobin about the crypt.';
+    model.declare();
+    expect(model.prepareAction('I ready my bow.')).toBe(true);
+    model.chosenTargets.value = [];
+    model.draft.value = 'Why are you afraid of it?';
+    expect(model.intentType.value).toBe('interact');
+    expect(model.targetIds.value).toEqual([]);
+    model.resetChoices();
+    expect(model.draft.value).toBe('Why are you afraid of it?');
+    expect(model.intentType.value).toBe('talk');
+    expect(model.targetIds.value).toEqual(['warden']);
+    expect(model.chosenRoute.value).toBeNull();
+    expect(model.chosenTargets.value).toBeNull();
+    expect(sent).toHaveLength(1);
+  });
+
   it('remembers who the player last spoke to', () => {
     const { model, sent } = setup(view());
     model.draft.value = 'I ask Old Tobin about the crypt.';

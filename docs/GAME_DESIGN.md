@@ -683,6 +683,17 @@ speech service. Switching to stored voices stops current playback.
 you can still read the text and hear available recordings. **Preview**
 becomes available when an eligible voice appears.
 
+## Editing an action
+
+Open **Action** below your draft to choose a different kind of action.
+You can also pick targets. Those choices stay in place as you edit.
+Choose **Restore suggested action and targets** to use your current
+words again. Your text stays in the box for review.
+
+Enter sends and Shift+Enter adds a line. While you’re composing a
+character with an input method, Enter confirms that character.
+Press Enter again when you’re ready to send.
+
 ## Dictating a draft
 
 Choose **Dictate** beside the action box. Your browser may send audio

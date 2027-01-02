@@ -45,7 +45,7 @@ import {
   type RawDie,
   type RollMethod,
 } from '@btb/rules';
-import { computed, signal, type ReadonlySignal, type Signal } from '@preact/signals-core';
+import { batch, computed, signal, type ReadonlySignal, type Signal } from '@preact/signals-core';
 import { ownTemplateId } from './adventure';
 import {
   combatLogText,
@@ -1252,6 +1252,8 @@ export interface PlayModel {
   clearFocus(): void;
   readonly travel: (id: string) => void;
   readonly prepareAction: (text: string, target?: string) => boolean;
+  /** Return to live suggestions without changing the player's words or conversation. */
+  readonly resetChoices: () => void;
   readonly draft: Signal<string>;
   /** Null: follow the suggestion. */
   readonly chosenIntent: Signal<IntentType | null>;
@@ -1697,8 +1699,17 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     return Boolean(current?.you.isHost && current.attention?.phase === 'presenting');
   });
 
+  function resetChoices() {
+    batch(() => {
+      chosenIntent.value = null;
+      chosenRoute.value = null;
+      chosenTargets.value = null;
+    });
+  }
+
   const model: PlayModel = {
     draft,
+    resetChoices,
     chosenIntent,
     chosenTargets,
     suggestion,
@@ -1925,9 +1936,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
           });
         }
         draft.value = '';
-        chosenIntent.value = null;
-        chosenTargets.value = null;
-        chosenRoute.value = null;
+        resetChoices();
         return;
       }
       deps.submit({
@@ -1945,9 +1954,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       // Speaking to someone sets the conversation; an action aimed at no one suspends it.
       partner.value = spokenTo;
       draft.value = '';
-      chosenIntent.value = null;
-      chosenTargets.value = null;
-      chosenRoute.value = null;
+      resetChoices();
     },
     answer() {
       const question = clarification.value;
@@ -2024,9 +2031,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       setTacticalMind(false);
       draft.value = '';
       partner.value = undefined;
-      chosenIntent.value = null;
-      chosenRoute.value = null;
-      chosenTargets.value = null;
+      resetChoices();
       manualValues.value = [];
     },
     receive(events) {

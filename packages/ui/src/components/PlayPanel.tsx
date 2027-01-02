@@ -414,12 +414,17 @@ function ActionEntry({
   readonly fighting: boolean;
 }) {
   const question = play.clarification.value;
+  const field = useRef<HTMLTextAreaElement>(null);
+  const hasChoices =
+    play.chosenRoute.value !== null ||
+    play.chosenIntent.value !== null ||
+    play.chosenTargets.value !== null;
   const blocked = question ? null : play.blocked.value;
   const send = (): void => (question ? play.answer() : play.declare());
   const onKey = (event: KeyboardEvent): void => {
-    if (event.key === 'Enter' && !event.shiftKey) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
-      send();
+      if (!event.repeat) send();
     }
   };
   const chosen = new Set(play.targetIds.value);
@@ -444,6 +449,7 @@ function ActionEntry({
         {question ? 'Your answer' : 'What do you do?'}
       </label>
       <textarea
+        ref={field}
         id="play-text"
         class="play__text"
         rows={2}
@@ -476,6 +482,19 @@ function ActionEntry({
                     : 'Move'}
             </summary>
             <div class="play__chips" role="group" aria-label="Kind of action">
+              {hasChoices && (
+                <button
+                  type="button"
+                  class="chip chip--engine"
+                  disabled={blocked !== null}
+                  onClick={() => {
+                    play.resetChoices();
+                    field.current?.focus();
+                  }}
+                >
+                  Restore suggested action and targets
+                </button>
+              )}
               <button
                 type="button"
                 class="chip chip--engine"

@@ -1103,6 +1103,24 @@ async function exercise(browser, base) {
   await surge.waitFor();
   await declaration.fill('I use Action Surge.');
   assert.equal(await actionSummary.textContent(), 'Action · ' + (await surge.textContent()));
+  await actionSummary.click();
+  await page.getByRole('button', { name: 'Go there', exact: true }).click();
+  assert.equal(await actionSummary.textContent(), 'Action · Move');
+  const restore = page.getByRole('button', {
+    name: 'Restore suggested action and targets',
+    exact: true,
+  });
+  await restore.focus();
+  await page.keyboard.press('Enter');
+  await restore.waitFor({ state: 'detached' });
+  assert.ok(await declaration.evaluate((el) => el === el.ownerDocument.activeElement));
+  assert.equal(await declaration.inputValue(), 'I use Action Surge.');
+  assert.equal(await actionSummary.textContent(), 'Action · ' + (await surge.textContent()));
+  await actionSummary.click();
+  await declaration.focus();
+  await declaration.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+  assert.equal(await declaration.inputValue(), 'I use Action Surge.');
+  assert.ok(await surge.isVisible());
   await submitAction.click();
   await page
     .locator('.combat--active .combat__status')
@@ -1803,6 +1821,7 @@ async function exercise(browser, base) {
     'Journal keyboard focus after clearing searches and filters,',
     'First aid death save matches its d20 and total in Dice history,',
     'Steady Aim unavailable for Nora after moving,',
+    'Restore suggestions preserves the draft and editing focus, composing Enter leaves Action Surge available,',
     'Second Wind matches Nora’s missing HP, Action Surge grants an action after Dodge,',
     'Bane Charisma save in Dice history matches d20, modifier and DC 13 summary,',
     'Ready weapon and counter trigger in initiative and Party. Cancelling leaves the action spent,',
