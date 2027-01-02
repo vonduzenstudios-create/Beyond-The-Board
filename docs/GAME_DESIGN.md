@@ -357,6 +357,11 @@ names and initiative slots. A creature can leave while the Spellbook
 is open. If a pick says **Target unavailable**, use **Undo** to remove
 the most recent pick until the list is valid again.
 
+Opening a combat spell keeps its displayed slot level while you choose
+targets. If the slot disappears, choose an available level before
+continuing. Changing the level clears group selections, including
+individual dart and ray assignments.
+
 When a foe fails the save against **Command Approach**, it moves
 toward you on its turn. **Command Flee** sends it as far from you as
 it can get with up to twice its movement. It stays in the fight. Neither
@@ -734,6 +739,7 @@ The same page reloads for Ava. She prepares Shield of Faith, Bane and
 Protection from Poison at a Long Rest, descends and starts combat.
 The browser checks the Sacred Flame preview against a restrained foe,
 checks the name and slot of a Bane recipient and undoes the selection.
+It changes the Bane slot and checks that Ava must select the target again.
 It casts Shield of Faith and compares Armor Class in initiative and Party before and after
 ending concentration. A third game prepares Burning Hands for Eli.
 The browser applies paralysis to visible foes and compares the warning
