@@ -31,6 +31,7 @@ import {
   Scene,
   SRGBColorSpace,
   Vector3,
+  type Camera,
   type WebGLRenderer,
 } from 'three';
 import type { DisplayDice, ThrowAnimation } from '../app/glass-roll';
@@ -305,6 +306,27 @@ function readout(plan: ReturnType<typeof planThrow>) {
   return strip;
 }
 
+/** A second pass in the same frame. Keep the main scene's color and counters.
+ * Only a tabletop throw needs fresh depth above the glass. */
+export function renderDicePass(
+  renderer: WebGLRenderer,
+  overlay: Scene,
+  camera: Camera,
+  onGlass: boolean,
+) {
+  const { autoClear, info } = renderer;
+  const { autoReset } = info;
+  try {
+    renderer.autoClear = false;
+    info.autoReset = false;
+    if (onGlass) renderer.clearDepth();
+    renderer.render(overlay, camera);
+  } finally {
+    info.autoReset = autoReset;
+    renderer.autoClear = autoClear;
+  }
+}
+
 /** The hall renders above the portal. First person keeps the scene's depth buffer. */
 export async function prepareThrow(
   result: DisplayDice,
@@ -412,14 +434,7 @@ export async function prepareThrow(
           ring.position.set(x, 0.0002, z);
         }
       }
-      const autoClear = renderer.autoClear;
-      try {
-        renderer.autoClear = false;
-        if (!walk) renderer.clearDepth();
-        renderer.render(overlay, camera);
-      } finally {
-        renderer.autoClear = autoClear;
-      }
+      renderDicePass(renderer, overlay, camera, !walk);
       time += dt;
       return time < duration + 2.5;
     },

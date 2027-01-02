@@ -1,4 +1,6 @@
 import { METERS_PER_CELL as CELL } from '@btb/core';
+import { PerfMonitor } from '@btb/rendering';
+import { PerspectiveCamera, Scene, type WebGLRenderer } from 'three';
 import { MINIATURE_SCALE } from '../src/dice/floor';
 import { cosmeticRandom, initPhysics, resultFace, visualOrientation } from '@btb/dice';
 import type { CombatDice, GameEvent, PlayerView } from '@btb/protocol';
@@ -10,6 +12,7 @@ import {
   planInFrames,
   planThrowSteps,
   readoutGrid,
+  renderDicePass,
 } from '../src/dice/throw';
 
 const roll: CombatDice = {
@@ -28,6 +31,69 @@ const event = (type: GameEvent['type'], dice = roll, causedBy = 'ours') =>
 const update = (...events: GameEvent[]) => ({ snapshot: false, events });
 const sync = { snapshot: true, events: [] };
 const animation = () => ({ draw: vi.fn(() => true), dispose: vi.fn() });
+
+it.each([true, false])(
+  'includes the final dice pass in just its own frame, glass %s (#691)',
+  (onGlass) => {
+    const main = new Scene(),
+      overlay = new Scene(),
+      camera = new PerspectiveCamera();
+    const counters = { calls: 0, triangles: 0 };
+    const depth = vi.fn();
+    const renderer = {
+      xr: { isPresenting: false },
+      autoClear: true,
+      clearDepth: depth,
+      info: { autoReset: true, render: counters, memory: { geometries: 3, textures: 1 } },
+      render(scene: Scene) {
+        if (this.info.autoReset) {
+          counters.calls = 0;
+          counters.triangles = 0;
+        }
+        expect(this.autoClear).toBe(scene === main);
+        counters.calls += scene === main ? 4 : 2;
+        counters.triangles += scene === main ? 140 : 60;
+      },
+    };
+    const webgl = renderer as unknown as WebGLRenderer;
+    const perf = new PerfMonitor(10);
+    const draw = (t: number, dice: boolean) => {
+      perf.beginFrame(t);
+      webgl.render(main, camera);
+      if (dice) renderDicePass(webgl, overlay, camera, onGlass);
+      perf.endFrame(t + 2, webgl);
+      expect(renderer.autoClear).toBe(true);
+      expect(renderer.info.autoReset).toBe(true);
+    };
+    draw(0, false);
+    draw(10, true);
+    expect(perf.snapshot).toMatchObject({ drawCalls: 6, triangles: 200 });
+    draw(20, true);
+    expect(perf.snapshot).toMatchObject({ drawCalls: 6, triangles: 200 });
+    expect(depth).toHaveBeenCalledTimes(onGlass ? 2 : 0);
+    draw(30, false);
+    expect(perf.snapshot).toMatchObject({ drawCalls: 4, triangles: 140 });
+  },
+);
+
+it.each([true, false])(
+  'restores caller flags on a failed dice pass, auto reset %s (#691)',
+  (autoReset) => {
+    const renderer = {
+      autoClear: !autoReset,
+      info: { autoReset },
+      clearDepth: vi.fn(),
+      render: () => {
+        throw new Error('Render interrupted');
+      },
+    } as unknown as WebGLRenderer;
+    expect(() => renderDicePass(renderer, new Scene(), new PerspectiveCamera(), true)).toThrow(
+      'Render interrupted',
+    );
+    expect(renderer.info.autoReset).toBe(autoReset);
+    expect(renderer.autoClear).toBe(!autoReset);
+  },
+);
 
 describe('interruptible desktop dice planning (#537)', () => {
   beforeAll(async () => initPhysics());

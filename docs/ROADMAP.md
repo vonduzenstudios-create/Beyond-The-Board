@@ -87,6 +87,8 @@ the six additional class builds used in tests remain separate.
   the selection before casting.
 - **GPU timing** (#690). Desktop Perf shows a separate sample from one
   draw when the browser supports it. Closing Perf stops the timer.
+- **Dice playback** (#691). Perf keeps the main scene in the draw
+  call and triangle totals while the dice are on screen.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

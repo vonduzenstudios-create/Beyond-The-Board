@@ -221,7 +221,17 @@ async function exercise(browser, base) {
   await perfToggle.click();
   await drawLimit.filter({ hasText: /^Display rate$/ }).waitFor();
   const gpuSample = perf.locator('dt:text-is("GPU sample") + dd');
-  await gpuSample.filter({ hasText: /^(Unavailable|Pending|\d+\.\d{2} ms)$/ }).waitFor();
+  const gpuStates = new Set();
+  async function checkDraw() {
+    const reading = await gpuSample.innerText();
+    assert.match(reading, /^(Unavailable|Pending|\d+\.\d{2} ms)$/);
+    gpuStates.add(reading.endsWith(' ms') ? 'available' : reading);
+    for (const name of ['Draw calls', 'Triangles']) {
+      const value = await perf.locator('dt:text-is("' + name + '") + dd').innerText();
+      assert.match(value, /^[1-9][\d,.\s]*$/, 'Expected a populated scene for ' + name);
+    }
+  }
+  await checkDraw();
   await help.click();
   await page
     .getByText('Click Throw on glass or drag the cup', { exact: false })
@@ -262,6 +272,7 @@ async function exercise(browser, base) {
     await fps.selectOption(rate);
     assert.equal(await fps.inputValue(), rate);
     await drawLimit.filter({ hasText: new RegExp('^' + rate + ' FPS$') }).waitFor();
+    await checkDraw();
   }
   const tableHeight = controls.getByRole('combobox', { name: 'Table height' });
   assert.equal(await tableHeight.inputValue(), '0');
@@ -308,6 +319,7 @@ async function exercise(browser, base) {
       .waitFor({ state: 'visible' });
     assert.deepEqual(await canvas.boundingBox(), viewport);
     await pixels.filter({ hasText: new RegExp('^' + w + ' × ' + h + '$') }).waitFor();
+    await checkDraw();
   }
   const pace = page.getByRole('combobox', { name: 'First-person walking speed' });
   assert.equal(await pace.inputValue(), '100');
@@ -336,8 +348,7 @@ async function exercise(browser, base) {
   await closeHelp.click();
   assert.ok(await help.evaluate((el) => el === el.ownerDocument.activeElement));
   await pace.waitFor({ state: 'hidden' });
-  const gpuReading = await gpuSample.innerText();
-  assert.match(gpuReading, /^(Unavailable|Pending|\d+\.\d{2} ms)$/);
+  await checkDraw();
   await perfToggle.click();
   await perf.waitFor({ state: 'detached' });
   await help.click();
@@ -1005,7 +1016,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
-    'Desktop GPU sample ' + (gpuReading.endsWith(' ms') ? 'available' : gpuReading) + ',',
+    'Desktop GPU sample ' + [...gpuStates].join('/') + ', scene calls and triangles,',
     'Prayer of Healing recipients and level,',
     'Table height after reentry,',
     'Active turn in Party,',
