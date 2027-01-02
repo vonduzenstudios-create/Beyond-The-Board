@@ -901,6 +901,23 @@ async function exercise(browser, base) {
     await page.mouse.up();
   }
   await throwButton.waitFor({ state: 'visible' });
+  // The landing depends on the direction the character is facing. The
+  // instant roll must stay available either way. Do not roll by switching.
+  await throwButton.focus();
+  await page.keyboard.press('f');
+  await walking.waitFor({ state: 'visible' });
+  const floorOption = roll.getByRole('button', { name: 'Throw on floor', exact: true });
+  const floorHint = roll.locator('.roll__landing');
+  await throwButton.waitFor({ state: 'hidden' });
+  const surfaceText = await floorOption.or(floorHint).first().innerText();
+  const floorOffered = surfaceText === 'Throw on floor';
+  if (!floorOffered)
+    assert.equal(surfaceText, 'Face clear floor to throw here, or press F to return to the table.');
+  assert.ok(await roll.locator('.roll__button').isEnabled());
+  await page.keyboard.press('f');
+  await walking.waitFor({ state: 'hidden' });
+  await throwButton.waitFor();
+  assert.equal(await floorHint.count(), 0);
   const nextMethod = roll.getByRole('combobox', { name: 'Start new rolls with', exact: true });
   const manualMethod = roll.getByRole('radio', { name: 'Enter my own dice', exact: true });
   assert.equal(await nextMethod.inputValue(), 'virtual');
@@ -1828,6 +1845,9 @@ async function exercise(browser, base) {
     'Invalid Set B die identified before Set A and corrected before submitting,',
     'Manual initiative dice and Savage Attacker critical hit with set B kept,',
     'Seated table height choices and default restoration,',
+    'Pending initiative in first person with ' +
+      (floorOffered ? 'floor throw available' : 'clear floor guidance') +
+      ' and back to glass,',
     'Partial initiative entry survives a roll method switch on the same request,',
     'Dice preference persists across openings and changes only the next request,',
     'Combat step costs on ordinary and difficult ground,',

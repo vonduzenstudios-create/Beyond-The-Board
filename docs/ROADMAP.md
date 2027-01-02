@@ -160,6 +160,12 @@ the six additional class builds used in tests remain separate.
 - **Portal materials** (#783). Imported floors get their portal
   materials once, even when hidden on arrival. Board pieces and
   overlays still pick up new materials on every update.
+- **Physical dice** (#791, #794, #796). Each pending roll keeps its own
+  entries. Choose a default for future rolls and check invalid faces by
+  weapon set, die number and range.
+- **Desktop throws** (#798, #800). An unrelated view update leaves the
+  cup in hand. The prompt explains when to look for clear floor, switch
+  to the tabletop or choose instant or manual entry.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

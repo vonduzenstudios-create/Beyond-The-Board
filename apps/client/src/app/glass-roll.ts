@@ -1,7 +1,7 @@
 import type { PerspectiveCamera } from 'three';
 import { recoveryRoll, type CombatDice, type GameEvent, type PlayerView } from '@btb/protocol';
 import type { GestureSample } from '@btb/dice';
-import type { DieSides } from '@btb/rules';
+import { fitsGlass } from '../dice/surfaces';
 import type { ViewUpdate } from '../net/game-client';
 
 /** Transient desktop measurements for one throw. Never keep the faces or actor. */
@@ -21,15 +21,6 @@ export interface ThrowAnimation {
   readonly valid?: () => boolean;
   draw(dt: number): boolean;
   dispose(): void;
-}
-
-export function physicalDice(slots: readonly DieSides[]): number {
-  return slots.reduce((count, sides) => count + (sides === 100 ? 2 : 1), 0);
-}
-
-/** Keep a group together. Larger pools still have both normal ways to roll. */
-export function fitsGlass(slots: readonly DieSides[]): boolean {
-  return slots.length > 0 && physicalDice(slots) <= 8;
 }
 
 export type DisplayDice = CombatDice & { readonly mindIndex?: number };

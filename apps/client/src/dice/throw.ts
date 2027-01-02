@@ -1,4 +1,5 @@
 import { MINIATURE_SCALE, type ThrowFloor } from './floor';
+import { FLOOR_LIMIT, GLASS_LIMIT } from './surfaces';
 import {
   DEFAULT_TABLE,
   DEFAULT_GESTURE,
@@ -92,7 +93,8 @@ export function* planThrowSteps(
       { shape: createD10({ zero: 0 }), target: units },
     ];
   });
-  if (requests.length > (floor ? 4 : 8)) throw new Error('Dice group too large for this surface');
+  if (requests.length > (floor ? FLOOR_LIMIT : GLASS_LIMIT))
+    throw new Error('Dice group too large for this surface');
   // Human dice keep their dimensions. Move the containment walls inward to
   // the safe patch in the map rather than shrinking the dice to fit the room.
   const size = floor ? floor.side / MINIATURE_SCALE : 0;

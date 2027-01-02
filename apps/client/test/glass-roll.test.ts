@@ -2,16 +2,11 @@ import { METERS_PER_CELL as CELL } from '@btb/core';
 import { PerfMonitor } from '@btb/rendering';
 import { PerspectiveCamera, Scene, type WebGLRenderer } from 'three';
 import { MINIATURE_SCALE } from '../src/dice/floor';
+import { fitsGlass, physicalDice, throwOffer } from '../src/dice/surfaces';
 import { cosmeticRandom, initPhysics, resultFace, visualOrientation } from '@btb/dice';
 import type { CombatDice, GameEvent, PlayerView } from '@btb/protocol';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  diceWorkSample,
-  GlassRoll,
-  fitsGlass,
-  physicalDice,
-  type DisplayDice,
-} from '../src/app/glass-roll';
+import { diceWorkSample, GlassRoll, type DisplayDice } from '../src/app/glass-roll';
 import {
   planThrow,
   cupRelease,
@@ -605,6 +600,35 @@ describe('optional shared playback at the table', () => {
     expect(prepare).toHaveBeenCalledExactlyOnceWith(roll, expect.any(AbortSignal), undefined);
   });
 });
+it('offers an accurate alternative without inspecting or naming floor obstacles (#800)', () => {
+  const pair = [20, 20, 100] as const;
+  expect(throwOffer([], true, true, 0)).toEqual({ available: false });
+  expect(throwOffer(pair, false, true, 0)).toEqual({ available: false });
+  expect(throwOffer(pair, true, false, 0)).toEqual({ available: true });
+  expect(throwOffer(pair, true, true, 4)).toEqual({ available: true });
+  for (const clear of [0, 3]) {
+    expect(throwOffer(pair, true, true, clear)).toEqual({
+      available: false,
+      hint: 'Face clear floor to throw here, or press F to return to the table.',
+    });
+  }
+  const bonus = [...pair, 10] as const;
+  expect(throwOffer(bonus, true, true, 5)).toEqual({
+    available: false,
+    hint: 'This roll needs 5 dice. The floor fits 4. Press F to throw on the table.',
+  });
+  expect(throwOffer(bonus, true, false, 0).available).toBe(true);
+  const eight = [100, 100, 100, 100] as const;
+  expect(throwOffer(eight, true, false, 0).available).toBe(true);
+  for (const floor of [true, false]) {
+    expect(throwOffer([...eight, 6], true, floor, 0)).toEqual({
+      available: false,
+      hint: 'This roll needs 9 dice. The table fits 8. Roll instantly or enter your own dice.',
+    });
+    expect(throwOffer([...eight, 6], false, floor, 0)).toEqual({ available: false });
+  }
+});
+
 describe('the visible tabletop faces', () => {
   beforeAll(async () => initPhysics());
   it('fits up to eight physical dice and never truncates a percentile pair', () => {

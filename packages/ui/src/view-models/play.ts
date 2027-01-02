@@ -84,6 +84,7 @@ export interface PlayDeps {
   readonly glass?: {
     readonly onFloor?: () => boolean;
     available(slots: readonly DieSides[]): boolean;
+    hint?(slots: readonly DieSides[]): string | undefined;
     readonly submit: (command: CommandInput, motion?: CupMotion) => void;
   };
   /** Where the player's own roll method preference is kept between sessions. */
@@ -1349,6 +1350,7 @@ export interface PlayModel {
   readonly answer: () => void;
   readonly rollVirtual: () => void;
   readonly rollOnFloor: ReadonlySignal<boolean>;
+  readonly throwHint: ReadonlySignal<string | undefined>;
   readonly rollOnGlass: ReadonlySignal<((motion?: CupMotion) => void) | null>;
   readonly submitManual: () => void;
   readonly setDefaultMethod: (method: RollMethod) => void;
@@ -2072,6 +2074,11 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     },
     rollVirtual: () => virtualRoll(deps.submit),
     rollOnFloor: computed(() => deps.glass?.onFloor?.() ?? false),
+    throwHint: computed(() => {
+      const slots = throwSlots.value;
+      if (!slots || entry.value.method.value !== 'virtual' || model.rollOnGlass.value) return;
+      return deps.glass?.hint?.(slots);
+    }),
     rollOnGlass: computed(() => {
       const glass = deps.glass;
       const pending = entry.value;
