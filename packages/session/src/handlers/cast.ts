@@ -15,7 +15,7 @@ import {
   skillName,
 } from '@btb/rules';
 import { creatureFootprint } from '../knowledge';
-import { activity, combatSpeed, save, innateSorcery } from '../combat-tools';
+import { activity, combatSpeed, save, spellSaveDc } from '../combat-tools';
 import { attackRollRequest, moveEvent, rollDeadline } from '../combat';
 import { spellChoices, weaponPosition } from '../combat-choices';
 import { spellAttack, healingModifiers, type Prepared } from '../combat-magic';
@@ -29,7 +29,6 @@ export function cast(
   prepared: Prepared,
 ) {
   const { state, world, at } = context;
-  const { numbers } = prepared;
   const option = spellChoices(world, state, actor, prepared.option);
   const { id, bonus, repeat, source } = option;
   const creatureId = actor.entityId,
@@ -83,7 +82,7 @@ export function cast(
         },
       }),
     );
-  const dc = numbers.saveDc.total + (innateSorcery(state, creatureId, source) ? 1 : 0);
+  const dc = spellSaveDc(state, creatureId, prepared);
   if (option.kind === 'teleport') {
     const to = option.destinations?.find(
       (c) => c.col === p.destination?.col && c.row === p.destination.row,

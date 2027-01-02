@@ -16,6 +16,25 @@ export function areaSaveAbility(id: string | undefined): 'dexterity' | 'constitu
   }
 }
 
+/** SRD 5.2.1, individual spell entries. These spells call for an
+ * initial save. Sanctuary can trigger later when a creature attacks. */
+export function initialSpellSaveAbility(id: string) {
+  switch (id) {
+    case 'bane':
+      return 'charisma' as const;
+    case 'command':
+    case 'hold-person':
+      return 'wisdom' as const;
+    case 'inflict-wounds':
+    case 'blindness-deafness':
+      return 'constitution' as const;
+    case 'sacred-flame':
+      return 'dexterity' as const;
+    default:
+      return areaSaveAbility(id);
+  }
+}
+
 /** SRD 5.2.1, Command and Resistance. Preserve the Spellbook's option order. */
 export const COMMAND_WORDS = ['halt', 'grovel', 'flee', 'approach', 'drop'] as const;
 export const RESISTANCE_TYPES = [

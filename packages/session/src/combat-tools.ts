@@ -24,6 +24,7 @@ import {
   type RollEdge,
 } from '@btb/rules';
 import { createSeededRng } from '@btb/core';
+import type { Prepared } from './combat-magic';
 import type { PendingEvent } from './handlers/types';
 import type { SessionState, CreatureRecord } from './state';
 import { profileOf, exhaustionPenalty, isConscious } from './vitality';
@@ -47,6 +48,13 @@ export function effectOn(state: SessionState, id: string, kind: CombatEffect['ki
 export function innateSorcery(state: SessionState, actorId: string, source?: string) {
   return source === 'sorcerer' && !!effectOn(state, actorId, 'innate-sorcery');
 }
+/** Derive both the preview and the actual spell DC from the casting source. */
+export function spellSaveDc(state: SessionState, actorId: string, prepared: Prepared) {
+  return (
+    prepared.numbers.saveDc.total + (innateSorcery(state, actorId, prepared.option.source) ? 1 : 0)
+  );
+}
+
 /** SRD 5.2.1 p.138. Guidance applies to every check using the selected skill.
  * Duplicate castings never add more than one die. The d4 is separate from advantage. */
 export function guidedCheck(

@@ -361,6 +361,12 @@ means the foe subtracts a d4 on attacks and saving throws for up to ten
 rounds while Ava concentrates. Look for the minus sign in the combat
 log. The last d4 is the penalty die, even if Bless adds another d4.
 
+For a spell that calls for an immediate saving throw, check the ability
+and **save DC** in the combat Spellbook or your typed action. These
+come from the spell’s casting source. For example, level-three Ava’s
+Bane calls for a Charisma save against DC 13. With a group spell, each
+target saves against the same DC.
+
 After casting **Bless** on yourself, check initiative and the Spellbook
 for **Bless (+1d4 to attack)**. A Bane penalty appears alongside it if
 both are active. You roll each spell's die once per attack. A split

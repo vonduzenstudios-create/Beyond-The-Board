@@ -18,6 +18,8 @@ import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import { TERMS, UNITS_PER_CELL } from '@btb/core';
 import {
   areaSaveAbility,
+  initialSpellSaveAbility,
+  ABILITY_NAMES,
   recordedWeaponSets,
   combatSpellRule,
   spellGroupProblem,
@@ -148,6 +150,12 @@ function effectDice(
     (conditions?.includes('bless') && ending !== 'bless' ? ' · Bless (+1d4 to ' + roll + ')' : '') +
     (conditions?.includes('bane') && ending !== 'bane' ? ' · Bane (−1d4 to ' + roll + ')' : '')
   );
+}
+
+export function spellSaveHint(spell: CombatSpell | undefined) {
+  if (spell?.saveDc === undefined) return '';
+  const ability = initialSpellSaveAbility(spell.id);
+  return ability ? ' · ' + ABILITY_NAMES[ability] + ' save DC ' + spell.saveDc : '';
 }
 
 export function areaTargetHint(
@@ -494,7 +502,15 @@ export function groupCastPreview(
   // Show the caster's conditions once, then list each ray's target effects.
   const attacker = kind === 'Ray' ? attackerHint(fight, spell) : '';
   return {
-    label: spell.name + spellEffect(detail) + ' · Level ' + level + attacker + ' · ' + targets,
+    label:
+      spell.name +
+      spellEffect(detail) +
+      ' · Level ' +
+      level +
+      attacker +
+      ' · ' +
+      targets +
+      spellSaveHint(spell),
     available,
   };
 }
@@ -828,7 +844,15 @@ function specialOrder(
       return {
         ...send('cast', { spellId: spell.id, source: spell.source, level, detail: direction }),
         label:
-          spell.name + ' ' + direction + ' · Level ' + level + ' → ' + names.join(', ') + warning,
+          spell.name +
+          ' ' +
+          direction +
+          ' · Level ' +
+          level +
+          ' → ' +
+          names.join(', ') +
+          spellSaveHint(spell) +
+          warning,
       };
     }
     const destination = spell.destinations?.find(
@@ -1175,7 +1199,7 @@ function actionOrder(
     const min = Math.min(...choices.map((c) => c.feet!));
     choices = choices.filter((c) => c.feet === min);
   }
-  const warning = castCostHint(spell, level) + replacementHint(turn, spell);
+  const warning = spellSaveHint(spell) + castCostHint(spell, level) + replacementHint(turn, spell);
   if (choices.length > 1 || !subject)
     return {
       kind: 'combat',

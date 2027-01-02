@@ -16,6 +16,7 @@ import {
   statsOf,
   effectOn,
   innateSorcery,
+  spellSaveDc,
   energyWard,
   unarmed,
   virtualDice,
@@ -1577,9 +1578,7 @@ export function resolveCombatRoll(
         const prepared = combatLoadout(world, actor).spells.find(
           (s) => s.option.id === roll.attackId && s.option.source === roll.spell!.source,
         )!;
-        const dc =
-          prepared.numbers.saveDc.total +
-          (innateSorcery(now, actor.entityId, prepared.option.source) ? 1 : 0);
+        const dc = spellSaveDc(now, actor.entityId, prepared);
         const distance = (id: string) =>
           distanceFeet(cellsOf(world, actor), cellsOf(world, now.creatures[id]!));
         // Resolve farthest first so a row of creatures can be pushed together.

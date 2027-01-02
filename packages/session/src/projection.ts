@@ -15,6 +15,7 @@ import {
 } from './combat-choices';
 import {
   combatSkillCheck,
+  spellSaveDc,
   armorClassOf,
   effectOn,
   energyWard,
@@ -22,7 +23,7 @@ import {
   halfSpeedFeet,
   hasNimbleness,
 } from './combat-tools';
-import { footprintCells, isBloodied, combatSpellRule } from '@btb/rules';
+import { footprintCells, isBloodied, combatSpellRule, initialSpellSaveAbility } from '@btb/rules';
 import { isConscious, profileOf } from './vitality';
 import { activeRage, canUsePrimalKnowledge, rageAction, rageDamage } from './rage';
 import { changeCost, gearBusy, gearOf, spellSupplies } from './gear';
@@ -859,6 +860,8 @@ export function encounterView(
           spells: (activeRage(state, turnCreature.entityId) ? [] : loadout.spells).map(
             (prepared) => {
               const choice = spellChoices(world, state, turnCreature, prepared.option);
+              if (initialSpellSaveAbility(choice.id))
+                return { ...choice, saveDc: spellSaveDc(state, turnCreature.entityId, prepared) };
               if (!cover || !choice.targets?.length) return choice;
               const rule = combatSpellRule(choice.id, choice.level, prepared.characterLevel);
               if (!rule || rule.mode !== 'attack' || rule.kind === 'weapon') return choice;

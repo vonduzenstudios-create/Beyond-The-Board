@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   abilityModifier,
   areaSaveAbility,
+  initialSpellSaveAbility,
   consequenceWithinBound,
   combatSpellRule,
   spellGroupProblem,
@@ -32,6 +33,46 @@ it('maps each damaging area to its save ability and excludes Magic Missile (#643
     'dexterity',
     'dexterity',
     'dexterity',
+    undefined,
+    undefined,
+  ]);
+});
+
+it('distinguishes immediate spell saves from attacks, delayed wards and healing (#736)', () => {
+  expect(
+    [
+      'bane',
+      'command',
+      'hold-person',
+      'blindness-deafness',
+      'inflict-wounds',
+      'sacred-flame',
+      'burning-hands',
+      'fireball',
+      'lightning-bolt',
+      'thunderwave',
+      'shatter',
+      'sanctuary',
+      'ray-of-sickness',
+      'magic-missile',
+      'cure-wounds',
+      'spare-the-dying',
+    ].map(initialSpellSaveAbility),
+  ).toEqual([
+    'charisma',
+    'wisdom',
+    'wisdom',
+    'constitution',
+    'constitution',
+    'dexterity',
+    'dexterity',
+    'dexterity',
+    'dexterity',
+    'constitution',
+    'constitution',
+    undefined,
+    undefined,
+    undefined,
     undefined,
     undefined,
   ]);

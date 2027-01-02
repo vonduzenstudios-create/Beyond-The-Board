@@ -8919,11 +8919,16 @@ describe('Innate Sorcery (#570)', () => {
     expect(t.state.creatures[actor]!.expended!.uses).toEqual({ [action]: 1 });
   });
   it.each(['command', 'burning-hands'])('raises the Sorcerer save DC once for %s', (id) => {
-    const { t, enable, cast } = setup();
-    t.ok(enable());
+    const { t, view, enable, cast } = setup();
+    const preview = () => view().spells!.find((s) => s.id === id)!.saveDc;
     const base = combatLoadout(t.session.world, t.state.creatures[actor]!).spells.find(
       (s) => s.option.id === id,
     )!.numbers.saveDc.total;
+    expect(preview()).toBe(base);
+    t.ok(enable());
+    expect(preview()).toBe(base + 1);
+    expect(view().spells!.find((s) => s.id === 'scorching-ray')).not.toHaveProperty('saveDc');
+    expect(t.session.projectFor('guest').encounter?.spells).toBeUndefined();
     const result = t.ok(cast(id, id === 'command' ? 'halt' : 'east'));
     const events = id === 'command' ? result : rollPending(t);
     const saves = events.batches
