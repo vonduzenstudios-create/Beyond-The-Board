@@ -5351,7 +5351,16 @@ describe('enemy tactics and the end of the fight', () => {
     expect(packed).toBeDefined();
     // Bites on the party show its Armor Class; rats deal their average 3.
     const first = bites[0]!.event;
-    if (first.type === 'AttackRolled') expect(first.payload.armorClass).toBeDefined();
+    if (first.type !== 'AttackRolled') throw Error('Missing first bite');
+    expect(first.payload.armorClass).toBeDefined();
+    const approach = t.session
+      .getEventLog()
+      .find(
+        ({ event }) =>
+          event.type === 'CreatureMoved' && event.payload.entityId === first.payload.attackerId,
+      )?.event;
+    expect(approach?.seq).toBeLessThan(first.seq);
+    expect(approach?.payload).toMatchObject({ distanceFeet: 10 });
     const damage = t.session.getEventLog().find((r) => r.event.type === 'DamageDealt');
     if (damage?.event.type === 'DamageDealt') expect(damage.event.payload.amount).toBe(3);
     expect(checkInvariants(t.session.world, t.state, t.session.getCommandLedger())).toEqual([]);
@@ -11480,55 +11489,71 @@ describe('SRD combat actions', () => {
     expect(saves).toBeGreaterThan(0);
     expect(losses).toBeGreaterThan(0);
   });
-  it('prevents Command Halt targets from taking an automated attack when they fail their Wisdom save', () => {
-    const { t, turn } = magic(cleric);
-    const payload = { characterId: 'hero-1', turnId: turn.turnId };
-    const spell = t.session.projectFor('host').encounter!.spells!.find((s) => s.id === 'command')!;
-    t.ok(
-      t.player('host', {
-        type: 'CombatAction',
-        payload: {
-          ...payload,
-          action: 'cast',
-          spellId: 'command',
-          source: spell.source,
-          level: 2,
-          targets: ['rat-1', 'rat-2'],
-          detail: 'halt',
-        },
-      }),
-    );
-    const halted = t.state
-      .encounter!.effects!.filter((e) => e.kind === 'command')
-      .map((e) => e.targetId);
-    expect(halted.length).toBeGreaterThan(0);
-    t.ok(t.player('host', { type: 'EndTurn', payload }));
-    const other = t.state.encounter?.turn;
-    if (other?.creatureId === 'hero-2')
+  it.each(['halt', 'approach'] as const)(
+    'obeys Command %s without an automated attack and replays the turn',
+    (detail) => {
+      const { t, turn, bundle } = magic(cleric);
+      const payload = { characterId: 'hero-1', turnId: turn.turnId };
+      const spell = t.session
+        .projectFor('host')
+        .encounter!.spells!.find((s) => s.id === 'command')!;
       t.ok(
-        t.player('guest', {
-          type: 'EndTurn',
-          payload: { characterId: 'hero-2', turnId: other.turnId },
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            ...payload,
+            action: 'cast',
+            spellId: 'command',
+            source: spell.source,
+            level: 2,
+            targets: ['rat-1', 'rat-2'],
+            detail,
+          },
         }),
       );
-    const events = t.session
-      .getEventLog()
-      .map(({ event }) => event)
-      .filter((e) => e.seq > turn.turnId);
-    for (const id of halted) {
-      expect(
-        events.some(
-          (e) =>
-            e.type === 'CombatActionTaken' &&
-            e.payload.creatureId === id &&
-            e.payload.label.includes('obeys Command'),
-        ),
-      ).toBe(true);
-      expect(events.some((e) => e.type === 'AttackRolled' && e.payload.attackerId === id)).toBe(
-        false,
-      );
-    }
-  });
+      const commanded = t.state
+        .encounter!.effects!.filter((e) => e.kind === 'command')
+        .map((e) => e.targetId);
+      expect(commanded.length).toBeGreaterThan(0);
+      const replay = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
+      if (!replay.ok) throw Error(replay.problems.join(', '));
+      const first = t.ok(t.player('host', { type: 'EndTurn', payload }));
+      for (const batch of first.batches) replay.session.replay(batch);
+      const other = t.state.encounter?.turn;
+      if (other?.creatureId === 'hero-2') {
+        const next = t.ok(
+          t.player('guest', {
+            type: 'EndTurn',
+            payload: { characterId: 'hero-2', turnId: other.turnId },
+          }),
+        );
+        for (const batch of next.batches) replay.session.replay(batch);
+      }
+      expect(replay.session.getState()).toEqual(t.state);
+      const events = t.session
+        .getEventLog()
+        .map(({ event }) => event)
+        .filter((e) => e.seq > turn.turnId);
+      for (const id of commanded) {
+        const move = events.find((e) => e.type === 'CreatureMoved' && e.payload.entityId === id);
+        if (detail === 'approach') {
+          expect(move?.payload).toMatchObject({ distanceFeet: 10 });
+          expect(move?.type === 'CreatureMoved' && move.payload.path.at(-1)?.col).toBe(2);
+        } else expect(move).toBeUndefined();
+        expect(
+          events.some(
+            (e) =>
+              e.type === 'CombatActionTaken' &&
+              e.payload.creatureId === id &&
+              e.payload.label.includes('obeys Command'),
+          ),
+        ).toBe(true);
+        expect(events.some((e) => e.type === 'AttackRolled' && e.payload.attackerId === id)).toBe(
+          false,
+        );
+      }
+    },
+  );
   it('continues split rays at the next assigned target after the first one goes down', () => {
     const { t, turn } = magic();
     const spell = t.session

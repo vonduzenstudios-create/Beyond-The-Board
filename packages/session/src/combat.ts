@@ -22,7 +22,7 @@ import {
   save,
 } from './combat-tools';
 import { combatLoadout } from './combat-magic';
-import { retreatPath } from './retreat';
+import { adjacentApproachPath, adjacentOpen, cellsAt, retreatPath } from './combat-paths';
 import type {
   AttackOption,
   CombatDice,
@@ -837,15 +837,6 @@ function openDistance(
 
 function cellsOf(world: SessionWorld, creature: CreatureRecord): GridCell[] {
   return creatureFootprint(world, creature);
-}
-
-/** Within 5 feet with no wall between (a diagonal never cuts a wall's corner). */
-export function adjacentOpen(
-  map: GridMap,
-  a: readonly GridCell[],
-  b: readonly GridCell[],
-): boolean {
-  return a.some((p) => b.some((q) => canStep(map, p, q)));
 }
 
 /** SRD 5.2.1 p. 90. The first target may be down by the time the weapon
@@ -2924,15 +2915,6 @@ function moverSideOccupant(state: SessionState, creature: CreatureRecord) {
   return creature;
 }
 
-/** The cells a footprint of `size` covers from its anchor (top-left), as the path finder does. */
-function cellsAt(anchor: GridCell, size: number): GridCell[] {
-  const cells: GridCell[] = [];
-  for (let dr = 0; dr < size; dr += 1) {
-    for (let dc = 0; dc < size; dc += 1) cells.push({ col: anchor.col + dc, row: anchor.row + dr });
-  }
-  return cells;
-}
-
 /**
  * A path cut to what the mover can afford, ending where its whole footprint may stop (not on a
  * creature that is down or an ally).
@@ -3042,30 +3024,14 @@ function approach(
       ) ?? undefined
     );
   }
-  // Preserve the original row-by-row tie break for adjacent melee.
-  let best: PathResult | undefined;
-  const cols = targetCells.map((p) => p.col),
-    rows = targetCells.map((p) => p.row);
-  const bottom = Math.min(map.height - 1, Math.max(...rows) + 1);
-  const right = Math.min(map.minCol + map.width - 1, Math.max(...cols) + 1);
-  for (let row = Math.max(0, Math.min(...rows) - size); row <= bottom; row += 1) {
-    for (let col = Math.max(map.minCol, Math.min(...cols) - size); col <= right; col += 1) {
-      const anchor = { col, row };
-      const footprint = cellsAt(anchor, size);
-      if (distanceFeet(footprint, targetCells) > reachCells * 5) continue;
-      // The same reach rule as the attack itself: from this spot, with the whole footprint, a
-      // 5-foot melee attack needs a step with no wall between (reachProblem).
-      if (!adjacentOpen(map, footprint, targetCells)) continue;
-      const path = findPath(map, start, anchor, {
-        footprint: size,
-        impassable,
-        noStopping,
-        combatCostFactor,
-      });
-      if (path && (!best || path.costFeet < best.costFeet)) best = path;
-    }
-  }
-  return best;
+  return (
+    adjacentApproachPath(map, start, targetCells, {
+      footprint: size,
+      impassable,
+      noStopping,
+      combatCostFactor,
+    }) ?? undefined
+  );
 }
 
 /** SRD 5.2.1, Grappling. An escape check costs the action even on failure. */

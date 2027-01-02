@@ -196,6 +196,12 @@ to that anchor preserves the old path even when several routes tie.
 The turn spends only the affordable prefix. An unreachable exit still
 leaves the creature cornered. Command uses its own movement rules.
 
+For 5 ft melee and Command Approach (#668), the same search order
+applies to legal stops adjacent to the target. A pair of occupied cells
+must share an open step, including the diagonal corner check. The host
+still checks the actual attack after movement and reactions. Longer
+reaches and firing positions keep their existing searches.
+
 ## Thunderwave area preview (#264)
 
 An optional array of up to nine visible cells accompanies each projected direction.

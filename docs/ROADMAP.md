@@ -53,11 +53,14 @@ the six additional class builds used in tests remain separate.
 - **Scene measurements** (#666). Desktop Perf reports drawing buffer
   dimensions and enabled scene objects before culling and occlusion.
   Closing Perf stops the scene count.
+- **Melee approaches** (#668). A 5 ft melee approach uses at most two
+  path searches per target and weapon. Command Approach uses the same
+  movement but ends the turn without an attack.
 
 ### Next task
 
-[#668](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/668)
-Limit path searches for adjacent melee approaches while preserving existing routes.
+[#670](https://github.com/vonduzenstudios-create/Beyond-The-Board/issues/670)
+Limit path searches for Command Flee without changing the destination or route.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish
