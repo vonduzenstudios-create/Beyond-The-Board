@@ -1036,6 +1036,18 @@ async function exercise(browser, base) {
   await spells.getByRole('button', { name: 'Undo', exact: true }).click();
   assert.equal(await castAid.isDisabled(), true);
   await aid.click();
+  const declaration = page.locator('#play-text');
+  const actionSummary = page.locator('.play__intent summary');
+  const wardDraft = 'I cast Protection from Evil and Good on myself';
+  const checkWard = async () => {
+    await declaration.fill(wardDraft);
+    assert.match(await actionSummary.innerText(), /Magic Initiate · no slot · Consumes Holy Water/);
+    assert.equal(await page.locator('.play__send button[type="submit"]').isEnabled(), true);
+  };
+  await checkWard();
+  await declaration.fill(wardDraft + ' at level 2');
+  assert.match(await actionSummary.innerText(), /Uses a spell slot · Consumes Holy Water/);
+  await declaration.fill('');
   await spells.getByRole('button', { name: 'Shield of Faith', exact: true }).click();
   await spells.getByRole('button', { name: /^Cast Shield of Faith on Ava/ }).click();
   const statusLine = page.locator('.combat--active .combat__status');
@@ -1063,8 +1075,11 @@ async function exercise(browser, base) {
     await partyToggle.click();
   };
   await checkArmor(armor + 2);
-  const declaration = page.locator('#play-text');
-  const actionSummary = page.locator('.play__intent summary');
+  await checkWard();
+  assert.match(await actionSummary.innerText(), /Replaces Shield of Faith/);
+  await declaration.fill(wardDraft + ' at level 2');
+  assert.match(await actionSummary.innerText(), /One spell slot per turn/);
+  assert.equal(await page.locator('.play__send button[type="submit"]').isDisabled(), true);
   await declaration.fill('I cast Guidance on myself for Perception.');
   assert.match(
     await actionSummary.innerText(),
@@ -1174,6 +1189,7 @@ async function exercise(browser, base) {
     'Perf display rate and desktop caps,',
     'Prone attacker warning and removal,',
     'Guidance Perception draft before and after ending concentration,',
+    'Magic Initiate and flask costs before and after a spent slot,',
     'Bane recipient, undo and slot change,',
     'Cleave training and missing equipment,',
     'Misty Step direction, slot and preview clearing,',

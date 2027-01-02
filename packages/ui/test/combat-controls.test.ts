@@ -4243,6 +4243,99 @@ it('casts Guidance on the same ally with the same skill by name or Spellbook', a
     payload: { targetId: 'c0', detail: 'sleight-of-hand', spellId: 'guidance', turnId: 45 },
   });
 });
+it('keeps the flask cost visible when a ward switches between Magic Initiate and a slot (#716)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.turn!.concentration = 'bless';
+    f.spells!.push({
+      ...f.spells![1]!,
+      id: 'protection-from-evil-and-good',
+      name: 'Protection from Evil and Good',
+      source: 'magic-initiate',
+      kind: 'party',
+      freeInitiate: true,
+      concentration: true,
+      targets: ['c0'],
+      summary: 'Consumes Holy Water',
+    });
+  }, ui);
+  const line = 'Cast Protection from Evil and Good on myself';
+  const summary = () => root.querySelector('.play__intent summary')!.textContent;
+  const free = ' · Magic Initiate · no slot · Consumes Holy Water';
+  await draft(line);
+  expect(summary()).toContain(free + ' · Replaces');
+  expect(combatOrder('Cast Protection from Evil and Good', ui.view.value!)?.label).toContain(free);
+  await draft(line + ' at level 2');
+  expect(summary()).toContain(' · Uses a spell slot · Consumes Holy Water');
+  expect(summary()).not.toContain('Magic Initiate');
+  const view = ui.view.value!;
+  const fight = view.encounter!;
+  const spent = { ...fight, turn: { ...fight.turn!, slotUsed: true } };
+  await act(() => {
+    ui.view.value = { ...view, encounter: spent };
+  });
+  expect(summary()).toContain('One spell slot per turn');
+  expect(summary()).not.toContain('Consumes Holy Water');
+  await draft(line);
+  expect(summary()).toContain(free);
+  expect(button('Cast').disabled).toBe(false);
+  await act(() => {
+    ui.view.value = {
+      ...view,
+      encounter: {
+        ...spent,
+        spells: spent.spells!.map((s) => ({ ...s, freeInitiate: false })),
+      },
+    };
+  });
+  expect(summary()).toContain('One spell slot per turn');
+  expect(summary()).not.toContain('Magic Initiate');
+  expect(sent).toEqual([]);
+});
+
+it('shows a repeat Spiritual Weapon at the original level without advertising a new cast (#716)', async () => {
+  const ui = createUiState();
+  const summary = 'Move up to 20 ft and strike · no slot';
+  const sent = await mountFight((f) => {
+    f.turn!.slotUsed = true;
+    f.turn!.concentration = 'spiritual-weapon';
+    f.spells!.push({
+      ...f.spells![1]!,
+      id: 'spiritual-weapon',
+      name: 'Spiritual Weapon',
+      source: 'cleric',
+      kind: 'weapon',
+      level: 2,
+      slots: [3],
+      rangeFeet: 60,
+      bonus: true,
+      concentration: true,
+      repeat: true,
+      summary,
+      targets: ['c1'],
+    });
+  }, ui);
+  const line = 'Cast Spiritual Weapon on slot 2';
+  const order = combatOrder(line, ui.view.value!);
+  expect(order?.label).toContain('Spiritual Weapon · Level 3 → Wolf · 2');
+  expect(order?.label).toContain(summary);
+  expect(order?.label).not.toContain('Replaces');
+  expect(combatOrder(line + ' at level 3', ui.view.value!)).toEqual(order);
+  expect(combatOrder(line + ' at level 2', ui.view.value!)).toEqual({
+    kind: 'combat',
+    label: 'Spiritual Weapon is already active at level 3. Repeat at that level without a slot.',
+  });
+  await act(() => button('Spellbook').click());
+  const row = button('Spiritual Weapon').closest('.combat__weapon')!;
+  expect(row.textContent).toContain(summary);
+  expect(row.textContent).toContain('Level 3');
+  expect(row.textContent).not.toContain('60 ft');
+  await act(() => button('Spiritual Weapon').click());
+  await act(() => button('Cast Spiritual Weapon on Wolf · 2 · 5 ft').click());
+  expect(sent).toEqual([order?.command]);
+  expect(sent[0]).toMatchObject({ payload: { repeat: true, level: 3 } });
+});
+
 it('keeps a missing material or unavailable cure out of both submit paths', async () => {
   const sent = await mountFight((fight) => {
     fight.spells!.push({

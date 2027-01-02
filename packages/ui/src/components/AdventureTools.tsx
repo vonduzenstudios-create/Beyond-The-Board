@@ -34,6 +34,7 @@ import {
   sneakText,
   castCommand,
   spellProblem,
+  usesMagicInitiate,
   type CombatModel,
 } from '../view-models/combat';
 import type { HandoutReader } from '../view-models/adventure';
@@ -889,7 +890,9 @@ function SpellRow({
       </div>
     );
   const summary =
-    level === spell.level ? spell.summary : combatSpellRule(spell.id, level, 1)?.summary;
+    spell.repeat || level === spell.level
+      ? spell.summary
+      : combatSpellRule(spell.id, level, 1)?.summary;
   return (
     <div class="combat__weapon">
       <div class="play__chips">
@@ -906,7 +909,7 @@ function SpellRow({
           {spell.name}
         </button>
         {spell.repeat ? (
-          'No slot'
+          'Level ' + level
         ) : spell.level === 0 ? (
           'Cantrip'
         ) : levels.length ? (
@@ -933,8 +936,8 @@ function SpellRow({
           'Out of slots'
         )}
         <small>
-          {spell.kind === 'lengthy' ? 'Extended casting' : spell.bonus ? 'Bonus Action' : 'Action'}{' '}
-          · {spell.rangeFeet} ft
+          {spell.kind === 'lengthy' ? 'Extended casting' : spell.bonus ? 'Bonus Action' : 'Action'}
+          {!spell.repeat && ' · ' + spell.rangeFeet + ' ft'}
         </small>
       </div>
       {needsLevel && (
@@ -945,7 +948,7 @@ function SpellRow({
       )}
       <small>
         {needsLevel ? spell.summary : summary}
-        {!needsLevel && spell.freeInitiate && level === 1 && ' · Magic Initiate · no slot'}
+        {!needsLevel && usesMagicInitiate(spell, level) && ' · Magic Initiate · no slot'}
         {spell.concentration && ' · Concentration'}
         {replacementHint(turn, spell)}
         {problem ? ' · ' + problem : ''}
