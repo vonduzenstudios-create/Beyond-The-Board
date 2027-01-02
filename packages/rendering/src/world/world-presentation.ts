@@ -29,6 +29,9 @@ import type { BoardView } from '../board/board-view';
 export interface LoadedWorldPack {
   /** The loader owns its imported resources. Hand-built groups may borrow theirs. */
   dispose?(): void;
+  /** Imported scene subtrees keep their drawables and material bindings
+   * after door setup. Neither the board nor borrowed groups assume this. */
+  readonly fixedSceneMaterials?: true;
   /** Successfully parsed model inputs. Absent on hand-built groups. */
   readonly modelFiles?: { readonly count: number; readonly bytes: number };
   readonly manifest: WorldPackManifest;
@@ -72,6 +75,7 @@ export class WorldPresentation {
   private readonly known = new Set<string>();
   private stencilled = new WeakSet<Material>();
   private readonly copies = new Map<Material, Material>();
+  private readonly preparedScenes = new Set<Object3D>();
   private gameMasterNode: Object3D | undefined;
   private walking = false;
   private disposed = false;
@@ -190,6 +194,12 @@ export class WorldPresentation {
     // Bind after the door pivots are in place. Keep only this pack's
     // scene references. Discovery and focus still come from each view.
     for (const { def, root } of this.scenes.values()) {
+      // Prepare even an initially hidden floor. Walking changes the
+      // stencil state on the copies themselves, without re-binding them.
+      if (pack.fixedSceneMaterials) {
+        this.stencilBranch(root);
+        this.preparedScenes.add(root);
+      }
       const names = new Set([
         ...Object.keys(def.revealedWith),
         ...Object.keys(def.hiddenWhileIn),
@@ -311,7 +321,7 @@ export class WorldPresentation {
         door.current += (door.target - door.current) * step;
         door.pivot.rotation[door.axis] = door.current;
       }
-    this.stencilBoard();
+    this.stencilBranch(this.board.root);
     this.keepOutside();
   }
 
@@ -352,21 +362,20 @@ export class WorldPresentation {
   /**
    * Everything on the board (the map, miniatures, overlays) is drawn only inside the portal.
    * Board pieces share materials with things outside it (the GM's figure), so they get their own
-   * stencilled copies. Checked every frame: the board rebuilds pieces (the map on discovery, a
-   * miniature that changes look), and each new material is swapped before it is drawn.
+   * stencilled copies. Check dynamic pieces every frame, including replacements
+   * that keep the same child count. Skip only the prepared model subtrees.
    */
-  private stencilBoard(): void {
-    this.board.root.traverse((object) => {
-      const drawable = object as Mesh;
-      const material = drawable.material;
-      if (!material) return;
-      if (Array.isArray(material)) {
-        if (material.every((m) => this.stencilled.has(m))) return;
+  private stencilBranch(object: Object3D): void {
+    if (this.preparedScenes.has(object)) return;
+    const drawable = object as Mesh;
+    const material = drawable.material;
+    if (Array.isArray(material)) {
+      if (!material.every((m) => this.stencilled.has(m)))
         drawable.material = material.map((m) => this.stencilledCopy(m));
-      } else if (!this.stencilled.has(material)) {
-        drawable.material = this.stencilledCopy(material);
-      }
-    });
+    } else if (material && !this.stencilled.has(material)) {
+      drawable.material = this.stencilledCopy(material);
+    }
+    for (const child of object.children) this.stencilBranch(child);
   }
 
   private stencilledCopy(material: Material): Material {

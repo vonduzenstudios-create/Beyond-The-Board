@@ -407,6 +407,22 @@ describe('world pack presentation (ADR 0034)', () => {
     expect(board.portalMask).toBeUndefined();
   });
 
+  it('rechecks borrowed scene groups when a material changes in place (#783)', () => {
+    const { world, board, scenes } = setup();
+    const floor = scenes.get('upstairs')!.getObjectByName('Floor') as Mesh;
+    world.update(0.016);
+    const replacement = new MeshBasicMaterial();
+    floor.material = [replacement, replacement];
+    world.update(0.016);
+    const copies = floor.material;
+    expect(copies[0]).toBe(copies[1]);
+    expect(copies[0]?.stencilWrite).toBe(true);
+    expect(replacement.stencilWrite).toBe(false);
+    world.dispose();
+    board.dispose();
+    replacement.dispose();
+  });
+
   it('masks a board piece replaced by another of the same size', () => {
     const { world, board } = setup();
     const piece = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
@@ -527,6 +543,72 @@ describe('world model ownership (#767)', () => {
       geometry.mockRestore();
       material.mockRestore();
     }
+  });
+
+  it('prepares both imported floors once and still picks up a new board piece (#783)', async () => {
+    const pack = await loadWorldAssets(
+      manifest,
+      (name) => name,
+      () => Promise.resolve(new Response(model)),
+    );
+    const board = new BoardView(createSharedMaterials());
+    const floors = [...pack.scenes.values()].map((root) => {
+      const mesh = root.getObjectByProperty('isMesh', true) as Mesh;
+      let material = mesh.material;
+      const original = material;
+      let reads = 0;
+      Object.defineProperty(mesh, 'material', {
+        configurable: true,
+        get() {
+          reads++;
+          return material;
+        },
+        set(value: Mesh['material']) {
+          material = value;
+        },
+      });
+      return {
+        root,
+        original,
+        reads: () => reads,
+        current: () => {
+          if (Array.isArray(material)) throw Error('Expected one material');
+          return material;
+        },
+      };
+    });
+    const world = new WorldPresentation(pack, board);
+    world.sync(view({ row: 0 }));
+    world.update(0.016);
+    expect(floors.map((f) => f.root.visible)).toEqual([true, false]);
+    const initial = floors.map((f) => f.reads());
+    const copies = floors.map((f) => f.current());
+    for (const floor of floors) {
+      expect(floor.reads()).toBeGreaterThan(0);
+      expect(floor.current()).not.toBe(floor.original);
+      expect(floor.current().stencilWrite).toBe(true);
+    }
+    const piece = mesh('Marker');
+    const original = piece.material;
+    board.mapFrame.add(piece);
+    world.setWalking(true);
+    world.sync(view({ row: 1, vaultKnown: true }));
+    for (let i = 0; i < 10; i++) world.update(0.016);
+    expect(floors.map((f) => f.root.visible)).toEqual([false, true]);
+    expect(copies.every((m) => !m.stencilWrite)).toBe(true);
+    expect(piece.material).not.toBe(original);
+    expect(piece.material).toMatchObject({ stencilWrite: false });
+    world.setWalking(false);
+    world.update(0.016);
+    expect(piece.material).toMatchObject({ stencilWrite: true });
+    expect(copies.every((m) => m.stencilWrite)).toBe(true);
+    expect(floors.map((f) => f.reads())).toEqual(initial);
+    world.dispose();
+    expect(piece.material).toBe(original);
+    piece.removeFromParent();
+    piece.geometry.dispose();
+    if (!Array.isArray(original)) original.dispose();
+    board.dispose();
   });
 
   it('releases imported meshes on replacement and shutdown, keeping board and seat resources separate', async () => {
