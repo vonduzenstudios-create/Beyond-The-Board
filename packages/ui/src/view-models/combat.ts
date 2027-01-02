@@ -202,21 +202,40 @@ export function shotText(
 
 type AttackTarget = Pick<CombatantRow, 'creatureId' | 'feet' | 'conditions'>;
 
+/** Without the controller's retention flag, never promise that the
+ * concentration being replaced will still modify the roll. */
+function endingEffect(
+  fight: EncounterView,
+  spell: CombatSpell | undefined,
+  row: Pick<CombatantRow, 'retainedRollEffect'> | undefined,
+) {
+  if (!spell?.concentration || spell.repeat) return;
+  const focus = fight.turn?.concentration;
+  return row?.retainedRollEffect === focus ? undefined : focus;
+}
+
+function targetedSaveDice(
+  fight: EncounterView,
+  spell: CombatSpell,
+  row: Pick<CombatantRow, 'conditions' | 'retainedRollEffect'>,
+) {
+  if (!initialSpellSaveAbility(spell.id) || row.conditions?.includes('hidden')) return '';
+  return effectDice(row.conditions, 'save', endingEffect(fight, spell, row));
+}
+
 /** The session combines these sources with Advantage when rolling. Only
  * describe conditions on the acting player's own projected row. */
 export function attackerHint(fight: EncounterView, spell?: CombatSpell) {
   const turn = fight.turn;
   if (!turn?.yours || turn.paralyzed) return '';
-  const conditions = fight.combatants.find((c) => c.creatureId === turn.creatureId)?.conditions;
+  const actor = fight.combatants.find((c) => c.creatureId === turn.creatureId);
+  const conditions = actor?.conditions;
   if (!conditions?.length) return '';
   const penalties = ['Prone', 'Restrained', 'Blinded', 'Poisoned'].filter((label) =>
     conditions.includes(label.toLowerCase()),
   );
   const last = penalties.pop();
-  // A replacement cast ends the old spell before the attack. The view
-  // cannot guarantee another caster will maintain an overlapping effect.
-  const ending = spell?.concentration && !spell.repeat ? turn.concentration : undefined;
-  const dice = effectDice(conditions, 'attack', ending);
+  const dice = effectDice(conditions, 'attack', endingEffect(fight, spell, actor));
   if (!last) return dice;
   const list = penalties.length ? penalties.join(', ') + ' and ' + last : last;
   return ' · You are ' + list + ' (Disadvantage)' + dice;
@@ -226,14 +245,14 @@ export function spellTargetHint(
   fight: EncounterView,
   spell: CombatSpell,
   level: number,
-  target: AttackTarget & Pick<CombatantRow, 'status'>,
+  target: AttackTarget & Pick<CombatantRow, 'status' | 'retainedRollEffect'>,
 ) {
   // SRD 5.2.1 p. 159. Sacred Flame ignores cover, even when a save is rolled.
   if (spell.id === 'sacred-flame') return dexSaveHint(target, 'spell');
   // Character level affects cantrip damage dice, not which spells roll to hit.
   return combatSpellRule(spell.id, level, 1)?.mode === 'attack'
     ? attackTargetHint(spell, target) + attackerHint(fight, spell)
-    : shotText(spell, target.creatureId);
+    : shotText(spell, target.creatureId) + targetedSaveDice(fight, spell, target);
 }
 
 /** Known target conditions only. Other sources can cancel these at roll time.
@@ -495,7 +514,7 @@ export function groupCastPreview(
       const hint =
         kind === 'Ray'
           ? attackTargetHint(spell, { creatureId: id, conditions: row.conditions, feet })
-          : (aid?.label ?? healingHint(view, spell, id) ?? '');
+          : (aid?.label ?? healingHint(view, spell, id) ?? targetedSaveDice(fight, spell, row));
       return prefix + name + hint;
     })
     .join(', ');
@@ -1172,6 +1191,7 @@ function actionOrder(
                   feet,
                   status: c.status,
                   conditions: c.conditions,
+                  retainedRollEffect: c.retainedRollEffect,
                 }),
             }
           : {}),
@@ -1608,6 +1628,7 @@ export interface CombatantRow {
     | undefined;
   readonly armorClass: number | undefined;
   readonly conditions?: string[] | undefined;
+  readonly retainedRollEffect?: 'bless' | 'bane' | undefined;
   readonly reactionSpent?: true | undefined;
   readonly active: boolean;
   readonly yours: boolean;
@@ -1777,6 +1798,7 @@ export function createCombatModel(deps: {
         hitPoints: c.hitPoints,
         armorClass: c.armorClass,
         conditions: c.conditions,
+        retainedRollEffect: c.retainedRollEffect,
         reactionSpent: c.reactionSpent,
         active: current.turn?.creatureId === c.creatureId,
         yours: mine(c.creatureId),

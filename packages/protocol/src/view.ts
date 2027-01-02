@@ -320,6 +320,9 @@ export const EncounterViewSchema = z.object({
       footprintDistanceFeet: z.number().int().nonnegative().optional(),
       /** Only the controller sees their own spent Reaction, including off turn. */
       reactionSpent: z.literal(true).optional(),
+      /** Acting controller only. This visible die remains even after
+       * replacing the actor's concentration. No source or count. */
+      retainedRollEffect: z.enum(['bless', 'bane']).optional(),
       conditions: z.array(z.string()).optional(),
       health: z.enum(['unhurt', 'hurt', 'bloodied', 'down']),
       hitPoints: z

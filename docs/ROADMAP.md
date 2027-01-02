@@ -127,6 +127,11 @@ the six additional class builds used in tests remain separate.
   losing Dismiss. Repeated playback errors respect dismissal.
 - **Short Rest** (#733). Check virtual healing ranges or enter a face
   for exact healing. An unfinished entry blocks spending.
+- **Long Rest** (#734). Review temporary HP loss, Hit Dice recovery
+  and Exhaustion. Finish in the panel to apply edits to training or spells.
+- **Spell saves** (#736, #738). Check the caster’s spell DC and each
+  visible target’s Bless and Bane dice. Replacing concentration can
+  leave another caster’s die in effect.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

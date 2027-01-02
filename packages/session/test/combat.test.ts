@@ -16461,6 +16461,16 @@ describe('casting between fights', () => {
           concentration: true,
         }));
         const session = createGameSession(t.session.world, before);
+        const die = (seat: string) =>
+          PlayerViewSchema.parse(session.projectFor(seat)).encounter!.combatants.find(
+            (row) => row.creatureId === 'rat-1',
+          )?.retainedRollEffect;
+        // The acting player learns only whether the die remains. The
+        // result cannot depend on which source appears first in the list.
+        expect(die('host')).toBe(
+          casters.includes(id) && casters.includes('hero-2') ? 'bane' : undefined,
+        );
+        expect(die('guest')).toBeUndefined();
         const cast = (level: number) =>
           session.submit(
             playerIssuer('host'),
@@ -16517,6 +16527,7 @@ describe('casting between fights', () => {
       expect(own.roll).toEqual(spellId === 'hold-person' ? clear.roll : other.roll);
       expect(own.sources).toEqual(spellId === 'hold-person' ? [] : [id]);
       expect(both.roll).toEqual(other.roll);
+      expect(resolve('hero-2', id).roll).toEqual(other.roll);
       expect(both.sources).toEqual(spellId === 'hold-person' ? ['hero-2'] : [id, 'hero-2']);
     },
   );
