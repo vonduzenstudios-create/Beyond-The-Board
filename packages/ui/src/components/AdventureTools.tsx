@@ -20,7 +20,7 @@ import {
   attackTargetHint,
   attackerHint,
   areaTargetHint,
-  concentrationText,
+  replacementHint,
   masteryHint,
   masteryName,
   sneakText,
@@ -927,10 +927,7 @@ function SpellRow({
         {needsLevel ? spell.summary : summary}
         {!needsLevel && spell.freeInitiate && level === 1 && ' · Magic Initiate · no slot'}
         {spell.concentration && ' · Concentration'}
-        {spell.concentration &&
-          !spell.repeat &&
-          turn.concentration &&
-          ' · Replaces ' + concentrationText(turn)}
+        {replacementHint(turn, spell)}
         {problem ? ' · ' + problem : ''}
       </small>
       {open && !problem && (
