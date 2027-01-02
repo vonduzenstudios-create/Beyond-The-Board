@@ -23,6 +23,16 @@ canvas draws a quarter as many pixels. This leaves draw calls and geometry
 unchanged. Record the setting when comparing runs. The pixel count alone
 does not predict a frame rate. The default remains 100%.
 
+## Movement and spell previews
+
+The board marker tests (#685) measure instance buffer version changes.
+Previously each preview requested another upload. Twenty repeats of
+the same positions should now leave the version unchanged, even when
+the overlay color changes. Moving one cell should increment it once.
+Changing positions or the visible count also invalidates the bounds
+used to cull or sort the overlay. These checks measure update requests
+and camera visibility. Frame time and GPU cost require separate samples.
+
 ## First-person dice
 
 Without a pending floor roll, the preview skips the walk pose and floor

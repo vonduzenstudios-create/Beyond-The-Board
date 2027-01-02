@@ -3,10 +3,12 @@ import type { CreatureView, ObjectView } from '@btb/protocol';
 import type { MapView } from '@btb/spatial';
 import {
   BufferGeometry,
+  Frustum,
   InstancedMesh,
   LineSegments,
   Matrix4,
   MeshBasicMaterial,
+  OrthographicCamera,
   Raycaster,
   Vector3,
 } from 'three';
@@ -142,6 +144,89 @@ describe('door edges', () => {
       ),
     ).toBeUndefined();
   });
+});
+
+describe('projected movement and spell markers (#685)', () => {
+  it('lets a narrow camera see the next path after empty and offscreen routes', () => {
+    const view = board([]);
+    const markers = view.root.getObjectByName('movement-path');
+    if (!(markers instanceof InstancedMesh)) throw new Error('Missing movement path');
+    const near = { col: 0, row: 1 },
+      far = { col: 5, row: 1 };
+    view.root.updateMatrixWorld(true);
+    const target = view.worldPointForCell(near);
+    const width = target.distanceTo(view.worldPointForCell(far)) / 5;
+    const camera = new OrthographicCamera(-width, width, width, -width, 0.01, 4);
+    camera.position.set(target.x, target.y + 2, target.z);
+    camera.up.set(0, 0, -1);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    const frustum = new Frustum().setFromProjectionMatrix(
+      camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse),
+    );
+    const visible = () => frustum.intersectsObject(markers);
+    markers.computeBoundingSphere();
+    view.setPathPreview([near], true);
+    expect(visible()).toBe(true);
+    view.setPathPreview([far], true);
+    expect(visible()).toBe(false);
+    view.setPathPreview([near], true);
+    expect(visible()).toBe(true);
+    view.setPathPreview([far, near], true);
+    expect(visible()).toBe(true);
+    view.setPathPreview([far], true);
+    expect(visible()).toBe(false);
+    view.setPathPreview(null, true);
+    expect(markers.count).toBe(0);
+    expect(markers.boundingSphere).toBeNull();
+    view.dispose();
+  });
+
+  it.each(['movement-path', 'spell-area'])(
+    'refreshes %s bounds and colors without rewriting unchanged transforms',
+    (name) => {
+      const view = board([]);
+      const markers = view.root.getObjectByName(name);
+      if (!(markers instanceof InstancedMesh)) throw new Error('Missing markers');
+      const material: unknown = markers.material;
+      if (!(material instanceof MeshBasicMaterial)) throw new Error('Missing marker material');
+      const path = name === 'movement-path';
+      const draw = (cells: { col: number; row: number }[], flag: boolean) =>
+        path ? view.setPathPreview(cells, flag) : view.setSpellArea(cells, flag);
+      const cell = { col: 1, row: 1 };
+      const start = markers.instanceMatrix.version;
+      draw([cell], true);
+      markers.computeBoundingSphere();
+      const bounds = markers.boundingSphere;
+      const color = material.color.getHex();
+      expect(markers.instanceMatrix.version).toBe(start + 1);
+      for (let i = 0; i < 20; i++) draw([{ ...cell }], false);
+      expect(material.color.getHex()).not.toBe(color);
+      expect(markers.boundingSphere).toBe(bounds);
+      expect(markers.instanceMatrix.version).toBe(start + 1);
+      cell.col = 4;
+      draw([cell], false);
+      expect(markers.boundingSphere).toBeNull();
+      expect(markers.instanceMatrix.version).toBe(start + 2);
+      markers.computeBoundingSphere();
+      expect(markers.boundingSphere?.center.x).toBeCloseTo(cellCenterMeters(cell).x);
+      if (!path) {
+        draw([{ col: 0, row: 3 }, cell], false);
+        expect(markers.count).toBe(1);
+        expect(markers.instanceMatrix.version).toBe(start + 2);
+      }
+      draw(
+        Array.from({ length: 300 }, () => cell),
+        true,
+      );
+      expect(markers.count).toBe(path ? 256 : 49);
+      markers.computeBoundingSphere();
+      view.setMap(mapView());
+      expect(markers.count).toBe(0);
+      expect(markers.boundingSphere).toBeNull();
+      view.dispose();
+    },
+  );
 });
 
 describe('doors on the board', () => {

@@ -19,7 +19,6 @@ import {
   Mesh,
   type MeshBasicMaterial,
   PlaneGeometry,
-  Quaternion,
   Vector3,
   type Raycaster,
 } from 'three';
@@ -77,6 +76,9 @@ export class BoardView {
   private readonly pathMarkers: InstancedMesh;
   private readonly pathMaterial: MeshBasicMaterial;
   private readonly spellArea: InstancedMesh<PlaneGeometry, MeshBasicMaterial>;
+  private readonly markerCenter = new Vector3();
+  private readonly currentMarker = new Matrix4();
+  private readonly nextMarker = new Matrix4();
   private readonly hoverMaterial;
   private transform: BoardTransform = DEFAULT_BOARD_TRANSFORM;
   private fitScale = 1 / 60;
@@ -120,6 +122,7 @@ export class BoardView {
     marker.rotateX(-Math.PI / 2);
     this.pathMaterial = materials.overlay.clone();
     this.pathMarkers = new InstancedMesh(marker, this.pathMaterial, MAX_PATH_MARKERS);
+    this.pathMarkers.name = 'movement-path';
     this.pathMarkers.count = 0;
     this.pathMarkers.renderOrder = 3;
     const tile = new PlaneGeometry(METERS_PER_CELL * 0.92, METERS_PER_CELL * 0.92);
@@ -133,7 +136,8 @@ export class BoardView {
   }
 
   setMap(view: MapView): void {
-    this.spellArea.count = 0;
+    this.setSpellArea([], false);
+    this.setPathPreview(null, true);
     this.mapView = view;
     this.gridMap = gridMapFromView(view);
     this.map.setView(view, this.doorways);
@@ -434,36 +438,41 @@ export class BoardView {
   /** Projected area in board coordinates, independent of walking and grid overlays. */
   setSpellArea(cells: readonly GridCell[], friendlyFire: boolean): void {
     const tiles = this.spellArea;
-    tiles.count = 0;
-    if (!this.gridMap || !cells.length) return;
     tiles.material.color.setHex(friendlyFire ? 0xff684d : 0x49c6fc);
-    const p = new Vector3(),
-      m = new Matrix4();
-    for (const cell of cells) {
-      if (tiles.count >= tiles.instanceMatrix.count) break;
-      if (!isFloor(this.gridMap, cell)) continue;
-      cellCenterMeters(cell, p).setY(0.035);
-      tiles.setMatrixAt(tiles.count++, m.makeTranslation(p.x, p.y, p.z));
-    }
-    tiles.instanceMatrix.needsUpdate = true;
+    this.updateMarkers(tiles, this.gridMap ? cells : null, 0.035, this.gridMap);
   }
 
   setPathPreview(cells: readonly GridCell[] | null, valid: boolean): void {
-    (this.pathMarkers.material as MeshBasicMaterial).color.copy(valid ? VALID : INVALID);
-    const count = Math.min(cells?.length ?? 0, MAX_PATH_MARKERS);
-    const matrix = new Matrix4();
-    const position = new Vector3();
-    const identity = new Quaternion();
-    const one = new Vector3(1, 1, 1);
-    for (let i = 0; i < count; i += 1) {
-      const cell = cells?.[i];
-      if (!cell) continue;
-      cellCenterMeters(cell, position).setY(0.03);
-      matrix.compose(position, identity, one);
-      this.pathMarkers.setMatrixAt(i, matrix);
+    this.pathMaterial.color.copy(valid ? VALID : INVALID);
+    this.updateMarkers(this.pathMarkers, cells, 0.03);
+  }
+
+  private updateMarkers(
+    markers: InstancedMesh,
+    cells: readonly GridCell[] | null,
+    height: number,
+    floor?: GridMap,
+  ): void {
+    let count = 0;
+    let changed = false;
+    if (cells) {
+      for (const cell of cells) {
+        if (count === markers.instanceMatrix.count) break;
+        if (floor && !isFloor(floor, cell)) continue;
+        const i = count++;
+        const p = cellCenterMeters(cell, this.markerCenter);
+        // Compare at the precision of the existing instance buffer.
+        this.nextMarker.makeTranslation(Math.fround(p.x), Math.fround(height), Math.fround(p.z));
+        markers.getMatrixAt(i, this.currentMarker);
+        if (this.nextMarker.equals(this.currentMarker)) continue;
+        markers.setMatrixAt(i, this.nextMarker);
+        changed = true;
+      }
     }
-    this.pathMarkers.count = count;
-    this.pathMarkers.instanceMatrix.needsUpdate = true;
+    // The renderer caches bounds for culling and sorting, even for zero instances.
+    if (changed || count !== markers.count) markers.boundingSphere = null;
+    markers.count = count;
+    if (changed) markers.instanceMatrix.needsUpdate = true;
   }
 
   setGridVisible(visible: boolean): void {
