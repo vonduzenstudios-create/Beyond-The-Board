@@ -866,7 +866,9 @@ async function exercise(browser, base) {
     .first()
     .click();
   await manualTwenty();
-  await roll.getByRole('heading', { name: /Shortbow damage.*Critical Hit/ }).waitFor();
+  await roll
+    .getByRole('heading', { name: /Shortbow · Savage Attacker damage.*Critical Hit/ })
+    .waitFor();
   await roll.getByRole('radio', { name: 'Enter my own dice' }).click();
   for (const [set, one, two] of [
     ['A', 5, 1],
