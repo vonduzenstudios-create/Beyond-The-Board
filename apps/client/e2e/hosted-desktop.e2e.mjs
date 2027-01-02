@@ -1167,6 +1167,16 @@ async function exercise(browser, base) {
     .getByRole('heading', { name: /Shortbow · Savage Attacker damage.*Critical Hit/ })
     .waitFor();
   await roll.getByRole('radio', { name: 'Enter my own dice' }).click();
+  const firstB = roll.getByLabel('Set B, die 1, a d6', { exact: true });
+  await firstB.fill('7');
+  assert.equal(await firstB.getAttribute('aria-invalid'), 'true');
+  assert.equal(
+    await firstB.evaluate(
+      (el) => el.ownerDocument.getElementById(el.getAttribute('aria-describedby'))?.textContent,
+    ),
+    'Set B, die 1, a d6 · Enter a whole number from 1 to 6.',
+  );
+  assert.ok(await roll.getByRole('button', { name: 'Confirm dice' }).isDisabled());
   for (const [set, one, two] of [
     ['A', 5, 1],
     ['B', 5, 4],
@@ -1174,6 +1184,8 @@ async function exercise(browser, base) {
     await roll.getByLabel('Set ' + set + ', die 1, a d6', { exact: true }).fill(String(one));
     await roll.getByLabel('Set ' + set + ', die 2, a d6', { exact: true }).fill(String(two));
   }
+  assert.equal(await firstB.getAttribute('aria-invalid'), null);
+  assert.equal(await firstB.getAttribute('aria-describedby'), null);
   await roll.getByRole('button', { name: 'Confirm dice' }).click();
   await roll.waitFor({ state: 'hidden' });
   assert.equal(await logList.evaluate((el) => el.scrollTop), 0);
@@ -1813,6 +1825,7 @@ async function exercise(browser, base) {
     'Party and combat Spellbook keyboard shortcuts,',
     'Active turn in Party,',
     'Ava’s concentration timer in Party before and after releasing Shield of Faith,',
+    'Invalid Set B die identified before Set A and corrected before submitting,',
     'Manual initiative dice and Savage Attacker critical hit with set B kept,',
     'Seated table height choices and default restoration,',
     'Partial initiative entry survives a roll method switch on the same request,',

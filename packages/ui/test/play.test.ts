@@ -102,6 +102,15 @@ describe('the play view-model', () => {
       payload: { adjudicationId: 7, tacticalMind: 'virtual' },
     });
     model.rollMethod.value = 'manual';
+    model.tacticalDie.value = '11';
+    expect(model.manualFields.value.map((f) => f.problem)).toEqual([
+      null,
+      null,
+      'Tactical Mind d10 · Enter a whole number from 1 to 10.',
+    ]);
+    model.setTacticalMind(false);
+    expect(model.manualFields.value).toHaveLength(2);
+    model.setTacticalMind(true);
     model.manualValues.value = ['1', '4'];
     for (const face of ['', '11', '-2', '3.5']) {
       model.tacticalDie.value = face;
@@ -910,6 +919,13 @@ describe('the play view-model', () => {
     model.rollMethod.value = 'manual';
     model.manualValues.value = ['8'];
     expect(model.manualProblem.value).toBe('Enter every die.');
+    for (const bad of ['1e1', '2.5', '0', '-1']) {
+      model.manualValues.value = [bad, ''];
+      expect(model.manualProblem.value).toBe('Die 1, a d20 · Enter a whole number from 1 to 20.');
+      model.manualValues.value = [bad, '14'];
+      model.submitManual();
+      expect(sent).toEqual([]);
+    }
     model.manualValues.value = ['8', '21'];
     expect(model.manualProblem.value).toMatch(/20/);
     model.submitManual();

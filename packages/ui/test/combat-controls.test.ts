@@ -502,8 +502,29 @@ it.each([2, 4])(
         s.dispatchEvent(new Event('input', { bubbles: true }));
       });
     };
+    const description = (i: number) => {
+      const field = slots[i]!;
+      expect(field.getAttribute('aria-invalid')).toBe('true');
+      return document.getElementById(field.getAttribute('aria-describedby')!)?.textContent;
+    };
+    await fill(count, 7);
+    await fill(2 * count, 9);
+    expect(description(count)).toBe('Set B, die 1, a d6 · Enter a whole number from 1 to 6.');
+    expect(description(2 * count)).toBe('Extra, die 1, a d8 · Enter a whole number from 1 to 8.');
+    expect(slots[0]!.hasAttribute('aria-invalid')).toBe(false);
+    expect(button('Confirm dice').disabled).toBe(true);
+    await act(() => {
+      const field = slots[count]!;
+      field.value = '';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(slots[count]!.hasAttribute('aria-invalid')).toBe(false);
+    expect(slots[count]!.hasAttribute('aria-describedby')).toBe(false);
+    expect(description(2 * count)).toContain('Extra');
     const faces = slots.map((_, i) => (i === 2 * count ? 8 : 1 + (i % 6)));
     for (const [i, value] of faces.entries()) await fill(i, value);
+    expect(root.querySelector('.roll__problem')!.textContent).toBe('');
+    expect(root.querySelector('.roll__slot [aria-invalid]')).toBeNull();
     await fill(1, 7);
     expect(button('Confirm dice').disabled).toBe(true);
     expect(sent).toEqual([]);
@@ -4638,6 +4659,15 @@ it('labels the final Bane die in both the manual prompt and the attack log (#623
   expect(
     [...root.querySelectorAll('.roll__slot input')].map((s) => s.getAttribute('aria-label')),
   ).toEqual(['Die 1, a d20', 'Die 2, a d4', 'Bane, die 3, a d4']);
+  const bane = root.querySelector<HTMLInputElement>('[aria-label="Bane, die 3, a d4"]')!;
+  await act(() => {
+    bane.value = '5';
+    bane.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(bane.getAttribute('aria-invalid')).toBe('true');
+  expect(root.querySelector('.roll__problem')!.textContent).toBe(
+    'Bane, die 3, a d4 · Enter a whole number from 1 to 4.',
+  );
   expect(
     combatLogText(
       {

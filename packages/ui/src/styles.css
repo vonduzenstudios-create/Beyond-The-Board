@@ -1140,6 +1140,9 @@ summary:focus-visible {
 .roll__slot--empty input {
   border-color: var(--accent);
 }
+.roll__slot input[aria-invalid='true'] {
+  border-color: var(--warn);
+}
 .roll__problem {
   min-height: 1lh;
   margin: 0;

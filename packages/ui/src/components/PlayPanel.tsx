@@ -628,7 +628,7 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
   const manual = method.value === 'manual';
   const faces = play.manualValues;
   const bonus = play.tacticalDie;
-  const values = faces.value;
+  const fields = play.manualFields.value;
   const current = () => play.rollPrompt.peek()?.entryKey === prompt.entryKey;
   const problem = play.manualProblem.value;
   const first = useRef<HTMLInputElement>(null);
@@ -724,65 +724,50 @@ function RollPanel({ play, prompt }: { readonly play: PlayModel; readonly prompt
             </p>
           )}
           <div class="roll__slots">
-            {prompt.slots.map((sides, index) => {
-              const value = values[index] ?? '';
-              const n = prompt.savageSetSize;
-              const group =
-                prompt.bane && index === prompt.slots.length - 1
-                  ? 'Bane'
-                  : !n
-                    ? ''
-                    : index < n
-                      ? 'Set A'
-                      : index < 2 * n
-                        ? 'Set B'
-                        : 'Extra';
-              const number = n && index < 2 * n ? (index % n) + 1 : index + 1 - 2 * (n ?? 0);
-              return (
-                <label
-                  key={index}
-                  class={`roll__slot ${value.trim() === '' ? 'roll__slot--empty' : ''}`}
-                >
-                  <span>
-                    {group ? group + ' · ' : ''}d{sides}
-                  </span>
-                  <input
-                    {...(index === 0 ? { ref: first } : {})}
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={sides}
-                    value={value}
-                    aria-label={`${group ? group + ', die' : 'Die'} ${number}, a d${sides}`}
-                    onInput={(event) => {
-                      const next = [...faces.value];
-                      while (next.length < prompt.slots.length) next.push('');
-                      next[index] = event.currentTarget.value;
-                      faces.value = next;
-                    }}
-                  />
-                </label>
-              );
-            })}
-            {play.useTacticalMind.value && (
-              <label class="roll__slot">
-                Tactical Mind d10
+            {fields.map((field, index) => (
+              <label
+                key={index}
+                class={`roll__slot ${field.value.trim() === '' ? 'roll__slot--empty' : ''}`}
+              >
+                <span>{field.caption}</span>
                 <input
+                  {...(index === 0 ? { ref: first } : {})}
                   type="number"
                   inputMode="numeric"
                   min={1}
-                  max={10}
-                  value={bonus.value}
-                  onInput={(e) => {
-                    bonus.value = e.currentTarget.value;
+                  max={field.sides}
+                  value={field.value}
+                  aria-label={field.label}
+                  aria-invalid={field.problem ? 'true' : undefined}
+                  aria-describedby={field.problem ? 'roll-error-' + index : undefined}
+                  onInput={(event) => {
+                    if (field.tactical) {
+                      bonus.value = event.currentTarget.value;
+                      return;
+                    }
+                    const next = [...faces.value];
+                    while (next.length < prompt.slots.length) next.push('');
+                    next[index] = event.currentTarget.value;
+                    faces.value = next;
                   }}
                 />
               </label>
-            )}
+            ))}
           </div>
-          <p class="roll__problem" aria-live="polite">
-            {problem && values.some((v) => v.trim() !== '') ? problem : ''}
-          </p>
+          <div class="roll__problem" aria-live="polite">
+            {fields.some((field) => field.problem)
+              ? fields.map(
+                  (field, index) =>
+                    field.problem && (
+                      <div id={'roll-error-' + index} key={index}>
+                        {field.problem}
+                      </div>
+                    ),
+                )
+              : fields.some((field) => field.value.trim() !== '')
+                ? problem
+                : null}
+          </div>
           <button type="submit" class="button" disabled={problem !== null}>
             Confirm dice
           </button>
