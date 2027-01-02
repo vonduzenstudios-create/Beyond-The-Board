@@ -137,7 +137,7 @@ it.each([-1, 0, 1] as const)(
     portal.update(0.016);
     const position = camera.position.clone(),
       facing = camera.quaternion.clone();
-    const framing = board.getTransform();
+    let framing = board.getTransform();
     const check = () => {
       expect(camera.position.distanceTo(position)).toBeCloseTo(0, 8);
       expect(camera.quaternion.angleTo(facing)).toBeCloseTo(0, 5);
@@ -154,6 +154,11 @@ it.each([-1, 0, 1] as const)(
       expect(walk.finished).toBe(true);
       check();
       portal.attach(world, true);
+      // Recentring derives the fit from scale / zoom, which can round the last digit.
+      const reset = board.getTransform();
+      expect(reset.zoom).toBeCloseTo(framing.zoom, 12);
+      expect(reset).toEqual({ ...framing, zoom: reset.zoom });
+      framing = reset;
       check();
       const reveal = vi.fn();
       const opening = Arrival.introduction(camera, portal.seatPose(world), lean, reveal, check);
