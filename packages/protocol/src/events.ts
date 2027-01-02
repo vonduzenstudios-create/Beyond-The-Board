@@ -926,3 +926,19 @@ export const GameEventSchema = z.discriminatedUnion('type', [
 export type GameEvent = z.infer<typeof GameEventSchema>;
 export type GameEventType = GameEvent['type'];
 export type GameEventOf<T extends GameEventType> = Extract<GameEvent, { type: T }>;
+
+/** Identify the roller of a recorded recovery result. Medicine is
+ * rolled by the rescuer while the event changes the patient's health.
+ * Visibility and permission to play are checked separately. */
+export function recoveryRoll(event: GameEvent) {
+  if (event.type === 'RecoveryChanged' && event.payload.action === 'spend' && event.payload.dice)
+    return { actorId: event.payload.characterId, dice: event.payload.dice };
+  if (event.type === 'SurvivalResolved' && event.payload.roll) {
+    const roll = event.payload.roll;
+    return {
+      actorId: roll.kind === 'medicine' ? roll.rescuerId : event.payload.characterId,
+      dice: roll.dice,
+    };
+  }
+  return;
+}

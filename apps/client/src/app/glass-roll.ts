@@ -1,5 +1,5 @@
 import type { PerspectiveCamera } from 'three';
-import type { CombatDice, GameEvent, PlayerView } from '@btb/protocol';
+import { recoveryRoll, type CombatDice, type GameEvent, type PlayerView } from '@btb/protocol';
 import type { GestureSample } from '@btb/dice';
 import type { DieSides } from '@btb/rules';
 import type { ViewUpdate } from '../net/game-client';
@@ -64,7 +64,17 @@ function diceOf(event: GameEvent): DisplayDice | undefined {
 function visibleRoll(event: GameEvent, view: PlayerView) {
   if (!event.watchableRoll || event.causedBy !== undefined) return;
   let actor: string;
+  let recoveryDice: CombatDice | undefined;
   switch (event.type) {
+    case 'RecoveryChanged':
+    case 'SurvivalResolved': {
+      const recovery = recoveryRoll(event);
+      if (!recovery || !view.creatures.some((c) => c.entityId === event.payload.characterId))
+        return;
+      actor = recovery.actorId;
+      recoveryDice = recovery.dice;
+      break;
+    }
     case 'CheckRolled':
       actor = event.payload.actorId;
       break;
@@ -82,7 +92,7 @@ function visibleRoll(event: GameEvent, view: PlayerView) {
   }
   const player = view.creatures.find((c) => c.entityId === actor)?.controlledBy;
   if (!player || player === view.you.playerId) return;
-  const dice = diceOf(event);
+  const dice = recoveryDice ?? diceOf(event);
   if (
     dice?.method === 'virtual' &&
     dice.initiatedBy === 'player' &&

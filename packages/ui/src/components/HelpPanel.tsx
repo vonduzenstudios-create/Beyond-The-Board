@@ -337,8 +337,9 @@ export function HelpPanel({
           Watch public dice on glass
         </label>
         <p id="watch-rolls-info">
-          Show another player’s virtual rolls at this table while you’re here. Escape skips the
-          throw. Your own rolls take priority.
+          Watch another player’s public virtual rolls here, including Hit Dice, Medicine and death
+          saves they request. Manual and automatic rolls stay off the glass. Escape skips the throw.
+          Your own rolls take priority.
         </p>
         <h3 id="controls-shortcuts" tabIndex={-1}>
           Shortcuts

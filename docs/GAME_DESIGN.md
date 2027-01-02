@@ -958,7 +958,10 @@ same number as the kept d20.
 
 To watch other players, turn on **Help → Watch public dice on glass**.
 At the table a new public virtual roll from another player on your board
-can play when the glass is free. The same faces can take different paths
+can play when the glass is free. This includes a virtual Hit Die, a
+death save requested between fights and a Medicine check. For Medicine
+you can watch the rescuer roll even when your character needs the help.
+The same faces can take different paths
 on different screens. Private, manual and automatic rolls stay out of
 this presentation. Reconnecting skips old rolls. The option starts off
 each time you load the page.
