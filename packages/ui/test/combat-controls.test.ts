@@ -4260,7 +4260,7 @@ it('keeps the flask cost visible when a ward switches between Magic Initiate and
     });
   }, ui);
   const line = 'Cast Protection from Evil and Good on myself';
-  const summary = () => root.querySelector('.play__intent summary')!.textContent!;
+  const summary = () => root.querySelector('.play__intent summary')!.textContent;
   const free = ' · Magic Initiate · no slot · Consumes Holy Water';
   await draft(line);
   expect(summary()).toContain(free + ' · Replaces');
