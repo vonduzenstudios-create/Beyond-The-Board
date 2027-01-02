@@ -1591,6 +1591,70 @@ const bolt = {
     targetId: 'c2',
   },
 };
+it('restores the current combat suggestion without sending the draft (#784)', async () => {
+  const sent = await mountFight();
+  await draft('I change my mind');
+  await act(() => button('Go there').click());
+  const words = 'I cast Fire Bolt at slot 3.';
+  await draft(words);
+  const field = root.querySelector<HTMLTextAreaElement>('#play-text')!;
+  const summary = () => root.querySelector('.play__intent summary')?.textContent;
+  expect(summary()).toBe('Action · Move');
+  await act(() => button('Restore suggested action and targets').click());
+  expect(document.activeElement).toBe(field);
+  expect(field.value).toBe(words);
+  expect(summary()).toContain('Fire Bolt');
+  expect(root.textContent).not.toContain('Restore suggested action and targets');
+  expect(sent).toEqual([]);
+  await act(() => button('Cast').click());
+  expect(sent).toEqual([bolt]);
+});
+
+it.each([false, true])(
+  'leaves composing Enter to the input method before sending (reply %s, #784)',
+  async (reply) => {
+    const ui = createUiState();
+    const sent = await mountFight(undefined, ui);
+    if (reply)
+      await act(() => {
+        ui.view.value = {
+          ...ui.view.value!,
+          encounter: null,
+          adjudication: {
+            adjudicationId: 4,
+            actorId: 'c0',
+            status: 'clarifying',
+            clarification: { question: 'Choice' },
+          } as unknown as PlayerView['adjudication'],
+        };
+      });
+    const words = reply ? 'The first one.' : 'I cast Fire Bolt at slot 3.';
+    await draft(words);
+    const field = root.querySelector<HTMLTextAreaElement>('#play-text')!;
+    async function enter(options: KeyboardEventInit) {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+        ...options,
+      });
+      await act(() => {
+        field.dispatchEvent(event);
+      });
+      return event.defaultPrevented;
+    }
+    expect(await enter({ isComposing: true })).toBe(false);
+    expect(await enter({ shiftKey: true })).toBe(false);
+    expect(await enter({ repeat: true })).toBe(true);
+    expect(sent).toEqual([]);
+    expect(field.value).toBe(words);
+    expect(await enter({})).toBe(true);
+    expect(sent).toEqual([
+      reply ? { type: 'AnswerClarification', payload: { adjudicationId: 4, text: words } } : bolt,
+    ]);
+  },
+);
+
 it.each(['typed', 'clicked'])(
   'casts Inflict Wounds by touch (%s) with a single slot (#510)',
   async (route) => {
