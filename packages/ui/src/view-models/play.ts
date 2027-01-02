@@ -28,7 +28,7 @@ import {
   FEET_PER_CELL,
 } from '@btb/core';
 import type { ResourceLimits } from '@btb/content';
-import type { Command, GameEvent, PlayerView, ResourceRef, TranscriptItem } from '@btb/protocol';
+import type { Command, PlayerView, ResourceRef, TranscriptItem } from '@btb/protocol';
 import {
   ABILITY_NAMES,
   coverLabel,
@@ -1358,7 +1358,6 @@ export interface PlayModel {
   readonly partyHp: ReadonlySignal<ReadonlyMap<string, ResourceTracker['hitPoints']>>;
   /** Records how much of one resource your character has spent (honor system, C5b). */
   readonly correctResource: (resource: ResourceRef, expended: number) => void;
-  readonly receive: (events: readonly GameEvent[]) => void;
   readonly receiveNarration: (adjudicationId: number, delta: string, done: boolean) => void;
 }
 
@@ -1519,6 +1518,9 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
   const entryKey = computed(() => rollPrompt.value?.entryKey);
   const entry = computed(() => ({
     key: entryKey.value,
+    // Slots are part of the request key. Reusing this array keeps a held
+    // cup attached while another part of the projected view updates.
+    slots: rollPrompt.peek()?.slots,
     // A change to the preference must not rebuild the pending form.
     method: signal<RollMethod>(defaultMethod.peek()),
     faces: signal<readonly string[]>([]),
@@ -1529,7 +1531,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     () => !!rollPrompt.value?.tacticalMind && entry.value.mind.value,
   );
   const throwSlots = computed<readonly DieSides[] | undefined>(() => {
-    const slots = rollPrompt.value?.slots;
+    const slots = entry.value.slots;
     return slots && useTacticalMind.value ? [...slots, 10] : slots;
   });
   const setTacticalMind = (active: boolean) => {
@@ -2072,14 +2074,20 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     rollOnFloor: computed(() => deps.glass?.onFloor?.() ?? false),
     rollOnGlass: computed(() => {
       const glass = deps.glass;
-      const prompt = rollPrompt.value;
+      const pending = entry.value;
       const slots = throwSlots.value;
-      if (!glass || !prompt || !slots || !glass.available(slots)) return null;
+      if (
+        !glass ||
+        !pending.key ||
+        pending.method.value !== 'virtual' ||
+        !slots ||
+        !glass.available(slots)
+      )
+        return null;
       const floor = glass.onFloor?.() ?? false;
-      return (motion?: CupMotion) => {
+      return function release(motion?: CupMotion) {
         if (
-          rollPrompt.value !== prompt ||
-          throwSlots.value !== slots ||
+          model.rollOnGlass.peek() !== release ||
           !glass.available(slots) ||
           (glass.onFloor?.() ?? false) !== floor
         )
@@ -2128,15 +2136,6 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       partner.value = undefined;
       resetChoices();
       entry.value.faces.value = [];
-    },
-    receive(events) {
-      for (const event of events) {
-        if (event.type === 'RollRequested' || event.type === 'CombatRollRequested') {
-          setTacticalMind(false);
-          entry.value.faces.value = [];
-          entry.value.method.value = defaultMethod.value;
-        }
-      }
     },
     receiveNarration(adjudicationId, delta, done) {
       const current = streaming.value;

@@ -3,7 +3,9 @@ import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ThrowButton } from '../src/components/ThrowButton';
-import type { CupMotion } from '../src/view-models/play';
+import type { PlayerView } from '@btb/protocol';
+import { createPlayModel, type CommandInput, type CupMotion } from '../src/view-models/play';
+import { createUiState } from '../src/view-models/ui-state';
 
 const root = document.createElement('div');
 afterEach(async () => {
@@ -68,6 +70,58 @@ it('leans briefly in either direction and keeps the original gesture outside the
     vi.useRealTimers();
   }
 });
+it('keeps pointer capture through a fresh view of the same check and submits once (#798)', async () => {
+  const ui = createUiState();
+  const check = (seq: number) =>
+    ({
+      seq,
+      sessionId: 'session',
+      adventureId: 'test',
+      you: { playerId: 'p1' },
+      adjudication: {
+        adjudicationId: 7,
+        actorId: 'hero',
+        status: 'awaiting-roll',
+        roll: {
+          ability: 'charisma',
+          deadlineAt: 1000 + seq,
+          yours: true,
+          request: {
+            purpose: 'ability-check',
+            terms: [{ count: 1, sides: 20 }],
+            modifiers: [],
+          },
+        },
+      },
+    }) as unknown as PlayerView;
+  ui.view.value = check(1);
+  const submit = vi.fn<(command: CommandInput, motion?: CupMotion) => void>();
+  const play = createPlayModel({
+    ui,
+    hostNow: () => 0,
+    submit,
+    glass: { available: () => true, submit },
+  });
+  const t = await show();
+  const draw = () =>
+    act(() => render(h(ThrowButton, { floor: false, submit: play.rollOnGlass.value! }), root));
+  await draw();
+  t.send('pointerdown');
+  t.send('pointermove', 160);
+  ui.view.value = check(2);
+  await draw();
+  expect(t.held.has(3)).toBe(true);
+  expect(t.cup.hidden).toBe(false);
+  t.send('pointerup', 210);
+  t.click();
+  expect(submit).toHaveBeenCalledOnce();
+  expect(submit.mock.calls[0]![0]).toEqual({
+    type: 'RollCheck',
+    payload: { adjudicationId: 7, input: { method: 'virtual' } },
+  });
+  expect(submit.mock.calls[0]![1]?.at(-1)).toMatchObject({ x: 0.11, z: 0 });
+});
+
 it('carries one covered cup and releases once despite a follow-up click', async () => {
   const t = await show();
   t.send('pointerdown', 100, 3, 2);

@@ -1060,6 +1060,10 @@ before release to cancel the drag. The session determines the result. Once
 submitted, Escape only skips playback. In first person, face clear floor
 for a regular physical throw. Instant and manual rolls remain available.
 
+You can finish a drag while unrelated updates arrive. Changing the roll,
+its dice, the method or the surface cancels the drag. Start a new throw
+if you still want to roll.
+
 The tabletop glass shows up to eight physical dice in one throw. Read
 longer results across the top row first, then the bottom row. A gold
 ring shows which weapon set counts for Savage Attacker. In first person

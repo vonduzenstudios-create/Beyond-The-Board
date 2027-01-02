@@ -293,6 +293,62 @@ describe('the play view-model', () => {
     expect(room.throwSlots.value).toEqual([20, 20]);
   });
 
+  it('invalidates old releases across method, request, capacity and bonus changes (#798)', () => {
+    const ui = createUiState();
+    const check = (adjudicationId: number) =>
+      view({
+        gameMasterId: 'aldric',
+        adjudication: {
+          adjudicationId,
+          actorId: 'hero',
+          status: 'awaiting-roll',
+          roll: {
+            ability: 'charisma',
+            request: ADVANTAGE,
+            deadlineAt: null,
+            yours: true,
+            tacticalMind: true,
+          },
+        } as PlayerView['adjudication'],
+      });
+    ui.view.value = check(1);
+    const sent: CommandInput[] = [];
+    let available = true;
+    const model = createPlayModel({
+      ui,
+      hostNow: () => 0,
+      submit: (c) => sent.push(c),
+      glass: {
+        available: () => available,
+        submit: (c) => sent.push(c),
+      },
+    });
+    const first = model.rollOnGlass.value!;
+    model.rollMethod.value = 'manual';
+    expect(model.rollOnGlass.value).toBeNull();
+    model.manualValues.value = ['15', ''];
+    model.rollMethod.value = 'virtual';
+    first();
+    const plain = model.rollOnGlass.value!;
+    model.setTacticalMind(true);
+    plain();
+    const withBonus = model.rollOnGlass.value!;
+    ui.view.value = { ...check(1), seq: 2 };
+    expect(model.manualValues.value).toEqual(['15', '']);
+    expect(model.useTacticalMind.value).toBe(true);
+    expect(model.rollOnGlass.value).toBe(withBonus);
+    available = false;
+    withBonus();
+    available = true;
+    ui.view.value = { ...check(2), seq: 3 };
+    withBonus();
+    expect(sent).toEqual([]);
+    model.rollOnGlass.value!();
+    expect(sent).toEqual([
+      { type: 'RollCheck', payload: { adjudicationId: 2, input: { method: 'virtual' } } },
+    ]);
+  });
+
   it('offers the same virtual command on glass and ignores a stale throw button', () => {
     const ui = createUiState();
     ui.view.value = view({
@@ -611,16 +667,8 @@ describe('the play view-model', () => {
     expect(doorAction(current, 'hero', gate)).toBe('Open Brass gate');
     model.useDoor('gate');
     expect(sent).toMatchObject([{ type: 'DeclareIntent', payload: { targetIds: ['gate'] } }]);
-    model.receive([]);
     const open = { ...gate, state: 'open' as const };
     ui.view.value = { ...current, objects: [open] };
-    model.receive([
-      {
-        seq: 8,
-        type: 'ObjectStateChanged',
-        payload: { locationId: 'place', from: 'closed', objectId: 'gate', to: 'open' },
-      },
-    ]);
     expect(sent).toHaveLength(1);
     expect(doorAction(ui.view.value, 'hero', open)).toBe('Close Brass gate');
     model.useDoor('gate');
