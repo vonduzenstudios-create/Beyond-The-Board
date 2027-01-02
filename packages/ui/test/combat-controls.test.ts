@@ -2050,6 +2050,141 @@ it('arms Tactical Shift for this view only and accepts an explicit destination',
     },
   ]);
 });
+it('compares Second Wind to current wounds without losing a full-HP Tactical Shift (#768)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.turn!.secondWind = 2;
+    f.turn!.tacticalShiftFeet = 15;
+    f.combatants[0]!.hitPoints = { current: 9, maximum: 12, temporary: 6 };
+  }, ui);
+  const label = 'Second Wind · 2 left · Bonus Action · 1d10 + Fighter level · Missing 3 HP';
+  const summary = () => root.querySelector('.play__intent summary')?.textContent;
+  expect(button(label).disabled).toBe(false);
+  await draft('I use Second Wind.');
+  expect(summary()).toBe('Action · ' + label);
+  await act(() => button('Act').click());
+  expect(sent).toEqual([
+    { type: 'CombatAction', payload: { characterId: 'c0', turnId: 45, action: 'second-wind' } },
+  ]);
+  await draft('Second Wind');
+  const base = ui.view.value!;
+  const fight = base.encounter!;
+  await act(() => {
+    ui.view.value = {
+      ...base,
+      seq: 2,
+      encounter: {
+        ...fight,
+        combatants: fight.combatants.map((c, i) =>
+          i ? c : { ...c, hitPoints: { current: 12, maximum: 12 } },
+        ),
+      },
+    };
+  });
+  const full = 'Second Wind · 2 left · Bonus Action · Full HP · No healing';
+  expect(button(full).disabled).toBe(true);
+  expect(button('Act').disabled).toBe(true);
+  expect(summary()).toContain(full + ' · Choose Tactical Shift to move.');
+  expect(button('Tactical Shift · 15 ft').disabled).toBe(false);
+  await draft('I use Tactical Shift to -1, 2.');
+  expect(summary()).toContain(full + ' · Tactical Shift up to 15 ft → -1, 2');
+  await act(() => button('Act').click());
+  expect(sent[1]).toMatchObject({
+    type: 'CombatAction',
+    payload: {
+      characterId: 'c0',
+      turnId: 45,
+      action: 'second-wind',
+      destination: { col: -1, row: 2 },
+    },
+  });
+  await act(() => {
+    ui.view.value = {
+      ...base,
+      seq: 3,
+      encounter: { ...fight, turn: { ...fight.turn!, bonusUsed: true } },
+    };
+  });
+  await draft('Second Wind');
+  expect(summary()).toContain('Bonus Action spent.');
+  expect(button('Act').disabled).toBe(true);
+  await draft('I use Second Wind to -1, 2.');
+  expect(button('Act').disabled).toBe(true);
+  expect(sent).toHaveLength(2);
+});
+
+it('binds Action Surge to a spent action and the current turn (#768)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.turn!.actionSurge = 1;
+  }, ui);
+  const base = ui.view.value!;
+  const fight = base.encounter!;
+  const summary = () => root.querySelector('.play__intent summary')?.textContent;
+  await draft('I use Action Surge.');
+  expect(summary()).toContain('Spend your action before Action Surge.');
+  expect(button('Act').disabled).toBe(true);
+  await act(() => {
+    ui.view.value = {
+      ...base,
+      seq: 2,
+      encounter: { ...fight, turn: { ...fight.turn!, actionUsed: true } },
+    };
+  });
+  const label = 'Action Surge · 1 left · One extra action except Magic';
+  expect(summary()).toBe('Action · ' + label);
+  expect(button(label).disabled).toBe(false);
+  await act(() => button('Act').click());
+  expect(sent).toEqual([
+    { type: 'CombatAction', payload: { characterId: 'c0', turnId: 45, action: 'action-surge' } },
+  ]);
+  await act(() => {
+    ui.view.value = {
+      ...base,
+      seq: 3,
+      encounter: { ...fight, turn: { ...fight.turn!, surged: true } },
+    };
+  });
+  await draft('Action Surge');
+  expect(summary()).toContain('Action Surge already used this turn.');
+  expect(button('Act').disabled).toBe(true);
+  const empty = {
+    ...base,
+    encounter: { ...fight, turn: { ...fight.turn!, actionSurge: 0, actionUsed: true } },
+  };
+  for (const feature of ['Second Wind', 'Action Surge']) {
+    expect(combatOrder(feature, empty)).toEqual({
+      kind: 'combat',
+      label: 'No ' + feature + ' available.',
+    });
+  }
+  for (const order of ['Action Surge', 'Second Wind', 'Tactical Shift to -1, 2']) {
+    expect(
+      combatOrder(order, {
+        ...base,
+        encounter: { ...fight, turn: { ...fight.turn!, yours: false } },
+      }),
+    ).toMatchObject({ label: 'Wait for your turn.' });
+    expect(
+      combatOrder(order, {
+        ...base,
+        encounter: { ...fight, roll: {} as NonNullable<typeof fight.roll> },
+      }),
+    ).toEqual({ kind: 'combat', label: 'Finish the pending roll first.' });
+    expect(
+      combatOrder(order, { ...base, attention: {} as NonNullable<typeof base.attention> }),
+    ).toEqual({ kind: 'combat', label: 'Finish the pending ruling first.' });
+    expect(
+      combatOrder(order, {
+        ...base,
+        encounter: { ...fight, turn: { ...fight.turn!, paralyzed: true } },
+      }),
+    ).toEqual({ kind: 'combat', label: 'Paralyzed. You can only end your turn.' });
+    expect(combatOrder(order + '?', base)).toBeUndefined();
+    expect(combatOrder(order, { ...base, encounter: null })).toBeUndefined();
+  }
+});
+
 it('compares current escape rolls without committing to the first one (#587)', async () => {
   const ui = createUiState();
   const sent = await mountFight((f) => {

@@ -630,10 +630,6 @@ export function castCommand(
 
 type ActionPayload = Extract<CommandInput, { type: 'CombatAction' }>['payload'];
 const simpleActions: Record<string, ActionPayload['action']> = {
-  'second wind': 'second-wind',
-  'use second wind': 'second-wind',
-  'action surge': 'action-surge',
-  'use action surge': 'action-surge',
   'steady aim': 'aim',
   'use steady aim': 'aim',
   'take steady aim': 'aim',
@@ -650,6 +646,26 @@ export function spellSide(spell?: CombatSpell) {
   return spell?.healing || spell?.kind === 'party' || spell?.kind === 'resistance'
     ? 'party'
     : 'foes';
+}
+
+/** Temporary HP do not fill a wound. A Fighter at full HP may
+ * still use Second Wind to move if the session offers Tactical Shift. */
+export function secondWindPreview(fight: EncounterView, turn: Turn) {
+  const hp = fight.combatants.find((c) => c.creatureId === turn.creatureId)?.hitPoints;
+  const missing = hp && Math.max(0, hp.maximum - hp.current);
+  const full = missing === 0;
+  const label =
+    'Second Wind · ' +
+    (turn.secondWind ?? 0) +
+    ' left · Bonus Action' +
+    (full
+      ? ' · Full HP · No healing'
+      : ' · 1d10 + Fighter level' + (missing ? ' · Missing ' + missing + ' HP' : ''));
+  return { label, full };
+}
+
+export function surgePreview(turn: Turn) {
+  return 'Action Surge · ' + (turn.actionSurge ?? 0) + ' left · One extra action except Magic';
 }
 
 export function readyProblem(weapon: AttackOption | undefined, reactionSpent: boolean) {
@@ -710,10 +726,39 @@ function specialOrder(
   const shift = /^(?:use )?(?:second wind|tactical shift) to (-?\d{1,6})\s*,\s*(-?\d{1,6})$/.exec(
     line,
   );
-  if (shift)
-    return turn?.tacticalShiftFeet
-      ? send('second-wind', { destination: { col: Number(shift[1]), row: Number(shift[2]) } })
-      : wait('Tactical Shift needs an available Second Wind and a free Bonus Action on your turn.');
+  const surge = /^(?:use )?action surge$/.test(line);
+  if (shift || surge || /^(?:use )?second wind$/.test(line)) {
+    if (!turn?.yours || fight.roll) return waitForTurn();
+    if (view.attention) return wait('Finish the pending ruling first.');
+    if (turn.paralyzed) return wait('Paralyzed. You can only end your turn.');
+    if (surge) {
+      if (turn.surged) return wait('Action Surge already used this turn.');
+      if (!turn.actionSurge) return wait('No Action Surge available.');
+      if (!turn.actionUsed) return wait('Spend your action before Action Surge.');
+      return { ...send('action-surge'), label: surgePreview(turn) };
+    }
+    if (turn.bonusUsed) return wait('Bonus Action spent.');
+    if (!turn.secondWind) return wait('No Second Wind available.');
+    const { label, full } = secondWindPreview(fight, turn);
+    if (shift) {
+      if (!turn.tacticalShiftFeet) return wait('Tactical Shift is unavailable.');
+      const destination = { col: Number(shift[1]), row: Number(shift[2]) };
+      return {
+        ...send('second-wind', { destination }),
+        label:
+          label +
+          ' · Tactical Shift up to ' +
+          turn.tacticalShiftFeet +
+          ' ft → ' +
+          destination.col +
+          ', ' +
+          destination.row,
+      };
+    }
+    if (full)
+      return wait(label + (turn.tacticalShiftFeet ? ' · Choose Tactical Shift to move.' : ''));
+    return { ...send('second-wind'), label };
+  }
   const escape =
     /^(?:escape|break free (?:from|of)) (?:the )?grapple(?: (?:with|using) (athletics|acrobatics))?$/.exec(
       line,
