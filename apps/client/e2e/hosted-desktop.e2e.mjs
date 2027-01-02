@@ -56,6 +56,25 @@ async function exercise(browser, base) {
       : route.abort();
   });
   await page.routeWebSocket('**/*', (socket) => socket.close());
+  // Deliver only synthetic browser callbacks. Never ask for a microphone
+  // or use the browser's network recognition service on a hosted runner.
+  await page.addInitScript(() => {
+    class TestRecognition {
+      start() {
+        globalThis.testDictation = {
+          aborted: false,
+          phrase: (transcript) => this.onresult({ results: [[{ transcript }]] }),
+        };
+        this.request = globalThis.testDictation;
+      }
+      abort() {
+        this.request.aborted = true;
+        this.onend();
+      }
+    }
+    for (const key of ['SpeechRecognition', 'webkitSpeechRecognition'])
+      Object.defineProperty(globalThis, key, { configurable: true, value: TestRecognition });
+  });
   const button = (name) => page.getByRole('button', { name }).first();
   async function startAs(name, play) {
     const main = page.waitForResponse(new URL(expected, base).href);
@@ -574,14 +593,39 @@ async function exercise(browser, base) {
   assert.equal(await terrain.count(), 0);
   await travel.click();
   const pause = page.getByRole('button', { name: 'Pause game', exact: true });
+  const entryField = page.locator('#play-text');
+  const dictate = page.getByRole('button', { name: 'Dictate', exact: true });
+  const listening = page.getByRole('button', { name: 'Stop listening', exact: true });
+  const say = (phrase) => page.evaluate((line) => globalThis.testDictation.phrase(line), phrase);
+  await entryField.fill('I wait');
+  await dictate.click();
+  await listening.waitFor();
+  await say('a moment');
+  await dictate.waitFor();
+  await say('repeated result');
+  assert.equal(await entryField.inputValue(), 'I wait a moment');
+  await dictate.click();
+  await listening.waitFor();
+  await entryField.fill('My edited draft');
+  await dictate.waitFor();
+  assert.equal(await page.evaluate(() => globalThis.testDictation.aborted), true);
+  await say('old words');
+  assert.equal(await entryField.inputValue(), 'My edited draft');
+  await dictate.click();
+  await listening.waitFor();
   await pause.click();
   const paused = page.getByRole('status').filter({ hasText: 'Game paused' });
   await paused.waitFor({ state: 'visible' });
+  assert.equal(await page.evaluate(() => globalThis.testDictation.aborted), true);
   await page.keyboard.press('f');
   await walking.waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Resume game', exact: true }).click();
   await paused.waitFor({ state: 'hidden' });
   await pause.waitFor({ state: 'visible' });
+  await dictate.waitFor();
+  await say('after resume');
+  assert.equal(await entryField.inputValue(), 'My edited draft');
+  await entryField.fill('');
   assert.equal((await location.innerText()).trim(), upstairs);
   const partyObjectives = await page
     .locator('.play__goals:not(.play__offers) > p.play__objective')
@@ -1281,6 +1325,7 @@ async function exercise(browser, base) {
     'Burning Hands level 2 draft matches cone slots and save warnings, Thunderwave comparison,',
     'Automatic Shield slot, toggle and typed disable,',
     'Unarmed Strike reach and target matching in initiative,',
+    'Dictation callback isolation on edit and host pause without microphone access,',
     'Bless die in initiative, Spellbook and typed Guiding Bolt before and after ending concentration,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',
   );

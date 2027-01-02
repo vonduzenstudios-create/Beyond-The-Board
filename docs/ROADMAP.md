@@ -7,7 +7,7 @@ Other profiles and past comparisons below describe history only. No roster work 
 
 Phases follow `docs/ARCHITECTURE_REVIEW.md` section 7, as approved on 2026-12-15.
 
-## Desktop progress and next steps, 2027-01-01
+## Desktop progress and next steps, 2027-01-02
 
 The [play guide](GAME_DESIGN.md) describes the current controls. The
 [official playtest](https://vonduzenstudios-create.github.io/Beyond-The-Board/)
@@ -114,6 +114,11 @@ the six additional class builds used in tests remain separate.
   the Reaction is spent. Spiritual Weapon repeats at its original level.
 - **Initiative targets** (#720). Drafting a punch or kick uses unarmed
   reach. Disabled choices explain why an attack or spell is unavailable.
+- **Combat dice** (#722). Preview Bless and Bane on attacks, Sacred
+  Flame and area saves. Check automatic failures separately.
+- **Dictate** (#724). Editing or sending a draft, changing turns or
+  pausing cancels pending speech input. The browser check uses test
+  callbacks and never requests microphone access.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish
