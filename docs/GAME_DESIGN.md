@@ -902,6 +902,11 @@ aid between fights. Select HP and confirm the cost for yourself or a
 wounded party character within touch. The same points pay for healing
 in combat. The campaign has no selectable Paladin yet.
 
+In combat, **Lay On Hands** uses a Bonus Action. Removing Poisoned
+costs five points. Leave HP blank or enter zero to remove Poisoned
+alone. To heal as well, enter whole HP and check the balance after
+both costs. Changing recipients clears both choices.
+
 ## Prayer of Healing
 
 Between fights, Ava can open **Spells → Extended casting → Prayer of
