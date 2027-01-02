@@ -420,19 +420,60 @@ export function concentrationText(turn: Pick<Turn, 'concentrationDetail' | 'conc
     : turn.concentration;
 }
 
+function spentReaction(fight: EncounterView) {
+  return !!fight.combatants.find((c) => c.creatureId === fight.turn?.creatureId)?.reactionSpent;
+}
+
+function sharedReaction(defense: string, alsoDodge = false) {
+  const options = alsoDodge ? 'Ready, Uncanny Dodge' : 'Ready';
+  return (
+    ' ' +
+    options +
+    ' and ' +
+    defense +
+    ' share one Reaction. Only one can trigger before your next turn.'
+  );
+}
+
+/** Enabling a preference leaves the Reaction free until the first trigger. */
+export function readyWarning(fight: EncounterView) {
+  const turn = fight.turn;
+  if (
+    turn?.shieldAuto &&
+    fight.spells?.some((spell) => spell.kind === 'shield' && spell.slots.length)
+  )
+    return sharedReaction('automatic Shield', turn.uncannyAuto);
+  return turn?.uncannyAuto ? sharedReaction('Uncanny Dodge') : '';
+}
+
+export function uncannyHint(fight: EncounterView) {
+  return (
+    'While enabled this fight, spend your Reaction to halve damage from the first hit by an attacker you can see.' +
+    (spentReaction(fight)
+      ? ' Reaction spent until your next turn.'
+      : fight.turn?.ready
+        ? sharedReaction('Uncanny Dodge')
+        : '')
+  );
+}
+
 /** The toggle sets a preference. The session checks the Reaction and
  * selects the lowest remaining slot again when an attack would hit. */
 export function shieldHint(fight: EncounterView, spell: CombatSpell) {
   const level = spell.slots[0];
   if (!level) return 'No slots left.';
   const turn = fight.turn;
-  const spent = fight.combatants.find((c) => c.creatureId === turn?.creatureId)?.reactionSpent;
+  const spent = spentReaction(fight);
   return (
     spell.summary +
     ' this encounter. Lowest slot now · Level ' +
     level +
     '.' +
-    (spent ? ' Reaction spent until your next turn.' : '') +
+    (spent
+      ? ' Reaction spent until your next turn.'
+      : turn?.ready
+        ? sharedReaction('automatic Shield')
+        : '') +
     (turn?.slotUsed ? ' A spell slot was already spent this turn.' : '')
   );
 }
@@ -920,6 +961,19 @@ function specialOrder(
     }
   }
   if (Object.hasOwn(simpleActions, line)) return send(simpleActions[line]!);
+  if (/^(enable|disable) uncanny dodge$/.test(line)) {
+    if (!turn?.yours || fight.roll) return waitForTurn();
+    if (view.attention) return wait('Finish the pending ruling first.');
+    if (turn.paralyzed) return wait('Paralyzed. You can only end your turn.');
+    if (turn.uncannyAuto === undefined) return wait('Uncanny Dodge unavailable.');
+    const enabling = line.startsWith('enable');
+    if (turn.uncannyAuto === enabling)
+      return wait(enabling ? 'Uncanny Dodge is already enabled.' : 'Uncanny Dodge is off.');
+    return {
+      ...send('uncanny-auto'),
+      label: enabling ? 'Enable Uncanny Dodge · ' + uncannyHint(fight) : 'Disable Uncanny Dodge',
+    };
+  }
   if (/^(?:use |cast |enable |disable )shield$/.test(line)) {
     if (!turn?.yours || fight.roll) return waitForTurn();
     const shield = fight.spells?.find((s) => s.kind === 'shield');
@@ -946,8 +1000,8 @@ function specialOrder(
     const weapon = fight.attacks.find((a) =>
       ready[1] ? a.name.toLowerCase() === ready[1] : a.attackId === selected,
     );
-    const spent = fight.combatants.find((c) => c.creatureId === turn.creatureId)?.reactionSpent;
-    const problem = readyProblem(weapon, !!spent);
+    const problem = readyProblem(weapon, spentReaction(fight));
+    const warning = readyWarning(fight);
     if (problem) return wait(problem);
     if (!weapon) return wait('Choose a weapon to ready.');
     return {
@@ -956,7 +1010,8 @@ function specialOrder(
         'Ready · ' +
         weapon.name +
         (counter ? ' · after a foe attacks you' : ' · when a foe enters visible reach') +
-        ' · Action now · Reaction when triggered',
+        ' · Action now · Reaction when triggered' +
+        (warning ? '.' + warning : ''),
     };
   }
   const sphere =

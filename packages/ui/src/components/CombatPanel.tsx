@@ -10,6 +10,8 @@ import { survivalText } from '../view-models/resources';
 import {
   RELEASE_FIRST,
   readyProblem,
+  readyWarning,
+  uncannyHint,
   secondWindPreview,
   steadyAimPreview,
   surgePreview,
@@ -1280,7 +1282,8 @@ export function CombatPanel({
                       {weapon && (
                         <small>
                           {readyBlocked ??
-                            'Ready uses your action now and your Reaction when triggered.'}
+                            'Ready uses your action now and your Reaction when triggered.' +
+                              readyWarning(encounter)}
                         </small>
                       )}
                     </div>
@@ -1320,10 +1323,7 @@ export function CombatPanel({
                   >
                     {turn.uncannyAuto ? 'Disable Uncanny Dodge' : 'Enable Uncanny Dodge'}
                   </button>
-                  <p class="play__small">
-                    While enabled this fight, spend your Reaction on the first hit you can see to
-                    halve its damage.
-                  </p>
+                  <p class="play__small">{uncannyHint(encounter)}</p>
                 </div>
               )}
               {turn.cunningAction && !turn.bonusUsed && (

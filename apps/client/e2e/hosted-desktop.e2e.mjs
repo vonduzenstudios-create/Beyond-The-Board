@@ -1613,12 +1613,21 @@ async function exercise(browser, base) {
   const automatic = spells.getByRole('button', { name: 'Shield · Automatic', exact: true });
   await automatic.waitFor();
   assert.equal(await automatic.getAttribute('aria-pressed'), 'true');
+  await declaration.fill('I ready an attack.');
+  assert.match(await actionSummary.innerText(), /Ready and automatic Shield share one Reaction/);
+  assert.ok(await submitAction.isEnabled());
   await declaration.fill('Disable Shield');
   assert.match(await actionSummary.innerText(), /Disable automatic Shield/);
   await page.locator('.play__send button[type="submit"]').click();
   await shieldOff.waitFor();
   assert.equal(await shieldOff.getAttribute('aria-pressed'), 'false');
   assert.equal(await shieldOff.locator('..').locator('small').innerText(), shieldInfo);
+  await declaration.fill('I ready an attack.');
+  assert.match(await actionSummary.innerText(), /Ready · .+ · when a foe enters visible reach/);
+  assert.doesNotMatch(await actionSummary.innerText(), /share one Reaction/);
+  await declaration.fill('Enable Uncanny Dodge');
+  assert.match(await actionSummary.innerText(), /Uncanny Dodge unavailable/);
+  assert.ok(await submitAction.isDisabled());
   await declaration.fill('I punch the foe');
   const fists = page.locator('.combat__order button[aria-label*=" with Unarmed Strike"]');
   await fists.first().waitFor();
@@ -1782,7 +1791,7 @@ async function exercise(browser, base) {
     'ordered split rays and undo,',
     'Sacred Flame restrained save preview,',
     'Burning Hands level 2 draft matches cone slots and save warnings, Thunderwave comparison,',
-    'Automatic Shield slot, toggle and typed disable,',
+    'Automatic Shield slot, toggle, Ready conflict and typed disable. Uncanny Dodge unavailable for Eli,',
     'Unarmed Strike reach and target matching in initiative,',
     'Dictation callback isolation on edit and host pause without microphone access,',
     'Stored-only voice selection, unavailable preview and a changing synthetic voice list,',

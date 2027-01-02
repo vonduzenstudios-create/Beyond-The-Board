@@ -1867,6 +1867,101 @@ it('selects a higher slot explicitly and supports self healing', async () => {
     { payload: { level: 1, targetId: 'c0', spellId: 'healing-word' } },
   ]);
 });
+it('compares both Ready triggers with a projected automatic defense (#781)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.turn!.uncannyAuto = true;
+  }, ui);
+  const warning = 'Ready and Uncanny Dodge share one Reaction.';
+  for (const ending of ['after I’m attacked', 'for a visible approach']) {
+    const ready = button('Ready Dagger ' + ending);
+    expect(ready.disabled).toBe(false);
+    expect(ready.parentElement?.textContent).toContain(warning);
+  }
+  for (const line of ['Ready my dagger', 'Ready my dagger when a foe attacks me']) {
+    await draft(line);
+    expect(root.querySelector('.play__intent summary')?.textContent).toContain(warning);
+    expect(button('Act').disabled).toBe(false);
+  }
+  const base = ui.view.value!;
+  const fight = base.encounter!;
+  const readyWithShield = (slots: number[], uncannyAuto = false) =>
+    combatOrder('Ready my dagger', {
+      ...base,
+      encounter: {
+        ...fight,
+        turn: { ...fight.turn!, uncannyAuto, shieldAuto: true },
+        spells: [{ ...fight.spells![1]!, id: 'shield', kind: 'shield', name: 'Shield', slots }],
+      },
+    });
+  expect(readyWithShield([1])?.label).toContain('Ready and automatic Shield share one Reaction.');
+  expect(readyWithShield([1], true)?.label).toContain(
+    'Ready, Uncanny Dodge and automatic Shield share one Reaction.',
+  );
+  expect(readyWithShield([])?.label).not.toContain('Shield');
+  expect(readyWithShield([], true)?.label).toContain(warning);
+  expect(sent).toEqual([]);
+});
+
+it('toggles Uncanny Dodge only when the requested preference differs from the current one (#781)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    Object.assign(f.turn!, { uncannyAuto: false, ready: true, actionUsed: true, bonusUsed: true });
+  }, ui);
+  const base = ui.view.value!;
+  const fight = base.encounter!;
+  const summary = () => root.querySelector('.play__intent summary')?.textContent;
+  const info = button('Enable Uncanny Dodge').parentElement!.querySelector('p')!.textContent;
+  expect(info).toContain('halve damage from the first hit by an attacker you can see');
+  expect(info).toContain('Ready and Uncanny Dodge share one Reaction.');
+  await draft('Disable Uncanny Dodge');
+  expect(button('Act').disabled).toBe(true);
+  await draft('I enable Uncanny Dodge.');
+  expect(summary()).toBe('Action · Enable Uncanny Dodge · ' + info);
+  await act(() => button('Act').click());
+  await draft('Enable Uncanny Dodge');
+  await act(() => {
+    ui.view.value = {
+      ...base,
+      seq: 2,
+      encounter: {
+        ...fight,
+        turn: { ...fight.turn!, uncannyAuto: true },
+        combatants: fight.combatants.map((row, i) => (i ? row : { ...row, reactionSpent: true })),
+      },
+    };
+  });
+  expect(summary()).toContain('Uncanny Dodge is already enabled.');
+  expect(button('Act').disabled).toBe(true);
+  expect(button('Disable Uncanny Dodge').parentElement?.textContent).toContain(
+    'Reaction spent until your next turn.',
+  );
+  await draft('Disable Uncanny Dodge');
+  await act(() => button('Act').click());
+  const cmd = {
+    type: 'CombatAction',
+    payload: { characterId: 'c0', turnId: 45, action: 'uncanny-auto' },
+  };
+  expect(sent).toEqual([cmd, cmd]);
+  const line = 'Enable Uncanny Dodge';
+  const unavailable = { ...fight.turn! };
+  delete unavailable.uncannyAuto;
+  for (const blocked of [
+    { ...base, attention: {} as NonNullable<typeof base.attention> },
+    { ...base, encounter: { ...fight, roll: {} as NonNullable<typeof fight.roll> } },
+    ...[unavailable, { ...fight.turn!, yours: false }, { ...fight.turn!, paralyzed: true }].map(
+      (turn) => ({ ...base, encounter: { ...fight, turn } }),
+    ),
+  ]) {
+    const order = combatOrder(line, blocked);
+    expect(order?.kind).toBe('combat');
+    expect(order?.command).toBeUndefined();
+  }
+  expect(combatOrder(line + '?', base)).toBeUndefined();
+  expect(combatOrder(line + ' if possible', base)).toBeUndefined();
+  expect(combatOrder(line, { ...base, encounter: null })).toBeUndefined();
+});
+
 it.each([false, true])('sets the reaction from a Rogue turn (enabled %s)', async (enabled) => {
   const sent = await mountFight((f) => {
     f.turn!.uncannyAuto = enabled;
@@ -5192,6 +5287,16 @@ it('shows the current automatic Shield cost and leaves a spent Reaction availabl
     label: 'Automatic Shield is already enabled.',
   });
   expect(order('Disable Shield')?.command).toEqual(cmd);
+  const fighter = { ...fight.combatants[0]! };
+  delete fighter.reactionSpent;
+  const armed = {
+    ...fight,
+    turn: { ...fight.turn!, ready: true },
+    combatants: [fighter, ...fight.combatants.slice(1)],
+  };
+  expect(combatOrder('Enable Shield', { ...view, encounter: armed })?.label).toContain(
+    'Ready and automatic Shield share one Reaction.',
+  );
   await act(() => button('Shield · Automatic').click());
   expect(sent).toEqual([cmd, cmd]);
   expect(

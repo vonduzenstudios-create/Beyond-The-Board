@@ -631,6 +631,17 @@ current level and any temporary limits in the Spellbook. The available
 slot can change before an attack arrives. “Disable Shield” turns the
 preference off, even after your last slot is gone.
 
+A level-five Rogue can select **Enable Uncanny Dodge** or type the
+same words. While enabled this fight, the first hit from an attacker
+you can see spends your available Reaction to halve the damage.
+**Disable Uncanny Dodge** turns it off. Changing the setting costs
+no Reaction.
+
+Check **Ready** for a warning if an automatic defense can use the
+same Reaction. If Shield or Uncanny Dodge uses it first, the readied
+attack cannot fire. If the attack fires first, your automatic defense
+has to wait until your next turn.
+
 ## Tactical Mind
 
 From level 2, a Fighter can check **Tactical Mind** on an ability check
