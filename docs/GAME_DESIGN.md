@@ -226,6 +226,12 @@ one creature spans several squares. “Attack the nearest wolf” uses the
 same measure. A tied distance still needs a choice. A wall may block
 the closest square or force a longer shot.
 
+Type “I punch the foe” or “I kick the nearest wolf” to use **Unarmed
+Strike**. The initiative buttons use its 5 ft reach and need a clear
+path. Clear the text to return to your selected weapon. When several
+targets match, a disabled choice explains what prevents the attack
+or spell, such as **Sneak Attack unavailable** or **Aid already active**.
+
 When two visible targets are equally close and equally protected by
 cover, a foe that can attack either one with the same weapon favors
 a better roll. Dropping Prone can discourage a distant archer, while

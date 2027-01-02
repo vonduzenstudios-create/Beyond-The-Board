@@ -52,10 +52,8 @@ export interface TargetChoice {
   readonly slot: number;
   readonly feet: number | undefined;
   readonly problem: string | undefined;
-  readonly tooLarge?: boolean;
-  readonly blockedPath?: boolean;
+  readonly problemLabel?: string;
   readonly cover?: string;
-  readonly emptyWeapon?: boolean;
   readonly command: Extract<CommandInput, { type: 'CombatAttack' | 'CombatAction' }>;
 }
 
@@ -272,32 +270,64 @@ export function masteryHint(weapon: AttackOption) {
   return undefined;
 }
 
-export function weaponBlocked(weapon: AttackOption, id: string) {
-  return weapon.targetIssues?.some((i) => i.targetId === id && i.reason === 'blocked') ?? false;
+function unavailableTarget(problem: string, problemLabel: string) {
+  return { problem, problemLabel };
 }
 
-export function reachHint(weapon: AttackOption, feet: number | undefined, targetId?: string) {
+export function weaponRestriction(
+  weapon: AttackOption,
+  feet: number | undefined,
+  targetId: string,
+) {
   if (weapon.ammunition?.left === 0)
-    return 'No matching ammunition left. Choose a different weapon.';
+    return unavailableTarget('No matching ammunition left. Choose a different weapon.', 'No ammo');
   const issue = weapon.targetIssues?.find((i) => i.targetId === targetId);
   if (issue?.reason === 'blocked')
-    return 'No clear path for ' + weapon.name + '. Move to a different angle.';
+    return unavailableTarget(
+      'No clear path for ' + weapon.name + '. Move to a different angle.',
+      'Blocked',
+    );
   const limit = weapon.type === 'melee' ? (weapon.reachFeet ?? 5) : weapon.range?.long;
   if (feet !== undefined && limit !== undefined && feet > limit)
-    return (
+    return unavailableTarget(
       weapon.name +
-      ' reaches ' +
-      limit +
-      ' ft. Target is ' +
-      feet +
-      ' ft away. Move closer or switch weapons.'
+        ' reaches ' +
+        limit +
+        ' ft. Target is ' +
+        feet +
+        ' ft away. Move closer or switch weapons.',
+      'Out of reach',
     );
   if (issue?.reason === 'distance')
-    return 'Out of reach for ' + weapon.name + '. Move closer or switch weapons.';
+    return unavailableTarget(
+      'Out of reach for ' + weapon.name + '. Move closer or switch weapons.',
+      'Out of reach',
+    );
   return undefined;
 }
 
+export function reachHint(weapon: AttackOption, feet: number | undefined, targetId: string) {
+  return weaponRestriction(weapon, feet, targetId)?.problem;
+}
+
 type Turn = NonNullable<EncounterView['turn']>;
+
+/** An unarmed order uses the turn's adjacency rules, independent of equipped weapons. */
+export function unarmedStrike(turn: Turn): AttackOption {
+  return {
+    attackId: 'unarmed-strike',
+    extraAttack: !!turn.extraAttacks,
+    targetIssues: turn.blockedAdjacentTargets?.map((targetId) => ({
+      targetId,
+      reason: 'blocked' as const,
+    })),
+    name: 'Unarmed Strike',
+    type: 'melee',
+    attackBonus: 0,
+    damage: '',
+    damageType: 'bludgeoning',
+  };
+}
 
 /** Read only the active controller's movement factors. A grapple can
  * cost nothing to drag, so the presence of a hold alone isn't enough. */
@@ -1045,16 +1075,42 @@ function actionOrder(
     // With no explicit cure, the host accepts only a single eligible condition.
     const cures = spell?.cures?.[target.entityId];
     const impliedCure = !cure && cures?.length === 1 ? cures[0] : undefined;
+    const restriction = () => {
+      if (aid?.problem) return unavailableTarget(aid.problem, 'Aid already active');
+      if (maneuverProblem) return unavailableTarget(maneuverProblem, 'Too large');
+      if (!spell && turn.blockedAdjacentTargets?.includes(target.entityId))
+        return unavailableTarget('No clear path within reach.', 'Blocked');
+      const familiar = spell?.familiarTargets?.includes(target.entityId);
+      if (via && !familiar)
+        return unavailableTarget(
+          'Your familiar cannot touch that target.',
+          'Familiar out of reach',
+        );
+      if (feet !== undefined && feet > range && !familiar)
+        return unavailableTarget(
+          label + ' reaches ' + range + ' ft. Target is ' + feet + ' ft away.',
+          'Out of reach',
+        );
+      if (spell?.targets && !spell.targets.includes(target.entityId))
+        return spell.cures
+          ? unavailableTarget(
+              'No eligible condition within touch on that target.',
+              'No cure available',
+            )
+          : unavailableTarget('Out of range or blocked.', 'Out of range or blocked');
+      if (spell?.cures && (cure ? !cures?.includes(cure) : !impliedCure))
+        return unavailableTarget(
+          'Choose one condition to cure in the Spellbook.',
+          'Choose condition',
+        );
+      return { problem: undefined };
+    };
     return [
       {
         name: target.name,
         slot: i + 1,
         feet,
-        ...(maneuverProblem
-          ? { tooLarge: true }
-          : !spell && turn.blockedAdjacentTargets?.includes(target.entityId)
-            ? { blockedPath: true }
-            : {}),
+        ...restriction(),
         ...(spell
           ? {
               cover:
@@ -1069,24 +1125,6 @@ function actionOrder(
                 }),
             }
           : {}),
-        problem:
-          aid?.problem ??
-          maneuverProblem ??
-          (!spell && turn.blockedAdjacentTargets?.includes(target.entityId)
-            ? 'No clear path within reach.'
-            : via && !spell?.familiarTargets?.includes(target.entityId)
-              ? 'Your familiar cannot touch that target.'
-              : feet !== undefined &&
-                  feet > range &&
-                  !spell?.familiarTargets?.includes(target.entityId)
-                ? label + ' reaches ' + range + ' ft. Target is ' + feet + ' ft away.'
-                : spell?.targets && !spell.targets.includes(target.entityId)
-                  ? spell.cures
-                    ? 'No condition to cure on that target.'
-                    : 'Out of range or blocked.'
-                  : spell?.cures && (cure ? !cures?.includes(cure) : !impliedCure)
-                    ? 'Choose one condition to cure in the Spellbook.'
-                    : undefined),
         command: spell
           ? castCommand(turn, spell, level, target.entityId, {
               ...(via ? { viaFamiliar: true } : {}),
@@ -1256,6 +1294,7 @@ export function combatOrder(
       ? wait('Action spent.')
       : { kind: 'combat', label: 'Dash', command: { type: 'CombatDash', payload } };
   if (!attack) return;
+  if (turn.paralyzed) return wait('Paralyzed. You can only end your turn.');
   const [, verb, nearest, subject, weapon] = attack;
   const slot = /^(?:(.+?) (?:in )?)??(?:slot |#|· ?)?(\d+)$/.exec(subject!);
   const noun = slot ? slot[1] : subject;
@@ -1293,21 +1332,7 @@ export function combatOrder(
   if (!matches.length) return wait('No matching foe in that slot. Check the initiative order.');
   const fist = verb === 'punch' || verb === 'kick';
   const attacks: AttackOption[] = fist
-    ? [
-        {
-          attackId: 'unarmed-strike',
-          extraAttack: !!turn.extraAttacks,
-          targetIssues: turn.blockedAdjacentTargets?.map((targetId) => ({
-            targetId,
-            reason: 'blocked' as const,
-          })),
-          name: 'Unarmed Strike',
-          type: 'melee',
-          attackBonus: 0,
-          damage: '',
-          damageType: 'bludgeoning',
-        },
-      ]
+    ? [unarmedStrike(turn)]
     : fight.attacks.filter(
         (a) =>
           (!weapon || a.name.toLowerCase() === weapon) &&
@@ -1336,13 +1361,17 @@ export function combatOrder(
     );
   if (!choice) return wait('Choose a weapon from the combat panel or name it after “with”.');
   const fixed =
-    (eligible.length === 1 || verb === 'sneak attack') && fight.attacks.length > 1
+    fist || ((eligible.length === 1 || verb === 'sneak attack') && fight.attacks.length > 1)
       ? { fixedWeapon: choice.attackId }
       : {};
   const attacker = attackerHint(fight);
   const choices = matches.map(({ creature, number, feet, target }): TargetChoice => {
-    const problem = reachHint(choice, feet, creature.entityId);
-    const hint = problem
+    const restriction =
+      weaponRestriction(choice, feet, creature.entityId) ??
+      (verb === 'sneak attack' && !choice.sneak?.targets.includes(creature.entityId)
+        ? unavailableTarget('Sneak Attack unavailable.', 'Sneak Attack unavailable')
+        : undefined);
+    const hint = restriction
       ? ''
       : sneakText(choice, target, cunning) +
         attackTargetHint(choice, {
@@ -1355,14 +1384,8 @@ export function combatOrder(
       name: creature.name,
       slot: number,
       feet,
-      blockedPath: weaponBlocked(choice, creature.entityId),
       ...(hint ? { cover: hint } : {}),
-      emptyWeapon: choice.ammunition?.left === 0,
-      problem:
-        problem ??
-        (verb === 'sneak attack' && !choice.sneak?.targets.includes(creature.entityId)
-          ? 'Sneak Attack unavailable.'
-          : undefined),
+      ...(restriction ?? { problem: undefined }),
       command: {
         type: 'CombatAttack',
         payload: {
@@ -1976,16 +1999,8 @@ export function createCombatModel(deps: {
       const current = encounter.value;
       const turnId = current?.turn?.turnId;
       const weapon: AttackOption | undefined =
-        chosen === 'unarmed-strike'
-          ? {
-              attackId: chosen,
-              extraAttack: !!current?.turn?.extraAttacks,
-              name: 'Unarmed Strike',
-              type: 'melee',
-              attackBonus: 0,
-              damage: '',
-              damageType: 'bludgeoning',
-            }
+        chosen === 'unarmed-strike' && current?.turn
+          ? unarmedStrike(current.turn)
           : current?.attacks.find((a) => a.attackId === chosen);
       const target = rows.value.find(
         (r) => r.creatureId === targetId && r.side === 'foes' && r.status === 'fighting',

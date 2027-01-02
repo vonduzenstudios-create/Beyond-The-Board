@@ -20,8 +20,7 @@ import {
   healingHint,
   foesOnlyArea,
   spellSide,
-  reachHint,
-  weaponBlocked,
+  weaponRestriction,
   spellTargetHint,
   groupCastPreview,
   attackTargetHint,
@@ -1326,17 +1325,13 @@ function AttackBook({ combat, close }: { combat: CombatModel; close: () => void 
             <div class="play__chips">
               {combat.rows.value.map((row, i) => {
                 if (row.side !== 'foes' || row.status !== 'fighting') return null;
-                const problem = reachHint(weapon, row.feet, row.creatureId);
-                const hint =
-                  weapon.ammunition?.left === 0
-                    ? ' · No ammo'
-                    : weaponBlocked(weapon, row.creatureId)
-                      ? ' · Blocked'
-                      : problem
-                        ? ' · Out of reach'
-                        : sneakText(weapon, row, combat.cunning.value) +
-                          attackTargetHint(weapon, row) +
-                          attacker;
+                const restriction = weaponRestriction(weapon, row.feet, row.creatureId);
+                const problem = restriction?.problem;
+                const hint = restriction
+                  ? ' · ' + restriction.problemLabel
+                  : sneakText(weapon, row, combat.cunning.value) +
+                    attackTargetHint(weapon, row) +
+                    attacker;
                 const label =
                   row.name +
                   ' · ' +

@@ -518,15 +518,7 @@ function ActionEntry({
             >
               {target.name} · {target.slot}
               {target.feet !== undefined && ' · ' + target.feet + ' ft'}
-              {target.emptyWeapon
-                ? ' · No ammo'
-                : target.tooLarge
-                  ? ' · Too large'
-                  : target.blockedPath
-                    ? ' · Blocked'
-                    : target.problem
-                      ? ' · Out of reach'
-                      : target.cover}
+              {target.problemLabel ? ' · ' + target.problemLabel : target.cover}
             </button>
           ))}
         </div>

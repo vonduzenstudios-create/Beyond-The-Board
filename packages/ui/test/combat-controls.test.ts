@@ -499,6 +499,70 @@ function button(name: string) {
 }
 
 it.each([false, true])(
+  'carries a punch into initiative even with only a bow (Extra Attack %s, #720)',
+  async (followUp) => {
+    const ui = createUiState();
+    const sent = await mountFight((fight) => {
+      fight.attacks.shift();
+      if (followUp) {
+        fight.turn!.actionUsed = true;
+        fight.turn!.extraAttacks = 1;
+      }
+    }, ui);
+    await draft('I punch the wolf');
+    expect(root.querySelector('.combat__status')?.textContent).toContain('Unarmed Strike');
+    expect(root.textContent).not.toContain('Knock out · Unarmed Strike');
+    expect(root.querySelector('[aria-label="Attack with"] [aria-checked="true"]')).toBeNull();
+    const near = button('Attack Wolf in slot 2 with Unarmed Strike');
+    const far = button('Attack Wolf in slot 3 with Unarmed Strike · Out of reach');
+    expect(near.disabled).toBe(false);
+    expect(far.disabled).toBe(true);
+    expect(far.title).toBe(button('Wolf · 3 · 10 ft · Out of reach').title);
+    const kick = combatOrder('I kick the nearest wolf', ui.view.value!);
+    expect(kick?.fixedWeapon).toBe('unarmed-strike');
+    await act(() => near.click());
+    expect(sent).toEqual([kick?.command]);
+    expect(sent[0]?.payload).toEqual({
+      characterId: 'c0',
+      turnId: 45,
+      targetId: 'c1',
+      attackId: 'unarmed-strike',
+    });
+    expect(root.querySelector('textarea')!.value).toBe('');
+    if (!followUp) expect(button('Attack Wolf in slot 3 with Shortbow').disabled).toBe(false);
+  },
+);
+
+it('keeps a blocked kick or ineligible Sneak Attack disabled in both target lists (#720)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.turn!.blockedAdjacentTargets = ['c1'];
+    f.attacks[1]!.sneak = { dice: 2, targets: ['c1'] };
+  }, ui);
+  await draft('I kick the wolf');
+  const blocked = button('Attack Wolf in slot 2 with Unarmed Strike · Blocked');
+  expect(blocked.disabled).toBe(true);
+  expect(blocked.title).toBe(button('Wolf · 2 · 5 ft · Blocked').title);
+  await draft('I kick slot 2');
+  expect(button('Attack Wolf in slot 2 with Unarmed Strike · Blocked').disabled).toBe(true);
+  await draft('I sneak attack the wolf with my shortbow');
+  const far = button('Attack Wolf in slot 3 with Shortbow · Sneak Attack unavailable');
+  expect(far.disabled).toBe(true);
+  expect(far.title).toBe(button('Wolf · 3 · 10 ft · Sneak Attack unavailable').title);
+  await act(() => button('Attack Wolf in slot 2 with Shortbow').click());
+  expect(sent).toMatchObject([{ payload: { targetId: 'c1', attackId: 'bow', sneak: true } }]);
+  const view = ui.view.value!;
+  const fight = view.encounter!;
+  for (const verb of ['punch', 'kick', 'sneak attack'])
+    expect(
+      combatOrder('I ' + verb + ' the wolf', {
+        ...view,
+        encounter: { ...fight, turn: { ...fight.turn!, paralyzed: true } },
+      }),
+    ).toEqual({ kind: 'combat', label: 'Paralyzed. You can only end your turn.' });
+});
+
+it.each([false, true])(
   'keeps punches available against larger targets (follow-up %s, #586)',
   async (followUp) => {
     const ui = createUiState();
@@ -3256,6 +3320,10 @@ it('shows the additional Aid HP and refuses equal or stronger bonuses by slot (#
       };
     });
   await applyBonus(5);
+  await draft('I cast Aid on ally');
+  expect(button('Hero · 1 · 0 ft · Aid already active').disabled).toBe(true);
+  expect(button('Aid already active').disabled).toBe(true);
+  await draft('');
   const order = (s: string) => combatOrder('I cast Aid on ' + s, ui.view.value!);
   for (const target of ['myself', 'slot 2 and slot 1 at level 2']) {
     expect(order(target)?.command).toBeUndefined();
@@ -3989,6 +4057,27 @@ it('names an implicit single cure for each ally and requires a choice for severa
     label: 'Lesser Restoration · Blinded · Level 2 → Wolf · 2 via familiar · Reaction',
     command: { payload: { targetId: 'c1', detail: 'blinded', viaFamiliar: true } },
   });
+  await draft('I cast Lesser Restoration on ally');
+  expect(button('Wolf · 2 · 5 ft · Choose condition').disabled).toBe(true);
+  expect(button('Choose condition').disabled).toBe(true);
+  await act(() => {
+    const current = ui.view.value!;
+    const fight = current.encounter!;
+    ui.view.value = {
+      ...current,
+      encounter: {
+        ...fight,
+        spells: fight.spells!.map((s) =>
+          s.id === 'lesser-restoration'
+            ? { ...s, targets: ['c0'], cures: { c0: ['poisoned'] } }
+            : s,
+        ),
+      },
+    };
+  });
+  expect(button('Wolf · 2 · 5 ft · No cure available').disabled).toBe(true);
+  expect(button('No cure available').disabled).toBe(true);
+  await draft('');
   expect(sent).toEqual([]);
 });
 
@@ -5027,6 +5116,20 @@ it('clicks and declares the same familiar delivery, keeping direct casts free of
   expect(cast('Can I cast Cure Wounds on myself through my owl?')).toBeUndefined();
   expect(cast('I cast Cure Wounds on myself through my owl.')?.payload).toMatchObject({
     viaFamiliar: true,
+  });
+  const spells = view.encounter!.spells!;
+  const limited = spells.map((spell) =>
+    spell.id === 'cure-wounds' ? { ...spell, familiarTargets: ['c2'] } : spell,
+  );
+  await act(() => {
+    ui.view.value = { ...view, encounter: { ...view.encounter!, spells: limited } };
+  });
+  await draft('I cast Cure Wounds on ally through my owl');
+  expect(button('Hero · 1 · 0 ft · Familiar out of reach').disabled).toBe(true);
+  expect(button('Familiar out of reach').disabled).toBe(true);
+  await draft('');
+  await act(() => {
+    ui.view.value = { ...view };
   });
   await act(() => button('Spellbook').click());
   await act(() => button('Cure Wounds').click());
