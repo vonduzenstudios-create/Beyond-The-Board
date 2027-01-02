@@ -442,7 +442,9 @@ async function exercise(browser, base) {
   await page.keyboard.press('ArrowRight');
   await page.evaluate(
     () =>
-      new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+      new Promise((resolve) =>
+        globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(() => resolve())),
+      ),
   );
   assert.equal((await walking.innerText()).split(' · ')[0], panelBearing);
   await page.keyboard.press('j');
