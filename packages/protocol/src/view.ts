@@ -95,6 +95,11 @@ export const CreatureViewSchema = z.object({
   survival: SurvivalSchema.optional(),
   /** Characters controlled by the recipient who can help this ally right now. */
   rescuers: z.array(ContentIdSchema).optional(),
+  /** Only requests this recipient could make from First aid. */
+  medicineChecks: z
+    .array(z.object({ rescuerId: ContentIdSchema, request: DiceRequestSchema }))
+    .optional(),
+  deathSave: DiceRequestSchema.optional(),
   fastKitRescuers: z.array(ContentIdSchema).optional(),
   spareRescuers: z.array(ContentIdSchema).optional(),
   /** Controller-only healing choices outside initiative. */

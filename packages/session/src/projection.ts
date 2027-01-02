@@ -1,7 +1,7 @@
 import { adventureAt } from './world';
 import { canUseTacticalMind } from './adjudication/resolution';
 import { knownGate } from './handlers/arrival';
-import { survivalOf } from './survival';
+import { deathSaveRequest, survivalOf } from './survival';
 import { canSpare, canStabilize, healingTouch } from './handlers/survival';
 import { offersFor } from './offers';
 import { campFor } from './handlers/rest';
@@ -230,9 +230,22 @@ function projectLocation(
         !state.attention &&
         !state.casting &&
         state.gameMasterId
-          ? { canResolveSurvival: true as const }
+          ? {
+              canResolveSurvival: true as const,
+              ...(survival.status === 'dying'
+                ? { deathSave: deathSaveRequest(state, creature.entityId) }
+                : {}),
+            }
           : {}),
-        ...(rescuers.length ? { rescuers } : {}),
+        ...(rescuers.length
+          ? {
+              rescuers,
+              medicineChecks: rescuers.map((rescuerId) => ({
+                rescuerId,
+                request: combatSkillCheck(world, state, state.creatures[rescuerId]!, 'medicine'),
+              })),
+            }
+          : {}),
         ...(fastKitRescuers.length ? { fastKitRescuers } : {}),
         ...(spareRescuers.length ? { spareRescuers } : {}),
         entityId: creature.entityId,

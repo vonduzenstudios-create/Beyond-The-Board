@@ -2,6 +2,7 @@ import type { PlayerView } from '@btb/protocol';
 import { useState } from 'preact/hooks';
 import { healerKitUses } from '@btb/rules';
 import type { CombatModel } from '../view-models/combat';
+import { RollPreview } from './RollPreview';
 
 function TouchChoice({
   label,
@@ -123,9 +124,11 @@ export function SurvivalPanel({
                     type="button"
                     onClick={() => combat.survival({ seq, characterId, action: 'death-save' })}
                   >
-                    Roll next death save
+                    Roll next death save · DC 10
+                    <RollPreview check={c.deathSave} firstAid="death-save" />
                   </button>
                 )}
+                {free && <small>Natural 1 counts as two failures. Natural 20 restores 1 HP.</small>}
                 {[
                   ...(c.rescuers ?? []).map((id) => ({ id, fast: false })),
                   ...(c.fastKitRescuers ?? []).map((id) => ({ id, fast: true })),
@@ -195,6 +198,10 @@ export function SurvivalPanel({
                   >
                     {view.creatures.find((other) => other.entityId === id)?.name} · Stabilize ·
                     Medicine DC 10{view.encounter ? ' · Action' : ''}
+                    <RollPreview
+                      check={c.medicineChecks?.find((m) => m.rescuerId === id)?.request}
+                      firstAid="medicine"
+                    />
                   </button>
                 ))}
               </>
