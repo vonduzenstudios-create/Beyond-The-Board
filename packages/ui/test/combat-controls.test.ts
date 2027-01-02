@@ -49,6 +49,7 @@ afterEach(() => {
 });
 
 it('keeps the selected Prayer party and level until a choice becomes unavailable (#686)', async () => {
+  document.body.append(root);
   const sent: CommandInput[] = [];
   const combat = createCombatModel({ ui: createUiState(), submit: (c) => sent.push(c) });
   const all = ['p', 'h', 'a', 'b', 'c', 'd'];
