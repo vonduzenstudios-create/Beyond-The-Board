@@ -667,7 +667,10 @@ in your current view.
 
 Open **Roll details** to see each die in order, the kept faces, modifier
 total and final result. Search for a die such as **d20** or a check
-modifier by name. On checks, the listed modifiers already count toward
+modifier by name. You can also search the details while they’re closed.
+Try **d10 7** for a face, **kept 7**, **roll total 9** or **modifier
+total -2**. Type either **-** or **−** for a negative number.
+On checks, the listed modifiers already count toward
 the total, including a Tactical Mind d10. Combat entries show the
 recorded modifier total. Bane subtracts its kept d4. A **2→3** marks
 a physical 2 counted as 3 for Great Weapon Fighting.

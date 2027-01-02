@@ -504,6 +504,14 @@ it('offers a guest shared dice, excludes text and private rolls, and replaces re
       });
     await query('D12');
     expect(results()).toEqual([]);
+    await query('d12 9');
+    expect(results()).toEqual([]);
+    await query('Bane');
+    expect(results()).toHaveLength(1);
+    expect(results()[0]).toContain('Attack · Manual');
+    await query('2→3');
+    expect(results()).toHaveLength(1);
+    expect(results()[0]).toContain('Damage · Virtual');
     await query('pRoFiCieNCy');
     expect(results()).toHaveLength(1);
     expect(results()[0]).toContain('Check · Virtual');
@@ -525,6 +533,8 @@ it('offers a guest shared dice, excludes text and private rolls, and replaces re
     await click(host, 'Clear filters');
     await draw();
     expect(results()).toHaveLength(5);
+    await query('d6 · 6');
+    expect(results()).toHaveLength(1);
     await draw(true);
     expect(host.textContent).toContain('No shared rolls yet.');
     expect(results()).toHaveLength(0);
@@ -594,6 +604,14 @@ it('shows recorded weapon sets, adjustments and extras without guessing from the
       'd6 · 5, d6 · 4',
       'Kept',
     ]);
+    const search = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+    for (const text of ['Set A kept', 'Set B · kept', 'd6 1', '']) {
+      await act(() => {
+        search.value = text;
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      expect(host.querySelectorAll('li')).toHaveLength(text === 'Set A kept' ? 0 : 1);
+    }
     expect((await draw([5, 2, 5, 2], [5, 2], 10))[0]).toBe('Set A · kept');
     expect((await draw([5, 2, 4, 4], [5, 2], 10))[0]).toBe('Set A · kept');
     expect((await draw([5, 2, 4], [5, 2], 10))[0]).toBe('Rolled');
@@ -837,6 +855,28 @@ it('lists Tactical Mind once among recorded modifiers without changing the check
       '13',
     ]);
     expect(host.textContent).not.toMatch(/Private source|vs DC/);
+    const search = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+    for (const [text, count] of [
+      ['STRENGTH -1', 1],
+      ['strength −1', 1],
+      ['Tactical Mind (d10) +4', 1],
+      ['modifier total +3', 1],
+      ['roll total 13', 1],
+      ['kept 10', 1],
+      ['D20 · 10', 1],
+      ['d20  10', 1],
+      ['d20 1', 0],
+      ['kept 1', 0],
+      ['private source', 0],
+      ['roll total 1', 0],
+    ] as const) {
+      await act(() => {
+        search.value = text;
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      expect(host.querySelectorAll('li'), text).toHaveLength(count);
+      expect(host.querySelector('details')?.open).not.toBe(true);
+    }
     await act(() => render(h(EventReview, { log: play.log.value, mode: 'events' }), host));
     expect(host.querySelector('details')).toBeNull();
   } finally {

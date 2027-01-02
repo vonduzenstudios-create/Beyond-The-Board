@@ -1,3 +1,4 @@
+import { Fragment } from 'preact';
 import { useState } from 'preact/hooks';
 import { recordedWeaponSets } from '@btb/rules';
 import type { LogEntry } from '../view-models/play';
@@ -46,7 +47,7 @@ const panels = {
     title: 'Dice history',
     note: 'Shared results, newest first. An area roll may appear once per target.',
     search: 'Search dice history',
-    hint: 'Name, result, method, die or modifier',
+    hint: 'Name, method, d20 17, total 9 or modifier',
     filter: 'Roll type',
     all: 'All rolls',
     options: kinds.map((name) => [name, name] as const),
@@ -75,7 +76,7 @@ type Roll = NonNullable<LogEntry['dice']>;
 
 /** Preserve face order and the recorded result. Flat bonuses already
  * include any Tactical Mind die, while Bane is a separate kept face. */
-function RollDetails({ dice }: { dice: Roll }) {
+function rollRows(dice: Roll): [string, string][] {
   const sets = recordedWeaponSets(dice);
   const raw = (faces: Roll['rawDice']) =>
     faces.map((die) => 'd' + die.sides + ' · ' + die.value).join(', ');
@@ -87,41 +88,59 @@ function RollDetails({ dice }: { dice: Roll }) {
         ? value + '→3'
         : String(value),
   );
+  const rows: [string, string][] = [];
+  if (sets) {
+    rows.push(
+      ['Set A' + (sets.winner === 'A' ? ' · kept' : ''), raw(dice.rawDice.slice(0, sets.n))],
+      [
+        'Set B' + (sets.winner === 'B' ? ' · kept' : ''),
+        raw(dice.rawDice.slice(sets.n, 2 * sets.n)),
+      ],
+    );
+    if (dice.rawDice.length > 2 * sets.n)
+      rows.push(['Extra dice', raw(dice.rawDice.slice(2 * sets.n))]);
+  } else rows.push(['Rolled', raw(dice.rawDice)]);
+  rows.push(['Kept', kept.join(', ')]);
+  if (dice.modifiers.length)
+    rows.push(['Modifiers', dice.modifiers.map((m) => m.label + ' ' + signed(m.value)).join(', ')]);
+  rows.push(['Modifier total', signed(dice.modifierTotal)], ['Roll total', String(dice.total)]);
+  return rows;
+}
+
+/** Match the same rows the player can expand. A typed minus is
+ * equivalent to the displayed minus, and middle dots are optional. */
+function detailText(text: string) {
+  return text
+    .toLowerCase()
+    .replaceAll('−', '-')
+    .replace(/[\s·,]+/g, ' ')
+    .trim();
+}
+
+function matchesRollDetails(dice: Roll, query: string) {
+  if (!query) return false;
+  if (dice.modifiers.some((m) => detailText(m.label).includes(query))) return true;
+  const number = /^[+-]?\d+$/.test(query);
+  return rollRows(dice).some(([label, value]) => {
+    const row = detailText(label + ' ' + value);
+    if (number) return row.split(/[\s()→]+/).some((part) => part === query || part === '+' + query);
+    // Keep a face of 1 distinct from 10 through 19.
+    if (/\d$/.test(query)) return (row + ' ').includes(query + ' ');
+    return row.includes(query);
+  });
+}
+
+function RollDetails({ dice }: { dice: Roll }) {
   return (
     <details class="roll-details">
       <summary>Roll details</summary>
       <dl>
-        {sets ? (
-          <>
-            <dt>Set A{sets.winner === 'A' && ' · kept'}</dt>
-            <dd>{raw(dice.rawDice.slice(0, sets.n))}</dd>
-            <dt>Set B{sets.winner === 'B' && ' · kept'}</dt>
-            <dd>{raw(dice.rawDice.slice(sets.n, 2 * sets.n))}</dd>
-            {dice.rawDice.length > 2 * sets.n && (
-              <>
-                <dt>Extra dice</dt>
-                <dd>{raw(dice.rawDice.slice(2 * sets.n))}</dd>
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            <dt>Rolled</dt>
-            <dd>{raw(dice.rawDice)}</dd>
-          </>
-        )}
-        <dt>Kept</dt>
-        <dd>{kept.join(', ')}</dd>
-        {dice.modifiers.length > 0 && (
-          <>
-            <dt>Modifiers</dt>
-            <dd>{dice.modifiers.map((mod) => mod.label + ' ' + signed(mod.value)).join(', ')}</dd>
-          </>
-        )}
-        <dt>Modifier total</dt>
-        <dd>{signed(dice.modifierTotal)}</dd>
-        <dt>Roll total</dt>
-        <dd>{dice.total}</dd>
+        {rollRows(dice).map(([label, value]) => (
+          <Fragment key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </Fragment>
+        ))}
       </dl>
     </details>
   );
@@ -139,6 +158,7 @@ export function EventReview({
     [category, setCategory] = useState('all'),
     [limit, setLimit] = useState(batch);
   const needle = query.trim().toLowerCase();
+  const detailQuery = mode === 'dice' ? detailText(needle) : '';
   const panel = panels[mode];
   const shared = log.filter((e): e is Recorded => {
     if (e.private || e.kind === 'streaming') return false;
@@ -159,10 +179,7 @@ export function EventReview({
         [e.title, e.text, mode === 'events' ? undefined : heading(e)].some((t) =>
           t?.toLowerCase().includes(needle),
         ) ||
-        (mode === 'dice' &&
-          e.dice &&
-          (e.dice.rawDice.some((die) => 'd' + die.sides === needle) ||
-            e.dice.modifiers.some((mod) => mod.label.toLowerCase().includes(needle))))
+        (mode === 'dice' && e.dice && matchesRollDetails(e.dice, detailQuery))
       );
     })
     .reverse();
