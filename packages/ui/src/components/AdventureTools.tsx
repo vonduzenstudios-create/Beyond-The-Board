@@ -6,7 +6,7 @@ import { ExhaustionPanel } from './Recovery';
 import { ExtendedSpells } from './ExtendedSpells';
 import { WeaponChoices } from './CombatPanel';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { signed, type CharacterSheet } from '../view-models/character';
 import {
   aidHint,
@@ -757,12 +757,12 @@ function SpellRow({
     view && choice && compass && look && !view.pausedByHost && view.you.characterIds[0] === actor
       ? spellBearing(view, actor, compass.heading, choice)
       : undefined;
-  useEffect(
-    () => () => {
-      if (spell.areas || spell.destinations) combat.previewArea(spell);
-    },
-    [spell, combat, open, problem],
-  );
+  // The first selection can arrive before paint. A closed row must
+  // never clear the preview that its newly opened controls just made.
+  useLayoutEffect(() => {
+    if (!open || problem || (!spell.areas && !spell.destinations)) return;
+    return () => combat.previewArea(spell);
+  }, [spell, combat, open, problem]);
   const [picks, setPicks] = useState<string[]>([]);
   const [split, setSplit] = useState(false);
   const [word, setWord] = useState(

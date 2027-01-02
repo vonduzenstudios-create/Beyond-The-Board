@@ -990,7 +990,9 @@ async function exercise(browser, base) {
   const destination = spells.getByRole('combobox', { name: 'Misty Step destination' });
   const teleport = spells.getByRole('button', { name: 'Teleport', exact: true });
   assert.equal(await teleport.isDisabled(), true);
-  await destination.selectOption({ index: 1 });
+  const [square] = await destination.selectOption({ index: 1 });
+  assert.match(square, /^-?\d+,-?\d+$/);
+  assert.equal(await destination.inputValue(), square);
   const landing = await destination.locator('option:checked').innerText();
   assert.match(
     landing,
@@ -1000,7 +1002,9 @@ async function exercise(browser, base) {
     .getByText('Misty Step landing · ' + landing + ' · Level 2', { exact: true })
     .waitFor();
   assert.equal(await teleport.isEnabled(), true);
+  assert.equal(await destination.inputValue(), square);
   await destination.selectOption('');
+  assert.equal(await destination.inputValue(), '');
   assert.equal(await teleport.isDisabled(), true);
   await misty.click();
   const ray = spells.getByRole('button', { name: 'Scorching Ray', exact: true });
