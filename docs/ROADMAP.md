@@ -151,6 +151,9 @@ the six additional class builds used in tests remain separate.
   resources before the portal applies its own materials. Clearing a
   world or closing the table releases those resources, including hidden
   scenery. Neutral replacement tests cover retained board materials.
+- **Hidden scenery** (#770). Idle animation pauses for the fallback
+  tavern and seat when hidden, and for the portal glass during a walk.
+  Tests count updates while the board and doors continue moving.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

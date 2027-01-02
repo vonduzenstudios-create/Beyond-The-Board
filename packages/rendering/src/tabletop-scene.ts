@@ -131,8 +131,10 @@ export class TabletopScene {
   }
 
   update(dt: number): void {
-    this.tavern.update(dt);
-    this.gmSeat.update(dt);
+    // Only decorative motion can pause. The board keeps moving in
+    // both perspectives, including miniatures hidden by the walk camera.
+    if (this.tavern.root.visible) this.tavern.update(dt);
+    if (this.gmSeat.root.visible) this.gmSeat.update(dt);
     this.board.update(dt);
     this.world?.update(dt);
   }

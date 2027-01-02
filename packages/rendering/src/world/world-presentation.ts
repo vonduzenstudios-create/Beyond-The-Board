@@ -304,7 +304,7 @@ export class WorldPresentation {
   }
 
   update(dt: number): void {
-    this.glass.update(dt);
+    if (this.glass.root.visible) this.glass.update(dt);
     for (const leaves of this.doors.values())
       for (const door of leaves) {
         const step = Math.min(1, dt * 3.5);
@@ -332,6 +332,9 @@ export class WorldPresentation {
       return copy;
     };
     for (const root of this.outside) {
+      // Visit a newly visible seat before its first draw. Its materials
+      // may have changed while the hall provided the figure.
+      if (!root.visible) continue;
       root.traverse((object) => {
         const drawable = object as Mesh;
         const material = drawable.material;

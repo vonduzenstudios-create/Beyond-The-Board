@@ -11,6 +11,7 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
+  PointLight,
   Raycaster,
   Vector3,
 } from 'three';
@@ -561,6 +562,68 @@ describe('world model ownership (#767)', () => {
     owned.dispose();
     for (const spy of released) expect(spy).toHaveBeenCalledTimes(1);
   });
+});
+
+it('pauses hidden scenery while the board and opening doors keep updating (#770)', () => {
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({}) }) });
+  const materials = createSharedMaterials();
+  try {
+    const scene = new TabletopScene(materials);
+    const tavern = scene.scene.getObjectByName('tavern')!;
+    const lights = tavern.children.filter(
+      (light): light is PointLight => light instanceof PointLight,
+    );
+    const lighting = () => lights.map((light) => light.intensity);
+    const initial = lighting();
+    const board = vi.spyOn(scene.board, 'update');
+    const seat = vi.spyOn(scene.gmSeat, 'update');
+    scene.update(0.1);
+    const lit = lighting();
+    expect(lit).not.toEqual(initial);
+    expect(seat).toHaveBeenCalledTimes(1);
+    const upstairs = group('Door');
+    const world = new WorldPresentation(
+      { manifest, hall: group('GM'), scenes: new Map([['upstairs', upstairs]]) },
+      scene.board,
+    );
+    scene.useWorld(world);
+    world.sync(view({ row: 0, door: 'closed' }));
+    expect(scene.gmSeat.root.visible).toBe(false);
+    const seatScan = vi.spyOn(scene.gmSeat.root, 'traverse');
+    const glass = vi.spyOn(world.glass, 'update');
+    scene.update(0.1);
+    expect(glass).toHaveBeenCalledTimes(1);
+    world.setWalking(true);
+    world.sync(view({ row: 0, door: 'open' }));
+    for (let frame = 0; frame < 10; frame++) scene.update(0.1);
+    expect(board).toHaveBeenCalledTimes(12);
+    expect(upstairs.getObjectByName('door:front-door')!.rotation.y).toBeGreaterThan(1.4);
+    expect(glass).toHaveBeenCalledTimes(1);
+    expect(seat).toHaveBeenCalledTimes(1);
+    expect(seatScan).not.toHaveBeenCalled();
+    expect(lighting()).toEqual(lit);
+    world.setWalking(false);
+    scene.gmSeat.root.visible = true;
+    const piece = mesh('new seat piece');
+    const original = piece.material;
+    scene.gmSeat.root.add(piece);
+    scene.update(0.1);
+    expect(glass).toHaveBeenCalledTimes(2);
+    expect(seat).toHaveBeenCalledTimes(2);
+    expect(seatScan).toHaveBeenCalledTimes(1);
+    expect(piece.material).not.toBe(original);
+    expect(lighting()).toEqual(lit);
+    scene.clearWorld();
+    expect(piece.material).toBe(original);
+    scene.update(0.1);
+    expect(lighting()).not.toEqual(lit);
+    expect(glass).toHaveBeenCalledTimes(2);
+    expect(board).toHaveBeenCalledTimes(14);
+    scene.dispose();
+  } finally {
+    vi.unstubAllGlobals();
+    materials.dispose();
+  }
 });
 
 describe('world pack address', () => {
