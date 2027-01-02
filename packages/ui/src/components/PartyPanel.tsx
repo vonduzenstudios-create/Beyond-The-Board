@@ -4,6 +4,13 @@ import type { PlayerView } from '@btb/protocol';
 import { currentRegion, nearbyGuide, type PlayModel } from '../view-models/play';
 import { survivalText } from '../view-models/resources';
 
+const rollLabels = {
+  initiative: 'Initiative roll pending',
+  attack: 'Attack roll pending',
+  damage: 'Damage roll pending',
+  healing: 'Healing roll pending',
+};
+
 export function PartyPanel({
   view,
   hp,
@@ -40,6 +47,10 @@ export function PartyPanel({
             const combatant = view.encounter?.combatants.find(
               (c) => c.side === 'party' && c.creatureId === member.entityId,
             );
+            const active = !!combatant && view.encounter?.turn?.creatureId === member.entityId;
+            const roll = view.encounter?.roll;
+            const pending =
+              combatant && roll?.creatureId === member.entityId ? rollLabels[roll.kind] : undefined;
             const conditions = combatant?.conditions?.filter(
               (label) => !member.exhaustion || label !== 'Exhaustion ' + member.exhaustion,
             );
@@ -52,12 +63,15 @@ export function PartyPanel({
               member.survival ? survivalText(member.survival) : member.down ? 'Down' : undefined,
             ].filter(Boolean);
             return (
-              <li key={member.entityId}>
+              <li key={member.entityId} aria-current={active ? 'true' : undefined}>
                 <strong>
                   {member.name}
                   {controller && ' · ' + controller}
                   {self && ' · Your position'}
                 </strong>
+                {(active || pending) && (
+                  <p>{[active && 'Current turn', pending].filter(Boolean).join(' · ')}</p>
+                )}
                 {area && (
                   <p>
                     {area}

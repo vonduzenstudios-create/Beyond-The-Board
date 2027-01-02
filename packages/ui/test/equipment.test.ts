@@ -526,6 +526,92 @@ it('announces a controlled roll or turn on another board without changing focus 
   }
 });
 
+it.each([true, false])(
+  'tracks each visible turn and pending roll in Party, controller %s (#683)',
+  async (controller) => {
+    const root = document.createElement('div');
+    const creatures = ['Scout', 'Guard', 'Bystander'].map((name, col) => ({
+      entityId: name.toLowerCase(),
+      name,
+      controlledBy: 'owner',
+      faction: 'party',
+      position: { x: 300 + 600 * col, y: 0, z: 300 },
+    }));
+    const draw = async (active?: string, roller?: string, kind = 'initiative') => {
+      const view = {
+        you: {
+          playerId: controller ? 'owner' : 'guest',
+          characterIds: controller ? ['scout', 'guard'] : [],
+        },
+        players: [{ playerId: 'owner', displayName: 'Walker' }],
+        creatures,
+        location: { map: { rows: ['AAA'], regions: [{ key: 'A', id: 'camp', name: 'Camp' }] } },
+        encounter:
+          active || roller
+            ? {
+                combatants: [
+                  { creatureId: 'scout', side: 'party' },
+                  { creatureId: 'guard', side: 'party' },
+                  { creatureId: 'bystander', side: 'foes' },
+                  { creatureId: 'absent', side: 'party' },
+                ],
+                turn: active ? { creatureId: active, yours: controller } : null,
+                roll: roller
+                  ? {
+                      creatureId: roller,
+                      kind,
+                      yours: controller,
+                      attackName: 'Hidden weapon',
+                      targetId: 'Hidden target',
+                    }
+                  : null,
+              }
+            : null,
+      } as unknown as PlayerView;
+      await act(() =>
+        render(
+          h(PartyPanel, {
+            view,
+            hp: new Map(),
+            actor: controller ? 'scout' : undefined,
+            facing: undefined,
+            pinControl: () => null,
+          }),
+          root,
+        ),
+      );
+      expect(root.textContent).not.toMatch(/Hidden weapon|Hidden target|absent/);
+      return root.querySelectorAll('li');
+    };
+    try {
+      let members = await draw(undefined, 'guard');
+      expect(members[1]!.textContent).toContain('Initiative roll pending');
+      expect(root.textContent).not.toContain('Current turn');
+      members = await draw('guard', 'scout', 'attack');
+      expect(members[0]!.textContent).toContain('Attack roll pending');
+      expect(members[0]!.textContent?.includes('Your position')).toBe(controller);
+      expect(members[0]!.hasAttribute('aria-current')).toBe(false);
+      expect(members[1]!.textContent).toContain('Current turn');
+      expect(members[1]!.getAttribute('aria-current')).toBe('true');
+      expect(members[1]!.textContent).not.toContain('roll pending');
+      for (const label of ['Damage', 'Healing']) {
+        members = await draw('scout', 'scout', label.toLowerCase());
+        expect(members[0]!.textContent).toContain('Current turn · ' + label + ' roll pending');
+        expect(members[1]!.textContent).not.toContain('Current turn');
+      }
+      await draw('guard');
+      expect(root.textContent).not.toContain('roll pending');
+      for (const id of ['bystander', 'absent', undefined]) {
+        await draw(id, id);
+        expect(root.textContent).not.toMatch(/Current turn|roll pending/);
+        expect(root.querySelector('[aria-current]')).toBeNull();
+      }
+    } finally {
+      await act(() => render(null, root));
+    }
+  },
+);
+
 it('uses only the projected party AC and current effects during a fight (#568)', async () => {
   const root = document.createElement('div');
   const draw = async (armorClass?: number, conditions?: string[]) => {

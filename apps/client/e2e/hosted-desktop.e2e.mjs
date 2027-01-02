@@ -174,6 +174,8 @@ async function exercise(browser, base) {
     .first();
   await member.waitFor({ state: 'visible' });
   assert.match(await member.innerText(), /Your position/);
+  assert.doesNotMatch(await member.innerText(), /Current turn|roll pending/);
+  assert.equal(await member.getAttribute('aria-current'), null);
   assert.doesNotMatch(await member.innerText(), /Armor Class/);
   assert.equal(await member.getByRole('button', { name: /Pin direction/ }).count(), 0);
   assert.ok((await member.innerText()).includes(current + '/' + maximum + ' HP'));
@@ -634,6 +636,10 @@ async function exercise(browser, base) {
     await page.mouse.up();
   }
   await throwButton.waitFor({ state: 'visible' });
+  await partyToggle.click();
+  await member.getByText('Initiative roll pending', { exact: true }).waitFor();
+  assert.equal(await member.getAttribute('aria-current'), null);
+  await partyToggle.click();
   async function startTurn() {
     await roll.getByRole('radio', { name: 'Enter my own dice' }).click();
     const d20s = roll.locator('input[type="number"][max="20"]');
@@ -658,6 +664,9 @@ async function exercise(browser, base) {
   await partyToggle.click();
   await member.waitFor({ state: 'visible' });
   assert.ok((await member.innerText()).includes('Armor Class ' + combatArmor[1]));
+  assert.equal(await member.getAttribute('aria-current'), 'true');
+  assert.match(await member.innerText(), /Current turn/);
+  assert.doesNotMatch(await member.innerText(), /roll pending/);
   await partyToggle.click();
   assert.equal((await allowance.innerText()).trim(), startFeet + ' ft left');
   await page.keyboard.press('f');
@@ -911,6 +920,7 @@ async function exercise(browser, base) {
       .first();
     await ava.waitFor({ state: 'visible' });
     assert.ok((await ava.innerText()).includes('Armor Class ' + expectedAC));
+    assert.match(await ava.innerText(), /Current turn/);
     assert.equal((await ava.innerText()).includes(defense), expectedAC !== armor);
     await partyToggle.click();
   };
@@ -968,6 +978,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
+    'Active turn in Party,',
     'Manual initiative dice and kept face,',
     'Seated table height choices and default restoration,',
     'Combat step costs on ordinary and difficult ground,',

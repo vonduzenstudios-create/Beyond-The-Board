@@ -75,6 +75,8 @@ the six additional class builds used in tests remain separate.
 - **Roll details** (#682). Expand a shared roll in Dice history to see
   the original faces, kept dice and recorded modifiers. Search by die
   size or check modifier.
+- **Party** (#683). Check who is taking a turn and who has a combat
+  roll pending on the current map.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish
