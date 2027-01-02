@@ -1563,7 +1563,7 @@ export function combatLogText(item: CombatItem, nameOf: (id: string) => string):
         nameOf(item.creatureId) +
         ' ' +
         item.label +
-        (item.dice ? ' (healing roll ' + diceText(item.dice) + ')' : '') +
+        (item.dice && !item.rollKind ? ' (healing roll ' + diceText(item.dice) + ')' : '') +
         (item.targetId ? ' → ' + nameOf(item.targetId) : '') +
         '.'
       );

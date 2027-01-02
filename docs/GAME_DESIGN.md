@@ -665,6 +665,12 @@ the total, including a Tactical Mind d10. Combat entries show the
 recorded modifier total. Bane subtracts its kept d4. A **2→3** marks
 a physical 2 counted as 3 for Great Weapon Fighting.
 
+Choose **Healing** to review a newly spent Hit Die. Check the face
+and Constitution modifier under **Roll details**. A roll of 7 plus
+2 gives a total of 9. If you were missing only 2 HP, the summary
+shows **restores 2 HP**. Earlier saves without those roll details
+keep their original log entries.
+
 For **Savage Attacker**, compare **Set A** and **Set B**. The word
 **kept** marks the entire weapon roll that counted, including the
 doubled dice on a critical hit. **Extra dice** count once, separately

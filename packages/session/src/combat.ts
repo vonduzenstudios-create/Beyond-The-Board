@@ -16,6 +16,7 @@ import {
   statsOf,
   effectOn,
   innateSorcery,
+  diceOf,
   spellSaveDc,
   energyWard,
   unarmed,
@@ -271,27 +272,6 @@ export function startEncounterEvents(
     },
   ];
   return [...events, ...continueCombat(world, applyPending(state, events), at)];
-}
-
-function diceOf(
-  request: DiceRequest,
-  rawDice: readonly RawDie[],
-  method: CombatDice['method'],
-  initiatedBy: CombatDice['initiatedBy'],
-): CombatDice & { readonly natural: number } {
-  const resolved = resolveRoll(request, rawDice);
-  return {
-    method,
-    initiatedBy,
-    rawDice: rawDice.map((die) => ({ ...die })),
-    kept: resolved.terms.flatMap((term) => [...term.kept]),
-    ...(request.bane ? { bane: true as const } : {}),
-    ...(request.savageAttacker ? { savageSetSize: request.terms[0]!.count } : {}),
-    ...(request.greatWeaponFighting ? { greatWeaponFighting: true as const } : {}),
-    modifierTotal: resolved.modifierTotal,
-    total: resolved.total,
-    natural: resolved.terms[0]?.kept[0] ?? 0,
-  };
 }
 
 export function rollDeadline(world: SessionWorld, state: SessionState, at: number): number | null {

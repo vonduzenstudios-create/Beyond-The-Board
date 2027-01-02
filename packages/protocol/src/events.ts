@@ -664,6 +664,8 @@ export const RecoveryChangedEventSchema = event(
     ]),
     die: z.number().int().positive().optional(),
     roll: z.number().int().positive().optional(),
+    /** A spent Hit Die before the minimum and missing HP limit. */
+    dice: CombatDiceSchema.optional(),
     expended: ExpendedResourcesSchema.optional(),
     level: z.number().int().min(0).max(6).optional(),
     preparation: PreparationSchema.optional(),

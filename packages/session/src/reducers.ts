@@ -251,7 +251,12 @@ export function applyEvent(state: SessionState, event: GameEvent): SessionState 
       return withTranscript(result, {
         seq: event.seq,
         holder: { kind: 'party' },
-        item: { kind: 'combat-action', creatureId: p.characterId, label: p.label },
+        item: {
+          kind: 'combat-action',
+          creatureId: p.characterId,
+          label: p.label,
+          ...(p.action === 'spend' && p.dice ? { rollKind: 'hit-die' as const, dice: p.dice } : {}),
+        },
       });
     }
     case 'RestChanged': {

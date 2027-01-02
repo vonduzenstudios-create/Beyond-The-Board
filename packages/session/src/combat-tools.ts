@@ -1,5 +1,5 @@
 import { characterBuild, characterDefenses, creatureStatistics } from '@btb/content';
-import type { CombatEffect } from '@btb/protocol';
+import type { CombatDice, CombatEffect } from '@btb/protocol';
 import {
   abilityModifier,
   armorCheckEdges,
@@ -187,6 +187,28 @@ export function unarmed(world: SessionWorld, actor: CreatureRecord): CombatAttac
     damage: { kind: 'average', type: 'bludgeoning', amount: Math.max(0, 1 + strength) },
   };
 }
+/** Keep the faces and total as rolled, before applying an outcome. */
+export function diceOf(
+  request: DiceRequest,
+  rawDice: readonly RawDie[],
+  method: CombatDice['method'],
+  initiatedBy: CombatDice['initiatedBy'],
+): CombatDice & { readonly natural: number } {
+  const resolved = resolveRoll(request, rawDice);
+  return {
+    method,
+    initiatedBy,
+    rawDice: rawDice.map((die) => ({ ...die })),
+    kept: resolved.terms.flatMap((term) => [...term.kept]),
+    ...(request.bane ? { bane: true as const } : {}),
+    ...(request.savageAttacker ? { savageSetSize: request.terms[0]!.count } : {}),
+    ...(request.greatWeaponFighting ? { greatWeaponFighting: true as const } : {}),
+    modifierTotal: resolved.modifierTotal,
+    total: resolved.total,
+    natural: resolved.terms[0]?.kept[0] ?? 0,
+  };
+}
+
 export function virtualDice(
   state: SessionState,
   request: DiceRequest,

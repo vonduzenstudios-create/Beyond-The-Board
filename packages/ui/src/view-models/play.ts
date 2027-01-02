@@ -1531,7 +1531,12 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
                 // The existing summary owns difficulty and outcome visibility.
                 rawDice: dice.rawDice,
                 kept: dice.kept,
-                modifiers: item.kind === 'roll' ? (item.modifiers ?? []) : [],
+                modifiers:
+                  item.kind === 'roll'
+                    ? (item.modifiers ?? [])
+                    : item.kind === 'combat-action' && item.rollKind === 'hit-die'
+                      ? [{ label: 'Constitution', value: dice.modifierTotal }]
+                      : [],
                 modifierTotal: dice.modifierTotal,
                 total: dice.total,
                 bane: 'bane' in dice && !!dice.bane,
