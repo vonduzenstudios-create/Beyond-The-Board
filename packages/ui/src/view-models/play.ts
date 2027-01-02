@@ -180,6 +180,56 @@ export interface RollPrompt {
   readonly deadlineAt: number | null;
 }
 
+interface ManualField {
+  readonly label: string;
+  readonly caption: string;
+  readonly sides: DieSides;
+  readonly value: string;
+  readonly problem: string | null;
+  readonly tactical: boolean;
+}
+
+function manualFieldsFor(
+  prompt: RollPrompt,
+  faces: readonly string[],
+  tacticalDie?: string,
+): ManualField[] {
+  const fields: ManualField[] = [];
+  function add(label: string, caption: string, sides: DieSides, value: string, tactical = false) {
+    const raw = value.trim();
+    const valid = tactical
+      ? /^(?:[1-9]|10)$/.test(raw)
+      : /^\d+$/.test(raw) && Number(raw) >= 1 && Number(raw) <= sides;
+    fields.push({
+      label,
+      caption,
+      sides,
+      value,
+      tactical,
+      problem: raw && !valid ? label + ' · Enter a whole number from 1 to ' + sides + '.' : null,
+    });
+  }
+  const n = prompt.savageSetSize;
+  prompt.slots.forEach((sides, index) => {
+    const group =
+      prompt.bane && index === prompt.slots.length - 1
+        ? 'Bane'
+        : !n
+          ? ''
+          : index < n
+            ? 'Set A'
+            : index < 2 * n
+              ? 'Set B'
+              : 'Extra';
+    const number = n && index < 2 * n ? (index % n) + 1 : index + 1 - 2 * (n ?? 0);
+    const label = (group ? group + ', die' : 'Die') + ' ' + number + ', a d' + sides;
+    add(label, (group ? group + ' · ' : '') + 'd' + sides, sides, faces[index] ?? '');
+  });
+  if (tacticalDie !== undefined)
+    add('Tactical Mind d10', 'Tactical Mind d10', 10, tacticalDie, true);
+  return fields;
+}
+
 export const INTENT_LABELS: Readonly<Record<IntentType, string>> = {
   talk: 'Talk',
   persuade: 'Persuade',
@@ -1285,6 +1335,7 @@ export interface PlayModel {
   readonly useTacticalMind: ReadonlySignal<boolean>;
   readonly setTacticalMind: (active: boolean) => void;
   readonly tacticalDie: Signal<string>;
+  readonly manualFields: ReadonlySignal<readonly ManualField[]>;
   readonly manualProblem: ReadonlySignal<string | null>;
   readonly log: ReadonlySignal<readonly LogEntry[]>;
   readonly canSkip: ReadonlySignal<boolean>;
@@ -1515,6 +1566,17 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     }));
   };
 
+  const manualFields = computed(() => {
+    const prompt = rollPrompt.value;
+    return prompt
+      ? manualFieldsFor(
+          prompt,
+          entry.value.faces.value,
+          useTacticalMind.value ? entry.value.tacticalDie.value : undefined,
+        )
+      : [];
+  });
+
   const manualProblem = computed(() => {
     const prompt = rollPrompt.value;
     const request = prompt?.combat
@@ -1522,13 +1584,15 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
       : view()?.adjudication?.roll?.request;
     const dice = manualDice();
     if (!prompt || !request || !dice) return null;
+    const invalid = manualFields.value.find((field) => field.problem);
+    if (invalid) return invalid.problem;
     if (
       entry.value.faces.value.length !== prompt.slots.length ||
       entry.value.faces.value.some((v) => v.trim() === '')
     ) {
       return 'Enter every die.';
     }
-    if (useTacticalMind.value && !/^(?:[1-9]|10)$/.test(entry.value.tacticalDie.value.trim()))
+    if (useTacticalMind.value && !entry.value.tacticalDie.value.trim())
       return 'Enter the Tactical Mind d10 (1–10).';
     return manualDiceProblem(request, dice) ?? null;
   });
@@ -1760,6 +1824,7 @@ export function createPlayModel(deps: PlayDeps): PlayModel {
     get tacticalDie() {
       return entry.value.tacticalDie;
     },
+    manualFields,
     manualProblem,
     log,
     canSkip,
