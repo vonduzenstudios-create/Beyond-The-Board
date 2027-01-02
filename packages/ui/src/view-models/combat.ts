@@ -12,6 +12,7 @@ import type {
   PlayerView,
   TranscriptItem,
 } from '@btb/protocol';
+import { landingLabels } from './compass';
 import { campOrder, extendedOrder } from './extended';
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import { TERMS, UNITS_PER_CELL } from '@btb/core';
@@ -714,14 +715,23 @@ function specialOrder(
     const destination = spell.destinations?.find(
       (d) => d.col === Number(teleport![1]) && d.row === Number(teleport![2]),
     );
-    return destination
-      ? send('cast', {
-          spellId: spell.id,
-          source: spell.source,
-          level,
-          destination: { col: destination.col, row: destination.row },
-        })
-      : wait('Choose an available Misty Step square in your Spellbook.');
+    if (!destination) return wait('Choose an available Misty Step square in your Spellbook.');
+    const order = send('cast', {
+      spellId: spell.id,
+      source: spell.source,
+      level,
+      destination: { col: destination.col, row: destination.row },
+    });
+    if (!order.command || !turn) return order;
+    return {
+      ...order,
+      label:
+        spell.name +
+        ' landing · ' +
+        landingLabels(view, turn.creatureId)(destination) +
+        ' · Level ' +
+        level,
+    };
   }
   const group =
     /^cast (bless|bane|aid|longstrider|mass healing word|hold person|blindness|deafness|command (?:halt|grovel|approach|flee|drop)|magic missile|scorching ray) (?:on|at) (.+ and .+?)(?: at level (\d))?$/.exec(

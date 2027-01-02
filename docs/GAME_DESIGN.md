@@ -433,10 +433,14 @@ cover selections and commands. The [walking tests](../apps/client/test/walk-mode
 exercise direction, input and movement feedback.
 
 Eli can preview a **Misty Step** destination from the Spellbook before
-choosing **Teleport**. The board marks the landing and the Spellbook shows
-the distance. Signed coordinates work in text too, for example “I cast
-Misty Step to -2, 1” when that square is available. The host checks the
-destination when you cast.
+choosing **Teleport**. Compare the distance and compass direction from
+Eli in the list. **Difficult terrain** marks ground already visible on
+the map. Teleporting there costs no movement. The board marks the
+selected square. Check the landing and spell level before casting.
+
+For the same preview in the action summary, type “I cast Misty Step
+to -2, 1” when that square is available. The host checks the destination
+when you cast.
 
 ## Weapon practice
 

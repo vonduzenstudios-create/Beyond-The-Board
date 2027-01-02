@@ -91,6 +91,8 @@ the six additional class builds used in tests remain separate.
   call and triangle totals while the dice are on screen.
 - **Dice preparation** (#693). Open Perf before a throw to see dynamic
   body counts and time spent preparing the trajectories.
+- **Misty Step** (#698). The Spellbook and typed action show the
+  landing's distance, direction, known difficult terrain and spell level.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

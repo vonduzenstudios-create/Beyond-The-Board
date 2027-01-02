@@ -1,5 +1,6 @@
 import { combatSpellRule, ENERGY_TYPES, SkillSchema, skillName } from '@btb/rules';
 import type { PlayerView, CombatSpell } from '@btb/protocol';
+import { landingLabels } from '../view-models/compass';
 import { RestPanel, CompanionPanel } from './Camp';
 import { ExhaustionPanel } from './Recovery';
 import { ExtendedSpells } from './ExtendedSpells';
@@ -747,6 +748,10 @@ function SpellRow({
   const compass = open && choice ? facing?.value : undefined;
   const view = compass && combat.tableView.value;
   const actor = turn.creatureId;
+  const landingLabel =
+    open && !problem && spell.destinations
+      ? landingLabels(combat.tableView.value!, actor)
+      : undefined;
   const look = compass?.actor === actor ? compass.face : undefined;
   const bearing =
     view && choice && compass && look && !view.pausedByHost && view.you.characterIds[0] === actor
@@ -984,10 +989,10 @@ function SpellRow({
                   : 'Choose a direction to preview the blast.'}
               </small>
             ))}
-          {spell.destinations && (
+          {spell.destinations && landingLabel && (
             <>
               <label>
-                Column, row · distance
+                Column, row · distance · direction
                 <select
                   aria-label="Misty Step destination"
                   value={landing ? landing.col + ',' + landing.row : ''}
@@ -1002,20 +1007,14 @@ function SpellRow({
                   <option value="">Pick a square</option>
                   {spell.destinations.map((d) => (
                     <option value={d.col + ',' + d.row} key={d.col + ',' + d.row}>
-                      {d.col}, {d.row} · {d.feet} ft
+                      {landingLabel(d)}
                     </option>
                   ))}
                 </select>
               </label>
               <small role="status">
                 {landing
-                  ? 'Misty Step landing · ' +
-                    landing.col +
-                    ', ' +
-                    landing.row +
-                    ' · ' +
-                    landing.feet +
-                    ' ft'
+                  ? 'Misty Step landing · ' + landingLabel(landing) + ' · Level ' + level
                   : spell.destinations.length
                     ? 'Choose a square to preview your landing.'
                     : 'No available landing square.'}

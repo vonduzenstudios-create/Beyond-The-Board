@@ -985,6 +985,24 @@ async function exercise(browser, base) {
   await startTurn();
   await applyToFoes('Eli', 'paralyzed');
   await page.getByRole('button', { name: 'Spellbook', exact: true }).first().click();
+  const misty = spells.getByRole('button', { name: 'Misty Step', exact: true });
+  await misty.click();
+  const destination = spells.getByRole('combobox', { name: 'Misty Step destination' });
+  const teleport = spells.getByRole('button', { name: 'Teleport', exact: true });
+  assert.equal(await teleport.isDisabled(), true);
+  await destination.selectOption({ index: 1 });
+  const landing = await destination.locator('option:checked').innerText();
+  assert.match(
+    landing,
+    /^-?\d+, -?\d+ · \d+ ft · (north|south|east|west|northeast|northwest|southeast|southwest)( · Difficult terrain)?$/,
+  );
+  await spells
+    .getByText('Misty Step landing · ' + landing + ' · Level 2', { exact: true })
+    .waitFor();
+  assert.equal(await teleport.isEnabled(), true);
+  await destination.selectOption('');
+  assert.equal(await teleport.isDisabled(), true);
+  await misty.click();
   const ray = spells.getByRole('button', { name: 'Scorching Ray', exact: true });
   await ray.click();
   const rays = spells.getByRole('group', { name: 'Scorching Ray targets' });
@@ -1031,6 +1049,7 @@ async function exercise(browser, base) {
     'Prone attacker warning and removal,',
     'Bane recipient and undo,',
     'Cleave training and missing equipment,',
+    'Misty Step direction, slot and preview clearing,',
     'ordered split rays and undo,',
     'Sacred Flame restrained save preview,',
     'Burning Hands automatic save warning and Thunderwave comparison,',
