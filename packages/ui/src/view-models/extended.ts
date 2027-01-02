@@ -108,6 +108,19 @@ export function hitDiePreview(
   return { manual, label };
 }
 
+/** Consequences already visible to the character spending the rest. */
+export function longRestChanges(camp: Camp, temporaryHp = 0): string {
+  const spent = camp.recovery?.dice.reduce((n, d) => n + d.count - d.left, 0) ?? 0;
+  const exhaustion = camp.recovery?.exhaustion ?? 0;
+  return [
+    temporaryHp > 0 && temporaryHp + ' temporary HP expire',
+    spent > 0 && 'Restore ' + spent + (spent === 1 ? ' Hit Die' : ' Hit Dice'),
+    exhaustion > 0 && 'Exhaustion ' + exhaustion + ' → ' + (exhaustion - 1),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 /** No purchases, rest completion after a cooldown, or target guesses from ambiguous speech. */
 export function campOrder(line: string, view: PlayerView): CombatOrder | undefined {
   const characterId = view.companions?.find((c) => c.turn)?.characterId ?? view.you.characterIds[0];
@@ -174,18 +187,37 @@ export function campOrder(line: string, view: PlayerView): CombatOrder | undefin
           ? 'cancel'
           : 'begin';
     if (!camp) return wait('Rest between fights with at least 1 HP.');
+    if (camp.recovery?.short === 'resting') return wait('Finish or cancel your Short Rest first.');
+    if (camp.pending?.interrupted && action === 'finish')
+      return wait('Resume the interrupted Long Rest in Rest before finishing.');
     if (action === 'begin' && camp.rested)
       return wait('Confirm in Rest that 16 hours have passed since your previous Long Rest.');
     if (action === 'begin' ? camp.pending : !camp.pending)
       return wait('Check your current Long Rest in Rest.');
+    const hero = view.creatures.find(
+      (c) => c.entityId === characterId && c.controlledBy === view.you.playerId,
+    );
+    const edits =
+      camp.practice && camp.preparation
+        ? 'weapon and spell'
+        : camp.practice
+          ? 'weapon'
+          : camp.preparation
+            ? 'spell'
+            : undefined;
     return {
       kind: 'combat',
-      label:
+      label: [
         action === 'begin'
           ? 'Begin Long Rest · ' + camp.hours + ' hours'
           : action === 'finish'
             ? 'Confirm ' + camp.pending!.hours + ' hours and recover'
             : 'Cancel Long Rest',
+        action !== 'cancel' && longRestChanges(camp, hero?.temporaryHp),
+        action === 'finish' && edits && 'Finish in Rest to apply ' + edits + ' changes.',
+      ]
+        .filter(Boolean)
+        .join(' · '),
       command: {
         type: 'LongRest',
         payload: {

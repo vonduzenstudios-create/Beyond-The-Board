@@ -168,6 +168,11 @@ export function AdventureTools({
   );
   const actor = play.actorId.value;
   const camp = view.camps?.find((c) => c.characterId === actor);
+  const camper =
+    camp &&
+    view.creatures.find(
+      (c) => c.entityId === camp.characterId && c.controlledBy === view.you.playerId,
+    );
   const companion = view.companions?.find((c) => c.characterId === actor);
   const book = view.extendedBooks?.find((b) => b.characterId === actor);
   const tracker = play.tracker.value;
@@ -312,11 +317,8 @@ export function AdventureTools({
             <RestPanel
               key={camp.characterId + '-' + camp.pending?.restId}
               camp={camp}
-              gear={
-                view.creatures.find(
-                  (c) => c.entityId === camp.characterId && c.controlledBy === view.you.playerId,
-                )?.gear
-              }
+              gear={camper?.gear}
+              temporaryHp={camper?.temporaryHp}
               combat={combat}
               seq={view.seq}
             />

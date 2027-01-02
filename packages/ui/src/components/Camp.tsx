@@ -1,6 +1,7 @@
 import type { Camp, Companion, CommandOf, PlayerView } from '@btb/protocol';
 import { useState } from 'preact/hooks';
 import { RecoveryPanel } from './Recovery';
+import { longRestChanges } from '../view-models/extended';
 import type { CombatModel } from '../view-models/combat';
 import { masteryNote } from '../view-models/character';
 
@@ -9,11 +10,13 @@ export function RestPanel({
   combat,
   seq,
   gear,
+  temporaryHp,
 }: {
   camp: Camp;
   combat: CombatModel;
   seq: number;
   gear?: PlayerView['creatures'][number]['gear'];
+  temporaryHp?: number | undefined;
 }) {
   const [elapsed, confirm] = useState(false);
   const [restedHour, reportHour] = useState(false);
@@ -33,6 +36,7 @@ export function RestPanel({
   const changed = changes > 0;
   const hours = (pending?.hours ?? camp.hours) + (pending?.interrupted ? 1 : 0);
   const extra = hours - camp.hours;
+  const recovery = longRestChanges(camp, temporaryHp);
   return (
     <section class="extended-spell recovery" aria-label="Rest">
       {camp.recovery && (
@@ -54,6 +58,7 @@ export function RestPanel({
         Recover your HP, slots, feature uses and eligibility for Prayer of Healing. Spent materials
         stay spent.
       </p>
+      {recovery && <p role="status">On completion · {recovery}</p>}
       {!pending ? (
         <>
           {camp.rested && (
