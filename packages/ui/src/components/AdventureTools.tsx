@@ -102,8 +102,10 @@ export function AdventureTools({
   const [tab, setTab] = useState('');
   const fighting = !!view.encounter;
   const roll = view.encounter?.roll?.rollId;
-  useEffect(() => setTab(''), [fighting, roll]);
-  useEffect(() => {
+  // Finish closing the previous roll's panels before a new key can
+  // open one on this turn, even when the next paint is delayed.
+  useLayoutEffect(() => setTab(''), [fighting, roll]);
+  useLayoutEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       const next = adventureShortcut(event.key, fighting);
       if (

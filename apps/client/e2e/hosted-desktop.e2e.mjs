@@ -680,6 +680,7 @@ async function exercise(browser, base) {
   assert.ok(combatArmor, 'Expected initiative to show Armor Class');
   assert.equal(await partyToggle.getAttribute('aria-keyshortcuts'), 'L');
   await page.keyboard.press('l');
+  assert.equal(await partyToggle.getAttribute('aria-expanded'), 'true');
   await member.waitFor({ state: 'visible' });
   assert.ok((await member.innerText()).includes('Armor Class ' + combatArmor[1]));
   assert.equal(await member.getAttribute('aria-current'), 'true');
