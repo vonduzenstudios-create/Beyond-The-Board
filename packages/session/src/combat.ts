@@ -2977,6 +2977,11 @@ export function moveEvent(
   };
 }
 
+function firingPosition(world: SessionWorld, mover: CreatureRecord, anchor: GridCell) {
+  const size = footprintCells(requireTemplate(world, mover.templateId).size);
+  return { ...mover, position: positionForAnchor(anchor, size, mover.position.y) };
+}
+
 /** Compare only equally cheap ranged approaches. Sight outweighs cover. */
 function firingRank(
   world: SessionWorld,
@@ -2987,8 +2992,7 @@ function firingRank(
   attack: CombatAttack,
   anchor: GridCell,
 ) {
-  const size = footprintCells(requireTemplate(world, mover.templateId).size);
-  const from = { ...mover, position: positionForAnchor(anchor, size, mover.position.y) };
+  const from = firingPosition(world, mover, anchor);
   return (
     (seesAttacker(world, state, from, target) ? 0 : THREE_QUARTERS_COVER_BONUS + 1) +
     rangedCover(world, state, from, map)(target, attack)
@@ -3113,20 +3117,35 @@ function planAttack(
   const covered = rangedCover(world, state, mover, map);
   // Only compare sight on a real tie. An unseen target can still be a
   // legal choice, for example a known square beyond the stairs.
-  const betterTarget = (candidate: CreatureRecord, best: AttackPlan) => {
-    const visible = seesAttacker(world, state, mover, candidate);
-    if (visible !== seesAttacker(world, state, mover, best.target)) return visible;
+  const atShot = (plan: AttackPlan) => {
+    const anchor = plan.path.cells.at(-1);
+    return anchor ? firingPosition(world, mover, anchor) : mover;
+  };
+  const coverFrom = (from: CreatureRecord) =>
+    from === mover ? covered : rangedCover(world, state, from, map);
+  const betterTarget = (candidate: CreatureRecord, best: AttackPlan, from = mover) => {
+    const previous = atShot(best);
+    const visible = seesAttacker(world, state, from, candidate);
+    if (visible !== seesAttacker(world, state, previous, best.target)) return visible;
     if (best.attack.type === 'ranged') {
-      const cover = covered(candidate, best.attack) - covered(best.target, best.attack);
+      const cover =
+        coverFrom(from)(candidate, best.attack) - coverFrom(previous)(best.target, best.attack);
       if (cover !== 0) return cover < 0;
     }
     if (!visible) return false;
+    // A clear future shot does not reveal an unseen target's current condition.
+    if (
+      from !== mover &&
+      (!seesAttacker(world, state, mover, candidate) ||
+        !seesAttacker(world, state, mover, best.target))
+    )
+      return false;
     // Compare real attack conditions only on a visible tie. This neither
     // rolls the attack nor consumes any once-per-attack effects.
     const rankByEdge = { advantage: 2, none: 1, disadvantage: 0 };
-    const score = (target: CreatureRecord) =>
-      rankByEdge[edgeOf(attackEdges(world, state, mover, target, best.attack))];
-    return score(candidate) > score(best.target);
+    const score = (attacker: CreatureRecord, target: CreatureRecord) =>
+      rankByEdge[edgeOf(attackEdges(world, state, attacker, target, best.attack))];
+    return score(from, candidate) > score(previous, best.target);
   };
   let rank = Infinity,
     bestDistance = Infinity;
@@ -3152,10 +3171,6 @@ function planAttack(
   // No clear normal attack now. Improve a long shot only when a better
   // attack is reachable this turn. Never sacrifice the shot for a partial move.
   let closest: AttackPlan | undefined;
-  const endpointRank = (plan: AttackPlan) => {
-    const anchor = plan.path.cells.at(-1);
-    return anchor ? firingRank(world, state, map, mover, plan.target, plan.attack, anchor) : 0;
-  };
   for (const attack of attacks) {
     for (const { target } of targets) {
       const path = approach(world, state, map, mover, target, attack, budget);
@@ -3168,7 +3183,7 @@ function planAttack(
           closest.attack === attack &&
           path.costFeet === closest.path.costFeet &&
           path.costFeet <= budget &&
-          endpointRank(candidate) < endpointRank(closest))
+          betterTarget(target, closest, atShot(candidate)))
       )
         closest = candidate;
     }

@@ -61,6 +61,9 @@ the six additional class builds used in tests remain separate.
 - **Cunning Strike** (#673). At level five, initiative, the Spellbook and
   typed attacks show the chosen effect and remaining Sneak Attack dice.
   Trip flags visible save effects and targets already Prone.
+- **Ranged tactics** (#674). When equally affordable firing positions
+  give the same sight and cover, an archer can favor a better attack
+  roll against a target it already sees.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish
