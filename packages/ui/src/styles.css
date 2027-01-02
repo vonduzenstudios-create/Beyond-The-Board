@@ -49,6 +49,7 @@ body {
 }
 
 .adventure-page:focus-visible,
+.event-review__entries > li:focus-visible,
 .play__log:focus-visible,
 .subtitles__text:focus-visible,
 button:focus-visible,

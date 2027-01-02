@@ -1,9 +1,9 @@
 import { Fragment } from 'preact';
 import { useState } from 'preact/hooks';
+import { useHistoryPages, useJournalSearch } from './journal-focus';
 import { recordedWeaponSets } from '@btb/rules';
 import type { LogEntry } from '../view-models/play';
 
-const batch = 12;
 const sections = {
   action: 'Actions',
   roll: 'Rolls and combat',
@@ -154,9 +154,9 @@ export function EventReview({
   log: readonly LogEntry[];
   mode?: keyof typeof panels;
 }) {
-  const [query, setQuery] = useState(''),
-    [category, setCategory] = useState('all'),
-    [limit, setLimit] = useState(batch);
+  const { field, query, setQuery, clearSearch } = useJournalSearch();
+  const { list, limit, resetPages, showOlder } = useHistoryPages();
+  const [category, setCategory] = useState('all');
   const needle = query.trim().toLowerCase();
   const detailQuery = mode === 'dice' ? detailText(needle) : '';
   const panel = panels[mode];
@@ -189,13 +189,14 @@ export function EventReview({
       <small>{panel.note}</small>
       <div class="event-review__filters">
         <input
+          ref={field}
           type="search"
           aria-label={panel.search}
           placeholder={panel.hint}
           value={query}
           onInput={(event) => {
             setQuery(event.currentTarget.value);
-            setLimit(batch);
+            resetPages();
           }}
         />
         <select
@@ -203,7 +204,7 @@ export function EventReview({
           value={category}
           onChange={(event) => {
             setCategory(event.currentTarget.value);
-            setLimit(batch);
+            resetPages();
           }}
         >
           <option value="all">{panel.all}</option>
@@ -218,9 +219,9 @@ export function EventReview({
             type="button"
             class="chip"
             onClick={() => {
-              setQuery('');
+              clearSearch();
               setCategory('all');
-              setLimit(batch);
+              resetPages();
             }}
           >
             Clear filters
@@ -234,9 +235,9 @@ export function EventReview({
             ? panel.missing
             : 'Showing ' + Math.min(limit, matches.length) + ' of ' + matches.length}
       </small>
-      <ol class="event-review__entries">
+      <ol ref={list} class="event-review__entries">
         {matches.slice(0, limit).map((e) => (
-          <li key={e.key}>
+          <li key={e.key} tabIndex={-1}>
             <strong>
               {heading(e)}
               {e.title && ' · ' + e.title}
@@ -247,7 +248,7 @@ export function EventReview({
         ))}
       </ol>
       {matches.length > limit && (
-        <button class="chip" type="button" onClick={() => setLimit((previous) => previous + batch)}>
+        <button class="chip" type="button" onClick={showOlder}>
           {panel.older}
         </button>
       )}

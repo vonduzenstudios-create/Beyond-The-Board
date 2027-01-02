@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { useJournalSearch } from './journal-focus';
 import type { PlayerView } from '@btb/protocol';
 
 /** The current reader's projection supplies the full list. Do not look
@@ -8,7 +9,7 @@ export function QuestJournal({
 }: {
   view: Pick<PlayerView, 'objectives' | 'adventureState' | 'ending'>;
 }) {
-  const [query, search] = useState('');
+  const { field, query, setQuery, clearSearch } = useJournalSearch();
   const [filter, choose] = useState('all');
   const needle = query.trim().toLowerCase();
   const matches = (text: string) => text.toLowerCase().includes(needle);
@@ -36,12 +37,13 @@ export function QuestJournal({
       </h3>
       <div class="event-review__filters">
         <input
+          ref={field}
           type="search"
           autoComplete="off"
           aria-label="Search quest journal"
           placeholder="Find an objective or update"
           value={query}
-          onInput={(e) => search(e.currentTarget.value)}
+          onInput={(e) => setQuery(e.currentTarget.value)}
         />
         <select
           aria-label="Objective status"
@@ -58,7 +60,7 @@ export function QuestJournal({
             type="button"
             class="chip"
             onClick={() => {
-              search('');
+              clearSearch();
               choose('all');
             }}
           >
