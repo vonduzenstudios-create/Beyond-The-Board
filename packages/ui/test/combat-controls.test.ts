@@ -5714,7 +5714,7 @@ it('validates an own Hit Die and sends one result before offering another', asyn
   const order = (line: string) => combatOrder(line, ui.view.value!)?.command;
   expect(order('I spend a Hit Die.')).toBeUndefined();
   expect(order('I spend a d10 Hit Die.')?.payload).toMatchObject({ die: 10 });
-  expect(combatOrder('I spend a d10 Hit Die.', ui.view.value!)?.label).toBe(
+  expect(combatOrder('I spend a d10 Hit Die.', ui.view.value)?.label).toBe(
     'Spend 1d10 · Virtual roll · Restore 3–8 HP · To enter your own roll, use Rest.',
   );
   await act(() => render(h(RestPanel, { camp, combat, seq: 41 }), root));
