@@ -6,6 +6,7 @@ import {
   traceStep,
   cellKey,
   findPath,
+  visitReachableStops,
   footprintAt,
   MapDefinitionSchema,
   positionForAnchor,
@@ -47,6 +48,28 @@ describe('canStep (SRD 5.2.1 grid movement)', () => {
     expect(canStep(map, { col: 3, row: 1 }, { col: 4, row: 2 })).toBe(false);
     expect(canStep(map, { col: 3, row: 3 }, { col: 4, row: 2 })).toBe(false);
   });
+});
+
+it('visits each legal stop at its actual movement cost, continuing through an occupied doorway (#670)', () => {
+  const map = smallGridMap();
+  const start = { col: 2, row: 2 };
+  const door = cellKey({ col: 4, row: 2 });
+  const terrain = { ...map, difficultTerrain: new Set([door]) };
+  const options = { combatCostFactor: 1, maxCostFeet: 20, noStopping: new Set([door]) };
+  const stops = new Map<string, number>();
+  visitReachableStops(terrain, start, options, (cell, cost) => {
+    expect(stops.has(cellKey(cell))).toBe(false);
+    stops.set(cellKey(cell), cost);
+  });
+  expect(stops.get('2,2')).toBe(0);
+  expect(stops.has(door)).toBe(false);
+  expect(stops.get('5,2')).toBe(20);
+  expect(stops.has('5,1')).toBe(false);
+  for (let row = 0; row < map.height; row++)
+    for (let col = map.minCol; col < map.minCol + map.width; col++) {
+      const cell = { col, row };
+      expect(stops.get(cellKey(cell))).toBe(findPath(terrain, start, cell, options)?.costFeet);
+    }
 });
 
 describe('findPath', () => {

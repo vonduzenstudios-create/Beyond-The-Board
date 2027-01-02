@@ -11489,15 +11489,19 @@ describe('SRD combat actions', () => {
     expect(saves).toBeGreaterThan(0);
     expect(losses).toBeGreaterThan(0);
   });
-  it.each(['halt', 'approach'] as const)(
+  it.each(['halt', 'approach', 'flee'] as const)(
     'obeys Command %s without an automated attack and replays the turn',
     (detail) => {
       // A rat that wins initiative may already be adjacent when Command
       // lands. Start the movement case before either rat gets a normal turn.
-      const rat = { ...RAT, combat: { ...(RAT['combat'] as object), initiative: -10 } };
+      const rat = {
+        ...RAT,
+        ...(detail === 'flee' ? { speedFeet: 10 } : {}),
+        combat: { ...(RAT['combat'] as object), initiative: -10 },
+      };
       const { t, turn, bundle } =
         detail === 'halt' ? magic(cleric) : magic(cleric, false, 1, false, rat);
-      if (detail === 'approach') {
+      if (detail !== 'halt') {
         expect(t.state.creatures['rat-1']!.position).toEqual(
           positionForAnchor({ col: 4, row: 1 }, 1),
         );
@@ -11527,6 +11531,8 @@ describe('SRD combat actions', () => {
         .encounter!.effects!.filter((e) => e.kind === 'command')
         .map((e) => e.targetId);
       expect(commanded.length).toBeGreaterThan(0);
+      expect(t.state.encounter!.turn!.actionUsed).toBe(true);
+      expect(t.state.creatures['hero-1']!.expended?.spellSlots['2']).toBe(1);
       const replay = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
       if (!replay.ok) throw Error(replay.problems.join(', '));
       const first = t.ok(t.player('host', { type: 'EndTurn', payload }));
@@ -11551,6 +11557,11 @@ describe('SRD combat actions', () => {
         if (detail === 'approach') {
           expect(move?.payload).toMatchObject({ distanceFeet: 10 });
           expect(move?.type === 'CreatureMoved' && move.payload.path.at(-1)?.col).toBe(2);
+        } else if (detail === 'flee') {
+          // Twice 10 ft of Speed reaches the far side, without leaving combat.
+          expect(move?.payload).toMatchObject({ distanceFeet: 20 });
+          expect(move?.type === 'CreatureMoved' && move.payload.path.at(-1)?.col).toBe(8);
+          expect(events.some((e) => e.type === 'CombatantFled')).toBe(false);
         } else expect(move).toBeUndefined();
         expect(
           events.some(

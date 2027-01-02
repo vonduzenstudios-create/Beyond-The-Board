@@ -319,6 +319,11 @@ names and initiative slots. A creature can leave while the Spellbook
 is open. If a pick says **Target unavailable**, use **Undo** to remove
 the most recent pick until the list is valid again.
 
+When a foe fails the save against **Command Approach**, it moves
+toward you on its turn. **Command Flee** sends it as far from you as
+it can get with up to twice its movement. It stays in the fight. Neither
+command gives the foe an attack on that turn.
+
 For Magic Missile or Scorching Ray, name one target
 for every hit or list each hit separately. “I cast Magic Missile on
 slot 2, slot 3 and slot 2” sends two darts to the first foe and one

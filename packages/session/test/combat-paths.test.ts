@@ -5,6 +5,8 @@ import {
   findPathToAny,
   parseCellKey,
   regionIndexAt,
+  visitReachableStops,
+  withOccupiedTerrain,
   type CellKey,
   type GridCell,
   type GridMap,
@@ -13,16 +15,23 @@ import {
 } from '@btb/spatial';
 import { describe, expect, it, vi } from 'vitest';
 import { affordable } from '../src/combat';
-import { adjacentApproachPath, adjacentOpen, cellsAt, retreatPath } from '../src/combat-paths';
+import {
+  adjacentApproachPath,
+  adjacentOpen,
+  cellsAt,
+  commandFleePath,
+  retreatPath,
+} from '../src/combat-paths';
 import { distanceFeet } from '../src/knowledge';
 
-// Count calls while running both real pathfinders.
+// Count calls while running the real spatial searches.
 vi.mock('@btb/spatial', async (importOriginal) => {
   const spatial = await importOriginal<typeof Spatial>();
   return {
     ...spatial,
     findPath: vi.fn(spatial.findPath),
     findPathToAny: vi.fn(spatial.findPathToAny),
+    visitReachableStops: vi.fn(spatial.visitReachableStops),
   };
 });
 
@@ -131,6 +140,83 @@ describe('approaching for a 5 ft melee attack', () => {
   it('stays put when already adjacent and ignores absent targets', () => {
     expect(compare(floor([]), {}, [{ col: -1, row: 2 }])).toEqual({ cells: [], costFeet: 0 });
     expect(adjacentApproachPath(floor([]), start, [], {})).toBeNull();
+  });
+});
+
+describe('Command Flee', () => {
+  const source = [{ col: 2, row: 2 }];
+  function compareFlight(
+    map: GridMap,
+    maxCostFeet: number,
+    extra: GridPathOptions = {},
+    caster = source,
+  ) {
+    const options = { combatCostFactor: 1, ...extra, maxCostFeet };
+    const distance = (cell: GridCell) =>
+      distanceFeet(cellsAt(cell, options.footprint ?? 1), caster);
+    let greatest = distance(start);
+    let expected: PathResult | null = null;
+    // Preserve the previous strict improvement in row and column order.
+    for (let row = 0; row < map.height; row++) {
+      for (let col = map.minCol; col < map.minCol + map.width; col++) {
+        const cell = { col, row };
+        if (distance(cell) <= greatest) continue;
+        const path = findPath(map, start, cell, options);
+        if (path) {
+          expected = path;
+          greatest = distance(cell);
+        }
+      }
+    }
+    vi.mocked(visitReachableStops).mockClear();
+    vi.mocked(findPath).mockClear();
+    vi.mocked(findPathToAny).mockClear();
+    const actual = commandFleePath(map, start, caster, options);
+    expect(visitReachableStops).toHaveBeenCalledTimes(maxCostFeet ? 1 : 0);
+    expect(findPath).toHaveBeenCalledTimes(expected ? 1 : 0);
+    expect(findPathToAny).not.toHaveBeenCalled();
+    expect(actual).toEqual(expected);
+    return actual;
+  }
+
+  it('keeps the earliest farthest square even when another tied square is cheaper', () => {
+    const map = floor([], ['-4,0']);
+    const first = compareFlight(map, 25)!;
+    expect(first.cells.at(-1)).toEqual({ col: -4, row: 0 });
+    expect(first.costFeet).toBe(25);
+    expect(compareFlight(map, 20)?.cells.at(-1)).toEqual({ col: -4, row: 1 });
+    expect(compareFlight(map, 14)?.cells.at(-1)).toEqual({ col: -2, row: 0 });
+  });
+
+  it('charges for crossing allies and avoids illegal stops', () => {
+    const allies = new Set<CellKey>(['-1,0', '-1,1', '-1,2', '-1,3', '-1,4']);
+    const obstacles = {
+      noStopping: new Set<CellKey>([...allies, '-4,0']),
+      impassable: new Set<CellKey>(['-4,1']),
+      difficult: allies,
+    };
+    const map = withOccupiedTerrain(floor([]), obstacles);
+    expect(compareFlight(map, 10, obstacles)).toBeNull();
+    const path = compareFlight(map, 25, obstacles)!;
+    expect(path.costFeet).toBe(25);
+    expect(path.cells.at(-1)).toEqual({ col: -4, row: 2 });
+  });
+
+  it('keeps the route for two large footprints around a wall and honors the movement budget', () => {
+    const map: GridMap = { ...floor([]), walls: new Set(['-1,0:e', '-1,1:e', '-1,2:e']) };
+    const caster = cellsAt({ col: 3, row: 2 }, 2);
+    const options = { footprint: 2, combatCostFactor: 2, impassable: new Set(caster.map(cellKey)) };
+    expect(compareFlight(map, 0, options, caster)).toBeNull();
+    expect(compareFlight(map, 10, options, caster)).toBeNull();
+    expect(compareFlight(map, 60, options, caster)?.cells.at(-1)?.col).toBe(-4);
+  });
+
+  it('stays put if every reachable stop is at the same distance or closer', () => {
+    const map: GridMap = {
+      ...floor([]),
+      walls: new Set(['-1,0:e', '-1,1:e', '-1,2:e', '-1,3:e', '-1,4:e']),
+    };
+    expect(compareFlight(map, 60, { impassable: new Set(source.map(cellKey)) })).toBeNull();
   });
 });
 
