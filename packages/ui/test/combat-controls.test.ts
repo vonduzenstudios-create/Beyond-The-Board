@@ -2084,6 +2084,22 @@ it('compares current escape rolls without committing to the first one (#587)', a
     ),
   ).toBeDefined();
   const name = 'Escape · acrobatics · 2d20 (keep lowest 1) + 1d4 −1 · Disadvantage (Poisoned)';
+  for (const skill of ['acrobatics', 'athletics']) {
+    const order = combatOrder('I escape the grapple with ' + skill, ui.view.value!)!;
+    expect(order.label).toBe(
+      skill === 'acrobatics'
+        ? name
+        : 'Escape · athletics · 2d20 (keep highest 1) +3 · Advantage (Rage)',
+    );
+    expect(order.command).toMatchObject({
+      type: 'CombatAction',
+      payload: { action: 'escape', detail: skill, turnId: 45 },
+    });
+  }
+  expect(combatOrder('I break free of the grapple', ui.view.value!)).toEqual({
+    kind: 'combat',
+    label: 'Choose Athletics or Acrobatics to escape.',
+  });
   expect(sent).toEqual([]);
   await act(() => button(name).click());
   expect(sent).toMatchObject([
@@ -2168,6 +2184,11 @@ it('compares Dexterity and Strength for Hide without spending either action (#75
   const ordinary =
     ' · Stealth DC 15 · 2d20 (keep lowest 1) + 1d4 −1 · Guidance d4 · Disadvantage (Poisoned) · Stay out of enemy sight';
   expect(button('Hide behind cover' + ordinary)).toBeDefined();
+  await draft('I hide.');
+  expect(root.querySelector('.play__intent summary')?.textContent).toContain(
+    'Hide behind cover' + ordinary,
+  );
+  expect(button('Act').disabled).toBe(false);
   expect(
     button(
       'Hide · Strength (Stealth) · DC 15 · 1d20 + 1d4 +3 · Guidance d4 · Advantage and Disadvantage cancel (Rage, Poisoned) · Stay out of enemy sight',
@@ -2191,11 +2212,78 @@ it('compares Dexterity and Strength for Hide without spending either action (#75
   });
   expect(root.textContent).not.toContain('Hide behind cover');
   expect(root.textContent).not.toContain('Strength (Stealth)');
+  expect(button('Act').disabled).toBe(true);
+  expect(root.querySelector('.play__intent summary')?.textContent).toContain('Action spent.');
+  await draft('I bonus action hide.');
+  expect(root.querySelector('.play__intent summary')?.textContent).toContain(
+    'Bonus Hide' + ordinary,
+  );
+  expect(button('Act').disabled).toBe(false);
+  expect(combatOrder('Bonus Hide', ui.view.value!)?.command).toEqual({
+    type: 'CombatAction',
+    payload: { characterId: 'c0', turnId: 45, action: 'hide', bonus: true },
+  });
+  await draft('');
   expect(sent).toEqual([]);
   await act(() => button('Bonus Hide' + ordinary).click());
   expect(sent).toMatchObject([
     { type: 'CombatAction', payload: { action: 'hide', bonus: true, turnId: 45 } },
   ]);
+});
+
+it('keeps direct check declarations on the available turn and leaves other language alone (#762)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight(undefined, ui);
+  const view = ui.view.value!;
+  const fight = view.encounter!;
+  const turn = fight.turn!;
+  const withTurn = (extra: Partial<typeof turn>) => ({
+    ...view,
+    encounter: { ...fight, turn: { ...turn, ...extra } },
+  });
+  const blocked = (text: string, state: PlayerView, label: string) =>
+    expect(combatOrder(text, state)).toEqual({ kind: 'combat', label });
+  for (const line of ['I hide', 'Bonus Hide', 'I escape the grapple using Athletics']) {
+    blocked(line, withTurn({ yours: false }), 'Wait for your turn.');
+    blocked(line, withTurn({ paralyzed: true }), 'Paralyzed. You can only end your turn.');
+    blocked(
+      line,
+      { ...view, encounter: { ...fight, roll: {} as NonNullable<typeof fight.roll> } },
+      'Finish the pending roll first.',
+    );
+    blocked(
+      line,
+      { ...view, attention: {} as NonNullable<typeof view.attention> },
+      'Finish the pending ruling first.',
+    );
+  }
+  blocked('I hide', withTurn({ actionUsed: true, cunningAction: true }), 'Action spent.');
+  blocked('Bonus Hide', view, 'Bonus Hide requires Cunning Action.');
+  blocked(
+    'Bonus Action Hide',
+    withTurn({ cunningAction: true, bonusUsed: true }),
+    'Bonus Action spent.',
+  );
+  blocked('Escape the grapple with Athletics', view, 'No grapple to escape.');
+  blocked(
+    'Escape the grapple with Athletics',
+    withTurn({ canEscape: true, actionUsed: true }),
+    'Action spent.',
+  );
+  expect(combatOrder('I hide', withTurn({ bonusUsed: true }))?.command).toMatchObject({
+    payload: { action: 'hide', bonus: false, turnId: 45 },
+  });
+  for (const line of [
+    'I hide if I can',
+    'Could I hide?',
+    'I hide the key',
+    'I hide and listen',
+    'I escape the grapple with Acrobatics if I can',
+  ]) {
+    expect(combatOrder(line, view)?.command).toBeUndefined();
+  }
+  expect(combatOrder('I hide', { ...view, encounter: null })?.command).toBeUndefined();
+  expect(sent).toEqual([]);
 });
 
 it('keeps ordinary Hide when Primal Knowledge is absent (#545)', async () => {
@@ -4839,6 +4927,7 @@ it.each([true, false])(
 );
 it('submits turn bound utility, tactical actions, an escape and counter by name, leaving questions alone', async () => {
   const sent = await mountFight((fight) => {
+    fight.turn!.canEscape = true;
     fight.spells!.push({
       ...fight.spells![0]!,
       id: 'minor-illusion',

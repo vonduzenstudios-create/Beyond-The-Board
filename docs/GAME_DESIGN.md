@@ -271,11 +271,17 @@ Primal Knowledge can compare the Strength option with Dexterity.
 The preview shows the dice and modifiers. The game checks sight when
 you try to hide.
 
+Type **I hide** or **Bonus Hide** to check the same roll before
+pressing **Act**. A spent action leaves Bonus Hide available if you
+have Cunning Action and your Bonus Action is free.
+
 If grappled, open **More actions** to compare the Athletics and
 Acrobatics checks to escape. Each button shows the dice, the total
 modifier and any Advantage or Disadvantage. When the two cancel, the
 button shows both sources and a single d20. Choosing a check spends
-your action.
+your action. You can also type **I escape the grapple with Athletics**
+or **I escape the grapple with Acrobatics**. Check the roll before
+pressing **Act**.
 
 **Long range** means the nearest clear shot with this weapon is beyond
 normal range. You can still attack. This adds a source of Disadvantage

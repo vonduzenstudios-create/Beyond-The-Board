@@ -13,6 +13,7 @@ import type {
   TranscriptItem,
 } from '@btb/protocol';
 import { landingLabels } from './compass';
+import { rollPreviewText } from './roll-preview';
 import { campOrder, extendedOrder } from './extended';
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import { TERMS, UNITS_PER_CELL } from '@btb/core';
@@ -710,10 +711,32 @@ function specialOrder(
     /^(?:escape|break free (?:from|of)) (?:the )?grapple(?: (?:with|using) (athletics|acrobatics))?$/.exec(
       line,
     );
-  if (escape)
-    return escape[1]
-      ? send('escape', { detail: escape[1] })
-      : wait('Choose Athletics or Acrobatics to escape.');
+  const hide = /^(?:bonus (?:action )?)?hide$/.test(line);
+  if (escape || hide) {
+    if (!turn?.yours || fight.roll) return waitForTurn();
+    if (turn.paralyzed) return wait('Paralyzed. You can only end your turn.');
+    if (view.attention) return wait('Finish the pending ruling first.');
+    const bonus = hide && line.startsWith('bonus');
+    if (bonus && !turn.cunningAction) return wait('Bonus Hide requires Cunning Action.');
+    if (bonus ? turn.bonusUsed : turn.actionUsed)
+      return wait(bonus ? 'Bonus Action spent.' : 'Action spent.');
+    if (escape) {
+      if (!turn.canEscape) return wait('No grapple to escape.');
+      const skill = escape[1];
+      if (skill !== 'athletics' && skill !== 'acrobatics')
+        return wait('Choose Athletics or Acrobatics to escape.');
+      return {
+        ...send('escape', { detail: skill }),
+        label: 'Escape · ' + skill + rollPreviewText({ check: turn.escapeChecks?.[skill] }),
+      };
+    }
+    return {
+      ...send('hide', { bonus }),
+      label:
+        (bonus ? 'Bonus Hide' : 'Hide behind cover') +
+        rollPreviewText({ check: turn.hideChecks?.stealth, hide: 'ordinary' }),
+    };
+  }
   const tactic = /^(?:use (?:the )?)?(search|study|utilize|influence)(?: action)?(?: (.+))?$/.exec(
     /^(?:listen for|look for|watch for) [^?]+$/.test(line) ? 'search ' + line : line,
   );
@@ -797,8 +820,6 @@ function specialOrder(
         : 'Disable automatic Shield',
     };
   }
-  if (/^(?:bonus (?:action )?)?hide$/.test(line))
-    return send('hide', { bonus: line.startsWith('bonus') });
   const counter = / (?:in response to an attack|against an attack|to counterattack)$/.test(line);
   const ready = /^ready (?:an? )?(?:attack(?: with )?)?(?:my )?([\p{L} -]+)?$/u.exec(
     line.replace(/ (?:in response to an attack|against an attack|to counterattack)$/, ''),
