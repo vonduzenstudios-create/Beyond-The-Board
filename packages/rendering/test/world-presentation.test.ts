@@ -6,6 +6,8 @@ import {
   EqualStencilFunc,
   type ShaderMaterial,
   BoxGeometry,
+  BufferGeometry,
+  Material,
   InstancedMesh,
   Texture,
   Group,
@@ -471,6 +473,62 @@ describe('loaded world models (#766)', () => {
 });
 
 describe('world model ownership (#767)', () => {
+  // A zero-filled position accessor with no external buffer.
+  const model = JSON.stringify({
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    accessors: [{ componentType: 5126, type: 'VEC3', count: 3, min: [0, 0, 0], max: [0, 0, 0] }],
+  });
+  it('releases model parts parsed before and after another file fails (#779)', async () => {
+    let fail!: (value: Response) => void;
+    let finish!: (value: Response) => void;
+    const unavailable = new Promise<Response>((resolve) => {
+      fail = resolve;
+    });
+    const late = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const added = vi.spyOn(WorldModelResources.prototype, 'add');
+    const geometry = vi.spyOn(BufferGeometry.prototype, 'dispose');
+    const material = vi.spyOn(Material.prototype, 'dispose');
+    const checkReleased = (count: number) => {
+      expect(geometry).toHaveBeenCalledTimes(count);
+      expect(material).toHaveBeenCalledTimes(count);
+      for (let i = 0; i < count; i++) {
+        const root = added.mock.calls[i]![0];
+        const part = root.getObjectByProperty('isMesh', true) as Mesh;
+        expect(geometry.mock.contexts[i]).toBe(part.geometry);
+        expect(material.mock.contexts[i]).toBe(part.material);
+      }
+    };
+    try {
+      const result = loadWorldAssets(
+        manifest,
+        (name) => name,
+        (url) => {
+          if (url === 'up.glb') return unavailable;
+          if (url === 'down.glb') return late;
+          return Promise.resolve(new Response(model));
+        },
+      );
+      await vi.waitFor(() => expect(added).toHaveBeenCalledTimes(1));
+      checkReleased(0);
+      fail(new Response(null, { status: 404 }));
+      await expect(result).rejects.toThrow('World asset unavailable');
+      checkReleased(1);
+      finish(new Response(model));
+      await vi.waitFor(() => expect(added).toHaveBeenCalledTimes(2));
+      checkReleased(2);
+    } finally {
+      added.mockRestore();
+      geometry.mockRestore();
+      material.mockRestore();
+    }
+  });
+
   it('releases imported meshes on replacement and shutdown, keeping board and seat resources separate', async () => {
     // The dormant perf panel needs a canvas at construction only.
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({}) }) });
@@ -481,17 +539,6 @@ describe('world model ownership (#767)', () => {
       const piece = new Mesh(new BoxGeometry(), materials.lit);
       const pieceDisposed = vi.spyOn(piece.geometry, 'dispose');
       scene.board.mapFrame.add(piece);
-      // A zero-filled position accessor with no external buffer.
-      const model = JSON.stringify({
-        asset: { version: '2.0' },
-        scene: 0,
-        scenes: [{ nodes: [0] }],
-        nodes: [{ mesh: 0 }],
-        meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
-        accessors: [
-          { componentType: 5126, type: 'VEC3', count: 3, min: [0, 0, 0], max: [0, 0, 0] },
-        ],
-      });
       async function install() {
         const pack = await loadWorldAssets(
           manifest,

@@ -12,6 +12,14 @@ export function isPublishedLocation(id: string | undefined) {
   return id === manifest.locationId || id === 'copper-hen-below';
 }
 
+/** The opening pack covers both maps. Reject an unrelated or
+ * missing destination before transferring ownership to the scene. */
+export function requirePublishedLocation(id: string | undefined, pack: { dispose?(): void }) {
+  if (isPublishedLocation(id)) return;
+  pack.dispose?.();
+  throw new Error('Unexpected opening location');
+}
+
 /** Register the visible treads of this published model in map coordinates.
  * Each run ends at the first cell of the connector, never the far landing. */
 const stairRuns = [

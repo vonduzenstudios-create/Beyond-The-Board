@@ -51,6 +51,15 @@ export class WorldRequest {
     this.token = token;
     this.key = key;
     const sequence = ++this.generation;
-    return { expansion, crossing, current: () => sequence === this.generation, load: !!key };
+    const current = () => sequence === this.generation;
+    const location = key ? view?.location.id : undefined;
+    // Only an uninstalled response belongs to this request. Never
+    // release the active projection during an expansion.
+    function keepOrDispose(pack: { manifest: { locationId: string }; dispose?(): void }) {
+      if (current() && location === pack.manifest.locationId) return true;
+      pack.dispose?.();
+      return false;
+    }
+    return { expansion, crossing, current, keepOrDispose, load: !!key };
   }
 }

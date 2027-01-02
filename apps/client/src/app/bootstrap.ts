@@ -1,4 +1,4 @@
-import { loadPublishedWorld, isPublishedLocation } from './published-world';
+import { loadPublishedWorld, requirePublishedLocation } from './published-world';
 import { openingFor, recordedEngine, tableWelcome } from '../speech/recordings';
 import { openingCaptions } from './opening-captions';
 import { WorldRequest } from './world-request';
@@ -581,8 +581,7 @@ export async function bootstrap({
     ui.arriving.value = true;
     void loadPublishedWorld()
       .then((pack) => {
-        if (!isPublishedLocation(ui.view.peek()?.location.id))
-          throw new Error('Unexpected opening location');
+        requirePublishedLocation(ui.view.peek()?.location.id, pack);
         installWorld(pack);
       })
       .catch(failedWorld);
@@ -618,8 +617,8 @@ export async function bootstrap({
       if (!view || !request.load || !token) return;
       loadWorldPack(worldPackBase(serverUrl, view.location.id), fetch, token)
         .then((pack) => {
-          if (!request.current()) return;
-          if (!pack || pack.manifest.locationId !== view.location.id) {
+          if (!pack || !request.keepOrDispose(pack)) {
+            if (!request.current()) return;
             if (!preserve) walk.exit();
             if (invited) failedWorld(new Error('World unavailable'));
             return;

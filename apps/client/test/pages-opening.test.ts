@@ -3,11 +3,27 @@ import { PerspectiveCamera } from 'three';
 import { partyCharacterIds } from '@btb/content';
 import { Arrival } from '../src/app/arrival';
 import { loadBundledContent } from '../src/app/content';
-import { publishedAsset, publishedLocation } from '../src/app/published-world';
+import {
+  publishedAsset,
+  publishedLocation,
+  requirePublishedLocation,
+} from '../src/app/published-world';
 import { openingFor, recordedEngine, tableWelcome } from '../src/speech/recordings';
 import { FakeEngine } from './fake-engine';
 
 describe('Pages playtest', () => {
+  it('keeps either opening map and releases a pack that misses both (#779)', () => {
+    for (const id of [publishedLocation, 'copper-hen-below']) {
+      const pack = { dispose: vi.fn() };
+      requirePublishedLocation(id, pack);
+      expect(pack.dispose).not.toHaveBeenCalled();
+    }
+    for (const id of ['another-place', undefined]) {
+      const pack = { dispose: vi.fn() };
+      expect(() => requirePublishedLocation(id, pack)).toThrow('Unexpected opening location');
+      expect(pack.dispose).toHaveBeenCalledTimes(1);
+    }
+  });
   it('publishes the playable module with its three scenes and no server partitions', () => {
     const adventure = loadBundledContent().adventures.get('ratcatcher')!;
     expect(adventure.startLocationId).toBe(publishedLocation);
