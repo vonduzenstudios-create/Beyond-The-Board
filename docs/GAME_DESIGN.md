@@ -575,6 +575,19 @@ aid between fights. Select HP and confirm the cost for yourself or a
 wounded party character within touch. The same points pay for healing
 in combat. The campaign has no selectable Paladin yet.
 
+## Prayer of Healing
+
+Between fights, Ava can open **Spells → Extended casting → Prayer of
+Healing**. Choose a slot and up to five eligible allies. Check missing
+HP beside their names. An ally at full HP can still benefit from Short
+Rest recovery. If a chosen slot or recipient becomes unavailable,
+check the level and choose recipients again. A typed cast also lists
+the level and recipients before you send it.
+
+Begin the prayer and confirm only after 10 uninterrupted minutes at
+the table. Finishing spends the slot. Each recipient needs a Long
+Rest before benefiting from another prayer.
+
 ## Party
 
 If you control characters on different maps, **Play as** shows a notice
