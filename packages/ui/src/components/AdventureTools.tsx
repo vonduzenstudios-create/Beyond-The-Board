@@ -28,6 +28,7 @@ import {
   attackerHint,
   areaTargetHint,
   areaTargetName,
+  shieldHint,
   replacementHint,
   masteryHint,
   masteryName,
@@ -877,16 +878,17 @@ function SpellRow({
           class="chip"
           aria-pressed={!!turn.shieldAuto}
           disabled={!levels.length && !turn.shieldAuto}
-          onClick={() =>
+          onClick={() => {
+            if (combat.encounter.peek() !== encounter) return;
             combat.act({
               type: 'CombatAction',
               payload: { action: 'shield-auto', characterId: turn.creatureId, turnId: turn.turnId },
-            })
-          }
+            });
+          }}
         >
           Shield · {turn.shieldAuto ? 'Automatic' : 'Off'}
         </button>
-        <small>{levels.length ? spell.summary + ' this encounter.' : 'No slots left.'}</small>
+        <small>{shieldHint(encounter, spell)}</small>
       </div>
     );
   const summary =
