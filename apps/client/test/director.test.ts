@@ -578,6 +578,50 @@ it('keeps captions through slow playback and releases them once on completion or
   expect(clear).toHaveBeenCalledTimes(3);
 });
 
+it.each(['dismiss', 'replace', 'keep'])(
+  'honors a single opening transcript and timer after repeated clip failures (%s, #730)',
+  (action) => {
+    vi.useFakeTimers();
+    const { subtitle } = createUiState();
+    const script = { speaker: 'Table', text: 'Full introduction.' };
+    const track = openingCaptions(subtitle, script);
+    track('First clip.');
+    track(null, true);
+    const first = subtitle.peek();
+    expect(first).toEqual(script);
+    vi.advanceTimersByTime(6000);
+    const expected =
+      action === 'dismiss'
+        ? null
+        : action === 'replace'
+          ? { speaker: 'Table', text: 'New caption.' }
+          : first;
+    subtitle.value = expected;
+    track('Second clip.');
+    track(null, true);
+    expect(subtitle.peek()).toBe(expected);
+    vi.advanceTimersByTime(6700);
+    expect(subtitle.peek()).toBe(action === 'keep' ? null : expected);
+    track(null, true);
+    expect(subtitle.peek()).toBe(action === 'keep' ? null : expected);
+    track(null);
+    track('Replay.');
+    expect(subtitle.peek()?.text).toBe('Replay.');
+  },
+);
+
+it('never restores a line dismissed before the first or later recording failure (#730)', () => {
+  const { subtitle } = createUiState();
+  const track = openingCaptions(subtitle, { speaker: 'Table', text: 'Full introduction.' });
+  track('Caption.');
+  subtitle.value = null;
+  track(null, true);
+  track('Another clip.');
+  track(null, true);
+  expect(subtitle.peek()).toBeNull();
+  track(null);
+});
+
 describe('recorded introductions at the table', () => {
   const lines = openingFor('ratcatcher', 'aldric')!;
   const script = { speaker: 'Aldric', text: lines.map((line) => line.text).join(' ') };

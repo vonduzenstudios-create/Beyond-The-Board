@@ -74,6 +74,25 @@ async function exercise(browser, base) {
     }
     for (const key of ['SpeechRecognition', 'webkitSpeechRecognition'])
       Object.defineProperty(globalThis, key, { configurable: true, value: TestRecognition });
+    // Inspect the brief welcome as soon as it appears, even on a slow
+    // graphics runner. Check the controls only, never the spoken words.
+    const welcome = new globalThis.MutationObserver(() => {
+      const panel = globalThis.document.querySelector('.subtitles');
+      if (!panel) return;
+      welcome.disconnect();
+      const text = panel.querySelector('[role="status"][aria-live="polite"]');
+      const close = panel.querySelector('button[aria-label="Dismiss"]');
+      globalThis.captionControls = !!(
+        text &&
+        close &&
+        text.tabIndex === 0 &&
+        panel.hasAttribute('data-scroll-panel') &&
+        !text.contains(close) &&
+        globalThis.getComputedStyle(text).overflowY === 'auto' &&
+        globalThis.getComputedStyle(panel).overflowY !== 'auto'
+      );
+    });
+    welcome.observe(globalThis.document, { childList: true, subtree: true });
   });
   const button = (name) => page.getByRole('button', { name }).first();
   async function startAs(name, play) {
@@ -91,6 +110,7 @@ async function exercise(browser, base) {
     await button(play).click({ timeout: 90_000 });
     await button(/^Play with Aldric/i).click();
     await page.locator('.play').waitFor({ timeout: 100_000 });
+    assert.equal(await page.evaluate(() => globalThis.captionControls), true);
     const skip = page.locator('.subtitles__close');
     if (await skip.isVisible()) await skip.click();
   }
@@ -1410,6 +1430,7 @@ async function exercise(browser, base) {
     'Dictation callback isolation on edit and host pause without microphone access,',
     'Stored-only voice selection, unavailable preview and a changing synthetic voice list,',
     'Live log Home, readback across rolls and keyboard jump to latest,',
+    'Opening subtitles with a separate Dismiss control and keyboard scrolling,',
     'Bless die in initiative, Spellbook and typed Guiding Bolt before and after ending concentration,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',
   );
