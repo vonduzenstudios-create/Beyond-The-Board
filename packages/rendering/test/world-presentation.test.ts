@@ -427,10 +427,10 @@ describe('loaded world models (#766)', () => {
       nodes: [{}],
     });
     const sizes: number[] = [];
-    const fetcher: typeof fetch = async () => {
+    const fetcher: typeof fetch = () => {
       const body = model + ' '.repeat(sizes.length);
       sizes.push(body.length);
-      return new Response(body);
+      return Promise.resolve(new Response(body));
     };
     const load = (extra: string[]) =>
       loadWorldAssets(
@@ -460,7 +460,7 @@ describe('loaded world models (#766)', () => {
       loadWorldAssets(
         manifest,
         (name) => name,
-        async () => new Response(null, { status: 404 }),
+        () => Promise.resolve(new Response(null, { status: 404 })),
       ),
     ).rejects.toThrow('World asset unavailable');
   });
