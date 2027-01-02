@@ -2932,6 +2932,8 @@ it('prices Steady Aim and refreshes visible Sneak Attack slots with the chosen w
   await act(() => bow.click());
   expect(preview()).toBe(cost + ' · Shortbow · Sneak Attack against Wolf · 3');
   expect(summary()).toBe('Action · Steady Aim · ' + preview());
+  expect(root.querySelector('.combat__row button[aria-label^="Attack Wolf"]')).toBeNull();
+  expect(sent).toEqual([]);
   await act(() => button('Act').click());
   expect(sent).toEqual([
     { type: 'CombatAction', payload: { characterId: 'c0', turnId: 45, action: 'aim' } },

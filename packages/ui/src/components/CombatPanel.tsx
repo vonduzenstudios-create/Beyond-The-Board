@@ -606,6 +606,8 @@ export function CombatPanel({
     selectedCommand?.type === 'CombatAction' ? selectedCommand.payload.action : undefined;
   const canAttack =
     !!yourTurn && (!turn?.actionUsed || !!aimed?.extraAttack || !!aimed?.offhand) && !actionOrder;
+  // Compare Sneak Attack targets without offering a strike in place of aiming.
+  const choosingForAim = actionKind === 'aim' && !turn?.actionUsed;
   const tactic = (
     action: CommandOf<'CombatAction'>['payload']['action'],
     bonus = false,
@@ -941,7 +943,7 @@ export function CombatPanel({
       )}
       {yourTurn && !turn?.paralyzed && (
         <div class="combat__turn">
-          {canAttack && encounter.attacks.length > 0 && (
+          {(canAttack || choosingForAim) && encounter.attacks.length > 0 && (
             <div class="play__chips" role="radiogroup" aria-label="Attack with">
               {encounter.attacks
                 .filter((a) => !turn?.actionUsed || a.extraAttack || a.offhand)
