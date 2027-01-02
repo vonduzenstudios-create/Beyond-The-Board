@@ -755,7 +755,6 @@ export async function bootstrap({
       const id = update.view.you.characterIds[0];
       if (id) interaction.selectCreature(id);
     }
-    play.receive(update.events);
   });
   // Targets chosen by chip, by click or guessed from the words are marked on the board alike.
   effect(() => scene.board.setTargetedObjects(play.targetIds.value));
