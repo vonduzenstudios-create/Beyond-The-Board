@@ -8,7 +8,12 @@ import type { RecordedEvent } from './audience';
 import { definitionFor, type PendingEvent } from './handlers';
 import { authorizeIssuer, playerIssuer, type Issuer } from './issuer';
 import { checkInvariants } from './invariants';
-import { encounterOnApproach, startEncounterEvents, settleCombatEvents } from './combat';
+import {
+  combatActionVisibility,
+  encounterOnApproach,
+  startEncounterEvents,
+  settleCombatEvents,
+} from './combat';
 import {
   applyLedgerChange,
   commandFingerprint,
@@ -173,7 +178,18 @@ export function createGameSession(
         if (recorded.event.seq !== next.lastSeq + 1) {
           throw new Error(`Replay expected event ${next.lastSeq + 1}, got ${recorded.event.seq}`);
         }
-        next = applyEvent(next, recorded.event);
+        // Early journals could mark the audience without carrying it
+        // into the event read by the reducer. Never infer past sight
+        // from the current position.
+        const event = recorded.event;
+        next = applyEvent(
+          next,
+          event.type === 'CombatActionTaken' &&
+            recorded.audience.kind === 'server' &&
+            !event.payload.unseen
+            ? { ...event, payload: { ...event.payload, unseen: true } }
+            : event,
+        );
       }
       let nextLedger = ledger;
       for (const change of batch.ledgerChanges) nextLedger = applyLedgerChange(nextLedger, change);
@@ -346,7 +362,11 @@ function commitBatch(
   const before = work.state;
   const committed: RecordedEvent[] = [];
   let next = work.state;
-  for (const event of pending) {
+  for (const candidate of pending) {
+    const event =
+      candidate.type === 'CombatActionTaken'
+        ? combatActionVisibility(world, next, candidate)
+        : candidate;
     const full = {
       seq: next.lastSeq + 1,
       type: event.type,

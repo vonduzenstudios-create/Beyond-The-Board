@@ -131,6 +131,24 @@ export function restoreSession(
   }
   const { events, commandLedger } = parsed.data;
   let { state } = parsed.data;
+  // Older snapshots could keep a party line even for a server-only
+  // combat action. Use the stored event sequence, never a text match.
+  const unseenActions = new Set(
+    events
+      .filter(
+        ({ event, audience }) =>
+          event.type === 'CombatActionTaken' &&
+          (audience.kind === 'server' || event.payload.unseen),
+      )
+      .map(({ event }) => event.seq),
+  );
+  if (unseenActions.size)
+    state = {
+      ...state,
+      transcript: state.transcript.filter(
+        ({ item, seq }) => item.kind !== 'combat-action' || !unseenActions.has(seq),
+      ),
+    };
   if (!content.adventures.has(state.adventureId)) {
     return {
       ok: false,

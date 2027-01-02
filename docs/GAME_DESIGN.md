@@ -676,8 +676,9 @@ For **Savage Attacker**, compare **Set A** and **Set B**. The word
 doubled dice on a critical hit. **Extra dice** count once, separately
 from the two sets. Check the **Kept** line for any adjusted faces.
 
-Open **Journal → Combat log** to review recent shared encounters, including
-initiative, actions, attacks, damage and retreats. Filter by entry type
+Open **Journal → Combat log** to review initiative, actions, attacks,
+damage and retreats in recent encounters. When a foe returns to view,
+its earlier actions outside party sight stay off the log. Filter by entry type
 or search for a fight, a name or a result. The list uses the history in
 your current view, so the oldest fight may be incomplete.
 
