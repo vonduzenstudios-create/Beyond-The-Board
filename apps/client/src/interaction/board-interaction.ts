@@ -144,14 +144,15 @@ export class BoardInteraction implements PointerIntentHandlers {
     if (!cell) return;
     const grid = this.mapFor(view);
     const destination = stairDestination(view, grid, selected, cell);
-    if (isCombatExit(view, grid, destination)) {
+    const exit = isCombatExit(view, grid, destination);
+    const path = exit ? null : this.previewPath(view, selected, destination);
+    if (exit || path?.crossesMap) {
       this.board.setHover(cell, false);
       this.board.setPathPreview(null, false);
       if (source === 'mouse' && pick.kind === 'cell')
         this.ui.tooltip.value = { text: COMBAT_STAIRS, x: this.pointer.x, y: this.pointer.y };
       return;
     }
-    const path = this.previewPath(view, selected, destination);
     const valid = path?.withinBudget ?? false;
     this.board.setHover(cell, valid);
     this.board.setPathPreview(valid && path ? path.cells : null, valid);
@@ -267,6 +268,8 @@ export class BoardInteraction implements PointerIntentHandlers {
       const action = this.shift.shifting.value;
       const critical = action === 'remarkable-athlete' ? turn?.criticalMove : undefined;
       const withdraw = action === 'withdraw' ? turn?.withdraw : undefined;
+      const path = this.previewPath(view, selected, destination);
+      if (path?.crossesMap) return this.refuseMove(COMBAT_STAIRS);
       if (
         !turn?.yours ||
         turn.creatureId !== selected.entityId ||
@@ -275,7 +278,7 @@ export class BoardInteraction implements PointerIntentHandlers {
           : action === 'remarkable-athlete'
             ? critical
             : turn.tacticalShiftFeet) ||
-        !this.previewPath(view, selected, destination)?.withinBudget
+        !path?.withinBudget
       ) {
         this.ui.notify('Choose an open space within half your Speed.');
         return;
@@ -302,6 +305,7 @@ export class BoardInteraction implements PointerIntentHandlers {
       if (acting && view.encounter?.roll) return this.refuseMove('Finish the pending roll first.');
       if (acting && !turn?.yours) return this.refuseMove('In a fight you move on your turn.');
       const path = this.previewPath(view, selected, destination);
+      if (path?.crossesMap) return this.refuseMove(COMBAT_STAIRS);
       if (!path) return this.refuseMove('Choose an unoccupied space within reach.');
       if (!path.withinBudget && turn)
         return this.refuseMove(routePrice(path, turn, turn.movementLeftFeet, false));
@@ -367,7 +371,7 @@ export class BoardInteraction implements PointerIntentHandlers {
     view: PlayerView,
     mover: CreatureView,
     destination: GridCell,
-  ): (PathResult & { withinBudget: boolean }) | null {
+  ): (PathResult & { withinBudget: boolean; crossesMap: boolean }) | null {
     const map = this.mapFor(view);
     if (view.attention || mover.down || view.encounter?.roll || !isFloor(map, destination))
       return null;
@@ -375,7 +379,16 @@ export class BoardInteraction implements PointerIntentHandlers {
     if (view.encounter && (turn?.creatureId !== mover.entityId || turn.paralyzed)) return null;
     const path = movementPreview(view, mover, map).pathTo(destination);
     if (!path || path.cells.length === 0) return null;
-    return { ...path, withinBudget: !turn || path.costFeet <= this.budget(turn) };
+    // The host stops at the first cross-map threshold, even if the pick is beyond it.
+    const crossesMap =
+      !!turn &&
+      !!view.location.stairs?.length &&
+      path.cells.some((cell) => isCombatExit(view, map, cell));
+    return {
+      ...path,
+      crossesMap,
+      withinBudget: !crossesMap && (!turn || path.costFeet <= this.budget(turn)),
+    };
   }
 
   private mapFor(view: PlayerView): GridMap {

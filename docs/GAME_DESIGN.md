@@ -238,8 +238,9 @@ Removing the restraint restores only movement you still had available.
 
 Finish combat before changing maps. If you approach an open staircase
 to a different map during a fight, the compass and tabletop hover explain
-the restriction. You can move away or fight on the landing. The crossing
-costs no movement while blocked.
+the restriction. This also applies when the route crosses a known exit
+before the square you picked. Choose a square short of the crossing
+or fight on the landing. The blocked move costs no movement.
 
 Use **H · Face stairs** while standing still to line up with the stair
 or hatch shown on your compass. This turns the camera once. You stay
