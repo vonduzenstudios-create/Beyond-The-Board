@@ -202,6 +202,14 @@ must share an open step, including the diagonal corner check. The host
 still checks the actual attack after movement and reactions. Longer
 reaches and firing positions keep their existing searches.
 
+Command Flee (#670) uses a different objective. Visit the legal stops
+within twice the movement budget in one weighted traversal. Maximize
+the distance between the closest occupied squares of the mover and
+caster. Only move if the distance increases. Equal distances favor the
+first row and column, even if another stop costs less. Use the original
+A* route to that destination. This movement never removes the target
+from the encounter.
+
 ## Thunderwave area preview (#264)
 
 An optional array of up to nine visible cells accompanies each projected direction.

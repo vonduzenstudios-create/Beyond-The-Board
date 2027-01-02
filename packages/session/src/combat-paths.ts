@@ -3,11 +3,13 @@ import {
   findPath,
   findPathToAny,
   regionIndexAt,
+  visitReachableStops,
   type GridCell,
   type GridMap,
   type GridPathOptions,
   type PathResult,
 } from '@btb/spatial';
+import { distanceFeet } from './knowledge';
 
 /** The cells a footprint of `size` covers from its top-left anchor. */
 export function cellsAt(anchor: GridCell, size: number): GridCell[] {
@@ -67,6 +69,34 @@ export function adjacentApproachPath(
       adjacentOpen(map, cellsAt(anchor, size), target),
     options,
   );
+}
+
+/** Command Flee maximizes separation within the budget. Cost only determines
+ * reachability. Among equally distant stops keep the first in map order. */
+export function commandFleePath(
+  map: GridMap,
+  start: GridCell,
+  caster: readonly GridCell[],
+  options: GridPathOptions & { readonly maxCostFeet: number },
+): PathResult | null {
+  if (!caster.length || options.maxCostFeet <= 0) return null;
+  const distance = (c: GridCell) => distanceFeet(cellsAt(c, options.footprint ?? 1), caster);
+  let greatest = distance(start);
+  let best: GridCell | undefined;
+  visitReachableStops(map, start, options, (cell) => {
+    const feet = distance(cell);
+    if (
+      feet > greatest ||
+      (feet === greatest &&
+        best &&
+        (cell.row < best.row || (cell.row === best.row && cell.col < best.col)))
+    ) {
+      greatest = feet;
+      best = cell;
+    }
+  });
+  // Match the original move to this exact anchor, including tied steps.
+  return best ? findPath(map, start, best, options) : null;
 }
 
 function firstCheapestPath(

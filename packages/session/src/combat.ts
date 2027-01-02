@@ -22,7 +22,13 @@ import {
   save,
 } from './combat-tools';
 import { combatLoadout } from './combat-magic';
-import { adjacentApproachPath, adjacentOpen, cellsAt, retreatPath } from './combat-paths';
+import {
+  adjacentApproachPath,
+  adjacentOpen,
+  cellsAt,
+  commandFleePath,
+  retreatPath,
+} from './combat-paths';
 import type {
   AttackOption,
   CombatDice,
@@ -3224,39 +3230,17 @@ function automatedTurnEvents(world: SessionWorld, state: SessionState, at: numbe
     const source = current.creatures[command.creatureId];
     if (!source || !budget) return events;
     const size = footprintCells(requireTemplate(world, mover.templateId).size);
-    const obstacles = moverObstacles(world, current, mover);
     if (command.detail === 'approach') {
       const path = approach(world, current, map, mover, source, unarmed(world, mover));
       if (path) walk(path);
     } else {
       const start = anchorCellAt(mover.position, size);
-      let best: PathResult | undefined;
-      const distance = (c: GridCell) => distanceFeet(cellsAt(c, size), cellsOf(world, source));
-      let greatest = distance(start);
-      const radius = Math.floor((2 * budget) / 5);
-      for (
-        let row = Math.max(0, start.row - radius);
-        row <= Math.min(map.height - 1, start.row + radius);
-        row++
-      )
-        for (
-          let col = Math.max(map.minCol, start.col - radius);
-          col <= Math.min(map.minCol + map.width - 1, start.col + radius);
-          col++
-        ) {
-          const dest = { col, row };
-          if (distance(dest) <= greatest) continue;
-          const path = findPath(map, start, dest, {
-            ...obstacles,
-            footprint: size,
-            maxCostFeet: 2 * budget,
-            combatCostFactor,
-          });
-          if (path) {
-            best = path;
-            greatest = distance(dest);
-          }
-        }
+      const best = commandFleePath(map, start, cellsOf(world, source), {
+        ...moverObstacles(world, current, mover),
+        footprint: size,
+        maxCostFeet: 2 * budget,
+        combatCostFactor,
+      });
       if (best) walk(best, 2 * budget);
     }
     return events;

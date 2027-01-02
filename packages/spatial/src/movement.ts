@@ -224,10 +224,23 @@ export function findPathToAny(
   return searchPath(map, start, accept, options, rank);
 }
 
+type StopVisitor = (anchor: GridCell, costFeet: number) => void;
+
+/** Visit legal stops within a movement budget, including the start if legal.
+ * A passable square where the mover cannot stop still connects the route. */
+export function visitReachableStops(
+  map: GridMap,
+  start: GridCell,
+  options: GridPathOptions & { readonly maxCostFeet: number },
+  visit: StopVisitor,
+): void {
+  searchPath(map, start, { visit }, options);
+}
+
 function searchPath(
   map: GridMap,
   start: GridCell,
-  goal: GridCell | ((candidate: GridCell) => boolean),
+  goal: GridCell | ((candidate: GridCell) => boolean) | { visit: StopVisitor },
   options: GridPathOptions,
   rank?: (candidate: GridCell, costFeet: number) => number,
 ): PathResult | null {
@@ -244,13 +257,15 @@ function searchPath(
       return isFloor(map, cell) && !impassable.has(key) && !(stopping && noStopping.has(key));
     });
 
-  if (typeof goal !== 'function' && !footprintClear(goal, true)) return null;
+  const destination = typeof goal !== 'function' && 'col' in goal ? goal : undefined;
+  const visit = typeof goal !== 'function' && !('col' in goal) ? goal.visit : undefined;
+  if (destination && !footprintClear(destination, true)) return null;
   const startKey = cellKey(start);
-  const goalKey = typeof goal === 'function' ? undefined : cellKey(goal);
+  const goalKey = destination && cellKey(destination);
   const heuristic = (cell: GridCell): number =>
-    typeof goal === 'function'
+    !destination
       ? 0
-      : Math.max(Math.abs(cell.col - goal.col), Math.abs(cell.row - goal.row)) *
+      : Math.max(Math.abs(cell.col - destination.col), Math.abs(cell.row - destination.row)) *
         GRID_STEP_COST_FEET *
         (factor ?? 1);
 
@@ -268,7 +283,9 @@ function searchPath(
     // Only the uniform-cost search can rank destinations. Every edge
     // costs at least five feet, more than the diagonal tie bias.
     if (best && currentCost > best.costFeet) break;
-    if (
+    if (visit) {
+      if (footprintClear(current, true)) visit(current, currentCost);
+    } else if (
       typeof goal === 'function'
         ? footprintClear(current, true) && goal(current)
         : currentKey === goalKey
@@ -289,7 +306,7 @@ function searchPath(
       if (!canFootprintStep(map, current, next, size)) continue;
       if (!footprintClear(next, false)) continue;
       cost.set(nextKey, nextCost);
-      cameFrom.set(nextKey, current);
+      if (!visit) cameFrom.set(nextKey, current);
       // A tiny bias toward orthogonal steps keeps equal-cost paths looking natural.
       const bias = dc !== 0 && dr !== 0 ? 0.001 : 0;
       open.push(next, nextCost + heuristic(next) + bias);
