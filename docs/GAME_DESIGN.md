@@ -352,8 +352,14 @@ and its penalty on the target's Constitution save.
 Check **Replaces** in the Spellbook or in the action summary as you
 type. It names the spell you would end and shows its remaining rounds
 when available. For example, while maintaining Shield of Faith, type
-“I cast Guidance on myself for Perception.” Even this cantrip requires
-concentration. Clear the draft to keep your current spell.
+“I cast Guidance on myself for Perception.” Check for **Guidance · Perception**
+and the name of the spell it would replace. Clear the draft to keep
+your current spell.
+
+The action summary also shows your Command word, damage type or chosen
+condition. For **Lesser Restoration**, check which condition would end.
+If your ally has several, name one, for example “I cast Lesser Restoration
+on slot 2 to end blinded.”
 
 Ava’s **Aid** raises current and maximum HP for up to three allies,
 including herself. Choose a slot to see the gain for each target.

@@ -1023,12 +1023,12 @@ async function exercise(browser, base) {
   await declaration.fill('I cast Guidance on myself for Perception.');
   assert.match(
     await actionSummary.innerText(),
-    /Guidance.*Replaces Shield of Faith · up to 100 rounds left/,
+    /Guidance · Perception → Ava Marsh · \d+.*Replaces Shield of Faith · up to 100 rounds left/,
   );
   assert.equal(await page.locator('.play__send button[type="submit"]').isEnabled(), true);
   await page.getByRole('button', { name: 'End Concentration', exact: true }).click();
   await concentrating.waitFor({ state: 'hidden' });
-  assert.match(await actionSummary.innerText(), /Guidance/);
+  assert.match(await actionSummary.innerText(), /Guidance · Perception → Ava Marsh · \d+/);
   assert.doesNotMatch(await actionSummary.innerText(), /Replaces/);
   await declaration.fill('');
   await checkArmor(armor);
@@ -1128,7 +1128,7 @@ async function exercise(browser, base) {
     'Scene objects and actual 3D pixels,',
     'Perf display rate and desktop caps,',
     'Prone attacker warning and removal,',
-    'Guidance draft before and after ending concentration,',
+    'Guidance Perception draft before and after ending concentration,',
     'Bane recipient, undo and slot change,',
     'Cleave training and missing equipment,',
     'Misty Step direction, slot and preview clearing,',

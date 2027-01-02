@@ -11280,6 +11280,34 @@ describe('SRD combat actions', () => {
       },
     );
   });
+  it.each([
+    ['command', 'rat-1', 'fire', 'halt'],
+    ['resistance', 'hero-1', 'halt', 'piercing'],
+  ] as const)(
+    'rejects another spell’s choice before paying for %s (#712)',
+    (spellId, targetId, wrong, valid) => {
+      const { t, turn } = magic(cleric);
+      const spell = t.session.projectFor('host').encounter!.spells!.find((s) => s.id === spellId)!;
+      const submit = (detail: string) =>
+        t.player('host', {
+          type: 'CombatAction',
+          payload: {
+            characterId: 'hero-1',
+            turnId: turn.turnId,
+            action: 'cast',
+            spellId,
+            targetId,
+            detail,
+            level: spell.level,
+            source: spell.source,
+          },
+        });
+      const before = t.state.lastSeq;
+      t.rejected(submit(wrong), 'not-now');
+      expect(t.state.lastSeq).toBe(before);
+      t.ok(submit(valid));
+    },
+  );
   it('validates Command before paying and ends Sanctuary when casting', () => {
     const { t, cast, turn } = magic(cleric);
     t.rejected(cast('command'), 'not-now');

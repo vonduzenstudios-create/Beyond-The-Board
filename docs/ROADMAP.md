@@ -103,6 +103,9 @@ the six additional class builds used in tests remain separate.
   Spellbook in combat, including weapon attacks for noncasters.
 - **Panel focus** (#709). Open a panel with its shortcut and use Tab
   to reach the controls. Keyboard scrolling leaves the camera still.
+- **Typed casting** (#711, #712). Check area targets by initiative slot
+  and spell level. Single-target spells show your selected skill, word,
+  condition or damage type before casting.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

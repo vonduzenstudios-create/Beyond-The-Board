@@ -16,6 +16,22 @@ export function areaSaveAbility(id: string | undefined): 'dexterity' | 'constitu
   }
 }
 
+/** SRD 5.2.1, Command and Resistance. Preserve the Spellbook's option order. */
+export const COMMAND_WORDS = ['halt', 'grovel', 'flee', 'approach', 'drop'] as const;
+export const RESISTANCE_TYPES = [
+  'piercing',
+  'bludgeoning',
+  'slashing',
+  'acid',
+  'cold',
+  'fire',
+  'lightning',
+  'necrotic',
+  'poison',
+  'radiant',
+  'thunder',
+] as const satisfies readonly DamageType[];
+
 /** SRD 5.2.1 p. 157. One chosen type for Protection from Energy. */
 export const ENERGY_TYPES = [
   'acid',

@@ -2584,6 +2584,7 @@ it('routes aiming, unarmed actions and commands by name without guessing a targe
   await draft('I grapple the wolf 2');
   await act(() => button('Act').click());
   await draft('I cast Command Halt on slot 3');
+  expect(root.textContent).toContain('Command · Halt · Level 1 → Wolf · 3');
   await act(() => button('Cast').click());
   expect(sent).toMatchObject([
     { payload: { action: 'aim' } },
@@ -3903,6 +3904,94 @@ it('casts Shield of Faith through Spellbook and by name without enabling the Shi
   });
 });
 
+it('separates Command words from Resistance damage choices before casting (#712)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((fight) => {
+    fight.spells!.push(
+      { ...fight.spells![1]!, id: 'command', name: 'Command', kind: 'command', limit: 1 },
+      {
+        ...fight.spells![0]!,
+        id: 'resistance',
+        name: 'Resistance',
+        kind: 'resistance',
+        targets: ['c0'],
+      },
+    );
+  }, ui);
+  const order = (line: string) => combatOrder('I cast ' + line, ui.view.value!);
+  expect(order('Command fire on slot 2')).toEqual({
+    kind: 'combat',
+    label: expect.stringContaining('Choose Halt'),
+  });
+  for (const word of ['flee', 'halt', 'psychic', 'force']) {
+    expect(order('Resistance ' + word + ' on myself')).toEqual({
+      kind: 'combat',
+      label: expect.stringContaining('Choose a damage type'),
+    });
+  }
+  const choose = order('Command Flee on the wolf');
+  expect(choose?.label).toBe('Choose a target for Command · Flee · Level 1.');
+  expect(choose?.choices?.map((c) => c.command.payload)).toMatchObject([
+    { targetId: 'c1', detail: 'flee' },
+    { targetId: 'c2', detail: 'flee' },
+  ]);
+  await draft('I cast Resistance piercing on myself.');
+  expect(root.textContent).toContain('Resistance · Piercing → Hero · 1');
+  await act(() => button('Cast').click());
+  await act(() => button('Spellbook').click());
+  await act(() => button('Resistance').click());
+  const select = root.querySelector<HTMLSelectElement>('[aria-label="Damage type"]')!;
+  expect([...select.options].map((o) => o.value)).toEqual([
+    'piercing',
+    'bludgeoning',
+    'slashing',
+    'acid',
+    'cold',
+    'fire',
+    'lightning',
+    'necrotic',
+    'poison',
+    'radiant',
+    'thunder',
+  ]);
+  await act(() => button('Cast Resistance on Hero · 1').click());
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).toEqual(sent[1]);
+});
+
+it('names an implicit single cure for each ally and requires a choice for several (#712)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((fight) => {
+    fight.combatants[1]!.side = 'party';
+    fight.spells!.push({
+      ...fight.spells![1]!,
+      id: 'lesser-restoration',
+      name: 'Lesser Restoration',
+      kind: 'party',
+      targets: ['c0', 'c1'],
+      level: 2,
+      slots: [2],
+      directTargets: ['c0'],
+      familiarTargets: ['c1'],
+      cures: { c0: ['poisoned'], c1: ['blinded', 'deafened'] },
+    });
+  }, ui);
+  const order = (line: string) =>
+    combatOrder('I cast Lesser Restoration on ' + line, ui.view.value!);
+  const implicit = order('myself');
+  expect(implicit?.label).toContain('Hero · 1 · Ends poisoned');
+  expect(implicit?.command?.payload).not.toHaveProperty('detail');
+  const options = order('ally')?.choices;
+  expect(options?.[0]?.cover).toBe(' · Ends poisoned');
+  expect(options?.[1]?.problem).toContain('Choose one condition');
+  expect(order('slot 2')?.command).toBeUndefined();
+  expect(order('slot 2 to end blinded')).toMatchObject({
+    label: 'Lesser Restoration · Blinded · Level 2 → Wolf · 2 via familiar · Reaction',
+    command: { payload: { targetId: 'c1', detail: 'blinded', viaFamiliar: true } },
+  });
+  expect(sent).toEqual([]);
+});
+
 it('offers only the five Protection from Energy types in Spellbook and typed actions (#566)', async () => {
   const sent = await mountFight((fight) => {
     fight.spells!.push({
@@ -3921,6 +4010,7 @@ it('offers only the five Protection from Energy types in Spellbook and typed act
   expect(root.textContent).toContain('Choose Acid, Cold, Fire, Lightning or Thunder');
   expect(sent).toEqual([]);
   await draft('I cast Protection from Energy lightning on myself.');
+  expect(root.textContent).toContain('Protection from Energy · Lightning · Level 3 → Hero · 1');
   await act(() => button('Cast').click());
   await act(() => button('Spellbook').click());
   await act(() => button('Protection from Energy').click());
@@ -4137,6 +4227,7 @@ it('casts Guidance on the same ally with the same skill by name or Spellbook', a
   await draft('I cast Guidance on myself');
   expect(root.textContent).toContain('Choose a skill');
   await draft('I cast Guidance on myself for Sleight of Hand.');
+  expect(root.textContent).toContain('Guidance · Sleight of Hand → Hero · 1');
   await act(() => button('Cast').click());
   await act(() => button('Spellbook').click());
   await act(() => button('Guidance').click());
@@ -4636,6 +4727,8 @@ it.each(['Blindness', 'Deafness'])(
       ];
     });
     await draft('I cast ' + name + ' on slot 2.');
+    const effect = name === 'Blindness' ? 'Blinded' : 'Deafened';
+    expect(root.textContent).toContain('Blindness/Deafness · ' + effect + ' · Level 2 → Wolf · 2');
     await act(() => button('Cast').click());
     expect(sent).toMatchObject([
       {
