@@ -85,6 +85,8 @@ export const CombatSpellSchema = z.object({
   bonus: z.boolean(),
   healing: z.boolean(),
   summary: z.string(),
+  /** Controller's own spell DC, only for spells with an initial save. */
+  saveDc: z.number().int().optional(),
   enemyClose: z.literal(true).optional(),
   halfCoverTargets: z.array(ContentIdSchema).optional(),
   threeQuartersCoverTargets: z.array(ContentIdSchema).optional(),

@@ -1109,6 +1109,16 @@ async function exercise(browser, base) {
   await page.keyboard.press('o');
   const spells = page.getByRole('region', { name: 'Combat spells' });
   const flame = spells.getByRole('button', { name: 'Sacred Flame', exact: true });
+  const spellInfo = async (name) =>
+    spells
+      .getByRole('button', { name, exact: true })
+      .locator('..')
+      .locator('..')
+      .locator(':scope > small')
+      .first()
+      .innerText();
+  assert.match(await spellInfo('Sacred Flame'), /Dexterity save DC 13/);
+  assert.doesNotMatch(await spellInfo('Cure Wounds'), /save DC/);
   await flame.click();
   const flameTarget = spells
     .getByRole('button', { name: /^Cast Sacred Flame on .*Restrained \(Dex save Disadvantage\)$/ })
@@ -1151,6 +1161,7 @@ async function exercise(browser, base) {
   await foe.click();
   const selectedBane = banePicks.locator('small[aria-live="polite"]');
   assert.ok((await selectedBane.innerText()).includes('Bane · Level 1 · ' + recipient));
+  assert.match(await selectedBane.innerText(), /Charisma save DC 13/);
   assert.equal(await castBane.isEnabled(), true);
   await banePicks.getByRole('button', { name: 'Undo', exact: true }).click();
   assert.ok(!(await selectedBane.innerText()).includes(recipient));
@@ -1349,6 +1360,8 @@ async function exercise(browser, base) {
   await ray.click();
   await spells.getByRole('button', { name: 'Burning Hands', exact: true }).click();
   const cone = spells.getByRole('group', { name: 'Burning Hands targets' });
+  assert.match(await spellInfo('Burning Hands'), /Dexterity save DC 13/);
+  assert.match(await spellInfo('Thunderwave'), /Constitution save DC 13/);
   const risk = cone.getByRole('button', { name: /Paralyzed · Automatic Dex save failure/ }).first();
   await risk.click();
   assert.doesNotMatch(await risk.innerText(), /Cover/);
@@ -1357,6 +1370,7 @@ async function exercise(browser, base) {
   const coneTargets = targets.join(' · ');
   assert.match(coneTargets, / · \d+ · Paralyzed · Automatic Dex save failure/);
   await declaration.fill('I cast Burning Hands ' + direction + ' at level 2.');
+  assert.match(await actionSummary.innerText(), /Dexterity save DC 13/);
   assert.ok(
     (await actionSummary.innerText()).includes(
       'Burning Hands ' + direction + ' · Level 2 → ' + coneTargets,
@@ -1488,6 +1502,7 @@ async function exercise(browser, base) {
     'Opening subtitles with a separate Dismiss control and keyboard scrolling,',
     'Short Rest invalid entries, capped manual healing and remaining Hit Dice,',
     'Long Rest conflict, typed training warning, expiring temporary HP and recovered die,',
+    'Cleric and Wizard spell save DC in Spellbook, group and typed area previews,',
     'Bless die in initiative, Spellbook and typed Guiding Bolt before and after ending concentration,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',
   );

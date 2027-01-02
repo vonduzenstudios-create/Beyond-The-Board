@@ -22,6 +22,7 @@ import {
   spellSide,
   weaponRestriction,
   spellTargetHint,
+  spellSaveHint,
   groupCastPreview,
   attackTargetHint,
   attackerHint,
@@ -951,6 +952,7 @@ function SpellRow({
       )}
       <small>
         {needsLevel ? spell.summary : summary}
+        {spellSaveHint(spell)}
         {!needsLevel && usesMagicInitiate(spell, level) && ' · Magic Initiate · no slot'}
         {spell.concentration && ' · Concentration'}
         {replacementHint(turn, spell)}

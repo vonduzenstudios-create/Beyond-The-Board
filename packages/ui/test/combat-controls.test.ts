@@ -3817,6 +3817,42 @@ it('prevents an old single-target cast after its explicit slot is lost (#699)', 
   expect(button('Fire Bolt').disabled).toBe(false);
 });
 
+it('uses the projected DC once for single and group spell confirmations, or omits it on older views (#736)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((f) => {
+    f.spells!.push({
+      ...f.spells![1]!,
+      id: 'command',
+      name: 'Command',
+      kind: 'command',
+      slots: [1, 2],
+      limit: 1,
+      saveDc: 14,
+    });
+  }, ui);
+  const single = 'I cast Command Halt on slot 2.';
+  const order = (text: string) => combatOrder(text, ui.view.value!);
+  const cast = order(single);
+  expect(cast?.label).toBe('Command · Halt · Level 1 → Wolf · 2 · Wisdom save DC 14');
+  expect(cast?.command?.payload).not.toHaveProperty('saveDc');
+  expect(order('I cast Command Halt on slot 2 and slot 3 at level 2.')?.label).toBe(
+    'Command · Halt · Level 2 · Wolf · 2, Wolf · 3 · Wisdom save DC 14',
+  );
+  await act(() => button('Spellbook').click());
+  expect(root.textContent).toContain('Wisdom save DC 14');
+  await act(() => {
+    const view = ui.view.value!,
+      fight = view.encounter!;
+    ui.view.value = {
+      ...view,
+      encounter: { ...fight, spells: fight.spells!.map((s) => ({ ...s, saveDc: undefined })) },
+    };
+  });
+  expect(order(single)?.label).toBe('Command · Halt · Level 1 → Wolf · 2');
+  expect(root.textContent).not.toContain('Wisdom save DC 14');
+  expect(sent).toEqual([]);
+});
+
 it('selects distinct Bane targets in the Spellbook or by initiative slot (#623)', async () => {
   const ui = createUiState();
   const sent = await mountFight((f) => {
