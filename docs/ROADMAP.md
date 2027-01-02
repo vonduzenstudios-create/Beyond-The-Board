@@ -77,6 +77,9 @@ the six additional class builds used in tests remain separate.
   size or check modifier.
 - **Party** (#683). Check who is taking a turn and who has a combat
   roll pending on the current map.
+- **Movement markers** (#685). Moving a route into view refreshes
+  its camera bounds. Repeating the same path or spell footprint
+  leaves the existing marker positions in place.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish
