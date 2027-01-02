@@ -10550,6 +10550,29 @@ describe('SRD combat actions', () => {
         PlayerViewSchema.parse(t.session.projectFor('host')).encounter!.turn?.concentrationDetail;
       expect(focus()).toEqual({ name: 'Bless', rounds: 10 });
       expect(t.session.projectFor('guest').encounter!.turn?.concentrationDetail).toBeUndefined();
+      const timers = (seat: string) =>
+        PlayerViewSchema.parse(t.session.projectFor(seat))
+          .encounter!.combatants.filter((row) => row.concentrationDetail)
+          .map((row) => [row.creatureId, row.concentrationDetail]);
+      expect(timers('host')).toEqual([['hero-1', focus()]]);
+      expect(timers('guest')).toEqual([]);
+      // An ally acts first during the expiry round. The caster's
+      // initiative position has not passed yet.
+      const state = SessionStateSchema.parse(t.state);
+      const fight = state.encounter!;
+      fight.order = ['hero-2', 'hero-1', 'rat-1', 'rat-2'];
+      fight.turn!.creatureId = 'hero-2';
+      const timer = (reader: string) =>
+        encounterView(t.session.world, state, reader).combatants.find(
+          (c) => c.creatureId === 'hero-1',
+        )?.concentrationDetail;
+      fight.round += 9;
+      expect(timer('host')).toEqual({ name: 'Bless', rounds: 1 });
+      expect(timer('guest')).toBeUndefined();
+      fight.round++;
+      expect(timer('host')).toEqual({ name: 'Bless', rounds: 0 });
+      fight.effects = effectsAtTurn(fight, 'hero-1', fight.round);
+      expect(timer('host')).toBeUndefined();
       t.ok(
         t.player('host', {
           type: 'CombatAction',
@@ -10557,6 +10580,7 @@ describe('SRD combat actions', () => {
         }),
       );
       expect(focus()).toBeUndefined();
+      expect(timers('host')).toEqual([]);
       expect(t.state.encounter?.effects).toEqual([]);
     }
   });
@@ -10669,6 +10693,10 @@ describe('SRD combat actions', () => {
     );
     rollPending(t, d20(1));
     expect(focus()).toEqual({ name: 'Spiritual Weapon', rounds: 9 });
+    expect(
+      t.session.projectFor('host').encounter!.combatants.find((row) => row.creatureId === 'hero-1')
+        ?.concentrationDetail,
+    ).toEqual(focus());
     const snapshot = SessionStateSchema.parse(t.state),
       fight = snapshot.encounter!;
     const current = fight.effects!.find((e) => e.kind === 'spiritual-weapon')!;
@@ -16783,6 +16811,14 @@ describe('casting between fights', () => {
           name: 'Hold Person',
           rounds: 10,
         });
+        const details = (seat: string) =>
+          t.session
+            .projectFor(seat)
+            .encounter!.combatants.flatMap((row) =>
+              row.concentrationDetail ? [row.concentrationDetail] : [],
+            );
+        expect(details('host')).toEqual([{ name: 'Hold Person', rounds: 10 }]);
+        expect(details('guest')).toEqual([]);
         return;
       }
     }

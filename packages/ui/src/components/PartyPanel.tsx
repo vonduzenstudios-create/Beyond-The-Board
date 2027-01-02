@@ -3,6 +3,7 @@ import type { UiState } from '../view-models/ui-state';
 import type { PlayerView } from '@btb/protocol';
 import { currentRegion, nearbyGuide, type PlayModel } from '../view-models/play';
 import { survivalText } from '../view-models/resources';
+import { concentrationText } from '../view-models/combat';
 
 const rollLabels = {
   initiative: 'Initiative roll pending',
@@ -48,6 +49,10 @@ export function PartyPanel({
               (c) => c.side === 'party' && c.creatureId === member.entityId,
             );
             const active = !!combatant && view.encounter?.turn?.creatureId === member.entityId;
+            const own =
+              member.controlledBy === view.you.playerId && combatant?.status === 'fighting'
+                ? combatant
+                : undefined;
             const roll = view.encounter?.roll;
             const pending =
               combatant && roll?.creatureId === member.entityId ? rollLabels[roll.kind] : undefined;
@@ -72,6 +77,8 @@ export function PartyPanel({
                 {(active || pending) && (
                   <p>{[active && 'Current turn', pending].filter(Boolean).join(' · ')}</p>
                 )}
+                {own?.concentrationDetail && <p>Concentrating on {concentrationText(own)}</p>}
+                {own?.reactionSpent && <p>Reaction spent until your next turn</p>}
                 {area && (
                   <p>
                     {area}

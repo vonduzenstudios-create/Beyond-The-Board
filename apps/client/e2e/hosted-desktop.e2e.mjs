@@ -1259,6 +1259,10 @@ async function exercise(browser, base) {
     assert.ok((await ava.innerText()).includes('Armor Class ' + expectedAC));
     assert.match(await ava.innerText(), /Current turn/);
     assert.equal((await ava.innerText()).includes(defense), expectedAC !== armor);
+    assert.equal(
+      (await ava.innerText()).includes('Concentrating on Shield of Faith · up to 100 rounds left'),
+      expectedAC !== armor,
+    );
     await partyToggle.click();
   };
   await checkArmor(armor + 2);
@@ -1557,6 +1561,7 @@ async function exercise(browser, base) {
     'Inventory arrow scrolling and Journal keyboard focus and return,',
     'Party and combat Spellbook keyboard shortcuts,',
     'Active turn in Party,',
+    'Ava’s concentration timer in Party before and after releasing Shield of Faith,',
     'Manual initiative dice and Savage Attacker critical hit with set B kept,',
     'Seated table height choices and default restoration,',
     'Combat step costs on ordinary and difficult ground,',

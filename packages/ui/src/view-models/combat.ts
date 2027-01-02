@@ -407,8 +407,9 @@ export function dashGain(turn: Turn | undefined, bonus = false) {
   return ' · +' + turn.speedFeet + ' ft';
 }
 
-export function concentrationText(turn: Turn) {
+export function concentrationText(turn: Pick<Turn, 'concentrationDetail' | 'concentration'>) {
   const detail = turn.concentrationDetail;
+  if (detail?.rounds === 0) return detail.name + ' · ends this round';
   return detail
     ? detail.name +
         ' · up to ' +

@@ -607,7 +607,17 @@ it.each([true, false])(
           active || roller
             ? {
                 combatants: [
-                  { creatureId: 'scout', side: 'party' },
+                  {
+                    creatureId: 'scout',
+                    side: 'party',
+                    status: 'fighting',
+                    ...(active === 'guard' && roller
+                      ? {
+                          reactionSpent: true,
+                          concentrationDetail: { name: 'Bless', rounds: 0 },
+                        }
+                      : {}),
+                  },
                   { creatureId: 'guard', side: 'party' },
                   { creatureId: 'bystander', side: 'foes' },
                   { creatureId: 'absent', side: 'party' },
@@ -646,6 +656,13 @@ it.each([true, false])(
       expect(root.textContent).not.toContain('Current turn');
       members = await draw('guard', 'scout', 'attack');
       expect(members[0]!.textContent).toContain('Attack roll pending');
+      expect(members[0]!.textContent?.includes('Concentrating on Bless · ends this round')).toBe(
+        controller,
+      );
+      expect(members[0]!.textContent?.includes('Reaction spent until your next turn')).toBe(
+        controller,
+      );
+      expect(members[1]!.textContent).not.toMatch(/Concentrating|Reaction spent/);
       expect(members[0]!.textContent?.includes('Your position')).toBe(controller);
       expect(members[0]!.hasAttribute('aria-current')).toBe(false);
       expect(members[1]!.textContent).toContain('Current turn');
@@ -657,7 +674,7 @@ it.each([true, false])(
         expect(members[1]!.textContent).not.toContain('Current turn');
       }
       await draw('guard');
-      expect(root.textContent).not.toContain('roll pending');
+      expect(root.textContent).not.toMatch(/roll pending|Concentrating|Reaction spent/);
       for (const id of ['bystander', 'absent', undefined]) {
         await draw(id, id);
         expect(root.textContent).not.toMatch(/Current turn|roll pending/);
