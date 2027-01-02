@@ -403,6 +403,56 @@ async function mountFight(
   return sent;
 }
 
+it('follows equal-length log replacements, respects readback and returns focus at the latest entry (#729)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight(undefined, ui);
+  const log = root.querySelector<HTMLOListElement>('[aria-label="What has happened"]')!;
+  expect(log.tabIndex).toBe(0);
+  expect(log.hasAttribute('data-scroll-panel')).toBe(true);
+  // Keep a fixed viewport. Only the height of the entries changes.
+  let height = 320,
+    offset = 0;
+  Object.defineProperties(log, {
+    scrollHeight: { get: () => height },
+    scrollTop: {
+      get: () => offset,
+      set: (n: number) => {
+        offset = Math.min(n, height - log.clientHeight);
+      },
+    },
+  });
+  const record = async (seq: number, label: string) =>
+    act(() => {
+      ui.view.value = {
+        ...ui.view.value!,
+        seq,
+        transcript: [
+          { seq, private: false, item: { kind: 'combat-action', creatureId: 'c0', label } },
+        ],
+      };
+    });
+  await record(2, 'moves');
+  expect(offset).toBe(height - log.clientHeight);
+  height = 360;
+  await record(3, 'moves');
+  expect(offset).toBe(height - log.clientHeight);
+  await act(() => {
+    log.scrollTop = 15;
+    log.dispatchEvent(new Event('scroll'));
+  });
+  height = 520;
+  await record(4, 'moves again');
+  expect(offset).toBe(15);
+  await act(() => button('Jump to latest').click());
+  expect(document.activeElement).toBe(log);
+  expect(offset).toBe(height - log.clientHeight);
+  expect(root.textContent).not.toContain('Jump to latest');
+  height = 600;
+  await record(5, 'waits');
+  expect(offset).toBe(height - log.clientHeight);
+  expect(sent).toEqual([]);
+});
+
 it.each([2, 4])(
   'labels each set of %i manual weapon dice and sends unmodified faces (#499)',
   async (count) => {

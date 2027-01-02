@@ -51,7 +51,7 @@ export function HelpPanel({
     if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
   }
   return (
-    <aside class="help" aria-label="Controls">
+    <aside class="help" aria-label="Controls" data-scroll-panel="">
       <div class="help__top">
         <h2 ref={title} tabIndex={-1}>
           Controls

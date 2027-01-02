@@ -2239,33 +2239,35 @@ it('commits a short stop before returning to the table and restores the accepted
   t.walk.exit();
 });
 
-it.each([true, false])(
-  'keeps focus navigation separate from arrow look, snap %s (#709)',
-  (snap) => {
-    const t = table(false, undefined, false);
-    t.ui.snapTurn.value = snap;
-    let inside = true;
-    Object.assign(t.target, {
-      closest: (selector: string) => (inside && selector === '[data-adventure-panel]' ? {} : null),
+it.each([
+  ['[data-adventure-panel]', true],
+  ['[data-adventure-panel]', false],
+  ['[data-scroll-panel]', true],
+  ['[data-scroll-panel]', false],
+] as const)('keeps %s navigation separate from arrow look, snap %s (#709, #729)', (panel, snap) => {
+  const t = table(false, undefined, false);
+  t.ui.snapTurn.value = snap;
+  let inside = true;
+  Object.assign(t.target, {
+    closest: (selector: string) => (inside && selector === panel ? {} : null),
+  });
+  const start = t.scene.camera.quaternion.clone();
+  const press = () => {
+    const event = Object.assign(new Event('keydown', { cancelable: true }), {
+      key: 'ArrowRight',
     });
-    const start = t.scene.camera.quaternion.clone();
-    const press = () => {
-      const event = Object.assign(new Event('keydown', { cancelable: true }), {
-        key: 'ArrowRight',
-      });
-      t.target.dispatchEvent(event);
-      t.frames(4);
-      return event.defaultPrevented;
-    };
-    expect(press()).toBe(false);
-    expect(t.scene.camera.quaternion.equals(start)).toBe(true);
-    inside = false;
-    expect(press()).toBe(true);
-    expect(t.scene.camera.quaternion.equals(start)).toBe(false);
-    expect(t.sent).toEqual([]);
-    t.walk.exit();
-  },
-);
+    t.target.dispatchEvent(event);
+    t.frames(4);
+    return event.defaultPrevented;
+  };
+  expect(press()).toBe(false);
+  expect(t.scene.camera.quaternion.equals(start)).toBe(true);
+  inside = false;
+  expect(press()).toBe(true);
+  expect(t.scene.camera.quaternion.equals(start)).toBe(false);
+  expect(t.sent).toEqual([]);
+  t.walk.exit();
+});
 
 it('leaves O available outside combat without releasing the cursor (#706)', () => {
   const t = table(false, undefined, false);
