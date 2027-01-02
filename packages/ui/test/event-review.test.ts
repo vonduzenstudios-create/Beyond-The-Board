@@ -605,6 +605,54 @@ it('shows recorded weapon sets, adjustments and extras without guessing from the
   }
 });
 
+it('keeps the Hit Die total apart from minimum healing and skips private or legacy entries (#742)', async () => {
+  const ui = createUiState();
+  const play = createPlayModel({ ui, submit: () => {}, hostNow: () => 0 });
+  const host = document.createElement('div');
+  const item = {
+    kind: 'combat-action',
+    creatureId: 'a',
+    label: 'spends 1d6 · 1 · Constitution -2 · restores 1 HP',
+    rollKind: 'hit-die',
+    dice: {
+      initiatedBy: 'player',
+      method: 'virtual',
+      rawDice: [{ sides: 6, value: 1 }],
+      kept: [1],
+      modifierTotal: -2,
+      total: -1,
+    },
+  };
+  ui.view.value = {
+    seq: 3,
+    you: { playerId: 'p', characterIds: ['a'] },
+    creatures: [],
+    objects: [],
+    queue: [],
+    chronicle: [],
+    transcript: [
+      { seq: 1, item },
+      { seq: 2, item: { kind: 'combat-action', creatureId: 'a', label: 'restores 5 HP' } },
+      { seq: 3, private: true, item: { ...item, label: 'Private recovery' } },
+    ],
+  } as unknown as PlayerView;
+  try {
+    await act(() => render(h(EventReview, { log: play.log.value, mode: 'dice' }), host));
+    expect(host.querySelectorAll('li')).toHaveLength(1);
+    expect(host.textContent).toContain('Healing · Virtual');
+    expect(host.querySelector('p')?.textContent).toBe('Someone ' + item.label + '.');
+    expect([...host.querySelectorAll('dd')].map((e) => e.textContent)).toEqual([
+      'd6 · 1',
+      '1',
+      'Constitution −2',
+      '−2',
+      '-1',
+    ]);
+  } finally {
+    render(null, host);
+  }
+});
+
 it('lists Tactical Mind once among recorded modifiers without changing the check total (#682)', async () => {
   const ui = createUiState();
   const play = createPlayModel({ ui, submit: () => {}, hostNow: () => 0 });

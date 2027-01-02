@@ -275,7 +275,9 @@ export const TranscriptItemSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('combat-action'),
-    /** The original healing throw, independent of capped recovery. */
+    /** The original healing throw, independent of capped recovery.
+     * A Hit Die already includes its face and modifier in the summary. */
+    rollKind: z.literal('hit-die').optional(),
     dice: CombatDiceSchema.optional(),
     saveSource: ContentIdSchema.optional(),
     creatureId: ContentIdSchema,

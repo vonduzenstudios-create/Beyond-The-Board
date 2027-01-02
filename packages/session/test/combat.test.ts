@@ -15495,7 +15495,46 @@ describe('casting between fights', () => {
     const seq = t.state.lastSeq;
     t.rejected(recover('spend', { die: 8 }), 'not-now');
     t.rejected(recover('spend', { die: 6, manual: 7 }), 'out-of-bounds');
-    t.ok(recover('spend', { die: 6, manual: 2 }));
+    const history = (seat: string) =>
+      PlayerViewSchema.parse(t.session.projectFor(seat)).transcript.filter(
+        ({ item }) => item.kind === 'combat-action' && item.rollKind === 'hit-die',
+      );
+    expect(history('host')).toEqual([]);
+    const before = t.state;
+    const manual = t
+      .ok(recover('spend', { die: 6, manual: 2 }))
+      .batches.flatMap((b) => b.events.map((e) => GameEventSchema.parse(e.event)));
+    expect(t.state.rng).toEqual(before.rng);
+    expect(manual.reduce(applyEvent, before)).toEqual(t.state);
+    expect(history('guest')).toEqual(history('host'));
+    expect(history('host')).toMatchObject([
+      {
+        private: false,
+        item: {
+          label: 'spends 1d6 · 2 (own die) · Constitution +2 · restores 4 HP',
+          dice: {
+            method: 'manual',
+            initiatedBy: 'player',
+            rawDice: [{ sides: 6, value: 2 }],
+            kept: [2],
+            modifierTotal: 2,
+            total: 4,
+          },
+        },
+      },
+    ]);
+    // Historical spends omitted the roll record. Replay retains the
+    // original label and health change without fabricating faces.
+    const old = manual
+      .map((e) => {
+        if (e.type !== 'RecoveryChanged') return e;
+        const { dice: _dice, ...payload } = e.payload;
+        return GameEventSchema.parse({ ...e, payload });
+      })
+      .reduce(applyEvent, before);
+    expect(old.creatures).toEqual(t.state.creatures);
+    expect(old.transcript.at(-1)?.item).not.toHaveProperty('dice');
+    expect(old.transcript.at(-1)?.item).not.toHaveProperty('rollKind');
     t.rejected(recover('spend', { die: 6, seq }), 'not-now');
     expect(info()).toMatchObject({
       short: 'spending',
@@ -15503,11 +15542,33 @@ describe('casting between fights', () => {
       dice: [{ left: 2 }],
       exhaustion: 2,
     });
-    t.ok(recover('spend', { die: 6 }));
+    const prior = t.state;
+    const events = t
+      .ok(recover('spend', { die: 6 }))
+      .batches.flatMap((b) => b.events.map((e) => GameEventSchema.parse(e.event)));
+    expect(events.filter((e) => e.type === 'RngAdvanced')).toHaveLength(1);
+    expect(events.reduce(applyEvent, prior)).toEqual(t.state);
     expect(info().missing).toBeLessThanOrEqual(7);
+    const healed = 10 - info().missing;
+    expect(history('guest').at(-1)?.item).toMatchObject({
+      dice: {
+        method: 'virtual',
+        initiatedBy: 'player',
+        rawDice: [{ sides: 6, value: healed - 2 }],
+        kept: [healed - 2],
+        modifierTotal: 2,
+        total: healed,
+      },
+    });
     const saved = restoreSession(JSON.parse(JSON.stringify(createSaveFile(t.session))), bundle);
     expect(saved.ok && saved.session.getState().creatures[id]?.hitDiceUsed).toEqual([6, 6]);
+    expect(saved.ok && saved.session.getState().transcript).toEqual(t.state.transcript);
+    const missing = info().missing;
     t.ok(recover('spend', { die: 6, manual: 6 }));
+    expect(history('guest').at(-1)?.item).toMatchObject({
+      label: 'spends 1d6 · 6 (own die) · Constitution +2 · restores ' + missing + ' HP',
+      dice: { total: 8 },
+    });
     expect(info().missing).toBe(0);
     t.rejected(recover('spend', { die: 6 }), 'not-now');
     t.ok(recover('done'));

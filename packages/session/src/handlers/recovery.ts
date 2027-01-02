@@ -1,5 +1,5 @@
-import { hitDieHealing } from '@btb/rules';
-import { virtualDice } from '../combat-tools';
+import { hitDieHealing, type DiceRequest } from '@btb/rules';
+import { diceOf, virtualDice } from '../combat-tools';
 import { requireTemplate } from '../world';
 import { expendedOf, withExpended } from '../resources';
 import type { CreatureRecord } from '../state';
@@ -213,13 +213,22 @@ export const recover: CommandDefinition<'Recover'> = {
         if (!info.missing) return deny('Already at full HP.');
         if (manual !== undefined && manual > die)
           return reject('out-of-bounds', 'Enter a value between 1 and ' + die + '.');
-        const roll =
-          manual ??
-          virtualDice(
-            state,
-            { purpose: 'healing', terms: [{ count: 1, sides: die }], modifiers: [] },
-            events,
-          )[0]!.value;
+        const request: DiceRequest = {
+          purpose: 'healing',
+          terms: [{ count: 1, sides: die }],
+          modifiers: [{ label: 'Constitution', value: info.constitution, provenance: 'srd-5.2.1' }],
+        };
+        const raw =
+          manual === undefined
+            ? virtualDice(state, request, events)
+            : [{ sides: die, value: manual }];
+        const { natural: roll, ...dice } = diceOf(
+          request,
+          raw,
+          manual === undefined ? 'virtual' : 'manual',
+          'player',
+        );
+        out.dice = dice;
         const healed = hitDieHealing(roll, info.constitution, info.missing);
         out.expended = withExpended(actor.expended, { kind: 'hit-points' }, info.missing - healed);
         out.die = die;

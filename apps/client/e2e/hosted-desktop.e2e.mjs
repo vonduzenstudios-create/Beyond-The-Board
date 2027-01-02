@@ -719,6 +719,22 @@ async function exercise(browser, base) {
   await journal.click();
   await page.getByRole('button', { name: 'Dice history', exact: true }).click();
   const types = page.getByRole('combobox', { name: 'Roll type', exact: true });
+  await types.selectOption('Healing');
+  const spentDie = page
+    .getByRole('region', { name: 'Recent shared dice' })
+    .locator('.event-review__entries > li')
+    .filter({ hasText: 'Healing · Manual' });
+  const recoveryLine = await spentDie.locator('p').innerText();
+  assert.match(recoveryLine, /spends 1d10 · 7 \(own die\) · Constitution \+2 · restores 2 HP/);
+  assert.doesNotMatch(recoveryLine, /healing roll/);
+  await spentDie.getByText('Roll details', { exact: true }).click();
+  assert.deepEqual(await spentDie.locator('dd').allInnerTexts(), [
+    'd10 · 7',
+    '7',
+    'Constitution +2',
+    '+2',
+    '9',
+  ]);
   await types.selectOption('Damage');
   assert.equal(await types.inputValue(), 'Damage');
   await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
@@ -1517,6 +1533,7 @@ async function exercise(browser, base) {
     'Live log Home, readback across rolls and keyboard jump to latest,',
     'Opening subtitles with a separate Dismiss control and keyboard scrolling,',
     'Short Rest invalid entries, capped manual healing and remaining Hit Dice,',
+    'Dice history shows a manual Hit Die of 7, Constitution +2, roll total 9 and 2 HP restored,',
     'Long Rest conflict, typed training warning, expiring temporary HP and recovered die,',
     'Cleric and Wizard spell save DC in Spellbook, group and typed area previews,',
     'Ava replacing Bless with a Bane draft without carrying her bonus onto a foe,',
