@@ -15566,7 +15566,7 @@ describe('casting between fights', () => {
     const missing = info().missing;
     t.ok(recover('spend', { die: 6, manual: 6 }));
     expect(history('guest').at(-1)?.item).toMatchObject({
-      label: expect.stringContaining('restores ' + missing + ' HP'),
+      label: 'spends 1d6 · 6 (own die) · Constitution +2 · restores ' + missing + ' HP',
       dice: { total: 8 },
     });
     expect(info().missing).toBe(0);
