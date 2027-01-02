@@ -1370,6 +1370,40 @@ async function exercise(browser, base) {
     return Number(modifier.replace('−', '-'));
   }
   await checkAutomaticD20('Saving throw', 'Charisma save', /Charisma save (-?\d+) vs DC 13/);
+  await journal.click();
+  await nextAvaTurn(4);
+  const moreActions = page.locator('.combat__extras > summary').filter({ hasText: 'More actions' });
+  const readyCounter = page.getByRole('button', { name: /^Ready .+ after I’m attacked$/ });
+  if (!(await readyCounter.isVisible())) await moreActions.click();
+  const readyName = /^Ready (.+) after I’m attacked$/.exec(
+    (await readyCounter.innerText()).trim(),
+  )?.[1];
+  assert.ok(readyName);
+  await declaration.fill('I ready my ' + readyName + ' when a foe attacks me');
+  const readiedLabel = 'Ready · ' + readyName + ' · after a foe attacks you';
+  assert.ok(
+    (await actionSummary.innerText()).includes(
+      readiedLabel + ' · Action now · Reaction when triggered',
+    ),
+  );
+  await page.locator('.play__send button[type="submit"]').click();
+  const activeRow = page.locator('.combat__row--party[aria-current="true"]').first();
+  await activeRow.filter({ hasText: readiedLabel }).waitFor();
+  await partyToggle.click();
+  const readiedMember = page
+    .getByRole('region', { name: 'Party on this map' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Ava Marsh' })
+    .first();
+  await readiedMember.filter({ hasText: readiedLabel }).waitFor();
+  await partyToggle.click();
+  await page.getByRole('button', { name: 'Cancel Ready', exact: true }).click();
+  await activeRow.filter({ hasNotText: readiedLabel }).waitFor();
+  assert.match(await statusLine.innerText(), /Action spent/);
+  await declaration.fill('I ready my ' + readyName);
+  assert.match(await actionSummary.innerText(), /Action spent/);
+  assert.ok(await page.locator('.play__send button[type="submit"]').isDisabled());
+  await declaration.fill('');
   // Use only the public controls, including the host's condition editor.
   // Compare the same targets before spending an action or a spell slot.
   // A controllable voice list in this disposable page. Never invoke
@@ -1660,6 +1694,7 @@ async function exercise(browser, base) {
     'Search by total, d10 face, kept value and modifier before opening Roll details,',
     'First aid death save matches its d20 and total in Dice history,',
     'Bane Charisma save in Dice history matches d20, modifier and DC 13 summary,',
+    'Ready weapon and counter trigger in initiative and Party. Cancelling leaves the action spent,',
     'Typed Hide matches the button, recorded Stealth modifier and DC 15. Spent or unavailable choices stay disabled,',
     'Public dice playback starts off and explains shared recovery rolls,',
     'Death save DC, die, modifier and natural outcomes before rolling,',

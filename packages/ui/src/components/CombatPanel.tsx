@@ -9,6 +9,7 @@ import type { UiState } from '../view-models/ui-state';
 import { survivalText } from '../view-models/resources';
 import {
   RELEASE_FIRST,
+  readyProblem,
   reachHint,
   weaponRestriction,
   unarmedStrike,
@@ -588,6 +589,7 @@ export function CombatPanel({
   const attack = order?.command?.type === 'CombatAttack' ? order.command : undefined;
   const chosen = order?.fixedWeapon ?? combat.attackId.value;
   const weapon = encounter.attacks.find((a) => a.attackId === chosen);
+  const readyBlocked = readyProblem(weapon, !!reactionSpent);
   const aimed = turn && order?.fixedWeapon === 'unarmed-strike' ? unarmedStrike(turn) : weapon;
   const rejected = !!order && !order.command && !order.choices;
   const actionOrder =
@@ -1167,9 +1169,12 @@ export function CombatPanel({
                 )
               )}
               {turn.ready && (
-                <button type="button" class="chip" onClick={() => tactic('cancel-ready')}>
-                  Cancel Ready
-                </button>
+                <>
+                  <button type="button" class="chip" onClick={() => tactic('cancel-ready')}>
+                    Cancel Ready
+                  </button>
+                  <small>Cancelling does not refund the action.</small>
+                </>
               )}
               {turn.concentration && (
                 <button type="button" class="chip" onClick={() => tactic('drop-concentration')}>
@@ -1245,8 +1250,8 @@ export function CombatPanel({
                         <button
                           type="button"
                           class="chip"
-                          title={reactionSpent ? 'Your Reaction is spent.' : undefined}
-                          disabled={reactionSpent || weapon.ammunition?.left === 0}
+                          title={readyBlocked}
+                          disabled={!!readyBlocked}
                           onClick={() => tactic('ready-counter', false, undefined, weapon.attackId)}
                         >
                           Ready {weapon.name} after I’m attacked
@@ -1256,12 +1261,18 @@ export function CombatPanel({
                         <button
                           type="button"
                           class="chip"
-                          title={reactionSpent ? 'Your Reaction is spent.' : undefined}
-                          disabled={reactionSpent || weapon.ammunition?.left === 0}
+                          title={readyBlocked}
+                          disabled={!!readyBlocked}
                           onClick={() => tactic('ready', false, undefined, weapon.attackId)}
                         >
                           Ready {weapon.name} for a visible approach
                         </button>
+                      )}
+                      {weapon && (
+                        <small>
+                          {readyBlocked ??
+                            'Ready uses your action now and your Reaction when triggered.'}
+                        </small>
                       )}
                     </div>
                     {unarmedOptions}

@@ -542,6 +542,29 @@ export function encounterView(
     encounter.order.length > 0 ? encounter.order.map((id) => byId.get(id)!) : encounter.combatants;
   const turn = encounter.turn;
   const controls = (id: string) => state.creatures[id]?.controlledBy === playerId;
+  function readyLabel(effect: CombatEffect) {
+    const actor = state.creatures[effect.creatureId];
+    if (
+      !actor ||
+      actor.familiarOf ||
+      actor.faction !== 'party' ||
+      effect.targetId !== effect.creatureId ||
+      !controls(effect.creatureId) ||
+      !effect.detail ||
+      (effect.source && effect.source !== 'counter')
+    )
+      return 'ready';
+    // Look up the weapon committed to the effect. The player may
+    // have switched their selection for a subsequent attack.
+    const attack = findAttack(world, actor, effect.detail);
+    return attack
+      ? 'Ready · ' +
+          attack.name +
+          (effect.source === 'counter'
+            ? ' · after a foe attacks you'
+            : ' · when a foe enters visible reach')
+      : 'ready';
+  }
   // A spell affecting several creatures has one caster and one timer.
   // Retain the first effect for each caster, without exposing recipients.
   const focusByCaster = new Map<string, CombatEffect>();
@@ -801,7 +824,9 @@ export function encounterView(
                                     ? 'Slow · Speed reduced by 10 ft'
                                     : e.kind === 'guidance'
                                       ? 'guidance · ' + e.detail?.replaceAll('-', ' ')
-                                      : e.kind.replaceAll('-', ' '),
+                                      : e.kind === 'ready' && status === 'fighting'
+                                        ? readyLabel(e)
+                                        : e.kind.replaceAll('-', ' '),
             ),
           ...(creature?.exhaustion ? ['Exhaustion ' + creature.exhaustion] : []),
           ...(creature?.aid ? ['aid'] : []),

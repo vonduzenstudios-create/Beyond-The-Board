@@ -652,6 +652,13 @@ export function spellSide(spell?: CombatSpell) {
     : 'foes';
 }
 
+export function readyProblem(weapon: AttackOption | undefined, reactionSpent: boolean) {
+  if (reactionSpent) return 'Your Reaction is spent. Ready is unavailable until your next turn.';
+  if (weapon?.ammunition?.left === 0)
+    return 'No matching ammunition left. Choose a different weapon.';
+  return;
+}
+
 function specialOrder(
   line: string,
   view: PlayerView,
@@ -793,6 +800,11 @@ function specialOrder(
   if (turn?.rage?.action === 'extend-rage' && line === 'extend rage') return send('extend-rage');
   if (turn?.yours && !fight.roll && Object.hasOwn(simpleActions, line)) {
     const action = simpleActions[line];
+    if (action === 'cancel-ready') {
+      if (view.attention) return wait('Finish the pending ruling first.');
+      if (!turn.ready) return wait('No attack is readied.');
+      return { ...send(action), label: 'Cancel Ready · No action refunded.' };
+    }
     if (action === 'drop-prone') {
       if (turn.prone) return wait('You are already Prone.');
       if (turn.speedFeet === 0) return wait('You cannot drop Prone with Speed 0.');
@@ -825,18 +837,24 @@ function specialOrder(
     line.replace(/ (?:in response to an attack|against an attack|to counterattack)$/, ''),
   );
   if (ready) {
-    if (
-      turn?.yours &&
-      !fight.roll &&
-      fight.combatants.find((c) => c.creatureId === turn.creatureId)?.reactionSpent
-    )
-      return wait('Your Reaction is spent. Ready is unavailable until your next turn.');
+    if (!turn?.yours || fight.roll) return waitForTurn();
+    if (view.attention) return wait('Finish the pending ruling first.');
+    if (turn.actionUsed) return wait('Action spent.');
     const weapon = fight.attacks.find((a) =>
       ready[1] ? a.name.toLowerCase() === ready[1] : a.attackId === selected,
     );
-    return weapon
-      ? send(counter ? 'ready-counter' : 'ready', { detail: weapon.attackId })
-      : wait('Choose a weapon to ready.');
+    const spent = fight.combatants.find((c) => c.creatureId === turn.creatureId)?.reactionSpent;
+    const problem = readyProblem(weapon, !!spent);
+    if (problem) return wait(problem);
+    if (!weapon) return wait('Choose a weapon to ready.');
+    return {
+      ...send(counter ? 'ready-counter' : 'ready', { detail: weapon.attackId }),
+      label:
+        'Ready · ' +
+        weapon.name +
+        (counter ? ' · after a foe attacks you' : ' · when a foe enters visible reach') +
+        ' · Action now · Reaction when triggered',
+    };
   }
   const sphere =
     /^(?:cast|use) (fireball|shatter) (?:at |on )?(?:square )?(-?\d+)(?:, ?| )(-?\d+)(?: at level (\d))?$/.exec(
