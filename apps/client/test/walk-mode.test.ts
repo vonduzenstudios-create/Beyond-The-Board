@@ -1,6 +1,7 @@
 import { Walker } from '../src/walk/walker';
 import { walkPosition } from '../src/walk/walk-position';
-import { FigureSchema, METERS_PER_UNIT } from '@btb/core';
+import { FigureSchema, METERS_PER_CELL, METERS_PER_UNIT } from '@btb/core';
+import type { MapView } from '@btb/spatial';
 import finn from '../../../content/creatures/demo-rogue-3.json';
 import nora from '../../../content/creatures/demo-fighter-3.json';
 import { BoardInteraction } from '../src/interaction/board-interaction';
@@ -672,6 +673,67 @@ it('looks without a press even if capture is denied, then frees the pointer on E
   expect(moveMouse(t)).toBeCloseTo(0);
   expect(t.sent).toHaveLength(1);
   t.walk.exit();
+});
+
+it('replaces equal-count walls and shifted floor on the same sequence without reframing a door change (#676)', () => {
+  const { ui, walk } = table();
+  const board = new BoardView(createSharedMaterials());
+  const rebuilt = vi.spyOn(board, 'setMap');
+  const onRevealed = vi.fn();
+  const scene = { board, setGameMaster: vi.fn() } as unknown as TabletopScene;
+  let update!: (change: ViewUpdate) => void;
+  const client = {
+    onUpdate: (cb: typeof update) => {
+      update = cb;
+      return () => {};
+    },
+  } as unknown as GameClient;
+  const stop = syncSceneWithView(scene, client, new Map(), { onRevealed });
+  const original = ui.view.value!;
+  const show = (map: MapView, snapshot = true) =>
+    update({
+      view: { ...original, location: { ...original.location, map }, creatures: [], objects: [] },
+      events: [],
+      snapshot,
+    });
+  const first: MapView = {
+    width: 3,
+    height: 2,
+    rows: ['AAA', 'AAA'],
+    regions: [{ key: 'A', id: 'room', name: 'Room' }],
+    walls: ['0,0:e'],
+  };
+  show(first);
+  expect(board.drawnWalls).toEqual(['0,0:e']);
+  const changed = { ...first, walls: ['0,0:s'] };
+  show(changed);
+  expect(board.drawnWalls).toEqual(['0,0:s']);
+  show(first, false);
+  expect(board.drawnWalls).toEqual(['0,0:e']);
+  show(structuredClone(first));
+  expect(rebuilt).toHaveBeenCalledTimes(3);
+  expect(onRevealed).toHaveBeenCalledTimes(1);
+  const shifted = { ...first, minCol: -1 };
+  show(shifted);
+  expect(board.mapFrame.position.x).toBeCloseTo(-0.5 * METERS_PER_CELL);
+  expect(onRevealed).toHaveBeenCalledTimes(2);
+  const mapped = { ...shifted, regions: [{ key: 'A', id: 'yard', name: 'Yard' }] };
+  show(mapped);
+  expect(rebuilt).toHaveBeenLastCalledWith(mapped);
+  expect(onRevealed).toHaveBeenCalledTimes(3);
+  const terrain: MapView = { ...mapped, difficultTerrain: [[-1, 0]] };
+  const half: MapView = { ...terrain, halfCover: [[0, 1]] };
+  const high: MapView = { ...half, threeQuartersCover: [[1, 1]] };
+  for (const map of [terrain, half, high]) {
+    show(map, false);
+    expect(rebuilt).toHaveBeenLastCalledWith(map);
+    show(structuredClone(map));
+  }
+  expect(rebuilt).toHaveBeenCalledTimes(8);
+  expect(onRevealed).toHaveBeenCalledTimes(3);
+  stop();
+  board.dispose();
+  walk.exit();
 });
 
 it('creates markers before pack replacement and snaps a floor transition to its landing', () => {
@@ -2013,6 +2075,47 @@ it('quotes the earliest risky step on the actual board route (#500)', () => {
   expect(ui.tooltip.value?.text).not.toContain('Opportunity Attack');
   expect(submit).not.toHaveBeenCalled();
 });
+it('reprices a drag and its cover when the map is replaced at the same sequence (#676)', () => {
+  const { ui, walk } = table(true);
+  const initial = ui.view.value!;
+  initial.encounter!.turn!.movementLeftFeet = 5;
+  const submit = vi.fn();
+  const cell = { col: 2, row: 2 };
+  let piece = true;
+  const board = {
+    pick: () => (piece ? { kind: 'creature', entityId: 'hero-1' } : { kind: 'cell', cell }),
+    setHover: vi.fn(),
+    setObjectHover: vi.fn(),
+    setSelected: vi.fn(),
+    setPathPreview: vi.fn(),
+  };
+  const interaction = new BoardInteraction(
+    board as unknown as BoardView,
+    ui,
+    { submit } as unknown as GameClient,
+    vi.fn(),
+  );
+  const ray = new Ray();
+  expect(interaction.beginDrag(ray)).toBe(true);
+  piece = false;
+  interaction.hover(ray, 'mouse');
+  expect(board.setPathPreview).toHaveBeenLastCalledWith([cell], true);
+  ui.view.value = {
+    ...initial,
+    location: {
+      ...initial.location,
+      map: { ...initial.location.map, difficultTerrain: [[2, 2]], threeQuartersCover: [[2, 2]] },
+    },
+  };
+  interaction.hover(ray, 'mouse');
+  expect(board.setPathPreview).toHaveBeenLastCalledWith(null, false);
+  expect(ui.tooltip.value?.text).toContain('Three-Quarters Cover across this square');
+  expect(ui.tooltip.value?.text).toContain('5 ft short');
+  interaction.drop(ray);
+  expect(submit).not.toHaveBeenCalled();
+  walk.exit();
+});
+
 it('prices a dragged path against the current turn and cancels it if the turn ends', () => {
   const { ui } = table(true);
   const turn = ui.view.value!.encounter!.turn!;

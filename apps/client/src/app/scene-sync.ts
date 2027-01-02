@@ -1,6 +1,7 @@
 import type { ContentBundle, Figure } from '@btb/content';
 import type { CreatureView } from '@btb/protocol';
 import type { TabletopScene } from '@btb/rendering';
+import { projectedMapChange, type MapView } from '@btb/spatial';
 import type { GameClient, ViewUpdate } from '../net/game-client';
 
 /**
@@ -18,7 +19,7 @@ const UNKNOWN_FIGURE: Figure = {
 };
 
 /**
- * Keeps the 3D scene in step with the player's view: rebuilds the map only when discovery changes
+ * Keeps the 3D scene in step with the player's view: rebuilds the map only when the projection changes
  * it, adds and removes miniatures, animates committed moves, draws the doors and features the
  * player can see (swinging a door only once the session has changed it), and seats the chosen GM. Miniatures
  * come from the view, never from bundled adventure content (ADR 0024 §6); `gameMasters` are the
@@ -30,23 +31,21 @@ export function syncSceneWithView(
   gameMasters: ContentBundle['gameMasters'],
   options: { readonly onRevealed?: (() => void) | undefined } = {},
 ): () => void {
-  let mapSignature = '';
-  let revealedSignature = '';
+  let previous: { session: string; location: string; map: MapView } | undefined;
   let gmId: string | null | undefined;
   const figureFor = (creature: CreatureView): Figure => creature.miniature ?? UNKNOWN_FIGURE;
 
   return client.onUpdate((update: ViewUpdate) => {
     const { view, events, snapshot } = update;
-    const signature = `${view.sessionId}|${view.location.id}|${view.location.map.rows.join('')}|${view.location.map.walls.length}|${view.location.map.difficultTerrain?.join(';') ?? ''}|${view.location.map.halfCover?.join(';') ?? ''}|${view.location.map.threeQuartersCover?.join(';') ?? ''}`;
-    if (signature !== mapSignature) {
-      scene.board.setMap(view.location.map);
-      mapSignature = signature;
-      // A door opening changes the walls; only newly revealed floor is worth re-framing for.
-      const revealed = `${view.location.id}|${view.location.map.rows.join('')}`;
-      if (revealed !== revealedSignature) {
-        revealedSignature = revealed;
-        options.onRevealed?.();
-      }
+    const { id: location, map } = view.location;
+    const change =
+      previous && previous.session === view.sessionId && previous.location === location
+        ? projectedMapChange(previous.map, map)
+        : 'floor';
+    if (change !== 'none') {
+      scene.board.setMap(map);
+      previous = { session: view.sessionId, location, map };
+      if (change === 'floor') options.onRevealed?.();
     }
     if (view.gameMasterId !== gmId) {
       gmId = view.gameMasterId;

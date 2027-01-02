@@ -22,6 +22,44 @@ export const MapViewSchema = z.object({
 });
 export type MapView = z.infer<typeof MapViewSchema>;
 
+/** Floor geometry and which disclosed region each glyph represents. Projection
+ * orders rows, regions, wall keys and terrain consistently across snapshots. */
+export function sameProjectedFloor(a: MapView, b: MapView): boolean {
+  return (
+    a === b ||
+    ((a.minCol ?? 0) === (b.minCol ?? 0) &&
+      a.width === b.width &&
+      a.height === b.height &&
+      a.rows.length === b.rows.length &&
+      a.rows.every((row, i) => row === b.rows[i]) &&
+      a.regions.length === b.regions.length &&
+      a.regions.every(
+        (region, i) => region.key === b.regions[i]?.key && region.id === b.regions[i]?.id,
+      ))
+  );
+}
+
+function sameCells(a: MapView['difficultTerrain'], b: MapView['difficultTerrain']) {
+  if (!a?.length || !b?.length) return !a?.length && !b?.length;
+  return (
+    a.length === b.length && a.every(([col, row], i) => col === b[i]?.[0] && row === b[i]?.[1])
+  );
+}
+
+/** Detail changes rebuild the board but leave its framing alone. */
+export function projectedMapChange(previous: MapView, next: MapView): 'floor' | 'detail' | 'none' {
+  if (previous === next) return 'none';
+  if (!sameProjectedFloor(previous, next)) return 'floor';
+  return previous.walls.length === next.walls.length &&
+    previous.walls.every((edge, i) => edge === next.walls[i]) &&
+    previous.regions.every((region, i) => region.name === next.regions[i]?.name) &&
+    sameCells(previous.difficultTerrain, next.difficultTerrain) &&
+    sameCells(previous.halfCover, next.halfCover) &&
+    sameCells(previous.threeQuartersCover, next.threeQuartersCover)
+    ? 'none'
+    : 'detail';
+}
+
 export function projectMap(map: GridMap, revealedRegions: ReadonlySet<number>): MapView {
   const rows: string[] = [];
   const difficultTerrain: [number, number][] = [];

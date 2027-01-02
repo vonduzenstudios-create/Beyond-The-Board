@@ -64,6 +64,9 @@ the six additional class builds used in tests remain separate.
 - **Ranged tactics** (#674). When equally affordable firing positions
   give the same sight and cover, an archer can favor a better attack
   roll against a target it already sees.
+- **Board refresh** (#676). Replacing one wall with another updates the
+  map even when the count stays the same. Discovery and restored views
+  refit the visible floor without resetting the player's controls.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

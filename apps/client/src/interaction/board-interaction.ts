@@ -38,6 +38,7 @@ export class BoardInteraction implements PointerIntentHandlers {
       }
     | undefined;
   private mapKey = '';
+  private mapSource: PlayerView['location']['map'] | undefined;
   private pointer = { x: 0, y: 0 };
 
   constructor(
@@ -163,9 +164,10 @@ export class BoardInteraction implements PointerIntentHandlers {
     this.board.setHover(cell, valid);
     this.board.setPathPreview(valid && path ? path.cells : null, valid);
     if (source === 'mouse' && pick.kind === 'cell' && path && view.encounter?.turn) {
-      const slow = this.mapFor(view).difficultTerrain?.has(cellKey(cell));
-      const cover = this.mapFor(view).halfCover?.has(cellKey(cell));
-      const stronger = this.mapFor(view).threeQuartersCover?.has(cellKey(cell));
+      const key = cellKey(cell);
+      const slow = grid.difficultTerrain?.has(key);
+      const cover = grid.halfCover?.has(key);
+      const stronger = grid.threeQuartersCover?.has(key);
       const turn = view.encounter.turn;
       const risky = valid && !this.shift?.shifting.value ? firstRiskStep(turn, path.cells) : 0;
       this.ui.tooltip.value = {
@@ -369,9 +371,11 @@ export class BoardInteraction implements PointerIntentHandlers {
 
   private mapFor(view: PlayerView): GridMap {
     const key = `${view.sessionId}:${view.location.id}:${view.seq}`;
-    if (!this.map || key !== this.mapKey) {
+    // Reconnecting can replace the projection without advancing the sequence.
+    if (!this.map || key !== this.mapKey || this.mapSource !== view.location.map) {
       this.map = gridMapFromView(view.location.map);
       this.mapKey = key;
+      this.mapSource = view.location.map;
     }
     return this.map;
   }
