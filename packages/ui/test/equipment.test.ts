@@ -252,6 +252,8 @@ it('inspects only the current known area, preserving the draft and targets (#447
     });
     await pin('Iron gate');
     expect(turnButton()).toBeNull();
+    expect(nearby()!.textContent).toContain('Iron gate · closed · Here');
+    expect(nearby()!.textContent).not.toMatch(/Ahead|Behind|To your/);
     expect(reminder()?.textContent).toContain('Iron gate · Here');
     await press();
     expect(nearby()).toBeNull();
@@ -266,13 +268,23 @@ it('inspects only the current known area, preserving the draft and targets (#447
       ),
     };
     await draw(moved);
-    expect(nearby()!.textContent).toContain('Iron gate · closed · 5 ft east');
-    expect(nearby()!.textContent).toContain('Traveller · 5 ft east');
+    expect(nearby()!.textContent).toContain('Iron gate · closed · 5 ft east · Behind you');
+    expect(nearby()!.textContent).toContain('Traveller · 5 ft east · Behind you');
+    const gate = nearby()!.querySelectorAll('details')[1]!;
+    const latch = gate.querySelector('summary')!;
+    gate.open = true;
+    latch.focus();
     expect(reminder()?.textContent).toContain('Iron gate · 5 ft east');
     await act(() => {
       ui.walkFacing.value = { actor: 'west', heading: 'east' };
     });
     expect(reminder()?.textContent).toContain('5 ft east · Ahead');
+    expect(nearby()!.textContent).toContain('Iron gate · closed · 5 ft east · Ahead');
+    expect(nearby()!.textContent).toContain('Traveller · 5 ft east · Ahead');
+    expect(document.activeElement).toBe(latch);
+    expect(gate.open).toBe(true);
+    expect(play.draft.value).toBe('I signal to my friend.');
+    expect(play.chosenTargets.value).toEqual(['gate']);
     await act(() => {
       ui.walkFacing.value = { actor: 'west', heading: 'west', face };
     });
@@ -287,6 +299,7 @@ it('inspects only the current known area, preserving the draft and targets (#447
       ui.walkFacing.value = { actor: 'east', heading: 'west', face };
     });
     expect(reminder()?.textContent).not.toContain('Behind you');
+    expect(nearby()!.textContent).not.toMatch(/Ahead|Behind|To your/);
     expect(turnButton()).toBeNull();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p' }));
     expect(turns).toHaveLength(2);
@@ -295,6 +308,7 @@ it('inspects only the current known area, preserving the draft and targets (#447
     });
     await pin('Traveller');
     expect(reminder()?.textContent).toContain('Traveller · 5 ft east');
+    expect(nearby()!.textContent).not.toMatch(/Ahead|Behind|To your/);
     expect(reminder()?.textContent).not.toContain('Iron gate');
     expect(nearby()!.textContent).not.toContain('Warden');
     await act(() => nearby()!.querySelector('summary')!.click());

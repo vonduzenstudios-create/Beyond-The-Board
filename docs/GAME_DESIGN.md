@@ -825,11 +825,12 @@ updates as you move and stays visible when you switch cameras. Choose
 or losing sight of the entry clears it. This is a local reminder.
 It never walks your character or selects a target for an action.
 
-In first person the pin also says where to look, for example **Ahead to
-your left**. It compares your compass direction to the landmark and
-updates as you turn. Both directions use the nearest 45°. You still
+In first person, **Nearby** and your pin both say where to look, for
+example **Ahead to your left**. You can compare several landmarks
+before choosing one to pin. Directions update as you turn, using
+the nearest 45°. **Here** needs no turn. You still
 need to find a way around obstacles. On the tabletop or when looking
-through a familiar, the pin keeps only your hero’s map bearing.
+through a familiar, both show only your hero’s map bearing.
 
 In first person, release WASD and the arrow keys and choose **P · Face pin**
 or press P. The camera turns once to match that compass direction. You
