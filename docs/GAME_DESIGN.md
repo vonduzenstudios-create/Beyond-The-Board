@@ -181,6 +181,14 @@ Crawling or dragging can change the price. Normal exploration has no
 movement budget. Travel lists the number of known difficult squares in
 each area on your current map. Each adds 5 feet to its combat entry cost.
 
+Press **M** to open Travel. In your current area, **Nearest** gives the
+grid distance and compass direction to a nearby marked square of each
+kind. In first person, look for a cue such as **Behind to your left**.
+**Here** means your square. These are bearings, so you may have to go
+around a wall. On maps with marked cover, check for Half Cover and
+Three-Quarters Cover separately. A square can also be difficult ground.
+The published cellar has difficult ground but no marked cover.
+
 In first person, face a companion in a narrow passage and release the
 walking keys. **G · Walk past** takes you to the first free square beyond
 them. A willing escort can also let you through. Walls, furniture and

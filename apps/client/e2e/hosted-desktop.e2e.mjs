@@ -633,9 +633,11 @@ async function exercise(browser, base) {
   await travel.click();
   const here = page.locator('.adventure-row').filter({ hasText: 'You are here' });
   await here.locator('.travel__terrain').waitFor();
-  assert.equal(
-    (await here.locator('.travel__terrain').innerText()).trim(),
-    '2 difficult squares · +5 ft each in combat',
+  const groundMark = here.locator('.travel__terrain');
+  const mapGround = (await groundMark.innerText()).trim();
+  assert.match(
+    mapGround,
+    /^2 difficult squares · \+5 ft each in combat · Nearest · \d+ ft [a-z]+$/,
   );
   await travel.click();
   // Return by stepping on the tread. Use only the bearing shown on screen
@@ -654,6 +656,12 @@ async function exercise(browser, base) {
     await approach.filter({ hasText: 'G · Take stairs' }).waitFor();
   };
   await faceStairs();
+  await page.keyboard.press('m');
+  await groundMark.waitFor();
+  const walkingGround = (await groundMark.innerText()).trim();
+  assert.ok(walkingGround.startsWith(mapGround));
+  assert.match(walkingGround, turnHint);
+  await page.keyboard.press('m');
   await page.keyboard.down('w');
   try {
     await doors.getByRole('button', { name: /^Descend stairs$/i }).waitFor({ timeout: 90000 });
@@ -1512,6 +1520,7 @@ async function exercise(browser, base) {
     'Long Rest conflict, typed training warning, expiring temporary HP and recovered die,',
     'Cleric and Wizard spell save DC in Spellbook, group and typed area previews,',
     'Ava replacing Bless with a Bane draft without carrying her bonus onto a foe,',
+    'Nearest difficult terrain in Travel on the table and in first person,',
     'Bless die in initiative, Spellbook and typed Guiding Bolt before and after ending concentration,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',
   );

@@ -43,7 +43,7 @@ import {
   adventureShortcut,
   shortcutForPanel,
   currentRegion,
-  groundByRegion,
+  travelGround,
   nearbyBearing,
   nearbyGuide,
   spellBearing,
@@ -250,7 +250,15 @@ export function AdventureTools({
       Pin direction
     </button>
   );
-  const terrain = tab === 'Travel' ? groundByRegion(view.location.map) : undefined;
+  const travelFacing = tab === 'Travel' ? facing?.value : undefined;
+  const terrain =
+    tab === 'Travel'
+      ? travelGround(
+          view,
+          actor,
+          travelFacing && travelFacing.actor === actor ? travelFacing.heading : undefined,
+        )
+      : undefined;
   const tabs = [
     'Inventory',
     'Equipment',
@@ -631,17 +639,17 @@ export function AdventureTools({
                     : 'Travel follows known paths. Closed doors still block the way.'}
               </p>
               {view.location.map.regions.map((r) => {
-                const count = terrain?.get(r.key);
+                const ground = terrain?.rows.get(r.key);
                 const crossing = view.location.stairs?.find((s) => s.acrossMaps && s.via === r.id);
                 return (
                   <div class="adventure-row" key={r.id}>
                     {crossing?.label ?? r.name}
-                    {count && (
-                      <small class="travel__terrain">
-                        {count} {count === 1 ? 'difficult square' : 'difficult squares'} · +5 ft
-                        each in combat
+                    {ground?.map(({ layer, label, nearest }) => (
+                      <small class="travel__terrain" key={layer}>
+                        <span>{label}</span>
+                        {nearest && <span class="nearby__bearing"> · Nearest · {nearest}</span>}
                       </small>
-                    )}
+                    ))}
                     {r.id === here && !crossing ? (
                       <small>You are here</small>
                     ) : (
@@ -658,6 +666,14 @@ export function AdventureTools({
                   </div>
                 );
               })}
+              {!!terrain?.rows.size && (
+                <small>
+                  Directions use grid distance. Walls can change the route.
+                  {terrain.hasCover
+                    ? ' Cover can improve AC against ranged attacks and some Dexterity saves. Only the strongest bonus applies. Standing on a mark alone gives no bonus.'
+                    : ''}
+                </small>
+              )}
             </>
           )}
           {tab === 'Equipment' && wearer?.gear?.some((g) => g.cost) ? (

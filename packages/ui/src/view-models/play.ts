@@ -31,6 +31,9 @@ import type { ResourceLimits } from '@btb/content';
 import type { Command, GameEvent, PlayerView, ResourceRef, TranscriptItem } from '@btb/protocol';
 import {
   ABILITY_NAMES,
+  coverLabel,
+  HALF_COVER_BONUS,
+  THREE_QUARTERS_COVER_BONUS,
   describeDice,
   diceSlots,
   manualDiceProblem,
@@ -1008,14 +1011,61 @@ export function escortText(
 
 /** Travel only knows about the current projected floor. Use the region
  * key in each revealed map cell, including maps west of column zero. */
-export function groundByRegion(map: PlayerView['location']['map']) {
+type GroundLayer = 'difficultTerrain' | 'halfCover' | 'threeQuartersCover';
+export function groundByRegion(
+  map: PlayerView['location']['map'],
+  layer: GroundLayer = 'difficultTerrain',
+) {
   const counts = new Map<string, number>();
   const known = new Set(map.regions.map((r) => r.key));
-  for (const [col, row] of map.difficultTerrain ?? []) {
+  for (const [col, row] of map[layer] ?? []) {
     const key = map.rows[row]?.[col - (map.minCol ?? 0)];
     if (key && known.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return counts;
+}
+
+/** Counts are map-wide. Only point to marks in the character's own
+ * region, using the same distance and directions as Nearby. */
+export function travelGround(view: PlayerView, actor: string | undefined, facing?: string) {
+  const map = view.location.map;
+  const here = actor && currentRegion(view, actor);
+  const hereKey = map.regions.find((r) => r.id === here)?.key;
+  const bearing = actor && hereKey ? nearbyBearing(view, actor, facing) : undefined;
+  let hasCover = false;
+  const rows = new Map<
+    string,
+    { layer: GroundLayer; label: string; nearest: string | undefined }[]
+  >();
+  for (const layer of ['difficultTerrain', 'halfCover', 'threeQuartersCover'] as const) {
+    const marks = map[layer];
+    if (!marks?.length) continue;
+    const counts = groundByRegion(map, layer);
+    for (const [key, n] of counts) {
+      if (layer !== 'difficultTerrain') hasCover = true;
+      const bonus = layer === 'halfCover' ? HALF_COVER_BONUS : THREE_QUARTERS_COVER_BONUS;
+      const squares = n === 1 ? 'square' : 'squares';
+      const label =
+        layer === 'difficultTerrain'
+          ? n + ' difficult ' + squares + ' · +5 ft each in combat'
+          : coverLabel(bonus) +
+            ' · ' +
+            n +
+            ' ' +
+            squares +
+            ' · +' +
+            bonus +
+            ' on a line across a mark';
+      const nearest =
+        key === hereKey && bearing
+          ? bearing({ cells: marks.map(([col, row]) => ({ col, row })) })?.label
+          : undefined;
+      const entries = rows.get(key) ?? [];
+      entries.push({ layer, label, nearest });
+      rows.set(key, entries);
+    }
+  }
+  return { rows, hasCover };
 }
 
 /** The camera and the panels must agree which keys need a free cursor. */
@@ -1092,7 +1142,7 @@ export function nearbyBearing(view: PlayerView, actor: string, facing?: string) 
   const here = me && regionAt(view, me.position);
   if (!me || !here) return;
   const origin = localCell(me.position);
-  return (other: VisibleObject | PlayerView['creatures'][number]) => {
+  return (other: Pick<VisibleObject, 'cells' | 'carriedBy'> | PlayerView['creatures'][number]) => {
     if ('cells' in other && other.carriedBy) return;
     const points: readonly LocalPoint[] =
       'cells' in other ? other.cells : [localCell(other.position)];
