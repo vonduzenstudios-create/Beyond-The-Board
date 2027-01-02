@@ -166,6 +166,12 @@ the six additional class builds used in tests remain separate.
 - **Desktop throws** (#798, #800). An unrelated view update leaves the
   cup in hand. The prompt explains when to look for clear floor, switch
   to the tabletop or choose instant or manual entry.
+- **Combat movement** (#802, #804, #806, #807, #809, #811). Compare
+  movement after standing or dashing and check which actions can
+  protect a move. Clicks and drops recheck routes, including known
+  map exits. Long routes show the limit of reaction warnings.
+- **Primal Knowledge** (#813). Explicit Hide and escape declarations
+  use the same Strength previews and commands as the controls during Rage.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish
