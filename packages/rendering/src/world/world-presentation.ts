@@ -27,6 +27,8 @@ import type { BoardView } from '../board/board-view';
 
 /** A pack's manifest and its loaded scenes, one root per file. */
 export interface LoadedWorldPack {
+  /** The loader owns its imported resources. Hand-built groups may borrow theirs. */
+  dispose?(): void;
   /** Successfully parsed model inputs. Absent on hand-built groups. */
   readonly modelFiles?: { readonly count: number; readonly bytes: number };
   readonly manifest: WorldPackManifest;
@@ -72,6 +74,7 @@ export class WorldPresentation {
   private readonly copies = new Map<Material, Material>();
   private gameMasterNode: Object3D | undefined;
   private walking = false;
+  private disposed = false;
   /** Things outside the board that must never show through the portal (the GM below the glass). */
   private readonly outside = new Set<Object3D>();
   private readonly outsideCopies = new Map<Material, Material>();
@@ -380,6 +383,10 @@ export class WorldPresentation {
   }
 
   dispose(): void {
+    // A retired presentation no longer owns the board. In particular
+    // it must never clear a newer world's portal or fit.
+    if (this.disposed) return;
+    this.disposed = true;
     this.board.setWalkFixtures([]);
     this.glass.dispose();
     this.mask.geometry.dispose();
@@ -402,6 +409,7 @@ export class WorldPresentation {
       });
     for (const m of originals.keys()) m.dispose();
     this.hall.removeFromParent();
+    this.pack.dispose?.();
     this.board.setTerrainVisible(true);
     this.board.setFitArea(undefined);
   }

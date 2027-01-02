@@ -6,6 +6,8 @@ import {
   EqualStencilFunc,
   type ShaderMaterial,
   BoxGeometry,
+  InstancedMesh,
+  Texture,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -15,6 +17,8 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { BoardView } from '../src/board/board-view';
 import { createSharedMaterials } from '../src/materials';
+import { TabletopScene } from '../src/tabletop-scene';
+import { WorldModelResources, loadWorldAssets } from '../src/world/world-pack-loader';
 import { WorldPresentation } from '../src/world/world-presentation';
 
 /**
@@ -417,7 +421,6 @@ describe('world pack presentation (ADR 0034)', () => {
 
 describe('loaded world models (#766)', () => {
   it('counts each parsed input in this pack only, including additional scene parts', async () => {
-    const { loadWorldAssets } = await import('../src/world/world-pack-loader');
     // Minimal self-contained glTF. Exercise the actual parser without
     // reading the published pack or fetching external buffers.
     const model = JSON.stringify({
@@ -463,6 +466,100 @@ describe('loaded world models (#766)', () => {
         () => Promise.resolve(new Response(null, { status: 404 })),
       ),
     ).rejects.toThrow('World asset unavailable');
+  });
+});
+
+describe('world model ownership (#767)', () => {
+  it('releases imported meshes on replacement and shutdown, keeping board and seat resources separate', async () => {
+    // The dormant perf panel needs a canvas at construction only.
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({}) }) });
+    const materials = createSharedMaterials();
+    const shared = vi.spyOn(materials.lit, 'dispose');
+    try {
+      const scene = new TabletopScene(materials);
+      const piece = new Mesh(new BoxGeometry(), materials.lit);
+      const pieceDisposed = vi.spyOn(piece.geometry, 'dispose');
+      scene.board.mapFrame.add(piece);
+      // A zero-filled position accessor with no external buffer.
+      const model = JSON.stringify({
+        asset: { version: '2.0' },
+        scene: 0,
+        scenes: [{ nodes: [0] }],
+        nodes: [{ mesh: 0 }],
+        meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+        accessors: [
+          { componentType: 5126, type: 'VEC3', count: 3, min: [0, 0, 0], max: [0, 0, 0] },
+        ],
+      });
+      async function install() {
+        const pack = await loadWorldAssets(
+          manifest,
+          (name) => name,
+          () => Promise.resolve(new Response(model)),
+        );
+        const roots = [pack.hall, ...pack.scenes.values()];
+        const meshes = roots.map((root) => root.getObjectByProperty('isMesh', true) as Mesh);
+        const original = meshes.map((m) => m.material);
+        const released = meshes.flatMap((m) => {
+          if (Array.isArray(m.material)) throw Error('Expected one material per fixture mesh');
+          return [vi.spyOn(m.geometry, 'dispose'), vi.spyOn(m.material, 'dispose')];
+        });
+        const world = new WorldPresentation(pack, scene.board);
+        scene.useWorld(world);
+        world.sync(view({ row: 0 }));
+        scene.update(0.016);
+        expect(roots[2]!.visible).toBe(false);
+        expect(piece.material).not.toBe(materials.lit);
+        expect(meshes[0]!.material).toBe(original[0]);
+        const copies = meshes.slice(1).map((m, i) => {
+          expect(m.material).not.toBe(original[i + 1]);
+          if (Array.isArray(m.material)) throw Error('Expected one stencil material');
+          return vi.spyOn(m.material, 'dispose');
+        });
+        return (count: number) => {
+          for (const spy of [...released, ...copies]) expect(spy).toHaveBeenCalledTimes(count);
+        };
+      }
+      const first = await install();
+      const previous = scene.worldPresentation!;
+      first(0);
+      scene.clearWorld();
+      first(1);
+      expect(piece.material).toBe(materials.lit);
+      expect(pieceDisposed).not.toHaveBeenCalled();
+      expect(shared).not.toHaveBeenCalled();
+      const next = await install();
+      const portal = scene.board.portalMask;
+      expect(portal).toBeDefined();
+      previous.dispose();
+      expect(scene.board.portalMask).toBe(portal);
+      first(1);
+      next(0);
+      scene.dispose();
+      expect(scene.worldPresentation).toBeUndefined();
+      next(1);
+      first(1);
+      expect(shared).not.toHaveBeenCalled();
+      piece.geometry.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+      materials.dispose();
+    }
+  });
+
+  it('deduplicates shared model resources, including material arrays and texture maps', () => {
+    const owned = new WorldModelResources();
+    const geo = new BoxGeometry();
+    const texture = new Texture();
+    const first = new MeshBasicMaterial({ map: texture });
+    const second = new MeshBasicMaterial({ alphaMap: texture });
+    const mesh = new InstancedMesh(geo, [first, second], 2);
+    const released = [mesh, geo, first, second, texture].map((item) => vi.spyOn(item, 'dispose'));
+    owned.add(new Group().add(mesh));
+    owned.add(new Group().add(new Mesh(geo, second)));
+    owned.dispose();
+    owned.dispose();
+    for (const spy of released) expect(spy).toHaveBeenCalledTimes(1);
   });
 });
 

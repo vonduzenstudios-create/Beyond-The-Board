@@ -1,7 +1,38 @@
 import { WorldPackManifestSchema } from '@btb/content';
-import { Group } from 'three';
+import { Group, InstancedMesh, Line, Mesh, Points, SkinnedMesh, Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { LoadedWorldPack } from './world-presentation';
+
+/** Only GLTFLoader's own scene roots belong here. Record the original
+ * resources before attaching the board or substituting stencil copies. */
+export class WorldModelResources {
+  private readonly owned = new Set<{ dispose(): void }>();
+
+  add(root: Group): void {
+    root.traverse((node) => {
+      if (!(node instanceof Mesh || node instanceof Line || node instanceof Points)) return;
+      if (node instanceof InstancedMesh) this.owned.add(node);
+      if (node instanceof SkinnedMesh && node.skeleton) this.owned.add(node.skeleton);
+      const drawable: Mesh | Line | Points = node;
+      this.owned.add(drawable.geometry);
+      for (const material of Array.isArray(drawable.material)
+        ? drawable.material
+        : [drawable.material]) {
+        if (this.owned.has(material)) continue;
+        this.owned.add(material);
+        // glTF materials expose their texture maps as direct properties.
+        for (const value of Object.values(material)) {
+          if (value instanceof Texture) this.owned.add(value);
+        }
+      }
+    });
+  }
+
+  dispose(): void {
+    for (const item of this.owned) item.dispose();
+    this.owned.clear();
+  }
+}
 
 /**
  * Fetches a world pack from the game host (ADR 0034): `<base>/world.json`, validated, then its
@@ -33,6 +64,7 @@ export async function loadWorldAssets(
 ): Promise<LoadedWorldPack> {
   const manifest = WorldPackManifestSchema.parse(data);
   const loader = new GLTFLoader();
+  const resources = new WorldModelResources();
   // Count parsed inputs for this pack alone. No second read, resource
   // timing dependency or retention of individual asset names or buffers.
   const modelFiles = { count: 0, bytes: 0 };
@@ -45,6 +77,7 @@ export async function loadWorldAssets(
     const buffer = await asset.arrayBuffer();
     const bytes = buffer.byteLength;
     const { scene } = await loader.parseAsync(buffer, '');
+    resources.add(scene);
     modelFiles.count++;
     modelFiles.bytes += bytes;
     return scene;
@@ -60,6 +93,7 @@ export async function loadWorldAssets(
   return {
     manifest,
     modelFiles,
+    dispose: () => resources.dispose(),
     hall,
     scenes: new Map(manifest.scenes.map((scene, index) => [scene.id, scenes[index]!])),
   };
