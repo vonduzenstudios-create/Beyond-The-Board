@@ -220,6 +220,8 @@ async function exercise(browser, base) {
   const drawLimit = perf.locator('dt:text-is("Draw limit") + dd');
   await perfToggle.click();
   await drawLimit.filter({ hasText: /^Display rate$/ }).waitFor();
+  const gpuSample = perf.locator('dt:text-is("GPU sample") + dd');
+  await gpuSample.filter({ hasText: /^(Unavailable|Pending|\d+\.\d{2} ms)$/ }).waitFor();
   await help.click();
   await page
     .getByText('Click Throw on glass or drag the cup', { exact: false })
@@ -334,6 +336,8 @@ async function exercise(browser, base) {
   await closeHelp.click();
   assert.ok(await help.evaluate((el) => el === el.ownerDocument.activeElement));
   await pace.waitFor({ state: 'hidden' });
+  const gpuReading = await gpuSample.innerText();
+  assert.match(gpuReading, /^(Unavailable|Pending|\d+\.\d{2} ms)$/);
   await perfToggle.click();
   await perf.waitFor({ state: 'detached' });
   await help.click();
@@ -994,6 +998,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
+    'Desktop GPU sample ' + (gpuReading.endsWith(' ms') ? 'available' : gpuReading) + ',',
     'Prayer of Healing recipients and level,',
     'Active turn in Party,',
     'Manual initiative dice and kept face,',

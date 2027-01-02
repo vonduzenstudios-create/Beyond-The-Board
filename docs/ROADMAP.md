@@ -83,6 +83,8 @@ the six additional class builds used in tests remain separate.
 - **Prayer of Healing** (#686). Check missing HP, recipient count and
   spell level. Losing an eligible recipient or the chosen slot clears
   the selection before casting.
+- **GPU timing** (#690). Desktop Perf shows a separate sample from one
+  draw when the browser supports it. Closing Perf stops the timer.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish
