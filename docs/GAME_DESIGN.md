@@ -434,8 +434,11 @@ turn red if the preview includes allies.
 **Preview foes only** highlights the listed area that includes the most
 known enemies and no party members. Ties use the first area in the list.
 Select it again to clear the preview. You can still choose any listed
-direction or center. A typed area spell also names allies at risk,
-including the caster, before you confirm the cast.
+direction or center. Try “I cast Burning Hands east at level 2.”
+Check the level and each target’s initiative number in the action
+summary. Match these numbers with the Spellbook to tell two foes with
+the same name apart. The summary also lists allies at risk, including
+the caster, before you confirm the cast.
 
 When walking in first person, select a blast or a Misty Step landing
 in the Spellbook and choose **Face preview**. The camera turns toward
