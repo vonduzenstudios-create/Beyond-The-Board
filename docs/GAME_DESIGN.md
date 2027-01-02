@@ -507,6 +507,18 @@ Typing “I spend a d10 Hit Die” uses a virtual roll. Choose **Done
 with Hit Dice** when you want to save the rest for later. A Long
 Rest restores spent Hit Dice.
 
+## Long Rest
+
+Finish or cancel an ongoing Short Rest first. In **Rest**, check
+the time required and the changes due on completion. Temporary HP
+expire, spent Hit Dice return and Exhaustion falls by one level.
+
+If interrupted, resume in **Rest** to add an hour or cancel the rest.
+Check the new total before finishing. A typed “I finish my Long Rest”
+confirms the duration and keeps your current training and prepared
+spells. To apply changes you selected in the panel, use its
+**Finish Long Rest** button.
+
 ## Weapon practice
 
 Begin a **Long Rest** and open **Weapon Mastery**. Nora can change one
@@ -827,6 +839,7 @@ It takes two more damage and checks invalid Hit Die entries before
 using a manual 7 to restore the missing HP during a Short Rest. During
 a Long Rest the browser previews Greataxe training, checks the Cleave
 instructions and missing equipment warning, then restores Javelin.
+It checks the warning about expiring temporary HP and the spent Hit Die.
 It changes Nora's Javelin training to Quarterstaff,
 discards the change and then repeats it through completion. The Javelin
 stays on the sheet without Slow and the Greatsword keeps Graze. The

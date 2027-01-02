@@ -231,6 +231,13 @@ async function exercise(browser, base) {
   await restToggle.click();
   const rest = page.getByRole('region', { name: 'Rest', exact: true });
   await rest.getByRole('button', { name: 'Begin Short Rest' }).click();
+  const restDraft = page.locator('#play-text');
+  const restSummary = page.locator('.play__intent summary');
+  await rest.getByRole('button', { name: /Finish Short Rest/ }).waitFor();
+  await restDraft.fill('I take a Long Rest.');
+  assert.match(await restSummary.innerText(), /Finish or cancel your Short Rest first/);
+  assert.ok(await page.locator('.play__send button[type="submit"]').isDisabled());
+  await restDraft.fill('');
   await rest.getByRole('button', { name: /Finish Short Rest/ }).click();
   const ownHitDie = rest.getByPlaceholder('Virtual');
   const hitDie = rest.getByRole('button', { name: /Spend 1d10/ });
@@ -251,6 +258,15 @@ async function exercise(browser, base) {
   await rest.getByRole('button', { name: /Done with Hit Dice/ }).click();
   await rest.getByRole('button', { name: 'Begin Short Rest' }).waitFor();
   const begin = rest.getByRole('button', { name: 'Begin Long Rest' });
+  await restToggle.click();
+  await summary.click();
+  await value.fill('5');
+  await tracker.getByRole('button', { name: 'Set temp HP', exact: true }).click();
+  await tracker.getByRole('button', { name: 'Replace', exact: true }).waitFor();
+  await summary.click();
+  await restToggle.click();
+  const expiry = '5 temporary HP expire · Restore 1 Hit Die';
+  await rest.getByText('On completion · ' + expiry, { exact: true }).waitFor();
   await begin.click();
   await rest.locator('summary').filter({ hasText: 'Weapon Mastery' }).click();
   const third = rest.getByRole('combobox', { name: 'Mastery weapon 3' });
@@ -271,10 +287,21 @@ async function exercise(browser, base) {
   await rest.getByRole('button', { name: 'Keep current training' }).click();
   assert.equal(await third.inputValue(), 'javelin');
   await third.selectOption('quarterstaff');
+  await restDraft.fill('I finish my Long Rest.');
+  assert.ok(
+    (await restSummary.innerText()).includes(
+      'Confirm 8 hours and recover · ' + expiry + ' · Finish in Rest to apply weapon changes.',
+    ),
+  );
+  assert.ok(await page.locator('.play__send button[type="submit"]').isEnabled());
+  await restDraft.fill('');
   await rest.getByRole('button', { name: 'Finish Long Rest' }).click();
   await begin.waitFor();
+  assert.match(await rest.innerText(), /3\/3 d10/);
+  assert.doesNotMatch(await rest.innerText(), /On completion/);
   await restToggle.click();
   await summary.click();
+  await tracker.getByRole('button', { name: 'Set temp HP', exact: true }).waitFor();
   await attacks.locator('summary').click();
   await javelin.waitFor({ state: 'visible' });
   assert.doesNotMatch(await javelin.innerText(), /Slow/);
@@ -1460,6 +1487,7 @@ async function exercise(browser, base) {
     'Live log Home, readback across rolls and keyboard jump to latest,',
     'Opening subtitles with a separate Dismiss control and keyboard scrolling,',
     'Short Rest invalid entries, capped manual healing and remaining Hit Dice,',
+    'Long Rest conflict, typed training warning, expiring temporary HP and recovered die,',
     'Bless die in initiative, Spellbook and typed Guiding Bolt before and after ending concentration,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',
   );

@@ -4917,6 +4917,86 @@ it('keeps End turn available under paralysis without offering tactical actions',
   await act(() => button('End turn').click());
   expect(sent).toEqual([{ type: 'EndTurn', payload: { characterId: 'c0', turnId: 45 } }]);
 });
+it('checks typed Long Rest boundaries and previews only the acting character’s changes (#734)', async () => {
+  const combat = createCombatModel({ ui: createUiState(), submit: () => {} });
+  const camp = {
+    characterId: 'c0',
+    hours: 4,
+    rested: true,
+    pending: { restId: 11, hours: 6 },
+    preparation: {
+      key: 'wizard.prepared' as const,
+      ids: ['ward'],
+      choices: [{ id: 'ward', name: 'Ward' }],
+    },
+    recovery: {
+      exhaustion: 1,
+      constitution: 2,
+      missing: 0,
+      dice: [
+        { count: 3, left: 1, die: 6 },
+        { count: 1, left: 0, die: 10 },
+      ],
+    },
+  };
+  const view = {
+    seq: 33,
+    you: { characterIds: ['c0', 'c1'], playerId: 'me' },
+    camps: [camp],
+    creatures: [
+      { entityId: 'c1', controlledBy: 'me', temporaryHp: 24 },
+      { entityId: 'c0', controlledBy: 'me', temporaryHp: 5 },
+    ],
+  } as unknown as PlayerView;
+  const interrupted = {
+    ...view,
+    camps: [{ ...camp, pending: { ...camp.pending, interrupted: true } }],
+  };
+  const completion = 'I finish my Long Rest.';
+  expect(combatOrder(completion, interrupted)).toEqual({
+    kind: 'combat',
+    label: 'Resume the interrupted Long Rest in Rest before finishing.',
+  });
+  const cancel = combatOrder('I cancel the Long Rest.', interrupted);
+  expect(cancel?.label).toBe('Cancel Long Rest');
+  expect(cancel?.command?.payload).toMatchObject({ action: 'cancel', restId: 11 });
+  const duringShort = {
+    ...view,
+    camps: [
+      {
+        characterId: 'c0',
+        hours: 4,
+        rested: false,
+        recovery: { ...camp.recovery, short: 'resting' as const },
+      },
+    ],
+  };
+  expect(combatOrder('I take a Long Rest.', duringShort)).toEqual({
+    kind: 'combat',
+    label: 'Finish or cancel your Short Rest first.',
+  });
+  const summary = '5 temporary HP expire · Restore 3 Hit Dice · Exhaustion 1 → 0';
+  const finish = combatOrder(completion, view);
+  expect(finish?.label).toBe(
+    'Confirm 6 hours and recover · ' + summary + ' · Finish in Rest to apply spell changes.',
+  );
+  expect(finish?.command).toEqual({
+    type: 'LongRest',
+    payload: { action: 'finish', characterId: 'c0', seq: 33, restId: 11 },
+  });
+  await act(() => render(h(RestPanel, { camp, combat, seq: 33, temporaryHp: 5 }), root));
+  expect(root.textContent).toContain('On completion · ' + summary);
+  const updated = {
+    ...camp,
+    recovery: { ...camp.recovery, exhaustion: 0, dice: [{ count: 3, left: 3, die: 6 }] },
+  };
+  await act(() => render(h(RestPanel, { camp: updated, combat, seq: 34 }), root));
+  expect(root.textContent).not.toContain('On completion');
+  expect(combatOrder(completion, { ...view, camps: [updated], creatures: [] })?.label).toBe(
+    'Confirm 6 hours and recover · Finish in Rest to apply spell changes.',
+  );
+});
+
 it('shows the required duration including each interruption and the cost of recall', async () => {
   const combat = createCombatModel({ ui: createUiState(), submit: () => {} });
   const camp = { characterId: 'c0', rested: false, hours: 4 };
