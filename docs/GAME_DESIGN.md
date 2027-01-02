@@ -258,6 +258,17 @@ ground. Hidden opponents and changes along the way can still surprise you.
 Disengage protects ordinary movement for the turn. Tactical Shift, Withdraw
 and Remarkable Athlete protect their own moves.
 
+Hover over **Dodge** or **Disengage**, or type either order to compare
+the effects. **Dodge** costs an action. Until your next turn, it gives
+attackers you can see Disadvantage and gives you Advantage on Dexterity
+saves. While Blinded you can still get the save benefit. You need
+positive Speed, even when you have already spent all your movement.
+Using Dodge twice on the same turn adds no extra benefit.
+
+**Disengage** costs an action. **Bonus Disengage** uses Cunning Action
+and a free Bonus Action. Both protect your movement from Opportunity
+Attacks this turn. Neither adds movement.
+
 Distances in initiative use the nearest occupied squares, even when
 one creature spans several squares. “Attack the nearest wolf” uses the
 same measure. A tied distance still needs a choice. A wall may block

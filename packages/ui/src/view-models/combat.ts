@@ -438,6 +438,31 @@ export function dashLabel(turn: Turn | undefined, bonus = false) {
   );
 }
 
+/** Only use the acting character's own conditions. Actual edges combine on the host. */
+export function defensePreview(fight: EncounterView, action: 'dodge' | 'disengage', bonus = false) {
+  const turn = fight.turn;
+  if (action === 'disengage') {
+    const name = bonus ? 'Bonus Disengage · Bonus Action' : 'Disengage · Action';
+    return (
+      name +
+      ' · Your movement provokes no Opportunity Attacks this turn' +
+      (turn?.movementLeftFeet === 0 ? ' · 0 ft left. This adds no movement.' : '')
+    );
+  }
+  if (turn?.speedFeet === 0 || turn?.aimed) return 'Dodge gives no benefit at zero Speed.';
+  const conditions = turn?.yours
+    ? fight.combatants.find((c) => c.creatureId === turn.creatureId)?.conditions
+    : undefined;
+  return (
+    'Dodge · Action' +
+    (conditions?.includes('dodge') ? ' · Already dodging. No extra benefit.' : '') +
+    (conditions?.includes('blinded')
+      ? ' · Blinded. No Dodge penalty on incoming attacks.'
+      : ' · Attackers you can see have Disadvantage') +
+    ' · Advantage on Dexterity saves · Until your next turn while Speed is above 0'
+  );
+}
+
 export function standPreview(turn: Turn | null | undefined) {
   const cost = Math.floor((turn?.speedFeet ?? 0) / 2);
   if (!turn?.speedFeet) return { cost, allowed: false, label: 'Cannot stand · Speed 0' };
@@ -1256,7 +1281,7 @@ function actionOrder(
     : /^(?:help (?:attack|against)|distract|(?:use |take )(?:the )?help(?: action)?(?: to distract)?) (?:the )?(?:(nearest|closest) )?([\p{L}\d #·'-]+)$/u.exec(
         line,
       );
-  if (via && tactic?.[2] === 'dash') return;
+  if (via && tactic) return;
   const name = cast?.[1]?.trim().replace(/[- ]/g, '');
   const spells =
     fight.spells?.filter((s) => s.name.toLowerCase().replace(/[- /]/g, '') === name) ?? [];
@@ -1270,15 +1295,15 @@ function actionOrder(
   if (tactic) {
     const action = tactic[2] as 'dash' | 'disengage' | 'dodge';
     const bonus = !!tactic[1];
-    if (action === 'dodge' && turn.speedFeet === 0)
-      return wait('Dodge gives no benefit at zero Speed.');
-    if (action === 'dash') {
-      if (view.attention) return wait('Finish the pending ruling first.');
-      if (turn.paralyzed) return wait('Paralyzed. You can only end your turn.');
-      if (turn.speedFeet === 0 || turn.aimed)
-        return wait('Speed is zero. Dash cannot add movement.');
-    }
-    if (bonus && (!turn.cunningAction || action === 'dodge'))
+    if (view.attention) return wait('Finish the pending ruling first.');
+    if (turn.paralyzed) return wait('Paralyzed. You can only end your turn.');
+    if (bonus && action === 'dodge')
+      return wait('Dodge takes an action. Cunning Action cannot make it a Bonus Action.');
+    if (action === 'dodge' && (turn.speedFeet === 0 || turn.aimed))
+      return wait(defensePreview(fight, action));
+    if (action === 'dash' && (turn.speedFeet === 0 || turn.aimed))
+      return wait('Speed is zero. Dash cannot add movement.');
+    if (bonus && !turn.cunningAction)
       return wait('Cunning Action is required for a bonus Dash or Disengage.');
     if (bonus ? turn.bonusUsed : turn.actionUsed)
       return wait(bonus ? 'Bonus Action spent.' : 'Action spent.');
@@ -1287,7 +1312,7 @@ function actionOrder(
       return { kind: 'combat', label: dashLabel(turn), command: { type: 'CombatDash', payload } };
     return {
       kind: 'combat',
-      label: action === 'dash' ? dashLabel(turn, true) : line,
+      label: action === 'dash' ? dashLabel(turn, true) : defensePreview(fight, action, bonus),
       command: { type: 'CombatAction', payload: { ...payload, action, bonus } },
     };
   }

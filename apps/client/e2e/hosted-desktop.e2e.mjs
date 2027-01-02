@@ -1174,7 +1174,26 @@ async function exercise(browser, base) {
   assert.match(await actionSummary.innerText(), /Spend your action before Action Surge/);
   assert.ok(await submitAction.isDisabled());
   await declaration.fill('');
-  await page.getByRole('button', { name: 'Dodge', exact: true }).click();
+  const dodge = page.getByRole('button', { name: 'Dodge', exact: true });
+  const disengage = page.getByRole('button', { name: 'Disengage', exact: true });
+  await declaration.fill('I Disengage.');
+  assert.equal(
+    (await actionSummary.textContent()).trim(),
+    'Action · ' + (await disengage.getAttribute('title')),
+  );
+  assert.match(await actionSummary.innerText(), /no Opportunity Attacks this turn · 0 ft left/);
+  await declaration.fill('I Dodge.');
+  assert.equal(
+    (await actionSummary.textContent()).trim(),
+    'Action · ' + (await dodge.getAttribute('title')),
+  );
+  assert.match(
+    await actionSummary.innerText(),
+    /Attackers you can see have Disadvantage · Advantage on Dexterity saves/,
+  );
+  assert.ok(await submitAction.isEnabled());
+  await declaration.fill('');
+  await dodge.click();
   const surge = page.getByRole('button', {
     name: 'Action Surge · 1 left · One extra action except Magic',
     exact: true,
@@ -1208,6 +1227,13 @@ async function exercise(browser, base) {
   await declaration.fill('Action Surge');
   assert.match(await actionSummary.innerText(), /Action Surge already used this turn/);
   assert.ok(await submitAction.isDisabled());
+  await declaration.fill('I Dodge.');
+  assert.equal(
+    (await actionSummary.textContent()).trim(),
+    'Action · ' + (await dodge.getAttribute('title')),
+  );
+  assert.match(await actionSummary.innerText(), /Already dodging. No extra benefit/);
+  assert.ok(await submitAction.isEnabled());
   await declaration.fill('');
   // Read earlier entries while rolling. Only inspect scrolling and focus.
   await logList.focus();
@@ -1928,6 +1954,7 @@ async function exercise(browser, base) {
     'First aid death save matches its d20 and total in Dice history,',
     'Steady Aim unavailable for Nora after moving,',
     'Restore suggestions preserves the draft and editing focus, composing Enter leaves Action Surge available,',
+    'Dodge at zero movement, Disengage preview and active Dodge after Action Surge,',
     'Second Wind matches Nora’s missing HP, Action Surge grants an action after Dodge,',
     'Bane Charisma save in Dice history matches d20, modifier and DC 13 summary,',
     'Ready weapon and counter trigger in initiative and Party. Cancelling leaves the action spent,',

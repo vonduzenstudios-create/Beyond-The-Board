@@ -23,6 +23,7 @@ import {
   concentrationText,
   movementStatus,
   dashLabel,
+  defensePreview,
   standPreview,
   masteryHint,
   masteryName,
@@ -1199,8 +1200,8 @@ export function CombatPanel({
                   <button
                     type="button"
                     class="chip"
-                    disabled={turn.speedFeet === 0}
-                    title="Visible attackers have Disadvantage until your next turn"
+                    disabled={turn.speedFeet === 0 || turn.aimed}
+                    title={defensePreview(encounter, 'dodge')}
                     onClick={() => tactic('dodge')}
                   >
                     Dodge
@@ -1209,7 +1210,7 @@ export function CombatPanel({
                     <button
                       type="button"
                       class="chip"
-                      title="Move without provoking Opportunity Attacks this turn"
+                      title={defensePreview(encounter, 'disengage')}
                       onClick={() => tactic('disengage')}
                     >
                       Disengage
@@ -1337,7 +1338,12 @@ export function CombatPanel({
                     <RollPreview check={turn.hideChecks?.stealth} hide="ordinary" />
                   </button>
                   {!turn.disengaged && (
-                    <button type="button" class="chip" onClick={() => tactic('disengage', true)}>
+                    <button
+                      type="button"
+                      class="chip"
+                      title={defensePreview(encounter, 'disengage', true)}
+                      onClick={() => tactic('disengage', true)}
+                    >
                       Bonus Disengage
                     </button>
                   )}

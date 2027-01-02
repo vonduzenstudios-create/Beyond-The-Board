@@ -424,8 +424,10 @@ export function HelpPanel({
           </dd>
           <dt>Defend or assist</dt>
           <dd>
-            Dodge makes you harder to hit. Disengage before leaving melee reach to avoid an
-            Opportunity Attack. Help distracts a foe within 5 ft for an ally’s attack.
+            Dodge gives attackers you can see Disadvantage and gives you Advantage on Dexterity
+            saves. It needs positive Speed, even if you have spent all your movement. Disengage
+            prevents Opportunity Attacks from your movement this turn. Help distracts a foe within 5
+            ft for an ally’s attack.
           </dd>
           <dt>Throw dice</dt>
           <dd>
