@@ -1395,6 +1395,18 @@ async function exercise(browser, base) {
   const baseAC = (await activeHealth.innerText()).match(/AC (\d+)/);
   assert.ok(baseAC, 'Ava should have visible Armor Class on her turn');
   const armor = Number(baseAC[1]);
+  const preserve = page.locator('.combat__preserve').filter({ hasText: 'Preserve Life · 15 HP' });
+  await preserve.locator('summary').click();
+  assert.match(await preserve.innerText(), /Magic action · Channel Divinity × 2/);
+  assert.match(
+    await preserve.innerText(),
+    /No party member below half HP within 30 ft|Each ally can reach half their maximum HP/,
+  );
+  assert.equal(
+    await preserve.getByRole('button', { name: /^Spend 1 use/, disabled: false }).count(),
+    0,
+  );
+  await preserve.locator('summary').click();
   async function applyToFoes(hero, condition) {
     await rulesToggle.click();
     if (!(await conditionTarget.isVisible()))
@@ -1953,6 +1965,7 @@ async function exercise(browser, base) {
     'Inventory arrow scrolling and Journal keyboard focus and return,',
     'Party and combat Spellbook keyboard shortcuts,',
     'Active turn in Party,',
+    'Ava’s Preserve Life pool, use count and eligibility message,',
     'Ava’s concentration timer in Party before and after releasing Shield of Faith,',
     'Invalid Set B die identified before Set A and corrected before submitting,',
     'Manual initiative dice and Savage Attacker critical hit with set B kept,',

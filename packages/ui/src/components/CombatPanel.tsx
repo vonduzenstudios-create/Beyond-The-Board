@@ -329,18 +329,68 @@ function LayOnHands({ combat }: { combat: CombatModel }) {
   );
 }
 
+/** Keep a split for this offer only. A chat update can advance the sequence
+ * without changing any of these terms. Reconnecting can do the reverse. */
+function preserveLifeKey(combat: CombatModel) {
+  const encounter = combat.encounter.value!,
+    turn = encounter.turn!,
+    choice = turn.preserveLife!;
+  return JSON.stringify([
+    combat.tableView.value?.sessionId,
+    encounter.encounterId,
+    turn.turnId,
+    turn.creatureId,
+    choice.uses,
+    choice.pool,
+    choice.unavailable,
+    choice.targets.map(({ targetId, limit }) => {
+      const row = encounter.combatants.find((c) => c.creatureId === targetId);
+      return [
+        targetId,
+        limit,
+        row?.side,
+        row?.status,
+        row?.hitPoints?.current,
+        row?.hitPoints?.maximum,
+      ];
+    }),
+  ]);
+}
 function PreserveLife({ combat }: { combat: CombatModel }) {
-  const [input, setInput] = useState<Record<string, string>>({});
-  const turn = combat.encounter.value!.turn!;
-  const choice = turn.preserveLife!;
-  const entries = choice.targets.map((t) => ({ ...t, amount: Number(input[t.targetId] || 0) }));
+  const [input, setInput] = useState(new Map<string, string>());
+  const encounter = combat.encounter.value!,
+    turn = encounter.turn!,
+    choice = turn.preserveLife!;
+  const rows = combat.rows.value;
+  const entries = choice.targets.map(({ targetId, limit }) => {
+    const slot = rows.findIndex((r) => r.creatureId === targetId);
+    const row = rows[slot],
+      hp = row?.hitPoints;
+    const name = row
+      ? rows.some((other) => other.side === 'party' && other !== row && other.name === row.name)
+        ? row.name + ' · ' + (slot + 1)
+        : row.name
+      : 'Ally';
+    const raw = input.get(targetId) ?? '';
+    // A number input can turn a partial edit into an empty string. Keep the draft as text.
+    const amount = /^\d*$/.test(raw) ? Number(raw) : NaN;
+    const problem =
+      !row || row.side !== 'party' || row.status === 'fled'
+        ? 'Choose a current party member.'
+        : !Number.isSafeInteger(amount) || amount > limit
+          ? 'Enter whole HP from 0 to ' + limit + '.'
+          : '';
+    return { targetId, limit, amount, problem, hp, name, raw };
+  });
   const total = entries.reduce((sum, e) => sum + e.amount, 0);
   const valid =
+    !!choice.uses &&
+    !choice.unavailable &&
     total > 0 &&
     total <= choice.pool &&
-    entries.every((e) => Number.isInteger(e.amount) && e.amount >= 0 && e.amount <= e.limit);
+    entries.every((e) => !e.problem);
   const send = () => {
-    if (!valid) return;
+    if (!valid || combat.encounter.peek() !== encounter) return;
     combat.act({
       type: 'CombatAction',
       payload: {
@@ -362,37 +412,57 @@ function PreserveLife({ combat }: { combat: CombatModel }) {
       ) : (
         <>
           <p class="play__small">
-            Divide healing within 30 ft. Each ally can reach half their maximum HP.
+            Divide healing within 30 ft. Each ally can reach half their maximum HP, rounded down.
+            Unused points expire.
           </p>
-          {entries.map(({ targetId, limit }) => {
-            const name = combat.rows.value.find((r) => r.creatureId === targetId)?.name ?? 'Ally';
+          {entries.map(({ targetId, limit, amount, raw, hp, name, problem }, i) => {
+            const id = 'preserve-life-' + i;
             return (
-              <label key={targetId}>
-                <span>
-                  {name} · up to {limit} HP
-                </span>
-                <input
-                  type="number"
-                  min="0"
-                  max={limit}
-                  step="1"
-                  aria-label={'Restore HP to ' + name}
-                  placeholder="0"
-                  value={input[targetId] ?? ''}
-                  onInput={(e) => setInput({ ...input, [targetId]: e.currentTarget.value })}
-                />
-              </label>
+              <div key={targetId}>
+                <label>
+                  <span id={id + '-limit'}>
+                    {name} · up to {limit} HP
+                    {hp &&
+                      ' · ' +
+                        hp.current +
+                        (!problem && amount ? ' → ' + (hp.current + amount) : '') +
+                        '/' +
+                        hp.maximum +
+                        ' HP'}
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    aria-label={'Restore HP to ' + name}
+                    aria-invalid={problem ? 'true' : undefined}
+                    aria-describedby={id + '-limit' + (problem ? ' ' + id + '-error' : '')}
+                    placeholder="0"
+                    value={raw}
+                    onInput={(e) => {
+                      const raw = e.currentTarget.value;
+                      setInput((current) => new Map(current).set(targetId, raw));
+                    }}
+                  />
+                </label>
+                {problem && (
+                  <p class="combat__allocation-error" id={id + '-error'}>
+                    {problem}
+                  </p>
+                )}
+              </div>
             );
           })}
           <p class="play__small" role="status">
-            {total > choice.pool
-              ? 'Over the healing limit by ' + (total - choice.pool) + ' HP'
-              : !valid && total !== 0
-                ? 'Use whole HP within the listed limits.'
+            {entries.some((e) => e.problem)
+              ? 'Check the marked healing amounts.'
+              : total > choice.pool
+                ? 'Over the healing limit by ' + (total - choice.pool) + ' HP'
                 : choice.pool - total + ' HP left to assign'}
           </p>
           <button type="button" class="chip" disabled={!valid} onClick={send}>
-            Spend 1 use · restore {total} HP
+            {Number.isSafeInteger(total)
+              ? 'Spend 1 use · restore ' + total + ' HP'
+              : 'Check healing amounts'}
           </button>
         </>
       )}
@@ -975,9 +1045,7 @@ export function CombatPanel({
               {turn.layOnHands && (
                 <LayOnHands key={'hands-' + turn.turnId + '-' + view?.seq} combat={combat} />
               )}
-              {turn.preserveLife && (
-                <PreserveLife key={turn.turnId + '-' + view?.seq} combat={combat} />
-              )}
+              {turn.preserveLife && <PreserveLife key={preserveLifeKey(combat)} combat={combat} />}
               {turn.divineSpark && <DivineSpark combat={combat} />}
               {turn.magicSlots && view && (
                 <FontOfMagic

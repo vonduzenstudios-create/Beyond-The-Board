@@ -1608,6 +1608,14 @@ summary:focus-visible {
   font: inherit;
   padding: 0.25rem 0.35rem;
 }
+.combat__allocation-error {
+  color: var(--warn);
+  margin: 0 0 0.4rem;
+  font-size: 0.9rem;
+}
+.combat__preserve input[aria-invalid='true'] {
+  border-color: var(--warn);
+}
 .combat__turn .chip {
   flex: auto;
 }

@@ -366,6 +366,15 @@ into Uncanny Dodge. A Life Domain Cleric chooses between individual healing
 or damage with Divine Spark and dividing healing with Preserve Life. Both
 use Channel Divinity.
 
+Open **Preserve Life** to divide healing within 30 feet. Each recipient
+can reach half their maximum HP, rounded down. The preview shows the
+current and resulting HP separately from temporary HP. Enter a whole
+number for each recipient or leave the field blank to skip them. Check
+the individual limits and total before spending a Magic action and one
+use of Channel Divinity. Unused points from this split expire.
+If the eligible recipients or their healing limits change, enter the
+split again.
+
 **Second Wind** shows the number of uses left. Spend a Bonus Action
 to regain 1d10 plus your Fighter level in HP, up to the amount missing.
 Temporary HP are separate. At full HP you can still use **Tactical
