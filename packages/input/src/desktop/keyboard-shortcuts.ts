@@ -1,6 +1,8 @@
 import type { BoardIntent, ToggleIntent } from '../intents';
 
 export interface KeyboardHandlers {
+  /** Keys reserved for a focused control must keep their native behaviour. */
+  readonly ignore?: (event: KeyboardEvent) => boolean;
   readonly board: (intent: BoardIntent) => void;
   readonly toggle: (intent: ToggleIntent) => void;
   readonly cancel: () => void;
@@ -51,7 +53,8 @@ export class KeyboardShortcuts {
       (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
     )
       return;
-    if (!event.defaultPrevented && this.dispatch(event)) event.preventDefault();
+    if (event.defaultPrevented || this.handlers.ignore?.(event)) return;
+    if (this.dispatch(event)) event.preventDefault();
   };
 
   /** Sends the intent bound to the key, if any. Returns whether the key was handled. */

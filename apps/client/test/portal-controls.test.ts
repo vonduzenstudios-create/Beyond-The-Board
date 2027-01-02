@@ -1,4 +1,4 @@
-import { DesktopPointer } from '@btb/input';
+import { DesktopPointer, KeyboardShortcuts } from '@btb/input';
 import {
   BoardView,
   createSharedMaterials,
@@ -17,6 +17,7 @@ import {
 import { afterEach, expect, it, vi } from 'vitest';
 import { Arrival } from '../src/app/arrival';
 import { PortalControls } from '../src/interaction/portal-controls';
+import { panelNavigationKey } from '../src/interaction/panel-navigation';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -393,6 +394,34 @@ it('fits overhead beside the panel and tilts only the world in either view', () 
   expect(board.getTransform()).toEqual(map);
   portal.detach();
   expect(anchor.rotation.x).toBe(0);
+});
+
+it('lets focused panels scroll even with the fallback board shortcuts installed (#709)', () => {
+  let inside = true;
+  const target = Object.assign(new EventTarget(), {
+    closest: (selector: string) => (inside && selector === '[data-adventure-panel]' ? {} : null),
+  });
+  vi.stubGlobal('window', target);
+  const board = vi.fn();
+  const keys = new KeyboardShortcuts({
+    board,
+    toggle: vi.fn(),
+    cancel: vi.fn(),
+    ignore: panelNavigationKey,
+  });
+  const down = () =>
+    target.dispatchEvent(
+      Object.assign(new Event('keydown', { cancelable: true }), { key: 'ArrowDown' }),
+    );
+  try {
+    expect(down()).toBe(true);
+    expect(board).not.toHaveBeenCalled();
+    inside = false;
+    expect(down()).toBe(false);
+    expect(board).toHaveBeenCalledWith(expect.objectContaining({ kind: 'pan' }));
+  } finally {
+    keys.dispose();
+  }
 });
 
 it('leaves panel scrolling to the keyboard without sliding or tilting the board (#709)', () => {

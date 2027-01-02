@@ -416,6 +416,15 @@ async function exercise(browser, base) {
     .getByRole('heading', { name: 'Equipment', exact: true });
   await page.keyboard.press('b');
   await bagPage.waitFor();
+  const inventoryPanel = page.getByRole('group', { name: 'Inventory panel', exact: true });
+  await inventoryPanel.locator('details.pack-contents summary').first().click();
+  assert.ok(await inventoryPanel.evaluate((el) => el.scrollHeight > el.clientHeight));
+  await inventoryPanel.focus();
+  const inventoryNode = await inventoryPanel.elementHandle();
+  await page.keyboard.press('Home');
+  await page.waitForFunction((el) => el.scrollTop === 0, inventoryNode);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction((el) => el.scrollTop > 0, inventoryNode);
   await page.keyboard.press('k');
   await gearPage.waitFor();
   await bagPage.waitFor({ state: 'hidden' });
@@ -1099,7 +1108,7 @@ async function exercise(browser, base) {
     'Desktop GPU sample ' + [...gpuStates].join('/') + ', scene calls and triangles,',
     'Prayer of Healing recipients and level,',
     'Table height after reentry,',
-    'Journal keyboard focus and return,',
+    'Inventory arrow scrolling and Journal keyboard focus and return,',
     'Party and combat Spellbook keyboard shortcuts,',
     'Active turn in Party,',
     'Manual initiative dice and kept face,',
