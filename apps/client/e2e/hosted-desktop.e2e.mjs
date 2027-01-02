@@ -1564,7 +1564,23 @@ async function exercise(browser, base) {
   );
   assert.ok(preview);
   assert.match(await hide.textContent(), /Stay out of enemy sight/);
-  await hide.click();
+  const hideSummary = await hide.textContent();
+  const actButton = page.locator('.play__send button[type="submit"]');
+  await declaration.fill('Bonus Hide');
+  assert.match(await actionSummary.innerText(), /Bonus Hide requires Cunning Action/);
+  assert.ok(await actButton.isDisabled());
+  await declaration.fill('I escape the grapple with Athletics');
+  assert.match(await actionSummary.innerText(), /No grapple to escape/);
+  assert.ok(await actButton.isDisabled());
+  await declaration.fill('I hide.');
+  assert.equal((await actionSummary.textContent()).trim(), 'Action · ' + hideSummary.trim());
+  assert.ok(await actButton.isEnabled());
+  await actButton.click();
+  await statusLine.filter({ hasText: 'Action spent' }).waitFor();
+  await declaration.fill('I hide.');
+  await actionSummary.filter({ hasText: 'Action spent.' }).waitFor();
+  assert.ok(await actButton.isDisabled());
+  await declaration.fill('');
   const hideModifier = await checkAutomaticD20(
     'Check',
     'tries to Hide',
@@ -1644,7 +1660,7 @@ async function exercise(browser, base) {
     'Search by total, d10 face, kept value and modifier before opening Roll details,',
     'First aid death save matches its d20 and total in Dice history,',
     'Bane Charisma save in Dice history matches d20, modifier and DC 13 summary,',
-    'Hide preview matches recorded Stealth modifier and DC 15,',
+    'Typed Hide matches the button, recorded Stealth modifier and DC 15. Spent or unavailable choices stay disabled,',
     'Public dice playback starts off and explains shared recovery rolls,',
     'Death save DC, die, modifier and natural outcomes before rolling,',
     'Long Rest conflict, typed training warning, expiring temporary HP and recovered die,',
