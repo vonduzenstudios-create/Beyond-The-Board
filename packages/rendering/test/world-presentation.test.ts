@@ -6,6 +6,8 @@ import {
   EqualStencilFunc,
   type ShaderMaterial,
   BoxGeometry,
+  BufferGeometry,
+  Material,
   InstancedMesh,
   Texture,
   Group,
@@ -489,18 +491,19 @@ describe('world model ownership (#767)', () => {
     const late = new Promise<Response>((resolve) => {
       finish = resolve;
     });
-    const add = WorldModelResources.prototype.add;
-    const released: string[] = [];
-    const added = vi.spyOn(WorldModelResources.prototype, 'add').mockImplementation(function (
-      this: WorldModelResources,
-      root: Group,
-    ) {
-      const part = root.getObjectByProperty('isMesh', true) as Mesh;
-      if (Array.isArray(part.material)) throw Error('Expected one material');
-      part.geometry.addEventListener('dispose', () => released.push('geometry'));
-      part.material.addEventListener('dispose', () => released.push('material'));
-      add.call(this, root);
-    });
+    const added = vi.spyOn(WorldModelResources.prototype, 'add');
+    const geometry = vi.spyOn(BufferGeometry.prototype, 'dispose');
+    const material = vi.spyOn(Material.prototype, 'dispose');
+    const checkReleased = (count: number) => {
+      expect(geometry).toHaveBeenCalledTimes(count);
+      expect(material).toHaveBeenCalledTimes(count);
+      for (let i = 0; i < count; i++) {
+        const root = added.mock.calls[i]![0];
+        const part = root.getObjectByProperty('isMesh', true) as Mesh;
+        expect(geometry.mock.contexts[i]).toBe(part.geometry);
+        expect(material.mock.contexts[i]).toBe(part.material);
+      }
+    };
     try {
       const result = loadWorldAssets(
         manifest,
@@ -512,15 +515,17 @@ describe('world model ownership (#767)', () => {
         },
       );
       await vi.waitFor(() => expect(added).toHaveBeenCalledTimes(1));
-      expect(released).toEqual([]);
+      checkReleased(0);
       fail(new Response(null, { status: 404 }));
       await expect(result).rejects.toThrow('World asset unavailable');
-      expect(released).toEqual(['geometry', 'material']);
+      checkReleased(1);
       finish(new Response(model));
       await vi.waitFor(() => expect(added).toHaveBeenCalledTimes(2));
-      expect(released).toEqual(['geometry', 'material', 'geometry', 'material']);
+      checkReleased(2);
     } finally {
       added.mockRestore();
+      geometry.mockRestore();
+      material.mockRestore();
     }
   });
 
