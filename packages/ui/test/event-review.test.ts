@@ -382,6 +382,14 @@ it('offers a guest shared dice, excludes text and private rolls, and replaces re
       success: true,
       openEnded: true,
       ...dice,
+      rawDice: [
+        { sides: 20, value: 3 },
+        { sides: 20, value: 9 },
+      ],
+      modifiers: [
+        { label: 'Wisdom', value: 2 },
+        { label: 'Proficiency', value: 2 },
+      ],
     },
     { kind: 'initiative', creatureId: 'a', dice: { ...dice, initiatedBy: 'system' } },
     {
@@ -391,11 +399,32 @@ it('offers a guest shared dice, excludes text and private rolls, and replaces re
       attackName: 'Bow',
       hit: true,
       edge: 'none',
-      dice: { ...dice, method: 'manual' },
+      dice: {
+        ...dice,
+        method: 'manual',
+        rawDice: [...dice.rawDice, { sides: 4, value: 3 }],
+        kept: [9, 3],
+        bane: true,
+        total: 10,
+      },
     },
     { kind: 'combat-action', creatureId: 'a', label: 'takes cover' },
     { kind: 'damage', targetId: 'b', amount: 2, damageType: 'fire' },
-    { kind: 'damage', targetId: 'b', amount: 13, damageType: 'cold', dice },
+    {
+      kind: 'damage',
+      targetId: 'b',
+      amount: 13,
+      damageType: 'cold',
+      dice: {
+        ...dice,
+        rawDice: [
+          { sides: 6, value: 2 },
+          { sides: 6, value: 6 },
+        ],
+        kept: [2, 6],
+        greatWeaponFighting: true,
+      },
+    },
     { kind: 'combat-action', creatureId: 'a', label: 'regains 3 HP', dice },
     {
       kind: 'attack',
@@ -404,7 +433,7 @@ it('offers a guest shared dice, excludes text and private rolls, and replaces re
       attackName: 'Private weapon',
       hit: true,
       edge: 'none',
-      dice,
+      dice: { ...dice, rawDice: [{ sides: 12, value: 9 }] },
     },
   ];
   const draw = async (fresh = false) => {
@@ -459,7 +488,28 @@ it('offers a guest shared dice, excludes text and private rolls, and replaces re
     expect(results()[3]).toContain('Initiative · Automatic');
     expect(results()[4]).toContain('Check · Virtual');
     expect(results().join(' ')).not.toMatch(/Private weapon|takes cover|fire damage|Success|vs DC/);
+    const details = host.querySelectorAll<HTMLDetailsElement>('.event-review__entries details');
+    expect(details).toHaveLength(5);
+    expect(details[4]!.open).toBe(false);
+    const values = (index: number) =>
+      [...details[index]!.querySelectorAll('dd')].map((e) => e.textContent);
+    expect(values(4)).toEqual(['d20 · 3, d20 · 9', '9', 'Wisdom +2, Proficiency +2', '+4', '13']);
+    expect(values(2)).toEqual(['d20 · 9, d4 · 3', '9, −3 (Bane)', '+4', '10']);
+    expect(values(1)).toEqual(['d6 · 2, d6 · 6', '2→3, 6', '+4', '13']);
     const search = host.querySelector<HTMLInputElement>('[aria-label="Search dice history"]')!;
+    const query = async (value: string) =>
+      act(() => {
+        search.value = value;
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    await query('D12');
+    expect(results()).toEqual([]);
+    await query('pRoFiCieNCy');
+    expect(results()).toHaveLength(1);
+    expect(results()[0]).toContain('Check · Virtual');
+    await query('d4');
+    expect(results()).toHaveLength(1);
+    expect(results()[0]).toContain('Attack · Manual');
     await act(() => {
       search.value = 'manual';
       search.dispatchEvent(new Event('input', { bubbles: true }));
@@ -478,6 +528,7 @@ it('offers a guest shared dice, excludes text and private rolls, and replaces re
     await draw(true);
     expect(host.textContent).toContain('No shared rolls yet.');
     expect(results()).toHaveLength(0);
+    expect(host.querySelector('.roll-details')).toBeNull();
     await click(host, 'Discoveries');
     expect(host.querySelector('.event-review')).toBeNull();
     expect(sent).toEqual([]);
@@ -485,6 +536,61 @@ it('offers a guest shared dice, excludes text and private rolls, and replaces re
   } finally {
     render(null, host);
     host.remove();
+  }
+});
+
+it('lists Tactical Mind once among recorded modifiers without changing the check total (#682)', async () => {
+  const ui = createUiState();
+  const play = createPlayModel({ ui, submit: () => {}, hostNow: () => 0 });
+  const host = document.createElement('div');
+  const item = {
+    kind: 'roll',
+    actorId: 'a',
+    adjudicationId: 1,
+    ability: 'strength',
+    success: true,
+    initiatedBy: 'player',
+    method: 'manual',
+    rawDice: [{ sides: 20, value: 10 }],
+    kept: [10],
+    tacticalMindDie: 4,
+    modifiers: [
+      { label: 'Strength', value: -1 },
+      { label: 'Tactical Mind (d10)', value: 4 },
+    ],
+    modifierTotal: 3,
+    total: 13,
+  };
+  ui.view.value = {
+    seq: 2,
+    you: { playerId: 'p', characterIds: ['a'] },
+    creatures: [],
+    objects: [],
+    queue: [],
+    chronicle: [],
+    transcript: [
+      { seq: 1, item },
+      {
+        seq: 2,
+        private: true,
+        item: { ...item, adjudicationId: 2, modifiers: [{ label: 'Private source', value: 3 }] },
+      },
+    ],
+  } as unknown as PlayerView;
+  try {
+    await act(() => render(h(EventReview, { log: play.log.value, mode: 'dice' }), host));
+    expect([...host.querySelectorAll('dd')].map((e) => e.textContent)).toEqual([
+      'd20 · 10',
+      '10',
+      'Strength −1, Tactical Mind (d10) +4',
+      '+3',
+      '13',
+    ]);
+    expect(host.textContent).not.toMatch(/Private source|vs DC/);
+    await act(() => render(h(EventReview, { log: play.log.value, mode: 'events' }), host));
+    expect(host.querySelector('details')).toBeNull();
+  } finally {
+    render(null, host);
   }
 });
 

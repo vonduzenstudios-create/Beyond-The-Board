@@ -705,6 +705,24 @@ async function exercise(browser, base) {
   await walking.waitFor({ state: 'hidden' });
   assert.equal((await allowance.innerText()).trim(), startFeet - 15 + ' ft left');
   await journal.click();
+  await page.getByRole('button', { name: 'Dice history', exact: true }).click();
+  const sharedDice = page.getByRole('region', { name: 'Recent shared dice' });
+  await types.selectOption('Initiative');
+  const diceSearch = sharedDice.getByRole('searchbox', { name: 'Search dice history' });
+  await diceSearch.fill('d20');
+  const manual = sharedDice
+    .locator('.event-review__entries > li')
+    .filter({ hasText: 'Initiative · Manual' })
+    .first();
+  const detail = manual.locator('details');
+  await detail.getByText('Roll details', { exact: true }).click();
+  await detail.getByText('Rolled', { exact: true }).waitFor();
+  assert.match(await detail.innerText(), /d20 · 20/);
+  assert.equal(await detail.locator('dd').nth(1).innerText(), '20');
+  const recorded = (await manual.locator('p').innerText()).match(/= (\d+)/);
+  assert.ok(recorded, 'Expected an initiative total in the shared summary');
+  assert.equal(await detail.locator('dd').last().innerText(), recorded[1]);
+  await sharedDice.getByRole('button', { name: 'Clear filters', exact: true }).click();
   await page.getByRole('button', { name: 'Quests', exact: true }).click();
   const quests = page.getByRole('region', { name: 'Quest journal' });
   const questRows = quests.getByRole('list', { name: 'Party objectives' }).getByRole('listitem');
@@ -950,6 +968,7 @@ async function exercise(browser, base) {
     'Desktop controls verified',
     pages ? 'Pages' : 'candidate',
     expected,
+    'Manual initiative dice and kept face,',
     'Seated table height choices and default restoration,',
     'Combat step costs on ordinary and difficult ground,',
     'Scene objects and actual 3D pixels,',

@@ -37,7 +37,7 @@ const panels = {
     title: 'Dice history',
     note: 'Shared results, newest first. An area roll may appear once per target.',
     search: 'Search dice history',
-    hint: 'Name, result or roll method',
+    hint: 'Name, result, method, die or modifier',
     filter: 'Roll type',
     all: 'All rolls',
     options: kinds.map((name) => [name, name] as const),
@@ -61,6 +61,42 @@ const panels = {
 };
 
 type Recorded = LogEntry & { kind: keyof typeof sections };
+
+type Roll = NonNullable<LogEntry['dice']>;
+
+/** Preserve face order and the recorded result. Flat bonuses already
+ * include any Tactical Mind die, while Bane is a separate kept face. */
+function RollDetails({ dice }: { dice: Roll }) {
+  const signed = (n: number) => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
+  const kept = dice.kept.map((value, index) =>
+    dice.bane && index === dice.kept.length - 1
+      ? '−' + value + ' (Bane)'
+      : dice.greatWeaponFighting && value < 3
+        ? value + '→3'
+        : String(value),
+  );
+  return (
+    <details class="roll-details">
+      <summary>Roll details</summary>
+      <dl>
+        <dt>Rolled</dt>
+        <dd>{dice.rawDice.map((die) => 'd' + die.sides + ' · ' + die.value).join(', ')}</dd>
+        <dt>Kept</dt>
+        <dd>{kept.join(', ')}</dd>
+        {dice.modifiers.length > 0 && (
+          <>
+            <dt>Modifiers</dt>
+            <dd>{dice.modifiers.map((mod) => mod.label + ' ' + signed(mod.value)).join(', ')}</dd>
+          </>
+        )}
+        <dt>Modifier total</dt>
+        <dd>{signed(dice.modifierTotal)}</dd>
+        <dt>Roll total</dt>
+        <dd>{dice.total}</dd>
+      </dl>
+    </details>
+  );
+}
 
 /** Only the current recipient's existing public, committed record. Never retain an older view. */
 export function EventReview({
@@ -93,7 +129,11 @@ export function EventReview({
         !needle ||
         [e.title, e.text, mode === 'events' ? undefined : heading(e)].some((t) =>
           t?.toLowerCase().includes(needle),
-        )
+        ) ||
+        (mode === 'dice' &&
+          e.dice &&
+          (e.dice.rawDice.some((die) => 'd' + die.sides === needle) ||
+            e.dice.modifiers.some((mod) => mod.label.toLowerCase().includes(needle))))
       );
     })
     .reverse();
@@ -156,6 +196,7 @@ export function EventReview({
               {e.title && ' · ' + e.title}
             </strong>
             <p>{e.text}</p>
+            {mode === 'dice' && e.dice && <RollDetails dice={e.dice} />}
           </li>
         ))}
       </ol>

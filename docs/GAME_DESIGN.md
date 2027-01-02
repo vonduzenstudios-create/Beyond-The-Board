@@ -503,6 +503,13 @@ have several damage entries when it affects multiple targets. Private rolls
 stay out of the list. Reconnecting replaces the list with results retained
 in your current view.
 
+Open **Roll details** to see each die in order, the kept faces, modifier
+total and final result. Search for a die such as **d20** or a check
+modifier by name. On checks, the listed modifiers already count toward
+the total, including a Tactical Mind d10. Combat entries show the
+recorded modifier total. Bane subtracts its kept d4. A **2→3** marks
+a physical 2 counted as 3 for Great Weapon Fighting.
+
 Open **Journal → Combat log** to review recent shared encounters, including
 initiative, actions, attacks, damage and retreats. Filter by entry type
 or search for a fight, a name or a result. The list uses the history in
