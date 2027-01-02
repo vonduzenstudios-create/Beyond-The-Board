@@ -13444,7 +13444,8 @@ describe('SRD rogue combat and actions', () => {
     expect(t.state.encounter!.roll).toBeTruthy();
     expect(preview()).toBeUndefined();
     rollPending(t, d20(1));
-    expect(t.state.encounter?.turn).toMatchObject({ actionUsed: true, bonusUsed: false });
+    expect(t.state.encounter?.turn?.actionUsed).toBe(true);
+    expect(t.state.encounter?.turn?.bonusUsed ?? false).toBe(false);
     expect(preview()).toEqual({ stealth: request });
     const hide = () =>
       t.player('host', {
@@ -14349,9 +14350,12 @@ describe('turn-bound rulings and grapples (#148)', () => {
       expect(t.record(a).combatChoice).toBe(action);
       t.rejected(use(turn.turnId), 'not-now');
       t.ok(t.player('host', { type: 'CancelIntent', payload: { adjudicationId: a } }));
-      expect(t.session.projectFor('host').encounter?.turn?.hideChecks?.stealth).toBeDefined();
+      expect(t.state.attention).not.toBeNull();
+      expect(t.session.projectFor('host').encounter?.turn?.hideChecks).toBeUndefined();
       expect(t.state.encounter?.turn?.actionUsed).toBe(false);
       t.narrateAndComplete(a);
+      expect(t.state.attention).toBeNull();
+      expect(t.session.projectFor('host').encounter?.turn?.hideChecks?.stealth).toBeDefined();
       t.ok(use(turn.turnId));
       const ref = t.start(t.state.attention!.adjudicationId, 'adjudication');
       t.rejected(
