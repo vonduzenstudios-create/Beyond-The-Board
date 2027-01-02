@@ -1,4 +1,5 @@
 import type { CreatureView, PlayerView } from '@btb/protocol';
+import { dashOptions } from '@btb/ui';
 import { footprintCells, GRID_STEP_COST_FEET } from '@btb/rules';
 import {
   anchorCellAt,
@@ -48,7 +49,8 @@ export function routePrice(
     steps + (steps === 1 ? ' square' : ' squares'),
     path.costFeet + ' ft to move' + movementExtras(turn, steps, path.costFeet),
     budget + ' ft available',
-    movementBalance(budget, path.costFeet, protectedMove),
+    movementBalance(budget, path.costFeet, protectedMove) +
+      (protectedMove ? '' : dashOptions(turn, path.costFeet)),
   ].join(' · ');
 }
 

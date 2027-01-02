@@ -1142,6 +1142,15 @@ async function exercise(browser, base) {
   await dropProne.waitFor();
   await proneAttacks.waitFor({ state: 'detached' });
   assert.equal((await allowance.innerText()).trim(), startFeet - 30 + ' ft left');
+  assert.equal(startFeet, 30);
+  await page.keyboard.press('f');
+  await walking
+    .filter({ hasText: 'An ordinary step needs 5 ft · 0 ft left · Dash · +30 ft' })
+    .waitFor();
+  assert.doesNotMatch(await walking.innerText(), /G · (Step|Move)|Bonus Dash/);
+  await page.keyboard.press('f');
+  await walking.waitFor({ state: 'hidden' });
+  assert.equal((await allowance.innerText()).trim(), '0 ft left');
   // Match the actual Fighter's health without counting temporary HP.
   await declaration.fill('I use Steady Aim.');
   assert.match(await actionSummary.innerText(), /Steady Aim unavailable/);
@@ -1892,6 +1901,7 @@ async function exercise(browser, base) {
     'Dice preference persists across openings and changes only the next request,',
     'Dash and End turn fit the 780 px desktop,',
     'Dash and Stand button and typed balances, actual movement after standing,',
+    'First-person Dash option after spending the last movement to stand,',
     'Combat step costs on ordinary and difficult ground,',
     'Scene objects and actual 3D pixels, 50% resolution and display bounds through walking, travel and three new openings,',
     'Loaded world models match Chrome resources ' + modelReading + ',',

@@ -396,16 +396,38 @@ export function movementStatus(turn: Turn): string {
   return mode + ' · ' + GRID_STEP_COST_FEET * factor + ' ft per ordinary square';
 }
 
+function availableDash(turn: Turn, bonus: boolean) {
+  return (
+    turn.yours &&
+    !turn.paralyzed &&
+    !turn.aimed &&
+    !!turn.speedFeet &&
+    (bonus ? !!turn.cunningAction && !turn.bonusUsed : !turn.actionUsed)
+  );
+}
+
+/** Quote one use against a normal movement shortfall. No command or path prediction. */
+export function dashOptions(turn: Turn, costFeet: number): string {
+  const short = costFeet - turn.movementLeftFeet;
+  if (short <= 0 || !turn.speedFeet) return '';
+  const regular = availableDash(turn, false),
+    bonus = availableDash(turn, true);
+  if (!regular && !bonus) return '';
+  const name = regular ? (bonus ? 'Dash or Bonus Dash' : 'Dash') : 'Bonus Dash';
+  const missing = short - turn.speedFeet;
+  return (
+    ' · ' +
+    name +
+    ' · +' +
+    turn.speedFeet +
+    ' ft' +
+    (missing > 0 ? ' · Still ' + missing + ' ft short' : '')
+  );
+}
+
 export function dashLabel(turn: Turn | undefined, bonus = false) {
   const name = bonus ? 'Bonus Dash' : 'Dash';
-  if (
-    !turn?.yours ||
-    turn.paralyzed ||
-    turn.aimed ||
-    !turn.speedFeet ||
-    (bonus ? !turn.cunningAction || turn.bonusUsed : turn.actionUsed)
-  )
-    return name;
+  if (!turn?.speedFeet || !availableDash(turn, bonus)) return name;
   return (
     name +
     ' · +' +
