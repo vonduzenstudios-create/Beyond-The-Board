@@ -106,6 +106,9 @@ the six additional class builds used in tests remain separate.
 - **Typed casting** (#711, #712). Check area targets by initiative slot
   and spell level. Single-target spells show your selected skill, word,
   condition or damage type before casting.
+- **Dice history** (#714). Damage details distinguish Savage Attacker
+  sets, the recorded choice and extra dice. The same face comparison
+  labels the thrown dice.
 
 Run automated checks on GitHub. After each reviewed merge, confirm Pages
 deployed that commit and check the official client. These checks establish

@@ -556,6 +556,11 @@ the total, including a Tactical Mind d10. Combat entries show the
 recorded modifier total. Bane subtracts its kept d4. A **2→3** marks
 a physical 2 counted as 3 for Great Weapon Fighting.
 
+For **Savage Attacker**, compare **Set A** and **Set B**. The word
+**kept** marks the entire weapon roll that counted, including the
+doubled dice on a critical hit. **Extra dice** count once, separately
+from the two sets. Check the **Kept** line for any adjusted faces.
+
 Open **Journal → Combat log** to review recent shared encounters, including
 initiative, actions, attacks, damage and retreats. Filter by entry type
 or search for a fight, a name or a result. The list uses the history in

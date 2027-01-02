@@ -17,6 +17,7 @@ import {
   type DieRequest,
 } from '@btb/dice';
 import type { CombatDice } from '@btb/protocol';
+import { recordedWeaponSets } from '@btb/rules';
 import type { TabletopScene } from '@btb/rendering';
 import {
   CanvasTexture,
@@ -44,24 +45,6 @@ const tray = {
   width: EDGE * 2,
   depth: EDGE * 2,
 };
-
-/** Savage Attacker, SRD p. 87. The log keeps one complete weapon set first,
- * then any separate damage dice. Match the entire sequence so repeated faces
- * cannot mark both sets. For identical sets the session keeps the first. */
-function weaponSets(result: CombatDice) {
-  const n = result.savageSetSize;
-  if (
-    !n ||
-    result.rawDice.length < 2 * n ||
-    result.kept.length < n ||
-    result.rawDice.slice(0, 2 * n).some((d) => d.sides === 100)
-  )
-    return undefined;
-  const matches = (start: number) =>
-    result.rawDice.slice(start, start + n).every((d, i) => d.value === result.kept[i]);
-  const winner = matches(0) ? 'A' : matches(n) ? 'B' : undefined;
-  return winner ? { n, winner } : undefined;
-}
 
 /** An Advantage or Disadvantage pair can be followed by bonus dice.
  * Require the whole committed sequence, including each trailing face,
@@ -142,7 +125,7 @@ export function* planThrowSteps(
     }
     const plan = yield* planGroupRoll(table, requests, throws);
     const choice = d20Choice(result);
-    const sets = weaponSets(result);
+    const sets = recordedWeaponSets(result);
     return plan.dice.map((die, i) => {
       const set = sets && i < 2 * sets.n ? (i < sets.n ? 'A' : 'B') : undefined;
       const kept = sets ? set === sets.winner : !!choice && i < 2 && die.target === choice.face;
