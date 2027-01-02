@@ -2953,6 +2953,109 @@ it('limits Lay On Hands to the available pool and clears the first recipient’s
   ]);
 });
 
+it('keeps incomplete Preserve Life fields visible without letting another allocation spend the use (#817)', async () => {
+  const ui = createUiState();
+  const sent = await mountFight((fight) => {
+    fight.turn!.preserveLife = {
+      pool: 15,
+      uses: 2,
+      targets: [
+        { targetId: 'c1', limit: 6 },
+        { targetId: 'c2', limit: 4 },
+      ],
+    };
+    for (const c of fight.combatants) c.side = 'party';
+    fight.combatants[1]!.hitPoints = { current: 0, maximum: 13, temporary: 5 };
+    fight.combatants[2]!.hitPoints = { current: 3, maximum: 14 };
+  }, ui);
+  const field = (slot: number) =>
+    root.querySelector<HTMLInputElement>('input[aria-label="Restore HP to Wolf · ' + slot + '"]')!;
+  const edit = async (slot: number, value: string) =>
+    act(() => {
+      const input = field(slot);
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  const area = () => field(2).closest('details')!;
+  const spend = () => area().querySelector('button')!;
+  await edit(2, '6');
+  expect(area().textContent).toContain('Wolf · 2 · up to 6 HP · 0 → 6/13 HP');
+  expect(area().textContent).toContain('9 HP left to assign');
+  expect(spend().disabled).toBe(false);
+  for (const raw of ['1e', '1e0', '3.5', '-1', '5']) {
+    await edit(3, raw);
+    const input = field(3);
+    expect(input.value).toBe(raw);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    const warning = input.getAttribute('aria-describedby')!.split(' ').at(-1)!;
+    expect(document.getElementById(warning)?.textContent).toContain('Enter whole HP from 0 to 4.');
+    expect(spend().disabled).toBe(true);
+    await act(() => spend().click());
+    expect(sent).toEqual([]);
+  }
+  await edit(3, '2');
+  expect(field(3).hasAttribute('aria-invalid')).toBe(false);
+  expect(area().textContent).toContain('3 → 5/14 HP');
+  const current = ui.view.value!;
+  await act(() => {
+    ui.view.value = { ...current, seq: current.seq + 1, encounter: { ...current.encounter! } };
+  });
+  expect(field(2).value).toBe('6');
+  expect(field(3).value).toBe('2');
+  expect(spend().disabled).toBe(false);
+  const stale = spend();
+  const v = ui.view.value!,
+    fight = v.encounter!,
+    turn = fight.turn!;
+  await act(() => {
+    ui.view.value = {
+      ...v,
+      encounter: {
+        ...fight,
+        turn: {
+          ...turn,
+          preserveLife: { ...turn.preserveLife!, targets: [{ targetId: 'c1', limit: 6 }] },
+        },
+      },
+    };
+  });
+  await act(() => stale.click());
+  expect(sent).toEqual([]);
+  expect(field(3)).toBeNull();
+  expect(field(2).value).toBe('');
+  await edit(2, '5');
+  await act(() => {
+    const now = ui.view.value!,
+      fight = now.encounter!,
+      turn = fight.turn!;
+    ui.view.value = {
+      ...now,
+      encounter: {
+        ...fight,
+        turn: {
+          ...turn,
+          preserveLife: { ...turn.preserveLife!, targets: [{ targetId: 'c1', limit: 4 }] },
+        },
+      },
+    };
+  });
+  expect(field(2).value).toBe('');
+  expect(spend().disabled).toBe(true);
+  await edit(2, '3');
+  await act(() => spend().click());
+  expect(sent).toEqual([
+    {
+      type: 'CombatAction',
+      payload: {
+        turnId: 45,
+        characterId: 'c0',
+        action: 'preserve-life',
+        allocations: [{ targetId: 'c1', amount: 3 }],
+      },
+    },
+  ]);
+});
+
 it('keeps Preserve Life allocations local until a valid split is committed', async () => {
   const sent = await mountFight((f) => {
     f.turn!.preserveLife = {
