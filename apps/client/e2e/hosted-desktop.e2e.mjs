@@ -742,6 +742,21 @@ async function exercise(browser, base) {
   const recoveryLine = await spentDie.locator('p').innerText();
   assert.match(recoveryLine, /spends 1d10 · 7 \(own die\) · Constitution \+2 · restores 2 HP/);
   assert.doesNotMatch(recoveryLine, /healing roll/);
+  const recoverySearch = page.getByRole('searchbox', { name: 'Search dice history' });
+  for (const term of [
+    'roll total 8',
+    '9',
+    'roll total 9',
+    'd10 7',
+    'kept 7',
+    'Constitution +2',
+    'modifier total +2',
+  ]) {
+    await recoverySearch.fill(term);
+    if (term === 'roll total 8') await spentDie.waitFor({ state: 'hidden' });
+    else await spentDie.waitFor();
+  }
+  assert.equal(await spentDie.locator('details[open]').count(), 0);
   await spentDie.getByText('Roll details', { exact: true }).click();
   assert.deepEqual(await spentDie.locator('dd').allInnerTexts(), [
     'd10 · 7',
@@ -1626,6 +1641,7 @@ async function exercise(browser, base) {
     'Opening subtitles with a separate Dismiss control and keyboard scrolling,',
     'Short Rest invalid entries, capped manual healing and remaining Hit Dice,',
     'Dice history shows a manual Hit Die of 7, Constitution +2, roll total 9 and 2 HP restored,',
+    'Search by total, d10 face, kept value and modifier before opening Roll details,',
     'First aid death save matches its d20 and total in Dice history,',
     'Bane Charisma save in Dice history matches d20, modifier and DC 13 summary,',
     'Hide preview matches recorded Stealth modifier and DC 15,',
