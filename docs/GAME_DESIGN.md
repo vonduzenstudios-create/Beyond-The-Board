@@ -181,6 +181,12 @@ Difficult ground adds another 5 feet. When available, **Dash** and
 **Bonus Dash** show how many feet they add at your current Speed.
 They leave the cost per square unchanged.
 
+Check how much movement you would have after **Dash**, **Bonus Dash**
+or **Stand up** on the button or in the typed action summary. If you
+cannot afford to stand, the summary shows how many feet you are short.
+“I use my Dash action” uses your action. “I use my Bonus Action to Dash”
+requires Cunning Action and a free Bonus Action.
+
 A typical combat step costs 5 feet, or 10 feet to enter difficult terrain.
 Crawling or dragging can change the price. Normal exploration has no
 movement budget. Travel lists the number of known difficult squares in

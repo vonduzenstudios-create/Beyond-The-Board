@@ -1755,6 +1755,72 @@ describe('the play view-model', () => {
     }
   });
 
+  it('quotes the action balance on direct Dash and Stand orders and leaves other plans alone (#802)', () => {
+    const turn = {
+      creatureId: 'hero',
+      turnId: 9,
+      yours: true,
+      speedFeet: 25,
+      movementLeftFeet: 14,
+      prone: true,
+      cunningAction: true,
+    };
+    const state = (patch: Record<string, unknown> = {}, pending = false) =>
+      view({
+        gameMasterId: 'aldric',
+        encounter: {
+          attacks: [],
+          combatants: [],
+          turn: { ...turn, ...patch },
+          roll: pending ? { kind: 'initiative' } : null,
+        } as unknown as PlayerView['encounter'],
+      });
+    const current = state();
+    for (const line of ['Dash', 'I use my Dash action.', 'Take the Dash action', 'I take Dash.']) {
+      expect(suggestRoute(line, current)).toMatchObject({
+        kind: 'combat',
+        label: 'Dash · +25 ft · 39 ft available',
+        command: { type: 'CombatDash', payload: { characterId: 'hero', turnId: 9 } },
+      });
+    }
+    expect(
+      suggestRoute('I use my Bonus Action to Dash.', state({ actionUsed: true })),
+    ).toMatchObject({
+      label: 'Bonus Dash · +25 ft · 39 ft available',
+      command: { type: 'CombatAction', payload: { bonus: true, action: 'dash' } },
+    });
+    expect(suggestRoute('Stand up', current)).toMatchObject({
+      label: 'Stand up · 12 ft · 2 ft left',
+      command: { type: 'CombatAction', payload: { action: 'stand' } },
+    });
+    for (const [line, v] of [
+      ['I use my Dash action', state({ actionUsed: true })],
+      ['Bonus Dash', state({ bonusUsed: true })],
+      ['Bonus Dash', state({ cunningAction: false })],
+      ['Dash', state({ speedFeet: 0 })],
+      ['I take Dash', state({ yours: false })],
+      ['I take Dash', state({ paralyzed: true })],
+      ['Dash', state({ aimed: true })],
+      ['Stand up', state({ paralyzed: true })],
+      ['Dash', state({}, true)],
+      ['Stand up', state({}, true)],
+    ] as const) {
+      const order = suggestRoute(line, v);
+      expect(order.kind).toBe('combat');
+      expect(order).not.toHaveProperty('command');
+    }
+    for (const text of [
+      'Can I use my Dash action?',
+      'I do not Dash.',
+      'I say “Dash”.',
+      'I use Dash through my familiar.',
+      'I use my Dash action if they attack.',
+      'I Dash and stand up.',
+    ]) {
+      expect(suggestRoute(text, current).kind).not.toBe('combat');
+    }
+  });
+
   it('sends explicit combat orders to the current turn, using visible slots and the requested weapon', () => {
     const current = view({
       encounter: {
