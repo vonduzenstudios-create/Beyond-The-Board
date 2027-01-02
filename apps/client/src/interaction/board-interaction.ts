@@ -20,8 +20,7 @@ import { stairDestination, COMBAT_STAIRS, isCombatExit } from '../walk/stair-ste
  * feature names it, and clicking it chooses it as a target of the next action (the same as its
  * target chip; a second click lets it go). Which door the player means, walking up to it and
  * opening it stay with the session. Path previews run the same pathfinding
- * and occupancy rules as the session on the same map view, so a green preview is a move the
- * session will accept. The session still decides.
+ * and occupancy rules on the projected board. The session checks the actual route.
  */
 export class BoardInteraction implements PointerIntentHandlers {
   private readonly raycaster = new Raycaster();
@@ -90,6 +89,7 @@ export class BoardInteraction implements PointerIntentHandlers {
 
   cancelDrag(): void {
     this.drag = undefined;
+    this.ui.tooltip.value = null;
     this.board.setHover(null, true);
     this.board.setPathPreview(null, true);
   }
@@ -120,16 +120,8 @@ export class BoardInteraction implements PointerIntentHandlers {
     const pick = this.pick(ray);
     if (pick?.kind !== 'cell' || !pick.cell) return;
     const destination = stairDestination(view, this.mapFor(view), actor, pick.cell);
-    if (isCombatExit(view, this.mapFor(view), destination)) {
-      this.ui.notify(COMBAT_STAIRS);
-      return;
-    }
-    if (!this.previewPath(view, actor, destination)?.withinBudget) {
-      this.ui.notify('Choose an unoccupied space within reach.');
-      return;
-    }
     // The actual figure never leaves its acknowledged position during a preview.
-    this.submitMove(view, actor, destination);
+    this.submitMove(view, actor, destination, true);
   }
 
   hover(ray: Ray, source: PointerSource): void {
@@ -241,27 +233,33 @@ export class BoardInteraction implements PointerIntentHandlers {
     // On the character's own turn in a fight, the move names that turn (ADR 0035); off its turn
     // (or while Initiative is rolled) a combatant does not move at all.
     if (view.attention) {
-      this.ui.notify('Movement is paused until the Game Master finishes.');
-      this.board.setPathPreview(null, true);
-      return;
+      return this.refuseMove('Movement is paused until the Game Master finishes.');
     }
     const turn = view.encounter?.turn;
     const fighting = view.encounter?.combatants.some(
       (c) => c.creatureId === selected.entityId && c.status !== 'fled',
     );
     if (fighting && turn?.creatureId !== selected.entityId) {
-      this.ui.notify('In a fight you move on your turn.');
-      this.board.setPathPreview(null, true);
-      return;
+      return this.refuseMove('In a fight you move on your turn.');
     }
     this.submitMove(view, selected, stairDestination(view, this.mapFor(view), selected, cell));
   }
 
-  private submitMove(view: PlayerView, selected: CreatureView, destination: GridCell): void {
+  private refuseMove(message: string): void {
+    this.ui.tooltip.value = null;
+    this.board.setPathPreview(null, false);
+    this.board.setHover(null, false);
+    this.ui.notify(message);
+  }
+
+  private submitMove(
+    view: PlayerView,
+    selected: CreatureView,
+    destination: GridCell,
+    fromDrag = false,
+  ): void {
     if (isCombatExit(view, this.mapFor(view), destination)) {
-      this.board.setPathPreview(null, false);
-      this.ui.notify(COMBAT_STAIRS);
-      return;
+      return this.refuseMove(COMBAT_STAIRS);
     }
     const turn = view.encounter?.turn;
     this.ui.inspectedCreatureId.value = null;
@@ -296,6 +294,17 @@ export class BoardInteraction implements PointerIntentHandlers {
         },
       });
       return;
+    }
+    // Re-price the actual click or drop, never a previously hovered route.
+    // Exploration clicks, including noncombatants, still go straight to the host.
+    const acting = turn?.creatureId === selected.entityId;
+    if (acting || fromDrag) {
+      if (acting && view.encounter?.roll) return this.refuseMove('Finish the pending roll first.');
+      if (acting && !turn?.yours) return this.refuseMove('In a fight you move on your turn.');
+      const path = this.previewPath(view, selected, destination);
+      if (!path) return this.refuseMove('Choose an unoccupied space within reach.');
+      if (!path.withinBudget && turn)
+        return this.refuseMove(routePrice(path, turn, turn.movementLeftFeet, false));
     }
     this.client.submit({
       type: 'MoveCharacter',

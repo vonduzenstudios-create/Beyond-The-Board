@@ -168,6 +168,10 @@ feet for difficult ground, crawling or dragging. Check how much movement
 would remain or how far short the route falls. Unused distance from a
 special move expires when you take it.
 
+Clicking a combat destination and dropping your miniature both
+check the route again. If your remaining movement changed, check the
+new price before choosing a shorter route or spending an action.
+
 When an ordinary combat route costs too much, the tabletop preview
 and first-person compass show which Dash options are available.
 The gain shown is for one use. Check for a remaining shortfall
