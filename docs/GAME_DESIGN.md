@@ -53,6 +53,11 @@ list and opening subtitles. Choose 125% or 150% for larger text or
 100% to restore the default. This browser remembers your choice.
 The board and controls keep their usual size.
 
+Tab to the opening subtitles to scroll long text. **Dismiss** stays
+beside the text. If playback fails, the opening transcript appears
+once. Dismissing it keeps it closed for the rest of that playback.
+Use **Replay** in Voice to start the recording again.
+
 Tab to **What has happened** to read earlier entries in the play log.
 Use Home to reach the oldest retained entry. The arrow keys scroll
 the log while it has focus. New results leave your place alone.

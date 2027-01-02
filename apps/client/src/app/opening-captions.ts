@@ -10,6 +10,10 @@ export function openingCaptions(
   let transcript = false;
   return (text: string | null, failed = false): void => {
     if (failed) {
+      // Several clips can fail in one group. The first failure owns
+      // the transcript and its timer until the group ends, even if
+      // the reader dismisses it or another speaker takes its place.
+      if (transcript) return;
       if (!owned || target.peek() === owned) {
         const fallback = { ...script };
         target.value = fallback;

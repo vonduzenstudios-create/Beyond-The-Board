@@ -50,6 +50,7 @@ body {
 
 .adventure-page:focus-visible,
 .play__log:focus-visible,
+.subtitles__text:focus-visible,
 button:focus-visible,
 select:focus-visible,
 input:focus-visible,
@@ -1446,7 +1447,8 @@ summary:focus-visible {
   transform: translateX(-50%);
   width: min(720px, calc(100vw - 48px));
   max-height: 40vh;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
   padding: 14px 44px 14px 20px;
   border-radius: 10px;
   background: rgba(16, 11, 7, 0.82);
@@ -1456,6 +1458,11 @@ summary:focus-visible {
   overflow-wrap: anywhere;
   line-height: 1.45;
   z-index: 30;
+}
+.subtitles__text {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .subtitles__speaker {
   color: #e2b85c;
