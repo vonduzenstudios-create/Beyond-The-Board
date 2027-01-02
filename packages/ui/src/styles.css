@@ -49,6 +49,7 @@ body {
 }
 
 .adventure-page:focus-visible,
+.play__log:focus-visible,
 button:focus-visible,
 select:focus-visible,
 input:focus-visible,
@@ -743,6 +744,10 @@ summary:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
+}
+.play__latest {
+  flex: none;
+  align-self: flex-end;
 }
 .play__entry {
   white-space: pre-wrap;

@@ -5,5 +5,7 @@ export function panelNavigationKey(event: KeyboardEvent): boolean {
   if (!key.startsWith('Arrow') && key !== 'PageUp' && key !== 'PageDown' && key !== 'Home')
     return false;
   const target = event.target as HTMLElement | null;
-  return !!target?.closest?.('[data-adventure-panel]');
+  return (
+    !!target?.closest?.('[data-adventure-panel]') || !!target?.closest?.('[data-scroll-panel]')
+  );
 }

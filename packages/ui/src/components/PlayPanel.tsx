@@ -319,6 +319,12 @@ function Log({
 }) {
   const log = useRef<HTMLOListElement>(null);
   const atEnd = useRef(true);
+  const [readingBack, setReadingBack] = useState(false);
+  function follow(latest: boolean) {
+    if (atEnd.current === latest) return;
+    atEnd.current = latest;
+    setReadingBack(!latest);
+  }
   const entries = play.log.value;
   const last = entries[entries.length - 1];
   useLayoutEffect(() => {
@@ -331,10 +337,11 @@ function Log({
       // A changing layout can clamp scrollTop and fire scroll before ResizeObserver.
       // Keep the reader's previous choice until the new height has settled.
       if (list.clientHeight !== height) return;
-      atEnd.current = list.scrollHeight - list.clientHeight - list.scrollTop < 2;
+      follow(list.scrollHeight - list.clientHeight - list.scrollTop < 2);
     };
     const resize = new ResizeObserver(() => {
       height = list.clientHeight;
+      if (list.scrollHeight <= height + 1) follow(true);
       if (atEnd.current) list.scrollTop = list.scrollHeight;
     });
     resize.observe(list);
@@ -346,23 +353,52 @@ function Log({
   }, []);
   useLayoutEffect(() => {
     // Follow new entries inside the log without scrolling the player's controls away.
-    if (atEnd.current && log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [entries.length, last?.text.length, readingPercent]);
+    const list = log.current;
+    if (!list) return;
+    if (list.scrollHeight <= list.clientHeight + 1) follow(true);
+    if (atEnd.current) list.scrollTop = list.scrollHeight;
+  }, [entries.length, last?.key, last?.text, readingPercent]);
   return (
-    <ol ref={log} class="play__log" aria-label="What has happened" aria-live="polite">
-      {entries.length === 0 && (
-        <li class="play__empty">
-          Describe what {actor} does in your own words. The {TERMS.gameMaster} decides what happens.
-        </li>
+    <>
+      <ol
+        ref={log}
+        class="play__log"
+        aria-label="What has happened"
+        aria-live="polite"
+        tabIndex={0}
+        data-scroll-panel=""
+      >
+        {entries.length === 0 && (
+          <li class="play__empty">
+            Describe what {actor} does in your own words. The {TERMS.gameMaster} decides what
+            happens.
+          </li>
+        )}
+        {entries.map((entry) => (
+          <li key={entry.key} class={`play__entry play__entry--${entry.kind}`}>
+            {entry.private && <span class="badge">Only you</span>}
+            {entry.title && <strong class="play__entry-title">{entry.title}. </strong>}
+            {entry.text}
+          </li>
+        ))}
+      </ol>
+      {readingBack && (
+        <button
+          type="button"
+          class="chip play__latest"
+          data-scroll-panel=""
+          onClick={() => {
+            const list = log.current;
+            if (!list) return;
+            follow(true);
+            list.scrollTop = list.scrollHeight;
+            list.focus({ preventScroll: true });
+          }}
+        >
+          Jump to latest
+        </button>
       )}
-      {entries.map((entry) => (
-        <li key={entry.key} class={`play__entry play__entry--${entry.kind}`}>
-          {entry.private && <span class="badge">Only you</span>}
-          {entry.title && <strong class="play__entry-title">{entry.title}. </strong>}
-          {entry.text}
-        </li>
-      ))}
-    </ol>
+    </>
   );
 }
 

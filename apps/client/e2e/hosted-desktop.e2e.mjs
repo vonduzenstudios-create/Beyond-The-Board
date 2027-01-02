@@ -258,6 +258,7 @@ async function exercise(browser, base) {
     .getByText('Click Throw on glass or drag the cup', { exact: false })
     .waitFor({ state: 'visible' });
   const controls = page.getByRole('complementary', { name: 'Controls', exact: true });
+  assert.equal(await controls.getAttribute('data-scroll-panel'), '');
   const jumps = controls.getByRole('navigation', { name: 'Jump to controls' });
   const closeHelp = controls.getByRole('button', { name: 'Close', exact: true });
   const topOfHelp = await closeHelp.boundingBox();
@@ -899,6 +900,15 @@ async function exercise(browser, base) {
   await dropProne.waitFor();
   await proneAttacks.waitFor({ state: 'detached' });
   assert.equal((await allowance.innerText()).trim(), startFeet - 30 + ' ft left');
+  // Read earlier entries while rolling. Only inspect scrolling and focus.
+  await logList.focus();
+  const listNode = await logList.elementHandle();
+  assert.ok(listNode);
+  assert.ok(await logList.evaluate((el) => el.scrollHeight > el.clientHeight));
+  await page.keyboard.press('Home');
+  const latest = page.getByRole('button', { name: 'Jump to latest', exact: true });
+  await latest.waitFor();
+  await page.waitForFunction((el) => el.scrollTop === 0, listNode);
   // A manual critical hit doubles each set. One matching face must not
   // make both sets look kept in the shared Journal.
   await page.keyboard.press('o');
@@ -923,6 +933,17 @@ async function exercise(browser, base) {
   }
   await roll.getByRole('button', { name: 'Confirm dice' }).click();
   await roll.waitFor({ state: 'hidden' });
+  assert.equal(await logList.evaluate((el) => el.scrollTop), 0);
+  await logList.focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await latest.evaluate((el) => el === el.ownerDocument.activeElement), true);
+  await page.keyboard.press('Enter');
+  await latest.waitFor({ state: 'hidden' });
+  assert.equal(await logList.evaluate((el) => el === el.ownerDocument.activeElement), true);
+  await page.waitForFunction(
+    (el) => el.scrollHeight - el.clientHeight - el.scrollTop < 2,
+    listNode,
+  );
   await journal.click();
   await page.getByRole('button', { name: 'Dice history', exact: true }).click();
   await types.selectOption('Damage');
@@ -1317,6 +1338,7 @@ async function exercise(browser, base) {
   await declaration.fill('');
   assert.equal(await fists.count(), 0);
   const voice = page.getByRole('complementary', { name: 'Voice', exact: true });
+  assert.equal(await voice.getAttribute('data-scroll-panel'), '');
   await voice.locator('summary').click();
   const localOnly = voice.getByRole('checkbox', { name: 'Only voices stored on this device' });
   const previewVoice = voice.getByRole('button', { name: 'Preview', exact: true });
@@ -1387,6 +1409,7 @@ async function exercise(browser, base) {
     'Unarmed Strike reach and target matching in initiative,',
     'Dictation callback isolation on edit and host pause without microphone access,',
     'Stored-only voice selection, unavailable preview and a changing synthetic voice list,',
+    'Live log Home, readback across rolls and keyboard jump to latest,',
     'Bless die in initiative, Spellbook and typed Guiding Bolt before and after ending concentration,',
     '5 temporary HP, 7 damage, 2 healed, first person and back, active class feature, Darkvision 120 ft, Graze, keyboard turn, Savage Attacker, walking speed, snap turn, dice instructions, public dice toggle, passage help, cellar terrain round trip, dice history, exploration passage, kit uses, pack contents, keyboard climb, look settings, desktop resolution, nearby inspection, combat log, conversation history, party health, host pause, personal journal, desktop frame limit, walking lens, controls navigation, cellar combat 5 ft then 10 ft, mastery practice, quest journal, precision stair hint, nearby compass, training guidance, direction pin, character eye level, drag only, combat stairs, cup cancellation, pin turning, larger dice help, precise exploration, reading size, Dwarven Resilience, party directions, background cap, party defenses, face pin, Ava concentration, walking panels, prone and stand, crawl price, Aid gain preview, first-person balance, face combatant, restraint correction, Bane preview, ward expiry, inventory keys, healing preview, face stairs',
   );

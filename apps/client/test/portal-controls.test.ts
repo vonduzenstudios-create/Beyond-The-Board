@@ -424,28 +424,31 @@ it('lets focused panels scroll even with the fallback board shortcuts installed 
   }
 });
 
-it('leaves panel scrolling to the keyboard without sliding or tilting the board (#709)', () => {
-  const { board, portal, anchor, key } = table();
-  key('PageUp');
-  const pitch = anchor.rotation.x;
-  expect(pitch).toBeGreaterThan(0);
-  const start = board.getTransform();
-  let inside = true;
-  Object.assign(window, {
-    closest: (selector: string) => (inside && selector === '[data-adventure-panel]' ? {} : null),
-  });
-  for (const name of ['ArrowDown', 'ArrowLeft', 'PageUp', 'PageDown', 'Home']) {
-    const event = Object.assign(new Event('keydown', { cancelable: true }), { key: name });
-    window.dispatchEvent(event);
-    expect(event.defaultPrevented).toBe(false);
-    portal.update(0.1);
-    expect(board.getTransform()).toEqual(start);
-    expect(anchor.rotation.x).toBeCloseTo(pitch, 10);
-  }
-  inside = false;
-  key('Home');
-  expect(anchor.rotation.x).toBeCloseTo(0, 10);
-});
+it.each(['[data-adventure-panel]', '[data-scroll-panel]'])(
+  'leaves %s scrolling to the keyboard without sliding or tilting the board (#709, #729)',
+  (panel) => {
+    const { board, portal, anchor, key } = table();
+    key('PageUp');
+    const pitch = anchor.rotation.x;
+    expect(pitch).toBeGreaterThan(0);
+    const start = board.getTransform();
+    let inside = true;
+    Object.assign(window, {
+      closest: (selector: string) => (inside && selector === panel ? {} : null),
+    });
+    for (const name of ['ArrowDown', 'ArrowLeft', 'PageUp', 'PageDown', 'Home']) {
+      const event = Object.assign(new Event('keydown', { cancelable: true }), { key: name });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      portal.update(0.1);
+      expect(board.getTransform()).toEqual(start);
+      expect(anchor.rotation.x).toBeCloseTo(pitch, 10);
+    }
+    inside = false;
+    key('Home');
+    expect(anchor.rotation.x).toBeCloseTo(0, 10);
+  },
+);
 
 it('does not leak held keys or drag input through a change of camera owner', () => {
   const { board, camera, key, send, portal, disable } = table();

@@ -53,6 +53,12 @@ list and opening subtitles. Choose 125% or 150% for larger text or
 100% to restore the default. This browser remembers your choice.
 The board and controls keep their usual size.
 
+Tab to **What has happened** to read earlier entries in the play log.
+Use Home to reach the oldest retained entry. The arrow keys scroll
+the log while it has focus. New results leave your place alone.
+Choose **Jump to latest** to return to the newest entry and follow
+new rolls again. You can also scroll to the bottom yourself.
+
 **Help → Desktop frame limit** sets a target of 30 or 60 frames per
 second for drawing the 3D scene. Choose 30 to reduce graphics work on
 a busy PC. The default follows the display. Controls and walking use

@@ -19,7 +19,7 @@ export function VoicePanel({ voice }: { readonly voice: VoiceModel }) {
   }
   const speaking = voice.speaking.value;
   return (
-    <aside class="voice" aria-label="Voice">
+    <aside class="voice" aria-label="Voice" data-scroll-panel="">
       <div class="voice__bar">
         <button
           type="button"
