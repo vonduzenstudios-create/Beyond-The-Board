@@ -2653,6 +2653,13 @@ describe('Barbarian Rage (#531)', () => {
         expect(previews()).toEqual(expected);
         expect(game.getState()).toEqual(copy.getState());
       } else expect(previews()).toBeUndefined();
+      const stealth = () =>
+        PlayerViewSchema.parse(game.projectFor('host')).encounter?.turn?.hideChecks;
+      if (action === 'hide') {
+        expect(stealth()).toEqual({ stealth: request(false), primalStealth: request(true) });
+        expect(game.projectFor('guest').encounter?.turn?.hideChecks).toBeUndefined();
+        expect(game.getState()).toEqual(copy.getState());
+      }
       const issuer = playerIssuer('host');
       const result = game.submit(
         issuer,
@@ -2695,6 +2702,7 @@ describe('Barbarian Rage (#531)', () => {
       expect(game.getState().encounter?.turn?.actionUsed).toBe(true);
       expect(game.projectFor('host').encounter?.turn?.primalKnowledge).toBeUndefined();
       expect(previews()).toBeUndefined();
+      expect(stealth()).toBeUndefined();
       for (const batch of result.batches) copy.replay(batch);
       expect(copy.getState()).toEqual(game.getState());
     },
@@ -13418,6 +13426,50 @@ describe('SRD rogue combat and actions', () => {
       t.player('host', { type: 'CombatAction', payload: { ...payload, action: 'aim' } });
     return { t, payload, attack, close, aim };
   }
+  it('keeps Bonus Hide after the action and waits out a pending attack (#758)', () => {
+    const { t, payload, attack } = scout();
+    const preview = (seat = 'host') =>
+      PlayerViewSchema.parse(t.session.projectFor(seat)).encounter!.turn?.hideChecks;
+    const before = t.state;
+    const request = combatSkillCheck(
+      t.session.world,
+      before,
+      before.creatures['hero-1']!,
+      'stealth',
+    );
+    expect(preview()).toEqual({ stealth: request });
+    expect(preview('guest')).toBeUndefined();
+    expect(t.state).toBe(before);
+    t.ok(attack('shortbow'));
+    expect(t.state.encounter!.roll).toBeTruthy();
+    expect(preview()).toBeUndefined();
+    rollPending(t, d20(1));
+    expect(t.state.encounter?.turn).toMatchObject({ actionUsed: true, bonusUsed: false });
+    expect(preview()).toEqual({ stealth: request });
+    const hide = () =>
+      t.player('host', {
+        type: 'CombatAction',
+        payload: { ...payload, action: 'hide', bonus: true },
+      });
+    const observed = t.state;
+    t.rejected(hide(), 'not-now');
+    expect(t.state).toBe(observed);
+    for (const targetId of ['rat-1', 'rat-2'])
+      t.ok(
+        t.player('host', {
+          type: 'SetCombatCondition',
+          payload: { turnId: payload.turnId, targetId, condition: 'blinded', active: true },
+        }),
+      );
+    expect(preview()).toEqual({ stealth: request });
+    t.ok(hide());
+    expect(preview()).toBeUndefined();
+    const check = t.state.transcript.at(-1)!.item;
+    if (check.kind !== 'combat-action' || check.rollKind !== 'check')
+      throw Error('Expected Bonus Hide');
+    expect(check.dice?.modifierTotal).toBe(request.modifiers.reduce((n, m) => n + m.value, 0));
+  });
+
   describe('Cunning Strike · Trip (#409)', () => {
     const hero = {
       ...rogueFive,
@@ -14292,10 +14344,12 @@ describe('turn-bound rulings and grapples (#148)', () => {
       t.rejected(use(turn.turnId, 'missing'), 'unknown-target');
       expect(t.state.attention).toBeNull();
       t.ok(use(turn.turnId));
+      expect(t.session.projectFor('host').encounter?.turn?.hideChecks).toBeUndefined();
       const a = t.state.attention!.adjudicationId;
       expect(t.record(a).combatChoice).toBe(action);
       t.rejected(use(turn.turnId), 'not-now');
       t.ok(t.player('host', { type: 'CancelIntent', payload: { adjudicationId: a } }));
+      expect(t.session.projectFor('host').encounter?.turn?.hideChecks?.stealth).toBeDefined();
       expect(t.state.encounter?.turn?.actionUsed).toBe(false);
       t.narrateAndComplete(a);
       t.ok(use(turn.turnId));

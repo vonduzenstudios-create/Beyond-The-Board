@@ -264,6 +264,13 @@ from its planned firing square.
 A nearby foe who can see you can interfere even if you aim at someone
 else. You can still take the shot.
 
+To hide, stay out of enemy sight. Open **More actions → Hide behind
+cover** to see the Stealth roll against DC 15 before using your action.
+A Rogue can use **Bonus Hide** instead. During Rage, a Barbarian with
+Primal Knowledge can compare the Strength option with Dexterity.
+The preview shows the dice and modifiers. The game checks sight when
+you try to hide.
+
 If grappled, open **More actions** to compare the Athletics and
 Acrobatics checks to escape. Each button shows the dice, the total
 modifier and any Advantage or Disadvantage. When the two cancel, the
@@ -932,7 +939,7 @@ on Burning Hands with the Constitution save on Thunderwave. It also
 assigns three rays to one foe, then undoes the third assignment.
 It switches automatic Shield on and off and compares a punch with
 the matching targets in initiative. With the foes blinded, Eli tries to
-hide. The browser compares his Stealth result with Dice history.
+hide. The browser compares his Stealth preview and result with Dice history.
 The browser uses a fresh context
 with no connection to a game server. This checks software behavior only.
 Aldric's responses require independent live Haiku evidence. Runner graphics timings

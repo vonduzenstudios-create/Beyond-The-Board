@@ -1352,6 +1352,7 @@ async function exercise(browser, base) {
     assert.ok(rolled.split(', ').includes('d20 · ' + kept));
     assert.equal(Number(kept) + Number(modifier.replace('−', '-')), Number(total));
     assert.equal(total, summary[1]);
+    return Number(modifier.replace('−', '-'));
   }
   await checkAutomaticD20('Saving throw', 'Charisma save', /Charisma save (-?\d+) vs DC 13/);
   // Use only the public controls, including the host's condition editor.
@@ -1542,8 +1543,19 @@ async function exercise(browser, base) {
   await voice.locator('summary').click();
   await applyToFoes('Eli', 'blinded');
   await page.locator('.combat__extras > summary').filter({ hasText: 'More actions' }).click();
-  await page.getByRole('button', { name: 'Hide behind cover', exact: true }).click();
-  await checkAutomaticD20('Check', 'tries to Hide', /Stealth (-?\d+) vs DC 15/);
+  const hide = page.getByRole('button', { name: /^Hide behind cover/ });
+  const preview = /Stealth DC 15 · (?:1d20|2d20 \(keep (?:highest|lowest) 1\)) ([+−]\d+)/.exec(
+    await hide.textContent(),
+  );
+  assert.ok(preview);
+  assert.match(await hide.textContent(), /Stay out of enemy sight/);
+  await hide.click();
+  const hideModifier = await checkAutomaticD20(
+    'Check',
+    'tries to Hide',
+    /Stealth (-?\d+) vs DC 15/,
+  );
+  assert.equal(hideModifier, Number(preview[1].replace('−', '-')));
   // Use a fresh character after the combat journeys so this roll cannot
   // affect their initiative. Accept any face, including a natural 20.
   await startAs(/Nora Flintmantle/, /^Play as Nora/i);
@@ -1615,7 +1627,8 @@ async function exercise(browser, base) {
     'Short Rest invalid entries, capped manual healing and remaining Hit Dice,',
     'Dice history shows a manual Hit Die of 7, Constitution +2, roll total 9 and 2 HP restored,',
     'First aid death save matches its d20 and total in Dice history,',
-    'Bane Charisma save in Dice history matches d20, modifier and DC 13 summary, Hide check matches Stealth against DC 15,',
+    'Bane Charisma save in Dice history matches d20, modifier and DC 13 summary,',
+    'Hide preview matches recorded Stealth modifier and DC 15,',
     'Public dice playback starts off and explains shared recovery rolls,',
     'Death save DC, die, modifier and natural outcomes before rolling,',
     'Long Rest conflict, typed training warning, expiring temporary HP and recovered die,',

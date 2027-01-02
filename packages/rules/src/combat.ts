@@ -17,6 +17,9 @@ import type { DamageDice, DamageType } from './weapons';
  */
 export const COMBAT_PROVENANCE: Provenance = 'srd-5.2.1';
 
+/** SRD 5.2.1, Hide. The check follows the session's sight validation. */
+export const HIDE_DC = 15;
+
 /** SRD 5.2.1 p. 15. Use the strongest intervening cover. */
 export const HALF_COVER_BONUS = 2;
 export const THREE_QUARTERS_COVER_BONUS = 5;

@@ -1214,6 +1214,7 @@ export function CombatPanel({
                         <legend>Primal Knowledge · Use Strength during Rage</legend>
                         <button type="button" class="chip" onClick={() => primalCheck('hide')}>
                           Hide · Strength (Stealth)
+                          <RollPreview check={turn.hideChecks?.primalStealth} hide="primal" />
                         </button>
                         {turn.canEscape && (
                           <button type="button" class="chip" onClick={() => primalCheck('escape')}>
@@ -1238,6 +1239,7 @@ export function CombatPanel({
                     <div class="play__chips">
                       <button type="button" class="chip" onClick={() => tactic('hide')}>
                         Hide behind cover
+                        <RollPreview check={turn.hideChecks?.stealth} hide="ordinary" />
                       </button>
                       {weapon && (
                         <button
@@ -1316,6 +1318,7 @@ export function CombatPanel({
                   </button>
                   <button type="button" class="chip" onClick={() => tactic('hide', true)}>
                     Bonus Hide
+                    <RollPreview check={turn.hideChecks?.stealth} hide="ordinary" />
                   </button>
                   {!turn.disengaged && (
                     <button type="button" class="chip" onClick={() => tactic('disengage', true)}>

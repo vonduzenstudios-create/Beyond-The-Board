@@ -6,6 +6,7 @@ import { protectedMove } from './move-character';
 import {
   abilityModifier,
   canManeuverAgainst,
+  HIDE_DC,
   damageRequest,
   savingThrowModifiers,
 } from '@btb/rules';
@@ -447,12 +448,13 @@ export function tactics(
           ? 'tries to Hide · Primal Knowledge · Strength (Stealth) '
           : 'tries to Hide · Stealth ') +
           total +
-          ' vs DC 15' +
-          (total >= 15 ? ' · hidden' : ' · failed'),
+          ' vs DC ' +
+          HIDE_DC +
+          (total >= HIDE_DC ? ' · hidden' : ' · failed'),
         {
           roll: { kind: 'check', dice },
           cost: bonus ? 'bonus' : 'action',
-          ...(total >= 15 ? { effect: { ...self, kind: 'hidden', value: total } } : {}),
+          ...(total >= HIDE_DC ? { effect: { ...self, kind: 'hidden', value: total } } : {}),
         },
       ),
     );
